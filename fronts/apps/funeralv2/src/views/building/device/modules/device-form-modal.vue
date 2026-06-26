@@ -71,11 +71,14 @@ function openEdit(row: any) {
 
 async function handleSave() {
   try {
+    // code는 자동생성되므로 전송 객체에서 제외
+    const { code, ...dataToSend } = formModel.value;
+
     if (formModel.value.id) {
-      await updateDevice(formModel.value.id, formModel.value);
+      await updateDevice(formModel.value.id, dataToSend);
       message.success('장비 정보가 수정되었습니다.');
     } else {
-      await createDevice(formModel.value);
+      await createDevice(dataToSend);
       message.success('장비가 성공적으로 등록되었습니다.');
     }
     deviceModalApi.close();
@@ -117,11 +120,11 @@ defineExpose({ openCreate, openEdit });
         <Form.Item label="장비명" required>
           <Input v-model:value="formModel.name" placeholder="예: 로비 대형 DID, 102호 현판" />
         </Form.Item>
-        <Form.Item label="장비코드" required>
+        <Form.Item label="장비코드">
           <Input
             v-model:value="formModel.code"
-            placeholder="예: DID_LOBBY_01"
-            :disabled="!!formModel.id"
+            placeholder="저장 시 자동으로 생성됩니다."
+            :disabled="true"
           />
         </Form.Item>
         <Form.Item label="장비 유형">
