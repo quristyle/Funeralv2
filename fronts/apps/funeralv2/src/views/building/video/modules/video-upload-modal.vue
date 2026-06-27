@@ -83,6 +83,7 @@ async function customUploadRequest(options: any) {
   try {
     await upload_file({
       file: options.file,
+      bizType: 'funeralv2',
       onProgress: (event) => {
         uploadPercent.value = Math.round(event.percent);
         options.onProgress(event);
