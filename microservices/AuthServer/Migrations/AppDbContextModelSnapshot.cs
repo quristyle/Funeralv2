@@ -310,6 +310,78 @@ namespace AuthServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.AccountSocialLogin", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("account_id")
+                        .HasComment("이 소셜 연결의 주인.");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("DisplayName")
+                        .HasColumnType("text")
+                        .HasColumnName("display_name")
+                        .HasComment("공급자가 알려 준 이름·별명. 「연결된 소셜 계정」 목록에서 어느 줄을\n            떼어야 하는지를 이 값으로 알아본다.");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text")
+                        .HasColumnName("email")
+                        .HasComment("공급자가 알려 준 이메일. 참고용이다 — 이 값으로 주인을 찾지 않는다.\n            공급자가 안 주면 비어 있다.");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_login_at")
+                        .HasComment("마지막으로 이 소셜 계정으로 들어온 시각 (UTC). 한 번도 안 썼으면 null.");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider")
+                        .HasComment("공급자 열쇠 — google · naver · kakao.\n            설정(Auth:Social:Providers)의 칸 이름과 같아야 한다.");
+
+                    b.Property<string>("ProviderUserId")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("provider_user_id")
+                        .HasComment("공급자가 지어 준 사용자 번호. 로그인은 이 값으로 주인을 찾는다\n            (머리말 참고). 공급자 안에서만 고유하므로  와 짝으로 쓴다.");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("Provider", "ProviderUserId")
+                        .IsUnique();
+
+                    b.ToTable("account_social_logins", "scom", t =>
+                        {
+                            t.HasComment("계정 하나에 연결된 소셜 계정 한 개.\n             구글 · 네이버 · 카카오가 모두 여기 한 줄로 남는다.");
+                        });
+                });
+
             modelBuilder.Entity("AuthServer.Entities.AccountWebAuthnCredential", b =>
                 {
                     b.Property<string>("Id")
@@ -2378,6 +2450,17 @@ namespace AuthServer.Migrations
                 {
                     b.HasOne("AuthServer.Entities.Account", "Account")
                         .WithMany("ProfileDetails")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("AuthServer.Entities.AccountSocialLogin", b =>
+                {
+                    b.HasOne("AuthServer.Entities.Account", "Account")
+                        .WithMany()
                         .HasForeignKey("AccountId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
