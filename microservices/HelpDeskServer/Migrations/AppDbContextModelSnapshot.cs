@@ -512,10 +512,10 @@ namespace HelpDeskServer.Migrations
                         .HasColumnType("text")
                         .HasColumnName("actionservice");
 
-                    b.Property<int>("CompanyId")
-                        .HasColumnType("integer")
+                    b.Property<string>("CompanyId")
+                        .HasColumnType("text")
                         .HasColumnName("companyid")
-                        .HasComment("소속 회사 ID");
+                        .HasComment("소속 회사 식별자 — 포털(scom.companies.id)의 값이다.");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
@@ -609,67 +609,9 @@ namespace HelpDeskServer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CompanyId");
-
                     b.ToTable("customer", "helpdesk", t =>
                         {
                             t.HasComment("고객");
-                        });
-                });
-
-            modelBuilder.Entity("HelpDeskServer.Models.CustomerCompany", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer")
-                        .HasColumnName("id");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("ActionService")
-                        .HasColumnType("text")
-                        .HasColumnName("actionservice");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("createdat");
-
-                    b.Property<string>("CreatedBy")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("createdby");
-
-                    b.Property<string>("MenuContext")
-                        .HasColumnType("text")
-                        .HasColumnName("menucontext");
-
-                    b.Property<DateTime?>("ModifiedAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("modifiedat");
-
-                    b.Property<string>("ModifiedBy")
-                        .HasColumnType("text")
-                        .HasColumnName("modifiedby");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text")
-                        .HasColumnName("name")
-                        .HasComment("고객사 명");
-
-                    b.Property<string>("RemoteAddr")
-                        .HasColumnType("text")
-                        .HasColumnName("remoteaddr");
-
-                    b.Property<string>("RemoteMchineInfo")
-                        .HasColumnType("text")
-                        .HasColumnName("remotemchineinfo");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("customercompany", "helpdesk", t =>
-                        {
-                            t.HasComment("고객사");
                         });
                 });
 
@@ -1624,10 +1566,10 @@ namespace HelpDeskServer.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<int?>("CompanyId")
-                        .HasColumnType("integer")
+                    b.Property<string>("CompanyId")
+                        .HasColumnType("text")
                         .HasColumnName("companyid")
-                        .HasComment("특정 회사 ID (IsCommon이 false일 때 사용)");
+                        .HasComment("특정 회사 식별자 (IsCommon 이 false 일 때 사용).\n            포털(scom.companies.id)의 값이다.");
 
                     b.Property<DateTime?>("CompletedDate")
                         .HasColumnType("timestamp with time zone")
@@ -1747,20 +1689,12 @@ namespace HelpDeskServer.Migrations
                         .HasColumnName("teamid")
                         .HasComment("팀 ID");
 
-                    b.Property<int>("CompanyId")
-                        .HasColumnType("integer")
+                    b.Property<string>("CompanyId")
+                        .HasColumnType("text")
                         .HasColumnName("companyid")
-                        .HasComment("고객사 ID");
-
-                    b.Property<int?>("CustomerCompanyId")
-                        .HasColumnType("integer")
-                        .HasColumnName("customercompanyid");
+                        .HasComment("고객사 식별자 — 포털(scom.companies.id)의 값이다.\n            헬프데스크에는 회사 표가 없으므로 탐색 속성도 없다.");
 
                     b.HasKey("TeamId", "CompanyId");
-
-                    b.HasIndex("CompanyId");
-
-                    b.HasIndex("CustomerCompanyId");
 
                     b.ToTable("teamcompanies", "helpdesk", t =>
                         {
@@ -1897,10 +1831,10 @@ namespace HelpDeskServer.Migrations
                         .HasColumnType("text")
                         .HasColumnName("createdby");
 
-                    b.Property<int?>("CustomerCompanyId")
-                        .HasColumnType("integer")
+                    b.Property<string>("CustomerCompanyId")
+                        .HasColumnType("text")
                         .HasColumnName("customercompanyid")
-                        .HasComment("고객사 ID (Foreign Key)");
+                        .HasComment("관련 고객사 식별자 — 포털(scom.companies.id)의 값이다.");
 
                     b.Property<int?>("CustomerId")
                         .HasColumnType("integer")
@@ -2049,8 +1983,6 @@ namespace HelpDeskServer.Migrations
                     b.HasKey("WbsRid");
 
                     b.HasIndex("BuildUserId");
-
-                    b.HasIndex("CustomerCompanyId");
 
                     b.HasIndex("CustomerId");
 
@@ -2442,17 +2374,6 @@ namespace HelpDeskServer.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("HelpDeskServer.Models.Customer", b =>
-                {
-                    b.HasOne("HelpDeskServer.Models.CustomerCompany", "Company")
-                        .WithMany("Customers")
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Company");
-                });
-
             modelBuilder.Entity("HelpDeskServer.Models.ImprovementComment", b =>
                 {
                     b.HasOne("HelpDeskServer.Models.ImprovementComment", "ParentComment")
@@ -2569,23 +2490,11 @@ namespace HelpDeskServer.Migrations
 
             modelBuilder.Entity("HelpDeskServer.Models.TeamCompany", b =>
                 {
-                    b.HasOne("HelpDeskServer.Models.CustomerCompany", "Company")
-                        .WithMany()
-                        .HasForeignKey("CompanyId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("HelpDeskServer.Models.CustomerCompany", null)
-                        .WithMany("TeamCompanies")
-                        .HasForeignKey("CustomerCompanyId");
-
                     b.HasOne("HelpDeskServer.Models.Team", "Team")
                         .WithMany("TeamCompanies")
                         .HasForeignKey("TeamId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-
-                    b.Navigation("Company");
 
                     b.Navigation("Team");
                 });
@@ -2595,10 +2504,6 @@ namespace HelpDeskServer.Migrations
                     b.HasOne("HelpDeskServer.Models.Admin", "BuildUser")
                         .WithMany()
                         .HasForeignKey("BuildUserId");
-
-                    b.HasOne("HelpDeskServer.Models.CustomerCompany", "CustomerCompany")
-                        .WithMany()
-                        .HasForeignKey("CustomerCompanyId");
 
                     b.HasOne("HelpDeskServer.Models.Customer", "Customer")
                         .WithMany()
@@ -2627,8 +2532,6 @@ namespace HelpDeskServer.Migrations
                     b.Navigation("BuildUser");
 
                     b.Navigation("Customer");
-
-                    b.Navigation("CustomerCompany");
 
                     b.Navigation("Manager");
 
@@ -2713,13 +2616,6 @@ namespace HelpDeskServer.Migrations
             modelBuilder.Entity("HelpDeskServer.Models.Customer", b =>
                 {
                     b.Navigation("ImprovementRequests");
-                });
-
-            modelBuilder.Entity("HelpDeskServer.Models.CustomerCompany", b =>
-                {
-                    b.Navigation("Customers");
-
-                    b.Navigation("TeamCompanies");
                 });
 
             modelBuilder.Entity("HelpDeskServer.Models.ImprovementComment", b =>
