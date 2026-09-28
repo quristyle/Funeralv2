@@ -714,6 +714,11 @@ namespace HelpDeskServer.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("acceptedat")
+                        .HasComment("접수일시 — 담당자가 이 글을 맡은 때.");
+
                     b.Property<string>("ActionService")
                         .HasColumnType("text")
                         .HasColumnName("actionservice");
