@@ -1515,6 +1515,121 @@ namespace AuthServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.PortalErrorLog", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("text")
+                        .HasColumnName("detail")
+                        .HasComment("스택 추적. 안쪽 예외(InnerException)까지 펼쳐서 담는다 —\n            바깥 메시지가 \"An error occurred while…\" 뿐이고 진짜 까닭은 안쪽에만\n            있는 경우가 흔하다.");
+
+                    b.Property<string>("ExceptionType")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("exception_type")
+                        .HasComment("예외 타입 이름 (System.NullReferenceException). 거르기와 묶어 세기에 쓴다.");
+
+                    b.Property<string>("Ip")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip")
+                        .HasComment("접속 IP. 포털이 nginx·게이트웨이 뒤라 X-Forwarded-For 의 첫 값이다.");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Message")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)")
+                        .HasColumnName("message")
+                        .HasComment("예외 메시지 한 줄.");
+
+                    b.Property<string>("Method")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("method");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at")
+                        .HasComment("오류가 난 때(UTC).  와 따로 두는 이유는\n            보고가 늦을 수 있기 때문이다 — 포털이 큐에 쌓아 두었다가 보내고,\n            게이트웨이가 죽어 있으면 되살아난 뒤에 보낸다.");
+
+                    b.Property<string>("Path")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("path")
+                        .HasComment("터진 화면 경로 (/funeral/room-status).");
+
+                    b.Property<string>("QueryString")
+                        .HasMaxLength(1024)
+                        .HasColumnType("character varying(1024)")
+                        .HasColumnName("query_string")
+                        .HasComment("질의 문자열. 경로만으로는 재현이 안 되는 화면이 많다.");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("source")
+                        .HasComment("어느 프론트인가 (portal · site). 지금은 포털뿐이다.");
+
+                    b.Property<string>("TraceId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("trace_id")
+                        .HasComment("추적 번호의 가운데 32자리(W3C trace-id). 조회 열쇠다.\n             사용자는 번호를 통째로 읽어 주고, 받아 적는 사람은 중간만 옮겨 적기도 한다.\n             그래서 전체()와 가운데를 따로 들고, 조회는\n             가운데로 한다 — 어느 쪽을 쳐도 찾히게 하려면 기준이 하나여야 한다.");
+
+                    b.Property<string>("Traceparent")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("traceparent")
+                        .HasComment("화면에 적힌 번호 그대로. 사용자가 불러 준 값과 눈으로 맞춰 보는 자리다.");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("UserAgent")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("user_agent")
+                        .HasComment("브라우저·기기. 이 기능을 만든 까닭이 여기 있다 — 모바일에서만 나는\n            오류를 PC 로 재현하려다 놓치는 일이 있다.");
+
+                    b.Property<string>("UserId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("user_id")
+                        .HasComment("로그인한 사람의 아이디. 로그인 전이면 비어 있다.");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("TraceId");
+
+                    b.ToTable("portal_error_logs", "scom", t =>
+                        {
+                            t.HasComment("포털 프론트가 잡은 미처리 예외 한 건. 오류 화면이 보여 준 추적 번호로 찾는다.");
+                        });
+                });
+
             modelBuilder.Entity("AuthServer.Entities.QnaPost", b =>
                 {
                     b.Property<string>("Id")
