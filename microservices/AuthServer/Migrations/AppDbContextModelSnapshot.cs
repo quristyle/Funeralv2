@@ -1969,6 +1969,208 @@ namespace AuthServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.ReportMailSchedule", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("text")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<int?>("DayOfMonth")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_month")
+                        .HasComment("월간일 때 보낼 날. 1 ~ 31.\n            그 달에 없는 날이면 말일에 보낸다(31 일을 고른 2월은 28·29일).");
+
+                    b.Property<int?>("DayOfWeek")
+                        .HasColumnType("integer")
+                        .HasColumnName("day_of_week")
+                        .HasComment("주간일 때 보낼 요일. 1(월) ~ 7(일) — ISO 순서다.\n            다른 주기에서는 비어 있다.");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("frequency")
+                        .HasComment("주기. ReportMailFrequency 의 값 하나 — DAILY · WEEKDAY ·\n            WEEKLY · MONTHLY.");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active")
+                        .HasComment("켜져 있나. 꺼 두면 발송기가 건너뛴다");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("LastResult")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("last_result")
+                        .HasComment("마지막 발송의 결과. 성공이면 받은 사람 수가, 실패면 까닭이 적힌다.");
+
+                    b.Property<DateTime?>("LastSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_sent_at")
+                        .HasComment("마지막으로 보낸 때 (UTC). 한 번도 안 보냈으면 비어 있다");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("name")
+                        .HasComment("배치 이름. 목록에서 사람이 알아보는 글자다");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("remark")
+                        .HasComment("메일 머리에 붙일 한마디. 비워도 된다");
+
+                    b.Property<int>("SendHourKst")
+                        .HasColumnType("integer")
+                        .HasColumnName("send_hour_kst")
+                        .HasComment("보낼 시각(시). 한국 벽시계다 — 머리말 참고");
+
+                    b.Property<int>("SendMinuteKst")
+                        .HasColumnType("integer")
+                        .HasColumnName("send_minute_kst")
+                        .HasComment("보낼 시각(분). 한국 벽시계다");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive");
+
+                    b.ToTable("report_mail_schedules", "scom", t =>
+                        {
+                            t.HasComment("보고서 메일 배치 하나 — 어떤 보고서를 · 어느 역할에게 ·\n             얼마나 자주 보낼지를 묶은 줄.");
+                        });
+                });
+
+            modelBuilder.Entity("AuthServer.Entities.ReportMailScheduleReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("ReportKey")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("report_key")
+                        .HasComment("보고서 화면의 열쇠 (예: helpdesk.report.weekly)");
+
+                    b.Property<string>("ScheduleId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schedule_id")
+                        .HasComment("어느 배치의 것인가");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ScheduleId", "ReportKey")
+                        .IsUnique();
+
+                    b.ToTable("report_mail_schedule_reports", "scom", t =>
+                        {
+                            t.HasComment("배치가 고른 보고서 하나. 가리키는 값은 메뉴 열쇠(route_key)다.");
+                        });
+                });
+
+            modelBuilder.Entity("AuthServer.Entities.ReportMailScheduleRole", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("RoleId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("role_id")
+                        .HasComment("역할 식별자 (scom.roles.id)");
+
+                    b.Property<string>("ScheduleId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("schedule_id")
+                        .HasComment("어느 배치의 것인가");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("text")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex("ScheduleId", "RoleId")
+                        .IsUnique();
+
+                    b.ToTable("report_mail_schedule_roles", "scom", t =>
+                        {
+                            t.HasComment("배치를 받을 역할 하나.");
+                        });
+                });
+
             modelBuilder.Entity("AuthServer.Entities.Role", b =>
                 {
                     b.Property<string>("Id")
@@ -2778,6 +2980,36 @@ namespace AuthServer.Migrations
                     b.Navigation("Run");
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.ReportMailScheduleReport", b =>
+                {
+                    b.HasOne("AuthServer.Entities.ReportMailSchedule", "Schedule")
+                        .WithMany("Reports")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Schedule");
+                });
+
+            modelBuilder.Entity("AuthServer.Entities.ReportMailScheduleRole", b =>
+                {
+                    b.HasOne("AuthServer.Entities.Role", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("AuthServer.Entities.ReportMailSchedule", "Schedule")
+                        .WithMany("Roles")
+                        .HasForeignKey("ScheduleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+
+                    b.Navigation("Schedule");
+                });
+
             modelBuilder.Entity("AuthServer.Entities.RoleAccount", b =>
                 {
                     b.HasOne("AuthServer.Entities.Account", "Account")
@@ -2891,6 +3123,13 @@ namespace AuthServer.Migrations
             modelBuilder.Entity("AuthServer.Entities.ReleaseRun", b =>
                 {
                     b.Navigation("Events");
+                });
+
+            modelBuilder.Entity("AuthServer.Entities.ReportMailSchedule", b =>
+                {
+                    b.Navigation("Reports");
+
+                    b.Navigation("Roles");
                 });
 #pragma warning restore 612, 618
         }
