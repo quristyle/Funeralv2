@@ -1305,6 +1305,79 @@ namespace AuthServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.MenuUsageLog", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasComment("줄 번호");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("FromPath")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("from_path")
+                        .HasComment("직전에 보던 화면의 메뉴 경로. 첫 화면이면 비어 있다");
+
+                    b.Property<string>("Href")
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("href")
+                        .HasComment("실제로 열린 주소. 메뉴 경로와 다를 수 있다");
+
+                    b.Property<string>("MenuId")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("menu_id")
+                        .HasComment("본 메뉴의 식별자 (scom.system_menus.id). 못 찾으면 비어 있다");
+
+                    b.Property<string>("MenuPath")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)")
+                        .HasColumnName("menu_path")
+                        .HasComment("메뉴 경로. 권한표와 같은 열쇠이고 조회는 이것으로 묶는다");
+
+                    b.Property<string>("MenuTitle")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("menu_title")
+                        .HasComment("그때 화면에 적혀 있던 메뉴 제목");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at")
+                        .HasComment("본 때 (UTC)");
+
+                    b.Property<string>("RouteKey")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("route_key")
+                        .HasComment("화면이 선언한 열쇠 (예: admin.status.menu-usage)");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("user_id")
+                        .HasComment("본 사람의 로그인 아이디 (scom.accounts.user_id)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MenuPath");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("UserId", "OccurredAt");
+
+                    b.ToTable("menu_usage_logs", "scom", t =>
+                        {
+                            t.HasComment("메뉴 열람 한 건 — 누가 어떤 화면을 언제 보았나.");
+                        });
+                });
+
             modelBuilder.Entity("AuthServer.Entities.Notice", b =>
                 {
                     b.Property<string>("Id")
