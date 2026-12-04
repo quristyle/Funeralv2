@@ -2243,21 +2243,6 @@ button.jsini-crumbs__item:hover { opacity: 1; }
     min-width: 3.25rem;
   }
 
-  .commgrd:has(.dxbl-grid-bottom-panel) .dxbl-grid-bottom-panel {
-    flex-wrap: wrap;
-    min-height: 3.5rem;
-    padding-left: 0.65rem;
-  }
-
-  .commgrd:has(.dxbl-grid-bottom-panel) .commgrd__footer {
-    position: static;
-    order: 2;
-    width: 100%;
-    height: auto;
-    min-height: 2.5rem;
-    justify-content: flex-start;
-  }
-
   .jsini-dashboard-section__head {
     align-items: flex-start;
   }
@@ -2589,20 +2574,27 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   align-items: center;
   justify-content: flex-end;
   min-height: var(--commgrd-bar-height);
+}
 
-  /* 왼쪽에 아이콘과 건수 자리를 비워 둔다. 표가 좁아도 페이저가 아이콘/건수 위로
-     올라오지 않는다. */
-  padding-left: 18rem;
+/* 아래 띠(건수·동작 아이콘)가 함께 선 표만 왼쪽에 그 자리를 비워 둔다. */
+.commgrd:has(.dxbl-grid-bottom-panel):has(> .commgrd__footer) {
+  --commgrd-footer-pad: var(--commgrd-footer-reserve, 18rem);
+}
+
+/* 칸별 검색이 걸리면 건수 문구(「총 N건 중 M건」)와 필터 지우기 아이콘이 함께 늘어 자리를 더 비운다. */
+.commgrd:has(.dxbl-grid-bottom-panel):has(> .commgrd__footer .commgrd__icon--warn) {
+  --commgrd-footer-pad: var(--commgrd-footer-reserve-filtered, 21rem);
 }
 
 /* 그 줄 왼쪽에 얹는다. 폭은 내용만큼만 차지하므로 페이저 클릭을 가리지 않는다. */
 .commgrd:has(.dxbl-grid-bottom-panel) .commgrd__footer {
   position: absolute;
-  left: 0.15rem;
+  left: 0.35rem;
   bottom: 0;
   height: var(--commgrd-bar-height);
   min-height: 0;
   padding: 0;
+  z-index: 1;
 }
 
 /* ── 공통 나무 (CommTree) ────────────────────────────────
@@ -7941,11 +7933,17 @@ body {
 /* DevExpress 페이저를 Tabler 의 작은 알약형 페이지 네비게이션처럼 보이게 한다. */
 .commgrd:has(.dxbl-grid-bottom-panel) .dxbl-grid-bottom-panel {
   min-height: var(--commgrd-bar-height);
-  gap: 0.35rem;
-  padding: 0.4rem 0.65rem 0.4rem 10rem;
+  gap: 0.35rem 0.75rem;
+  padding: 0.4rem 0.65rem 0.4rem var(--commgrd-footer-pad, 0.65rem);
   border-top: 1px solid var(--jsini-border);
   background: var(--jsini-surface-raised);
   color: var(--jsini-text-muted);
+}
+
+/* DevExpress 기본 .dxbl-pager-container 는 자식 margin-bottom 으로 아래 여백을 줘 위아래 중심이 어긋난다. */
+.commgrd .dxbl-grid-bottom-panel.dxbl-pager-container > * {
+  margin-bottom: 0;
+  margin-right: 0;
 }
 
 .commgrd .dxbl-grid-bottom-panel :is(.dxbl-pager, .dxbl-pager-container) {
@@ -7988,16 +7986,17 @@ body {
   font-size: var(--jsini-fs-xs);
 }
 
-/* 한 쪽 줄 수 고르개. 위의 알약 단추 규칙이 고르개 속 펼침 단추까지 2rem 네모로 키우므로 그 안에서는 되돌린다. */
+/* 한 쪽 줄 수 고르개. margin-left: auto 를 주면 페이저 묶음이 왼쪽 끝으로 밀려 아래 띠 아이콘과 겹친다 — 페이저와 함께 오른쪽 끝에 붙여 둔다. */
 .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin-left: auto;
+  margin-left: 0;
   color: var(--jsini-text-muted);
   font-size: var(--jsini-fs-xs);
 }
 
+/* 위의 알약 단추 규칙이 고르개 속 펼침 단추까지 2rem 네모로 키우므로 그 안에서는 되돌린다. */
 .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector :is(button, .dxbl-btn) {
   min-width: 0;
   height: auto;
@@ -8016,6 +8015,25 @@ body {
 .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label::after {
   content: "쪽당 줄 수";
   font-size: var(--jsini-fs-xs);
+}
+
+/* 좁은 화면(≤767px)에서는 페이저와 아래 띠를 겹치지 않고 위아래 두 줄로 쌓는다. */
+@media (max-width: 767px) {
+  .commgrd:has(.dxbl-grid-bottom-panel) .dxbl-grid-bottom-panel {
+    flex-wrap: wrap;
+    min-height: 3.5rem;
+    padding-left: 0.65rem;
+  }
+
+  .commgrd:has(.dxbl-grid-bottom-panel) .commgrd__footer {
+    position: static;
+    order: 2;
+    width: 100%;
+    height: auto;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.65rem;
+    justify-content: flex-start;
+  }
 }
 
 /* 상태 배지 */
