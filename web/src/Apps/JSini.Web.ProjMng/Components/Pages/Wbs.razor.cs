@@ -1,5 +1,8 @@
+using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
+using JSini.Web.Http;
 using JSini.Web.ProjMng.Api;
 
 namespace JSini.Web.ProjMng.Components.Pages;
@@ -24,8 +27,12 @@ public partial class Wbs
 
     private string? _projectCode;
     private string? _completeState;
+    private ConfirmDialog? _confirm;
+    private bool _creatingDefault;
 
     private int? ProjectRid => int.TryParse(_projectCode, out var rid) ? rid : null;
+
+    private bool CanCreateDefault => ProjectRid is not null && !Loading && !_creatingDefault;
 
     private string Hint => $"{_rows.Count(w => w.WbsState == "COMP")} / {_rows.Count}건 완료";
 
@@ -57,4 +64,50 @@ public partial class Wbs
     }
 
     private Task DeleteAsync(WbsItemDto w) => Api.DeleteAsync(w.WbsId);
+
+    /// <summary>선택한 프로젝트의 시작일·종료일을 기준으로 기본 WBS 구성을 추가한다. 기존 항목은 유지한다.</summary>
+    private async Task CreateDefaultStructureAsync()
+    {
+        if (ProjectRid is not int prjRid || _creatingDefault)
+        {
+            return;
+        }
+
+        var projectLabel = string.IsNullOrWhiteSpace(_projectName) ? "선택한 프로젝트" : $"「{_projectName}」";
+        var message = _rows.Count > 0
+            ? $"{projectLabel}에 기본 WBS 구조(56건)를 추가합니다.\n기존 항목({_rows.Count}건)은 유지됩니다.\n진행하시겠습니까?"
+            : $"{projectLabel}에 기본 WBS 구조(56건)를 생성합니다.\n진행하시겠습니까?";
+
+        if (_confirm is not null
+            && !await _confirm.AskAsync(message, "기본구조 만들기", "만들기", ButtonRenderStyle.Primary))
+        {
+            return;
+        }
+
+        _creatingDefault = true;
+
+        try
+        {
+            var result = await Api.CreateDefaultStructureAsync(prjRid);
+
+            if (result is not null)
+            {
+                Say($"기본 WBS {result.CreatedCount}건을 추가했습니다 ({result.StartDate:yyyy-MM-dd} ~ {result.EndDate:yyyy-MM-dd}).");
+            }
+            else
+            {
+                Say("기본 WBS 구조를 추가했습니다.");
+            }
+
+            await SearchAsync();
+        }
+        catch (ApiException ex)
+        {
+            Say($"기본 WBS 구조를 만들지 못했습니다 — {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _creatingDefault = false;
+        }
+    }
 }

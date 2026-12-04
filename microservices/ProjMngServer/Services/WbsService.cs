@@ -1,4 +1,5 @@
 using Dapper;
+using JSini.Shared.Infrastructure.Time;
 using Npgsql;
 using ProjMngServer.Models;
 
@@ -316,5 +317,90 @@ public sealed class WbsService(IConfiguration configuration) {
     // 줄이 하나도 없는 프로젝트여도 빈 집계를 준다 — 화면의 타일이 자리를
     // 지키게 하려는 것이다. 0 행이면 화면이 빈칸을 그린다.
     return summary ?? new WbsSummary();
+  }
+
+  private sealed class ProjectDateRow {
+    public int PrjRid { get; set; }
+    public DateOnly? PrjSdt { get; set; }
+    public DateOnly? PrjEdt { get; set; }
+  }
+
+  /// <summary>
+  /// 선택한 프로젝트의 시작일·종료일을 기준으로 표준 WBS 기본 구성(56건)을 추가한다.
+  /// 기존 WBS 항목은 지우거나 고치지 않고 그대로 유지한다.
+  /// </summary>
+  public async Task<WbsDefaultStructureResult?> CreateDefaultStructureAsync(
+      int prjRid, string userId, CancellationToken ct = default) {
+
+    await using var db = new NpgsqlConnection(_connectionString);
+    await db.OpenAsync(ct);
+    await using var tx = await db.BeginTransactionAsync(ct);
+
+    var project = await db.QuerySingleOrDefaultAsync<ProjectDateRow>(new CommandDefinition("""
+        SELECT prj_rid AS PrjRid,
+               prj_sdt AS PrjSdt,
+               prj_edt AS PrjEdt
+          FROM projmng.dev_proj
+         WHERE prj_rid = @prjRid
+        """, new { prjRid }, tx, cancellationToken: ct));
+
+    if (project is null) {
+      return null;
+    }
+
+    var (startDate, endDate) = WbsDefaultStructure.ResolveRange(
+        project.PrjSdt, project.PrjEdt, AppTime.TodayInKorea);
+    var items = WbsDefaultStructure.Build(prjRid, startDate, endDate);
+
+    // wbs_id 에 시퀀스가 없어 동시 호출 시 MAX(wbs_id)+1 충돌을 막기 위해 트랜잭션 잠금을 잡는다.
+    await db.ExecuteAsync(new CommandDefinition(
+        "SELECT pg_advisory_xact_lock(7324501)", transaction: tx, cancellationToken: ct));
+
+    var nextId = await db.ExecuteScalarAsync<int>(new CommandDefinition(
+        "SELECT COALESCE(MAX(wbs_id), 0) + 1 FROM projmng.dev_wbs",
+        transaction: tx, cancellationToken: ct));
+
+    const string insertSql = """
+        INSERT INTO projmng.dev_wbs
+             ( prj_rid, wbs_id, proc_id, gb1, gb2, proc_nm, proc_tp, proc_lvl,
+               dev_user, plan_sdt, plan_edt,
+               cre_user, cre_dt, mod_user, mod_dt, schedule_type )
+        VALUES
+             ( @PrjRid, @WbsId, @ProcId, @Gb1, @Gb2, @ProcNm, @ProcTp, @ProcLvl,
+               @DevUser, @PlanSdt, @PlanEdt,
+               @userId, now(), @userId, now(), @ScheduleType )
+        """;
+
+    foreach (var item in items) {
+      item.WbsId = nextId++;
+
+      await db.ExecuteAsync(new CommandDefinition(
+          insertSql,
+          new {
+            item.PrjRid,
+            item.WbsId,
+            item.ProcId,
+            item.Gb1,
+            item.Gb2,
+            item.ProcNm,
+            item.ProcTp,
+            item.ProcLvl,
+            DevUser = item.DevUser ?? string.Empty,
+            item.PlanSdt,
+            item.PlanEdt,
+            item.ScheduleType,
+            userId,
+          },
+          transaction: tx,
+          cancellationToken: ct));
+    }
+
+    await tx.CommitAsync(ct);
+
+    return new WbsDefaultStructureResult {
+      CreatedCount = items.Count,
+      StartDate = startDate,
+      EndDate = endDate,
+    };
   }
 }

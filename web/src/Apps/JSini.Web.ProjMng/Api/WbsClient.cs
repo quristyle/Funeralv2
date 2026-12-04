@@ -85,6 +85,25 @@ public sealed class WbsClient(GatewayClient gateway, WbsChangeFeed feed, Current
     /// <summary>진척 집계. 프로젝트 하나를 본다.</summary>
     public Task<WbsSummaryDto?> SummaryAsync(int prjRid, CancellationToken ct = default)
         => gateway.GetOneAsync<WbsSummaryDto>($"{Url}/summary?prjRid={prjRid}", ct);
+
+    /// <summary>선택한 프로젝트의 시작일·종료일을 기준으로 기본 WBS 구성을 추가한다.</summary>
+    public async Task<WbsDefaultStructureResultDto?> CreateDefaultStructureAsync(
+        int prjRid, CancellationToken ct = default)
+    {
+        var result = await gateway.PostAsync<WbsDefaultStructureResultDto>(
+            $"{Url}/default-structure", new { prjRid }, ct);
+
+        if (result is not null)
+        {
+            Announce(WbsChangeKind.Created, new WbsItemDto
+            {
+                PrjRid = prjRid,
+                ProcNm = $"기본 WBS 구조 ({result.CreatedCount}건)",
+            });
+        }
+
+        return result;
+    }
 }
 
 /// <summary>WBS 한 줄. 일정표와 <b>같은 표</b>다 — <see cref="ScheduleType"/> 로 갈린다.</summary>
@@ -249,4 +268,12 @@ public sealed class WbsSummaryDto
 
     public int PlannedUntilNowCount { get; set; }
     public decimal PlannedUntilNowPct { get; set; }
+}
+
+/// <summary>기본 WBS 구조 생성 결과.</summary>
+public sealed class WbsDefaultStructureResultDto
+{
+    public int CreatedCount { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
 }

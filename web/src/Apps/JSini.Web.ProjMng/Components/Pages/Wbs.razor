@@ -22,6 +22,16 @@
                         @bind-Text="_completeStateName" />
         </CommSchItem>
     </Fields>
+
+    <Actions>
+        <PermissionView Action="MenuAction.Create">
+            <DxButton Text="기본구조 만들기"
+                      RenderStyle="ButtonRenderStyle.Secondary"
+                      IconCssClass="jsini-icon-plus"
+                      Enabled="@CanCreateDefault"
+                      Click="@CreateDefaultStructureAsync" />
+        </PermissionView>
+    </Actions>
 </CommSch>
 
 <CommCont Hint="@Hint">
@@ -72,3 +82,5 @@
         </EditFormTemplate>
     </CommGrd>
 </CommCont>
+
+<ConfirmDialog @ref="_confirm" />

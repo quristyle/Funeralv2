@@ -76,4 +76,20 @@ public sealed class WbsController(WbsService service) : ControllerBase {
   public async Task<ActionResult<ApiResponse<WbsSummary>>> Summary(
       [FromQuery] int prjRid, CancellationToken ct)
     => Ok(ApiResponse<WbsSummary>.Ok(await service.SummaryAsync(prjRid, ct)));
+
+  /// <summary>선택한 프로젝트의 시작일·종료일을 기준으로 기본 WBS 구성을 추가한다. 기존 항목은 유지한다.</summary>
+  [HttpPost("default-structure")]
+  public async Task<ActionResult<ApiResponse<WbsDefaultStructureResult>>> CreateDefaultStructure(
+      [FromBody] CreateDefaultWbsRequest request, CancellationToken ct) {
+
+    if (request.PrjRid is null) {
+      return BadRequest(ApiResponse<object>.Fail("프로젝트를 고르세요.", "INVALID"));
+    }
+
+    var result = await service.CreateDefaultStructureAsync(request.PrjRid.Value, UserId, ct);
+
+    return result is null
+      ? NotFound(ApiResponse<object>.Fail("없는 프로젝트입니다.", "NOT_FOUND"))
+      : Ok(ApiResponse<WbsDefaultStructureResult>.Ok(result));
+  }
 }

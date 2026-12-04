@@ -100,3 +100,15 @@ public sealed class WbsSummary {
   public int PlannedUntilNowCount { get; set; }
   public decimal PlannedUntilNowPct { get; set; }
 }
+
+/// <summary>기본 WBS 구조 생성 요청.</summary>
+public sealed class CreateDefaultWbsRequest {
+  public int? PrjRid { get; set; }
+}
+
+/// <summary>기본 WBS 구조 생성 결과.</summary>
+public sealed class WbsDefaultStructureResult {
+  public int CreatedCount { get; set; }
+  public DateOnly StartDate { get; set; }
+  public DateOnly EndDate { get; set; }
+}
