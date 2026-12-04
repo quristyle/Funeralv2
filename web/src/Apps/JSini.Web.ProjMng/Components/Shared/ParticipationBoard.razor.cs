@@ -19,7 +19,7 @@ public partial class ParticipationBoard
         Person,
     }
 
-    /// <summary>처음 열릴 때의 기준. 메뉴 두 건이 이 값만 달리해 같은 화면을 연다. 사용자는 화면에서 뒤집을 수 있다.</summary>
+    /// <summary>처음 열릴 때의 기준. 사용자는 화면에서 뒤집을 수 있다.</summary>
     [Parameter] public BoardAxis Start { get; set; } = BoardAxis.Project;
 
     /// <summary>판 한 줄. 두 판이 같은 타입을 쓴다 — 축을 뒤집으면 줄이 반대편으로 가므로 타입을 갈라 두면 같은 자료를 두 번 빚게 된다.</summary>

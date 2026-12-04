@@ -2551,7 +2551,7 @@ Api/BizOptions.cs      포털 계정 목록 조회·캐시
 Components/Shared/RuntimeColumns.razor 실행 시점에 정해지는 칸 (CommGrd 안에 넣는다)
 Components/Shared/WbsEditForm.razor    WBS·일정표가 같이 쓰는 편집 창
 Components/Shared/ScheduleEditPopup.razor 일정표의 등록·수정 창 — 달력·목록·표 보기가 모두 이 한 벌을 연다
-Components/Shared/ParticipationBoard.razor  참여 배정 — 참여자·투입 관리 두 메뉴가 이것 하나를 연다
+Components/Shared/ParticipationBoard.razor  참여 배정 — 프로젝트 참여자 화면. 축(프로젝트 ↔ 사람)을 화면 안에서 뒤집는다
 Components/Shared/CodeSelect.razor     공통코드 드롭다운
 Components/Shared/BizSelect.razor      포털 계정 드롭다운
 Components/Shared/SourceSelect.razor   소스 드롭다운
@@ -2944,10 +2944,18 @@ HHI DRM 으로 잠겨 있어 프로그램이 직접 못 연다.** 원본은 Wind
 
 #### 참여 배정은 화면 하나다 — 축만 뒤집는다 (`ParticipationBoard`)
 
-프로젝트 참여자(`/projmng/proj/user`)와 투입 관리(`/projmng/proj/appointment`,
-메뉴 제목은 「일정 편집」)는 **각도만 다른 같은 표**였다. 그쪽이
-「이 프로젝트에 누가」, 이쪽이 「이 사람이 어디에」다. 2026-09-12 에 화면
-실체를 하나로 합치고 **메뉴 두 건은 그대로 두었다** — 시작 축만 다르게 연다.
+프로젝트 참여자(`/projmng/proj/user`)와 투입 관리는 **각도만 다른 같은 표**였다.
+그쪽이 「이 프로젝트에 누가」, 이쪽이 「이 사람이 어디에」다. 2026-09-12 에 화면
+실체를 하나로 합쳤다 — 축은 화면 안 세그먼트로 뒤집는다.
+
+> **「일정 편집」(`/projmng/proj/appointment` · `PM_PROJ_APPT`)은 투입 관리가 아니었다**
+> (2026-12-04 에 걷었다). 그 메뉴는 vben 이관 때 일정표의 **편집 모달**
+> (`modules/appointment-form.vue` — 원본 ProjMngWasm `EditAppointmentPage`)을
+> 가리키도록 잘못 심긴 줄이고, 「appointment」를 투입(인사 발령)으로 읽어
+> 참여자 화면의 사본(사람 축)을 걸었다. 그래서 두 메뉴가 같은 화면으로 보였다.
+> 진짜 일정 편집은 지금도 **프로젝트 일정표 안의 `ScheduleEditPopup`** 이다
+> (달력 빈칸 끌기 · 일정 누르기). 메뉴 줄은 지우지 않고 `status=0 · is_deleted`
+> 로 내렸고 역할 권한 다섯 줄도 `is_deleted` 다 — 되살리려면 그 두 칸을 되돌린다.
 
 갈라 두었을 때 실제로 어긋나 있었다. 참여자 화면은 체크할 때마다 사람 목록을
 **통째로 다시 읽었고** 투입 관리는 안 읽었다. 같은 저장인데 왕복이 두 배
