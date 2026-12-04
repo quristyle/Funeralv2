@@ -7933,15 +7933,24 @@ body {
 /* DevExpress 페이저를 Tabler 의 작은 알약형 페이지 네비게이션처럼 보이게 한다. */
 .commgrd:has(.dxbl-grid-bottom-panel) .dxbl-grid-bottom-panel {
   min-height: var(--commgrd-bar-height);
-  gap: 0.35rem 0.75rem;
+  width: 100%;
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  gap: 0.35rem 0.5rem;
   padding: 0.4rem 0.65rem 0.4rem var(--commgrd-footer-pad, 0.65rem);
   border-top: 1px solid var(--jsini-border);
   background: var(--jsini-surface-raised);
   color: var(--jsini-text-muted);
+  /* container-type 이 contain: layout 을 함께 걸어 fixed 자식의 기준이 되므로
+     표 전체가 아니라 페이저 줄에만 건다. 왼쪽 아래 띠 여유폭(padding-left)을
+     뺀 내용 폭으로 단계별 라벨 축약을 가른다. */
+  container-type: inline-size;
+  container-name: commgrd-pager;
 }
 
 /* DevExpress 기본 .dxbl-pager-container 는 자식 margin-bottom 으로 아래 여백을 줘 위아래 중심이 어긋난다. */
 .commgrd .dxbl-grid-bottom-panel.dxbl-pager-container > * {
+  flex: 0 0 auto;
   margin-bottom: 0;
   margin-right: 0;
 }
@@ -7986,6 +7995,10 @@ body {
   font-size: var(--jsini-fs-xs);
 }
 
+.commgrd .dxbl-grid-bottom-panel .dxbl-grid-pager-and-pager-summary-container > .dxbl-pager-summary {
+  padding-inline: 0.4rem;
+}
+
 /* 한 쪽 줄 수 고르개. margin-left: auto 를 주면 페이저 묶음이 왼쪽 끝으로 밀려 아래 띠 아이콘과 겹친다 — 페이저와 함께 오른쪽 끝에 붙여 둔다. */
 .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector {
   display: flex;
@@ -8017,11 +8030,67 @@ body {
   font-size: var(--jsini-fs-xs);
 }
 
-/* 좁은 화면(≤767px)에서는 페이저와 아래 띠를 겹치지 않고 위아래 두 줄로 쌓는다. */
+/* 페이저 공간이 협소할 때(분할 판·좁은 화면 등) 2줄로 꺾이지 않도록 라벨을 단계적으로 숨기거나 단순화한다. */
+@container commgrd-pager (max-width: 640px) {
+  .commgrd .dxbl-grid-bottom-panel .dxbl-grid-pager-and-pager-summary-container > .dxbl-pager-summary,
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-summary {
+    display: none;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-grid-pager-and-pager-summary-container > :not(:last-child) {
+    margin-right: 0;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label::after {
+    content: "줄수";
+  }
+}
+
+@container commgrd-pager (max-width: 440px) {
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector {
+    gap: 0;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label {
+    display: none;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector .dxbl-text-edit {
+    width: 3.85rem;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel :is(.dxbl-pager, .dxbl-pager-container) {
+    gap: 0.15rem;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager :is(button, a, .dxbl-btn) {
+    min-width: 1.75rem;
+    height: 1.85rem;
+    padding: 0 0.35rem;
+  }
+}
+
+@container commgrd-pager (max-width: 300px) {
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager :is(.dxbl-pager-first-page-btn, .dxbl-pager-last-page-btn, .dxbl-pager-page-btn:not(.dxbl-pager-active-page-btn)) {
+    display: none;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager :is(button, a, .dxbl-btn) {
+    min-width: 1.55rem;
+    height: 1.75rem;
+    padding: 0 0.25rem;
+  }
+
+  .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector .dxbl-text-edit {
+    width: 3.75rem;
+  }
+}
+
+/* 좁은 화면(≤767px)에서는 페이저와 아래 띠를 겹치지 않고 위아래 두 줄로 쌓는다. 페이저 자체는 한 줄을 유지한다. */
 @media (max-width: 767px) {
   .commgrd:has(.dxbl-grid-bottom-panel) .dxbl-grid-bottom-panel {
-    flex-wrap: wrap;
-    min-height: 3.5rem;
+    flex-wrap: nowrap;
+    min-height: var(--commgrd-bar-height);
     padding-left: 0.65rem;
   }
 

@@ -65,4 +65,51 @@ public sealed class CommGrdPagerLayoutTests
         Assert.True(footerMobileIdx > desktopPos, "모바일 .commgrd__footer 규칙이 데스크탑 규칙보다 뒤에 와야 덮어쓰기가 동작합니다.");
         Assert.True(mobilePos > footerMobileIdx);
     }
+
+    [Fact]
+    public void 페이저_하단줄은_한줄을_유지하고_자체_너비_컨테이너_쿼리를_사용한다()
+    {
+        var css = RazorSource.Read(AppCssPath());
+        var blocks = Regex.Matches(
+            css,
+            @"\.commgrd:has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
+
+        Assert.NotEmpty(blocks);
+
+        var combined = string.Join("\n", blocks.Select(m => m.Groups["body"].Value));
+        Assert.Matches(@"flex-wrap\s*:\s*nowrap\b", combined);
+        Assert.Matches(@"container-type\s*:\s*inline-size\b", combined);
+        Assert.Matches(@"container-name\s*:\s*commgrd-pager\b", combined);
+        Assert.DoesNotMatch(@"flex-wrap\s*:\s*wrap\b", combined);
+    }
+
+    [Fact]
+    public void 페이저_폭이_협소하면_요약과_쪽당줄수_라벨을_단계적으로_단순화하거나_숨긴다()
+    {
+        var css = RazorSource.Read(AppCssPath());
+
+        var stage1Idx = css.IndexOf("@container commgrd-pager (max-width: 640px)", StringComparison.Ordinal);
+        var stage2Idx = css.IndexOf("@container commgrd-pager (max-width: 440px)", StringComparison.Ordinal);
+        var stage3Idx = css.IndexOf("@container commgrd-pager (max-width: 300px)", StringComparison.Ordinal);
+
+        Assert.True(stage1Idx > 0, "1단계(640px 이하) 컨테이너 쿼리가 없습니다.");
+        Assert.True(stage2Idx > stage1Idx, "2단계(440px 이하) 컨테이너 쿼리가 1단계 뒤에 와야 합니다.");
+        Assert.True(stage3Idx > stage2Idx, "3단계(300px 이하) 컨테이너 쿼리가 2단계 뒤에 와야 합니다.");
+
+        var stage1 = css[stage1Idx..stage2Idx];
+        Assert.Contains(".dxbl-pager-summary", stage1);
+        Assert.Matches(@"display\s*:\s*none\b", stage1);
+        Assert.Contains(".dxbl-pager-page-size-selector > label::after", stage1);
+
+        var stage2 = css[stage2Idx..stage3Idx];
+        Assert.Contains(".dxbl-pager-page-size-selector > label", stage2);
+        Assert.Matches(@"display\s*:\s*none\b", stage2);
+
+        var mobileIdx = css.IndexOf("@media (max-width: 767px)", stage3Idx, StringComparison.Ordinal);
+        Assert.True(mobileIdx > stage3Idx);
+        var stage3 = css[stage3Idx..mobileIdx];
+        Assert.Contains(".dxbl-pager-first-page-btn", stage3);
+        Assert.Contains(".dxbl-pager-last-page-btn", stage3);
+        Assert.Contains(".dxbl-pager-page-btn:not(.dxbl-pager-active-page-btn)", stage3);
+    }
 }
