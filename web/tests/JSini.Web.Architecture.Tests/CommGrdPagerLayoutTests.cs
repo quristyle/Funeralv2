@@ -112,4 +112,24 @@ public sealed class CommGrdPagerLayoutTests
         Assert.Contains(".dxbl-pager-last-page-btn", stage3);
         Assert.Contains(".dxbl-pager-page-btn:not(.dxbl-pager-active-page-btn)", stage3);
     }
+
+    [Fact]
+    public void 공통그리드는_전체_쪽_수와_무관하게_입력칸형_페이지네비게이션을_기본으로_쓴다()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var grid = RazorSource.Read(Path.Combine(
+            dir!.FullName, "src", "Shared", "JSini.Web.Components", "Data", "CommGrd.razor"));
+
+        var modeIdx = grid.IndexOf("PagerNavigationMode=\"PagerNavigationMode.InputBox\"", StringComparison.Ordinal);
+        var splatIdx = grid.IndexOf("@attributes=\"_forwarded\"", StringComparison.Ordinal);
+
+        Assert.True(modeIdx > 0, "CommGrd.razor 에 PagerNavigationMode=\"PagerNavigationMode.InputBox\" 기본 설정이 없습니다.");
+        Assert.True(splatIdx > modeIdx, "화면에서 덮어쓸 수 있도록 PagerNavigationMode 기본값은 @attributes 앞에 있어야 합니다.");
+    }
 }

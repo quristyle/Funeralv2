@@ -3403,6 +3403,7 @@ DTO 에 하나 더 둔다(`AiDashboardRecent.StartedAtKst`).
   동작(「사람 넣기」·「단계 추가」…)은 `ContextMenuItems` 안에 `CommMenuItem` 으로 적는다 — 권한은 단추 때처럼
   `PermissionView` 로 감싼다.
   `CommGrd` 는 페이지네비게이션(페이저) 영역이 기본으로 켜지며(`PagerVisible="true"`),
+  전체 쪽 수에 따라 모양이 갈리지 않도록 입력칸형(`PagerNavigationMode="PagerNavigationMode.InputBox"`, `« ‹ [ 1 ] of N › »`)을 기본으로 쓴다.
   동작 단추와 건수가 하단 아래 띠에 기본으로 표현된다. 가상 스크롤이 필요하면 `PagerVisible="false"`.
   페이저에는 **한 쪽 줄 수 고르개**가 기본으로 선다(`PageSizeSelectorVisible` · 항목 10·15·20·30·50·100,
   화면이 준 `PageSize` 는 목록에 끼워 넣는다 · 항목은 `PageSizeSelectorItems` 로 바꾼다). 사람이 고른 값은
