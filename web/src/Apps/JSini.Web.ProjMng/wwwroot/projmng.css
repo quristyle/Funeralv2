@@ -302,6 +302,25 @@
   outline-offset: -2px;
 }
 
+/* ── 참여 배정 보드 (`pm-board`) ───────────────────────────────── */
+/* 오른쪽 표만 체크칸(30px)·「⋮」 단추(32px)를 들어 그대로 두면 줄이 52px 로 글자뿐인 왼쪽(40px)보다 높다.
+   두 부품을 글줄 높이(1lh)로 눌러 양쪽 줄을 같게 둔다. 빈 줄까지 키우지 않게 자료 줄(tr[data-visible-index])로 좁힌다. */
+.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-btn,
+.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox {
+  --dxbl-btn-padding-y: 0;
+  block-size: 1lh;
+  min-block-size: 0;
+  padding-block: 0;
+}
+
+.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox {
+  align-items: center;
+}
+
+.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox-check-element {
+  margin-block: 0;
+}
+
 /* 좌우 분할의 한쪽을 위아래로 쌓는다 (`pm-stack`). min-width: 0 이 있어야 안쪽 표가 칸을 넘지 않는다. */
 .pm-stack {
   display: flex;
