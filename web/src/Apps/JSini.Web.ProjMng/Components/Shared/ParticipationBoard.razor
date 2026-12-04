@@ -86,6 +86,7 @@
                                                  Click="@(() => BulkAsync(true))" />
 
                                 <CommMenuItem Text="@($"모두 해지 ({Removable})")"
+                                                 IconCssClass="jsini-icon-close-circle"
                                                  Enabled="@(Removable > 0 && !_sending)"
                                                  Click="@(() => BulkAsync(false))" />
 
