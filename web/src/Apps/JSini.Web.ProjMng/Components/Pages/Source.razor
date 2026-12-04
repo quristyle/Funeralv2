@@ -27,84 +27,86 @@
     </Actions>
 </CommSch>
 
-<div class="pm-split">
-    <CommCont Title="소스 뿌리" CssClass="pm-split__side">
-        <CommGrd TItem="SourceInfoDto"
-                 Data="@_sources"
-                 ExportName="소스정보"
-                 PageSize="20"
-                 EmptyText="등록된 소스가 없습니다."
-                 Reload="@SearchAsync"
-                 RowActions="@SourceActions"
-                 SelectedItem="@_source"
-                 SelectedItemChanged="@PickSourceAsync">
-            <Columns>
-                <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcRid)" Caption="번호" Width="70" />
-                <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcNick)" Caption="별칭" MinWidth="130"
-                                  TextAlignment="GridTextAlignment.Left" />
-                <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcLang)" Caption="언어" Width="90" />
-                <DxGridDataColumn FieldName="@nameof(SourceInfoDto.PrjName)" Caption="프로젝트" MinWidth="120"
-                                  TextAlignment="GridTextAlignment.Left" />
-            </Columns>
-        </CommGrd>
-    </CommCont>
-
-    <CommCont Title="@(_source is null ? "상세" : $"{_source.SrcNick} 의 패턴")"
-              CssClass="pm-split__main">
-        @if (_source is not null)
-        {
-            <CommGrd TItem="SourceInfoDetailDto"
-                     Data="@_details"
-                     EditFormTitle="패턴"
-                     ExportName="소스상세"
+<SplitPane Size="40" FirstMinSize="260px" SecondMinSize="320px">
+    <First>
+        <CommCont Title="소스 뿌리">
+            <CommGrd TItem="SourceInfoDto"
+                     Data="@_sources"
+                     ExportName="소스정보"
                      PageSize="20"
-                     EmptyText="이 소스에 패턴이 없습니다."
-                     OnNew="@FillNewDetail"
-                     OnSave="@SaveDetailAsync"
-                     OnDelete="@DeleteDetailAsync"
-                     DeleteConfirm="@(d => $"패턴 「{d.SrcPatternGrp} / {d.SrcExtend}」 을(를) 지웁니다.\n되돌릴 수 없습니다.")"
-                     Reload="@LoadDetailsAsync">
+                     EmptyText="등록된 소스가 없습니다."
+                     Reload="@SearchAsync"
+                     RowActions="@SourceActions"
+                     SelectedItem="@_source"
+                     SelectedItemChanged="@PickSourceAsync">
                 <Columns>
-                    <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcPatternGrp)" Caption="묶음" Width="90" />
-                    <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcExtend)" Caption="확장자" Width="100" />
-                    <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.UrlPattern)" Caption="패턴" MinWidth="200"
+                    <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcRid)" Caption="번호" Width="70" />
+                    <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcNick)" Caption="별칭" MinWidth="130"
                                       TextAlignment="GridTextAlignment.Left" />
-                    <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcPatternComment)" Caption="설명" MinWidth="140"
+                    <DxGridDataColumn FieldName="@nameof(SourceInfoDto.SrcLang)" Caption="언어" Width="90" />
+                    <DxGridDataColumn FieldName="@nameof(SourceInfoDto.PrjName)" Caption="프로젝트" MinWidth="120"
                                       TextAlignment="GridTextAlignment.Left" />
                 </Columns>
-
-                <EditFormTemplate Context="edit">
-                    @{
-                        var d = (SourceInfoDetailDto)edit.EditModel;
-                    }
-                    <DxFormLayout CssClass="pm-editform">
-                        <DxFormLayoutItem Caption="묶음" ColSpanMd="6">
-                            @* `url` 이면 왼쪽 목록의 「URL 패턴」으로 올라간다. *@
-                            <DxTextBox @bind-Text="d.SrcPatternGrp" />
-                        </DxFormLayoutItem>
-
-                        <DxFormLayoutItem Caption="확장자" ColSpanMd="6">
-                            <DxTextBox @bind-Text="d.SrcExtend" />
-                        </DxFormLayoutItem>
-
-                        <DxFormLayoutItem Caption="패턴" ColSpanMd="12">
-                            <DxTextBox @bind-Text="d.UrlPattern" />
-                        </DxFormLayoutItem>
-
-                        <DxFormLayoutItem Caption="설명" ColSpanMd="12">
-                            <DxTextBox @bind-Text="d.SrcPatternComment" />
-                        </DxFormLayoutItem>
-
-                        @* 옛 화면에서는 **고칠 수 없던 칸**이다(머리말). *@
-                        <DxFormLayoutItem Caption="빈 값 대체" ColSpanMd="12">
-                            <DxTextBox @bind-Text="d.SrcPatternNullvalue" />
-                        </DxFormLayoutItem>
-                    </DxFormLayout>
-                </EditFormTemplate>
             </CommGrd>
-        }
-    </CommCont>
-</div>
+        </CommCont>
+    </First>
+    <Second>
+        <CommCont Title="@(_source is null ? "상세" : $"{_source.SrcNick} 의 패턴")">
+            @if (_source is not null)
+            {
+                <CommGrd TItem="SourceInfoDetailDto"
+                         Data="@_details"
+                         EditFormTitle="패턴"
+                         ExportName="소스상세"
+                         PageSize="20"
+                         EmptyText="이 소스에 패턴이 없습니다."
+                         OnNew="@FillNewDetail"
+                         OnSave="@SaveDetailAsync"
+                         OnDelete="@DeleteDetailAsync"
+                         DeleteConfirm="@(d => $"패턴 「{d.SrcPatternGrp} / {d.SrcExtend}」 을(를) 지웁니다.\n되돌릴 수 없습니다.")"
+                         Reload="@LoadDetailsAsync">
+                    <Columns>
+                        <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcPatternGrp)" Caption="묶음" Width="90" />
+                        <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcExtend)" Caption="확장자" Width="100" />
+                        <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.UrlPattern)" Caption="패턴" MinWidth="200"
+                                          TextAlignment="GridTextAlignment.Left" />
+                        <DxGridDataColumn FieldName="@nameof(SourceInfoDetailDto.SrcPatternComment)" Caption="설명" MinWidth="140"
+                                          TextAlignment="GridTextAlignment.Left" />
+                    </Columns>
+
+                    <EditFormTemplate Context="edit">
+                        @{
+                            var d = (SourceInfoDetailDto)edit.EditModel;
+                        }
+                        <DxFormLayout CssClass="pm-editform">
+                            <DxFormLayoutItem Caption="묶음" ColSpanMd="6">
+                                @* `url` 이면 왼쪽 목록의 「URL 패턴」으로 올라간다. *@
+                                <DxTextBox @bind-Text="d.SrcPatternGrp" />
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem Caption="확장자" ColSpanMd="6">
+                                <DxTextBox @bind-Text="d.SrcExtend" />
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem Caption="패턴" ColSpanMd="12">
+                                <DxTextBox @bind-Text="d.UrlPattern" />
+                            </DxFormLayoutItem>
+
+                            <DxFormLayoutItem Caption="설명" ColSpanMd="12">
+                                <DxTextBox @bind-Text="d.SrcPatternComment" />
+                            </DxFormLayoutItem>
+
+                            @* 옛 화면에서는 **고칠 수 없던 칸**이다(머리말). *@
+                            <DxFormLayoutItem Caption="빈 값 대체" ColSpanMd="12">
+                                <DxTextBox @bind-Text="d.SrcPatternNullvalue" />
+                            </DxFormLayoutItem>
+                        </DxFormLayout>
+                    </EditFormTemplate>
+                </CommGrd>
+            }
+        </CommCont>
+    </Second>
+</SplitPane>
 
 @* 소스 등록·수정 창. 표가 띄우던 창을 대신한다(머리말). *@
 <CommPopup @bind-Visible="_editing"
