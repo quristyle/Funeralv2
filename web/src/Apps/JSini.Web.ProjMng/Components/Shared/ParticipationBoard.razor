@@ -23,105 +23,108 @@
     </Fields>
 </CommSch>
 
-<div class="pm-split">
-    <CommCont Title="@LeftTitle" CssClass="pm-split__side">
-        <Actions>
-            @* 글자마다 거르되 회로는 200ms 로 묶는다. bind-Text:event="oninput" 은 DevExpress 편집기에 안 듣는다(값은 들어가도 바인딩이 안 걸린다). *@
-            <DxTextBox Text="@_leftQuery"
-                       TextChanged="@((string? text) => LeftQuery = text ?? string.Empty)"
-                       BindValueMode="BindValueMode.OnInput"
-                       InputDelay="200"
-                       NullText="이름으로 찾기"
-                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
-                       Style="width: 11rem" />
-        </Actions>
-        <ChildContent>
-            <CommGrd TItem="BoardRow"
-                     Data="@_left"
-                     ExportName="@LeftTitle"
-                     PageSize="30"
-                     EmptyText="찾는 것이 없습니다."
-                     Reload="@ReloadAsync"
-                     SelectedItem="@_picked"
-                     SelectedItemChanged="@PickAsync">
-                <Columns>
-                    <DxGridDataColumn FieldName="@nameof(BoardRow.Name)" Caption="@LeftTitle" MinWidth="120"
-                                      TextAlignment="GridTextAlignment.Left" />
-                    <DxGridDataColumn FieldName="@nameof(BoardRow.Sub)" Caption="@LeftSubCaption" Width="150"
-                                      TextAlignment="GridTextAlignment.Left" />
-                    <DxGridDataColumn FieldName="@nameof(BoardRow.Count)" Caption="@LeftCountCaption" Width="70" />
-                </Columns>
-            </CommGrd>
-        </ChildContent>
-    </CommCont>
-
-    <CommCont Title="@RightTitle" Hint="@RightHint" CssClass="pm-split__main">
-        <Actions>
-            <DxTextBox Text="@_rightQuery"
-                       TextChanged="@((string? text) => RightQuery = text ?? string.Empty)"
-                       BindValueMode="BindValueMode.OnInput"
-                       InputDelay="200"
-                       NullText="@RightSearchHint"
-                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
-                       Style="width: 13rem" />
-        </Actions>
-        <ChildContent>
-            @if (_picked is not null)
-            {
+<SplitPane Size="40" FirstMinSize="240px" SecondMinSize="280px">
+    <First>
+        <CommCont Title="@LeftTitle">
+            <Actions>
+                @* 글자마다 거르되 회로는 200ms 로 묶는다. bind-Text:event="oninput" 은 DevExpress 편집기에 안 듣는다(값은 들어가도 바인딩이 안 걸린다). *@
+                <DxTextBox Text="@_leftQuery"
+                           TextChanged="@((string? text) => LeftQuery = text ?? string.Empty)"
+                           BindValueMode="BindValueMode.OnInput"
+                           InputDelay="200"
+                           NullText="이름으로 찾기"
+                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                           Style="width: 11rem" />
+            </Actions>
+            <ChildContent>
                 <CommGrd TItem="BoardRow"
-                         Data="@_right"
-                         ExportName="@RightTitle"
+                         Data="@_left"
+                         ExportName="@LeftTitle"
                          PageSize="30"
                          EmptyText="찾는 것이 없습니다."
                          Reload="@ReloadAsync"
-                         RowActions="@DrillButton">
-                    <ContextMenuItems>
-                        <PermissionView Action="MenuAction.Update">
-                             @* 찾기로 좁힌 것을 통째로 건다 — 고르기용 체크와 참여용 체크를 나란히 두면 어느 쪽을 누른 것인지 매번 확인하게 된다. *@
-                            <CommMenuItem Text="@($"보이는 것 모두 참여 ({Addable})")"
-                                             IconCssClass="jsini-icon-check"
-                                             Enabled="@(Addable > 0 && !_sending)"
-                                             Click="@(() => BulkAsync(true))" />
-
-                            <CommMenuItem Text="@($"모두 해지 ({Removable})")"
-                                             Enabled="@(Removable > 0 && !_sending)"
-                                             Click="@(() => BulkAsync(false))" />
-
-                            <CommMenuItem Text="되돌리기"
-                                             IconCssClass="jsini-icon-undo"
-                                             BeginGroup="true"
-                                             Enabled="@(_undo is not null && !_sending)"
-                                             Click="@UndoAsync" />
-                        </PermissionView>
-                    </ContextMenuItems>
+                         SelectedItem="@_picked"
+                         SelectedItemChanged="@PickAsync">
                     <Columns>
-                        <DxGridDataColumn Caption="참여" Width="64" AllowSort="false">
-                            <CellDisplayTemplate Context="cell">
-                                @{
-                                    var row = (BoardRow)cell.DataItem;
-                                }
-                                 @* 누른 자리에서 반영하고 전송은 뒤에서 한다. Shift 는 mousedown 에서 본다(click 은 체크 뒤에 올지 앞에 올지 브라우저마다 다르다). *@
-                                <span @onmousedown="@(e => _shift = e.ShiftKey)">
-                                    <PermissionView Action="MenuAction.Update">
-                                        <DxCheckBox Checked="@row.On"
-                                                    Enabled="@(!row.Saving)"
-                                                    CheckedChanged="@((bool on) => ToggleAsync(row, on))" />
-                                    </PermissionView>
-                                </span>
-                            </CellDisplayTemplate>
-                        </DxGridDataColumn>
-
-                        <DxGridDataColumn FieldName="@nameof(BoardRow.Name)" Caption="@RightTitleShort" MinWidth="150"
+                        <DxGridDataColumn FieldName="@nameof(BoardRow.Name)" Caption="@LeftTitle" MinWidth="120"
                                           TextAlignment="GridTextAlignment.Left" />
-                        <DxGridDataColumn FieldName="@nameof(BoardRow.Sub)" Caption="@RightSubCaption" Width="150"
+                        <DxGridDataColumn FieldName="@nameof(BoardRow.Sub)" Caption="@LeftSubCaption" Width="150"
                                           TextAlignment="GridTextAlignment.Left" />
-                        <DxGridDataColumn FieldName="@nameof(BoardRow.Count)" Caption="@OtherCountCaption" Width="80" />
+                        <DxGridDataColumn FieldName="@nameof(BoardRow.Count)" Caption="@LeftCountCaption" Width="70" />
                     </Columns>
                 </CommGrd>
-            }
-        </ChildContent>
-    </CommCont>
-</div>
+            </ChildContent>
+        </CommCont>
+    </First>
+    <Second>
+        <CommCont Title="@RightTitle" Hint="@RightHint">
+            <Actions>
+                <DxTextBox Text="@_rightQuery"
+                           TextChanged="@((string? text) => RightQuery = text ?? string.Empty)"
+                           BindValueMode="BindValueMode.OnInput"
+                           InputDelay="200"
+                           NullText="@RightSearchHint"
+                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                           Style="width: 13rem" />
+            </Actions>
+            <ChildContent>
+                @if (_picked is not null)
+                {
+                    <CommGrd TItem="BoardRow"
+                             Data="@_right"
+                             ExportName="@RightTitle"
+                             PageSize="30"
+                             EmptyText="찾는 것이 없습니다."
+                             Reload="@ReloadAsync"
+                             RowActions="@DrillButton">
+                        <ContextMenuItems>
+                            <PermissionView Action="MenuAction.Update">
+                                 @* 찾기로 좁힌 것을 통째로 건다 — 고르기용 체크와 참여용 체크를 나란히 두면 어느 쪽을 누른 것인지 매번 확인하게 된다. *@
+                                <CommMenuItem Text="@($"보이는 것 모두 참여 ({Addable})")"
+                                                 IconCssClass="jsini-icon-check"
+                                                 Enabled="@(Addable > 0 && !_sending)"
+                                                 Click="@(() => BulkAsync(true))" />
+
+                                <CommMenuItem Text="@($"모두 해지 ({Removable})")"
+                                                 Enabled="@(Removable > 0 && !_sending)"
+                                                 Click="@(() => BulkAsync(false))" />
+
+                                <CommMenuItem Text="되돌리기"
+                                                 IconCssClass="jsini-icon-undo"
+                                                 BeginGroup="true"
+                                                 Enabled="@(_undo is not null && !_sending)"
+                                                 Click="@UndoAsync" />
+                            </PermissionView>
+                        </ContextMenuItems>
+                        <Columns>
+                            <DxGridDataColumn Caption="참여" Width="64" AllowSort="false">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var row = (BoardRow)cell.DataItem;
+                                    }
+                                     @* 누른 자리에서 반영하고 전송은 뒤에서 한다. Shift 는 mousedown 에서 본다(click 은 체크 뒤에 올지 앞에 올지 브라우저마다 다르다). *@
+                                    <span @onmousedown="@(e => _shift = e.ShiftKey)">
+                                        <PermissionView Action="MenuAction.Update">
+                                            <DxCheckBox Checked="@row.On"
+                                                        Enabled="@(!row.Saving)"
+                                                        CheckedChanged="@((bool on) => ToggleAsync(row, on))" />
+                                        </PermissionView>
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+
+                            <DxGridDataColumn FieldName="@nameof(BoardRow.Name)" Caption="@RightTitleShort" MinWidth="150"
+                                              TextAlignment="GridTextAlignment.Left" />
+                            <DxGridDataColumn FieldName="@nameof(BoardRow.Sub)" Caption="@RightSubCaption" Width="150"
+                                              TextAlignment="GridTextAlignment.Left" />
+                            <DxGridDataColumn FieldName="@nameof(BoardRow.Count)" Caption="@OtherCountCaption" Width="80" />
+                        </Columns>
+                    </CommGrd>
+                }
+            </ChildContent>
+        </CommCont>
+    </Second>
+</SplitPane>
 
 @code {
     /// <summary>

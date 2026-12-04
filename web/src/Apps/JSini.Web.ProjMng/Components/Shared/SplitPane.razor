@@ -9,12 +9,13 @@
     <DxSplitter CssClass="pm-splitpane__ui"
                 Orientation="@(_isNarrow ? Orientation.Vertical : Orientation.Horizontal)">
         <Panes>
-            <DxSplitterPane Size="@(_isNarrow ? "50%" : $"{Size}%")">
+            <DxSplitterPane Size="@(_isNarrow ? "50%" : $"{Size}%")"
+                            MinSize="@(_isNarrow ? null : FirstMinSize)">
                 <div class="pm-splitpane__first">
                     @First
                 </div>
             </DxSplitterPane>
-            <DxSplitterPane>
+            <DxSplitterPane MinSize="@(_isNarrow ? null : SecondMinSize)">
                 <div class="pm-splitpane__second">
                     @Second
                 </div>
