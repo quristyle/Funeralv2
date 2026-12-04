@@ -215,8 +215,8 @@ public partial class ProjectScheduler : IAsyncDisposable
     private string? _projectCode;
     private string? _completeState;
 
-    /// <summary>체크로 고른 구분. 비어 있으면 전체다.</summary>
-    private IReadOnlyList<string> _scheduleTypes = [];
+    /// <summary>체크로 고른 구분. 비어 있으면 전체다. 처음에는 날짜 단위 일정(개인·공유·이벤트)만 보고 WBS 는 뺀다.</summary>
+    private IReadOnlyList<string> _scheduleTypes = ["Private", "Public", "Event"];
 
     private DxSchedulerDataStorage? _storage;
     private CalendarItem[] _items = [];
