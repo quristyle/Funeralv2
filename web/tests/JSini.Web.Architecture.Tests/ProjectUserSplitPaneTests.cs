@@ -46,4 +46,21 @@ public sealed class ProjectUserSplitPaneTests
         Assert.Contains("FirstMinSize", razor, StringComparison.Ordinal);
         Assert.Contains("SecondMinSize", razor, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void 프로젝트_참여자_화면_그리드는_소스정보_화면과_같은_줄_높이를_유지한다()
+    {
+        var boardPath = Path.Combine(ProjMngDir(), "Components", "Shared", "ParticipationBoard.razor");
+        var cssPath = Path.Combine(ProjMngDir(), "wwwroot", "projmng.css");
+
+        var razor = RazorSource.Read(boardPath);
+        var css = RazorSource.Read(cssPath);
+
+        Assert.Matches(@"<SplitPane\b[^>]*CssClass=""[^""]*\bpm-board\b", razor);
+        Assert.Contains(".pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td", css, StringComparison.Ordinal);
+        Assert.Contains("height: calc(2rem + var(--dxbl-grid-text-cell-padding-y, 0.625rem) * 2 + var(--dxbl-grid-border-width, 0px));", css, StringComparison.Ordinal);
+        Assert.Contains(".pm-board .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index] > td", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-btn", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("block-size: 1lh;", css, StringComparison.Ordinal);
+    }
 }

@@ -303,22 +303,20 @@
 }
 
 /* ── 참여 배정 보드 (`pm-board`) ───────────────────────────────── */
-/* 오른쪽 표만 체크칸(30px)·「⋮」 단추(32px)를 들어 그대로 두면 줄이 52px 로 글자뿐인 왼쪽(40px)보다 높다.
-   두 부품을 글줄 높이(1lh)로 눌러 양쪽 줄을 같게 둔다. 빈 줄까지 키우지 않게 자료 줄(tr[data-visible-index])로 좁힌다. */
-.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-btn,
-.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox {
-  --dxbl-btn-padding-y: 0;
-  block-size: 1lh;
-  min-block-size: 0;
-  padding-block: 0;
+/* 오른쪽 표에는 관리(「⋮」 · 2rem) 단추가 들어 소스 정보(/projmng/proj/source) 등 일반 관리 그리드와 같은
+   52px(2rem + 셀 상하 여백) 높이가 되지만, 글자뿐인 왼쪽 표는 40px 로 더 낮다.
+   자료 줄(tr[data-visible-index])의 셀 높이를 관리 단추 기준(2rem + 셀 상하 여백)으로 맞춰
+   좌우 두 표 모두 /projmng/proj/source 와 같은 줄 높이로 표시한다.
+   빈 줄(.dxbl-grid-empty-row)까지 키우지 않게 자료 줄로 좁힌다. */
+.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+  height: calc(2rem + var(--dxbl-grid-text-cell-padding-y, 0.625rem) * 2 + var(--dxbl-grid-border-width, 0px));
 }
 
-.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox {
-  align-items: center;
-}
-
-.pm-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td .dxbl-checkbox-check-element {
-  margin-block: 0;
+/* 휴대폰 카드 모드(≤767px, .commgrd--cards)에서는 칸 하나가 카드 안의 한 줄이므로 고정 높이를 푼다. */
+@media (max-width: 767px) {
+  .pm-board .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+    height: auto;
+  }
 }
 
 /* 좌우 분할의 한쪽을 위아래로 쌓는다 (`pm-stack`). min-width: 0 이 있어야 안쪽 표가 칸을 넘지 않는다. */
