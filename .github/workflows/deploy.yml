@@ -142,10 +142,15 @@ jobs:
   # 다운로드 화면이 캡처 항목만 띄우지 않는다. 사이트 배포를 막지 않는다.
   fetch-capture:
     runs-on: ubuntu-latest
+    # 릴리스를 찾았는지 아래 deploy 의 관통 검증이 알아야 한다. 「없으면
+    # 건너뛴다」 로만 두면, 있는데 안 실린 경우까지 조용히 지나간다.
+    outputs:
+      found: ${{ steps.fetch.outputs.found }}
     steps:
       - uses: actions/checkout@v4
 
       - name: 최신 릴리스에서 받을 곳 적어 두기
+        id: fetch
         env:
           # 공개 저장소면 GITHUB_TOKEN 으로 충분하다. 비공개로 바뀌면
           # CAPTURE_READ_TOKEN(contents:read PAT)을 넣는다.
@@ -158,6 +163,7 @@ jobs:
           if ! gh release view --repo "$REPO" \
                  --json tagName,assets > /tmp/capture-release.json 2>/dev/null; then
             echo "::warning::$REPO 에 릴리스가 없다. 캡처 항목 없이 간다."
+            echo "found=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -168,9 +174,11 @@ jobs:
                  dist/site/downloads/capture.manifest.json; then
             echo "::warning::자산이 모자라 캡처 항목 없이 간다."
             rm -f dist/site/downloads/capture.manifest.json
+            echo "found=no" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
+          echo "found=yes" >> "$GITHUB_OUTPUT"
           cat dist/site/downloads/capture.manifest.json
 
       - uses: actions/upload-artifact@v4
@@ -349,12 +357,19 @@ jobs:
               # 화면 캡처 설치 파일. 다른 저장소의 릴리스라 **없을 수 있다** —
               # 그때는 넣지 않고 넘어가고, 다운로드 화면이 그 항목만 띄우지
               # 않는다. 사이트 배포를 캡처 쪽 사정에 묶지 않으려는 것이다.
+              # 조각이 곧 "실을 것이 있다" 는 표시다. fetch-capture 가
+              # 릴리스를 못 찾으면 아티팩트가 비어 있고, 그때는 넣지 않는다.
               cap=/tmp/capture-site-assets/site/downloads
-              if [ -s "$cap/capture-version.txt" ]; then
+              dst=web/src/Site/JSini.PublicSite/wwwroot/downloads
+              if [ -f "$cap/capture.manifest.json" ]; then
                 for f in "$cap"/*; do
-                  install -D "$f" "web/src/Site/JSini.PublicSite/wwwroot/downloads/$(basename "$f")"
+                  install -D "$f" "$dst/$(basename "$f")"
                 done
-                echo "캡처 $(cat "$cap/capture-version.txt") 를 함께 싣는다."
+                # 넣었는지 그 자리에서 본다. 전에 여기서 조용히 빠진 적이
+                # 있다 — 조각 이름을 바꾸고 이 조건을 안 고쳐서, 배포는
+                # 성공인데 화면에만 안 떴다.
+                test -f "$dst/capture.manifest.json"
+                echo "캡처 설치 파일을 함께 싣는다: $(ls "$cap" | tr '\n' ' ')"
               else
                 echo "캡처 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
               fi
@@ -407,7 +422,7 @@ jobs:
 
   # ── 배포 ───────────────────────────────────────────────────────
   deploy:
-    needs: [build-backend, build-web]
+    needs: [build-backend, build-web, fetch-capture]
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, prod]
     steps:
@@ -500,11 +515,18 @@ jobs:
         # 조각이 서비스되는지와, 그 주소가 **화면에 실제로 박혀 나오는지**를
         # 본다. GitHub 에 직접 찔러 보는 것은 경고로만 남긴다 — 운영 서버에서
         # github.com 이 막혀 있어도 사용자 브라우저에서는 열린다.
+        env:
+          FOUND: ${{ needs.fetch-capture.outputs.found }}
         run: |
           code=$(curl -s -o /tmp/cap.json -w "%{http_code}" --max-time 15 \
             http://127.0.0.1:5556/downloads/capture.manifest.json || true)
           if [ "$code" != "200" ]; then
-            echo "캡처 설치 파일 없음 (capture.manifest.json HTTP $code) — 건너뛴다."
+            if [ "$FOUND" = "yes" ]; then
+              echo "fetch-capture 는 릴리스를 찾았는데 사이트가 조각을 내놓지 않는다 (HTTP $code)." >&2
+              echo "이미지에 넣는 단계를 보라 — 실제로 여기서 한 번 조용히 빠진 적이 있다." >&2
+              exit 1
+            fi
+            echo "캡처 릴리스가 없다 (HTTP $code) — 건너뛴다."
             exit 0
           fi
 
