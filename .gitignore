@@ -64,3 +64,6 @@ data/gmail-import/
 # 저장소에는 넣지 않는다 — 바이너리가 커밋마다 쌓이고, 사이트 이미지에 굽는
 # 시점에 어차피 최신 것으로 들어온다. (.github/workflows/deploy.yml)
 web/src/Site/JSini.PublicSite/wwwroot/downloads/
+
+# 서브에이전트 작업 트리
+.claude/worktrees/
