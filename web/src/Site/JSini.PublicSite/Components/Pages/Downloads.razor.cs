@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using JSini.PublicSite.Api;
 using JSini.PublicSite.Site;
@@ -8,6 +9,7 @@ public partial class Downloads
 {
     [Inject] private SiteApi Api { get; set; } = default!;
     [Inject] private IWebHostEnvironment Environment { get; set; } = default!;
+    [Inject] private ILogger<Downloads> Log { get; set; } = default!;
 
     [Parameter] public string? Locale { get; set; }
 
@@ -17,16 +19,15 @@ public partial class Downloads
 
     private Messages T => SiteMessages.For(Locale);
     private string L => SiteMessages.Normalize(Locale);
-    private string AndroidAppCategory => L == "en" ? "Android app" : "안드로이드 앱";
 
     private List<DownloadItem> _items = [];
-    private string? _androidAppVersion;
-    private long _androidAppSize;
-    private bool _androidAppAvailable;
 
-    private bool ShowAndroidApp =>
-        _androidAppAvailable &&
-        (string.IsNullOrEmpty(Category) || string.Equals(Category, AndroidAppCategory, StringComparison.Ordinal));
+    /// <summary>이미지에 함께 구워 온 설치 파일들. CMS 목록과 따로 다룬다.</summary>
+    private List<BundledItem> _bundled = [];
+
+    private List<BundledItem> ShownBundled => string.IsNullOrEmpty(Category)
+        ? _bundled
+        : [.. _bundled.Where(x => string.Equals(x.Category(L), Category, StringComparison.Ordinal))];
 
     private List<string> Categories
     {
@@ -36,11 +37,7 @@ public partial class Downloads
                 .Where(c => !string.IsNullOrWhiteSpace(c))
                 .Select(c => c!)
                 .ToList();
-            if (_androidAppAvailable)
-            {
-                categories.Add(AndroidAppCategory);
-            }
-
+            categories.AddRange(_bundled.Select(b => b.Category(L)));
             return categories.Distinct(StringComparer.Ordinal).ToList();
         }
     }
@@ -60,36 +57,184 @@ public partial class Downloads
     {
         // 분류로 걸러 달라고 서버에 넘기지 않는다. 분류 단추를 그리려면 전체 목록이 필요하고, 분류마다 부르면 왕복만 늘어난다.
         _items = await Api.DownloadsAsync(L);
-        await LoadAndroidAppAsync();
+        _bundled = LoadBundled();
         Api.RecordVisit($"/{L}/downloads", L);
     }
 
-    private async Task LoadAndroidAppAsync()
+    // -----------------------------------------------------------------------
+    // 이미지에 구워 온 설치 파일
+    // -----------------------------------------------------------------------
+    //
+    // CMS 가 관리하는 자료실 목록(_items)과 성격이 다르다. 이쪽은 **빌드할 때
+    // wwwroot/downloads 에 들어온 파일**이고, 배포할 때마다 최신 것으로 바뀐다.
+    //
+    // 어떤 파일이 들어왔는지는 그것을 만든 쪽이 조각 파일로 적어 둔다.
+    //
+    //   wwwroot/downloads/android-app.manifest.json   ← deploy.yml 의 build-android
+    //   wwwroot/downloads/capture.manifest.json       ← deploy.yml 의 fetch-capture
+    //
+    // 조각을 나눈 이유는 **만든 쪽이 자기 파일을 적게** 하기 위해서다. 한 파일에
+    // 모으면 두 잡이 같은 JSON 을 각자 고쳐야 하고, 파일 이름 규칙을 여기 C# 에
+    // 또 적으면 저쪽 저장소가 이름을 바꿀 때 조용히 안 뜬다.
+    //
+    // 전에는 안드로이드 하나만 특수 처리했고(`_androidAppVersion` 같은 필드 셋),
+    // 거기에 캡처 셋이 더해지면서 필드가 열 개를 넘게 생겼다. 그래서 일반화했다.
+
+    private sealed record BundledSpec(
+        string Key,
+        string Version,
+        string File,
+        string? CategoryKo,
+        string? CategoryEn,
+        string? Title,
+        string? TitleEn,
+        string? Desc,
+        string? DescEn);
+
+    private sealed record BundledItem(BundledSpec Spec, long Size)
+    {
+        public string Category(string locale) =>
+            (locale == "en" ? Spec.CategoryEn ?? Spec.CategoryKo : Spec.CategoryKo) ?? "";
+
+        public string Title(string locale) =>
+            (locale == "en" ? Spec.TitleEn ?? Spec.Title : Spec.Title) ?? Spec.File;
+
+        public string? Desc(string locale) =>
+            locale == "en" ? Spec.DescEn ?? Spec.Desc : Spec.Desc;
+    }
+
+    private List<BundledItem> LoadBundled()
+    {
+        var found = new List<BundledItem>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var name in new[] { "android-app.manifest.json", "capture.manifest.json" })
+        {
+            foreach (var spec in ReadManifest(name))
+            {
+                // 같은 파일이 두 조각에 들어오면 한 번만 싣는다.
+                if (!seen.Add(spec.File))
+                {
+                    continue;
+                }
+
+                // **파일이 실제로 있는지 본다.** 조각만 올라가고 바이너리가 빠지는
+                // 사고가 실제로 가능하다(아티팩트 하나가 비면 그렇게 된다).
+                // 그때 목록에 띄우면 사용자는 404 를 받는다 — 아예 숨긴다.
+                var file = Environment.WebRootFileProvider.GetFileInfo($"downloads/{spec.File}");
+                if (!file.Exists || file.Length <= 0)
+                {
+                    Log.LogWarning("다운로드 조각에 적힌 파일이 없습니다: {File}", spec.File);
+                    continue;
+                }
+
+                found.Add(new BundledItem(spec, file.Length));
+            }
+        }
+
+        // 조각이 없으면 예전 방식(버전 파일)으로 한 번 더 본다.
+        //
+        // 조각을 쓰지 않던 이미지로 롤백하거나, 조각을 내보내기 전에 만든
+        // 이미지가 떠 있을 때 APK 가 통째로 사라지지 않게 하려는 것이다.
+        // 안드로이드 조각이 자리를 잡으면 이 갈래는 지운다.
+        if (!found.Any(b => b.Spec.Key == "android-app"))
+        {
+            var legacy = ReadLegacyAndroid();
+            if (legacy is not null)
+            {
+                found.Add(legacy);
+            }
+        }
+
+        return found;
+    }
+
+    private List<BundledSpec> ReadManifest(string name)
+    {
+        var file = Environment.WebRootFileProvider.GetFileInfo($"downloads/{name}");
+        if (!file.Exists)
+        {
+            return [];
+        }
+
+        try
+        {
+            using var stream = file.CreateReadStream();
+            using var doc = JsonDocument.Parse(stream);
+            var list = new List<BundledSpec>();
+            foreach (var e in doc.RootElement.EnumerateArray())
+            {
+                var spec = new BundledSpec(
+                    Key: Str(e, "key") ?? "",
+                    Version: Str(e, "version") ?? "",
+                    File: Str(e, "file") ?? "",
+                    CategoryKo: Str(e, "category"),
+                    CategoryEn: Str(e, "categoryEn"),
+                    Title: Str(e, "title"),
+                    TitleEn: Str(e, "titleEn"),
+                    Desc: Str(e, "desc"),
+                    DescEn: Str(e, "descEn"));
+
+                // 파일 이름에 경로가 섞여 들어오면 wwwroot 밖을 가리킬 수 있다.
+                // 조각은 우리 CI 가 쓰지만, 값 하나로 경로가 새는 길은 막아 둔다.
+                if (spec.File.Length == 0 ||
+                    spec.File.Contains('/') || spec.File.Contains('\\') || spec.File.Contains(".."))
+                {
+                    Log.LogWarning("다운로드 조각에 쓸 수 없는 파일 이름이 있습니다: {File}", spec.File);
+                    continue;
+                }
+
+                list.Add(spec);
+            }
+
+            return list;
+        }
+        catch (Exception ex)
+        {
+            // 조각 하나가 깨졌다고 자료실 화면이 통째로 죽으면 안 된다.
+            Log.LogWarning(ex, "다운로드 조각을 읽지 못했습니다: {Name}", name);
+            return [];
+        }
+
+        static string? Str(JsonElement e, string name) =>
+            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    }
+
+    /// <summary>조각이 생기기 전 방식 — 버전 한 줄 + 그 버전의 APK.</summary>
+    private BundledItem? ReadLegacyAndroid()
     {
         var versionFile = Environment.WebRootFileProvider.GetFileInfo("downloads/android-app-version.txt");
         if (!versionFile.Exists)
         {
-            return;
+            return null;
         }
 
-        await using var stream = versionFile.CreateReadStream();
+        using var stream = versionFile.CreateReadStream();
         using var reader = new StreamReader(stream);
-        var version = (await reader.ReadToEndAsync()).Trim();
+        var version = reader.ReadToEnd().Trim();
         if (!Version.TryParse(version, out _))
         {
-            return;
+            return null;
         }
 
-        var apk = Environment.WebRootFileProvider.GetFileInfo($"downloads/jsini-portal-{version}.apk");
+        var name = $"jsini-portal-{version}.apk";
+        var apk = Environment.WebRootFileProvider.GetFileInfo($"downloads/{name}");
         if (!apk.Exists || apk.Length <= 0)
         {
-            return;
+            return null;
         }
 
-        _androidAppVersion = version;
-        _androidAppSize = apk.Length;
-        _androidAppAvailable = true;
+        return new BundledItem(
+            new BundledSpec(
+                Key: "android-app",
+                Version: version,
+                File: name,
+                CategoryKo: "안드로이드 앱",
+                CategoryEn: "Android app",
+                Title: "JSini 포털 안드로이드 앱",
+                TitleEn: "JSini Portal for Android",
+                Desc: "JSini 업무 포털을 앱으로 엽니다. main 배포 때 최신 설치 파일로 갱신됩니다.",
+                DescEn: "Install the latest Android app for the JSini portal."),
+            apk.Length);
     }
-
-    private string AndroidAppFileName => $"jsini-portal-{_androidAppVersion}.apk";
 }

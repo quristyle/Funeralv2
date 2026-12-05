@@ -2,6 +2,23 @@
 # APK 를 빌드해 GHCR 에 올리고 서버 러너가 pull·up 한다. 서버 쪽 구조는
 # docs/analysis/39-jsini-deploy-setup-guide.md 참조.
 #
+# ── /ko/downloads 에 실리는 설치 파일 ────────────────────────────
+#
+# 소개 사이트의 자료실에는 **두 종류**가 섞여 나온다.
+#
+#   · CMS 가 관리하는 목록 — SiteServer 가 내려 준다. 사람이 올린다.
+#   · 이미지에 구워 온 설치 파일 — 여기서 넣는다. 배포할 때마다 최신이 된다.
+#
+# 뒤쪽을 만드는 잡이 둘이고, 성격이 다르다.
+#
+#   build-android   TWA APK 를 **여기서 빌드한다** (소스가 이 저장소에 있다)
+#   fetch-capture   화면 캡처를 **다른 저장소의 릴리스에서 내려받는다**
+#                   (quristyle/quriCaptures — 빌드하지 않는다)
+#
+# 둘 다 자기 파일을 `<이름>.manifest.json` 조각에 적어 둔다. 다운로드 화면
+# (Downloads.razor.cs)은 그 조각을 모아 읽고, **파일이 실제로 있는지 확인한
+# 뒤에만** 항목을 그린다. 조각만 올라가고 바이너리가 빠지면 조용히 숨는다.
+#
 # ── 왜 한 워크플로인가 ───────────────────────────────────────────
 #
 # 프론트를 따로 두면 두 워크플로가 같은 /srv/jsini/.env 의 TAG 를 각자
@@ -36,6 +53,11 @@ on:
       - "nuget.config"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
+  # quriCaptures 저장소가 새 버전을 릴리스하면 깨운다. 그쪽 release.yml 의
+  # 마지막 단계가 이 이벤트를 보낸다. 이것이 없으면 캡처 새 버전이 사이트의
+  # /ko/downloads 에 올라오는 시점이 다음 main 푸시까지 밀린다.
+  repository_dispatch:
+    types: [quricapture-released]
 
 concurrency:
   group: deploy
@@ -92,6 +114,103 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/funeralv2-${{ matrix.name }}:latest
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
+
+  # ── 화면 캡처 프로그램 (다른 저장소의 릴리스를 가져온다) ──────────
+  #
+  # quriCapture 는 quristyle/quriCaptures 에 있다. **여기서 빌드하지 않는다.**
+  # 저쪽이 태그를 달면 자기 CI 가 Windows·Ubuntu 설치 파일을 만들어 GitHub
+  # Release 에 올리고, 우리는 그 자산을 내려받아 웹 이미지에 굽기만 한다.
+  #
+  # 빌드하지 않는 이유가 셋이다.
+  #   · 소스가 다른 저장소다. 서브모듈로 끌어오면 사이트 배포가 캡처 쪽
+  #     커밋에 묶인다.
+  #   · Windows 산출물은 windows-latest 러너가 필요하다. 사이트 배포에
+  #     Windows 잡을 들이면 전체 시간이 그만큼 늘어난다.
+  #   · 캡처 빌드가 깨져도 사이트 배포는 돌아야 한다. 내려받기만 하면
+  #     직전 릴리스를 계속 싣고 넘어간다.
+  #
+  # 릴리스가 하나도 없거나 내려받기에 실패하면 **빈 손으로 성공한다.**
+  # 그러면 다운로드 화면이 캡처 항목만 띄우지 않는다(Downloads.razor.cs 가
+  # 파일이 실제로 있는지 확인한 뒤에만 그린다). 사이트 배포를 막지 않는다.
+  fetch-capture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 최신 릴리스 자산 내려받기
+        env:
+          # 공개 저장소면 GITHUB_TOKEN 으로 충분하다. 비공개로 바뀌면
+          # CAPTURE_READ_TOKEN(contents:read PAT)을 넣는다.
+          GH_TOKEN: ${{ secrets.CAPTURE_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: quristyle/quriCaptures
+        run: |
+          mkdir -p dist/site/downloads
+
+          tag=$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null || true)
+          if [ -z "$tag" ]; then
+            echo "::warning::$REPO 에 릴리스가 없다. 캡처 항목 없이 간다."
+            exit 0
+          fi
+          echo "최신 릴리스: $tag"
+
+          if ! gh release download "$tag" --repo "$REPO" --clobber \
+                 --pattern 'quriCapture-*' --pattern 'quricapture_*' \
+                 --dir dist/site/downloads; then
+            echo "::warning::$tag 자산을 받지 못했다. 캡처 항목 없이 간다."
+            rm -f dist/site/downloads/*
+            exit 0
+          fi
+
+          # 세 파일이 다 있어야 싣는다. 하나라도 빠지면 다운로드 화면에
+          # 「Windows 는 있는데 Ubuntu 는 없는」 어중간한 상태가 된다.
+          version="${tag#v}"
+          win="quriCapture-${version}-windows-x64.zip"
+          deb="quricapture_${version}_ubuntu24_amd64.deb"
+          tgz="quriCapture-${version}-ubuntu24-amd64.tar.gz"
+          for f in "$win" "$deb" "$tgz"; do
+            if [ ! -s "dist/site/downloads/$f" ]; then
+              echo "::warning::$f 가 없다. 캡처 항목 없이 간다."
+              rm -f dist/site/downloads/*
+              exit 0
+            fi
+          done
+
+          # 다운로드 화면이 읽을 조각. **자기 파일은 자기가 적는다** —
+          # 파일 이름 규칙을 화면 쪽 C# 에 또 적어 두면 저쪽 저장소가 이름을
+          # 바꿀 때 두 군데를 고쳐야 하고, 한쪽을 빠뜨리면 조용히 안 뜬다.
+          # 화면은 조각을 모아 읽고 파일이 실제로 있는지만 확인한다.
+          cat > dist/site/downloads/capture.manifest.json <<JSON
+          [
+            { "key": "quricapture-win", "version": "$version",
+              "file": "$win", "category": "화면 캡처",
+              "title": "quriCapture (Windows)",
+              "titleEn": "quriCapture for Windows",
+              "desc": "Windows 10/11 x64. 압축을 풀고 quriCapture.exe 를 실행합니다.",
+              "descEn": "Windows 10/11 x64. Unzip and run quriCapture.exe." },
+            { "key": "quricapture-deb", "version": "$version",
+              "file": "$deb", "category": "화면 캡처",
+              "title": "quriCapture (Ubuntu .deb)",
+              "titleEn": "quriCapture for Ubuntu (.deb)",
+              "desc": "Ubuntu 24.04 x64. sudo apt install ./내려받은파일.deb",
+              "descEn": "Ubuntu 24.04 x64. sudo apt install ./the-downloaded.deb" },
+            { "key": "quricapture-tgz", "version": "$version",
+              "file": "$tgz", "category": "화면 캡처",
+              "title": "quriCapture (Ubuntu tar.gz)",
+              "titleEn": "quriCapture for Ubuntu (tar.gz)",
+              "desc": "sudo 없이 홈에만 넣습니다. 풀고 ./install.sh 를 실행합니다.",
+              "descEn": "Installs into your home without sudo. Unpack and run ./install.sh." }
+          ]
+          JSON
+          python3 -m json.tool dist/site/downloads/capture.manifest.json >/dev/null
+
+          ls -lh dist/site/downloads/
+          ( cd dist/site/downloads && sha256sum ./* )
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capture-site-assets
+          path: dist/
+          # 릴리스가 없으면 dist/site/downloads 가 비어 있다. 그때 경고로
+          # 어지럽히지 않는다 — 위에서 이미 경고를 냈다.
+          if-no-files-found: ignore
 
   # ── TWA Android APK 및 공개 검증 파일 ────────────────────────────
   build-android:
@@ -185,6 +304,20 @@ jobs:
           cp "android-app/app/build/outputs/apk/release/app-release.apk" \
             "dist/site/downloads/jsini-portal-${VERSION_NAME}.apk"
           printf '%s\n' "$VERSION_NAME" > dist/site/downloads/android-app-version.txt
+          # 캡처와 같은 규격의 조각. android-app-version.txt 도 당분간 함께
+          # 남긴다 — 조각을 못 읽는 예전 이미지로 롤백해도 APK 는 뜬다.
+          cat > dist/site/downloads/android-app.manifest.json <<JSON
+          [
+            { "key": "android-app", "version": "$VERSION_NAME",
+              "file": "jsini-portal-${VERSION_NAME}.apk", "category": "안드로이드 앱",
+              "categoryEn": "Android app",
+              "title": "JSini 포털 안드로이드 앱",
+              "titleEn": "JSini Portal for Android",
+              "desc": "JSini 업무 포털을 앱으로 엽니다. main 배포 때 최신 설치 파일로 갱신됩니다.",
+              "descEn": "Install the latest Android app for the JSini portal." }
+          ]
+          JSON
+          python3 -m json.tool dist/site/downloads/android-app.manifest.json >/dev/null
           printf '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"kr.co.jsini.portal","sha256_cert_fingerprints":["%s"]}}]\n' \
             "$fingerprint" > dist/portal/android-assetlinks.json
           sha256sum "dist/site/downloads/jsini-portal-${VERSION_NAME}.apk"
@@ -203,7 +336,7 @@ jobs:
   #
   # 컨텍스트가 `web` 이다. 저장소 루트가 아닌 이유는 Dockerfile.web 머리말 참조.
   build-web:
-    needs: build-android
+    needs: [build-android, fetch-capture]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -221,6 +354,14 @@ jobs:
           name: android-site-assets
           path: /tmp/android-site-assets
 
+      - uses: actions/download-artifact@v4
+        # 캡처 릴리스가 없으면 이 artifact 자체가 없다. 그때 잡을 깨뜨리지
+        # 않는다 — 아래 단계가 파일이 있을 때만 넣는다.
+        continue-on-error: true
+        with:
+          name: capture-site-assets
+          path: /tmp/capture-site-assets
+
       - name: Android 산출물을 해당 웹 이미지에 넣기
         env:
           APP: ${{ matrix.name }}
@@ -235,6 +376,19 @@ jobs:
                 web/src/Site/JSini.PublicSite/wwwroot/downloads/android-app-version.txt
               install -D "/tmp/android-site-assets/site/downloads/jsini-portal-1.0.${GITHUB_RUN_NUMBER}.apk" \
                 "web/src/Site/JSini.PublicSite/wwwroot/downloads/jsini-portal-1.0.${GITHUB_RUN_NUMBER}.apk"
+
+              # 화면 캡처 설치 파일. 다른 저장소의 릴리스라 **없을 수 있다** —
+              # 그때는 넣지 않고 넘어가고, 다운로드 화면이 그 항목만 띄우지
+              # 않는다. 사이트 배포를 캡처 쪽 사정에 묶지 않으려는 것이다.
+              cap=/tmp/capture-site-assets/site/downloads
+              if [ -s "$cap/capture-version.txt" ]; then
+                for f in "$cap"/*; do
+                  install -D "$f" "web/src/Site/JSini.PublicSite/wwwroot/downloads/$(basename "$f")"
+                done
+                echo "캡처 $(cat "$cap/capture-version.txt") 를 함께 싣는다."
+              else
+                echo "캡처 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
+              fi
               ;;
             *)
               echo "알 수 없는 웹 이미지: $APP" >&2
@@ -366,6 +520,35 @@ jobs:
           test "$code" = "200"
           html=$(curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads)
           printf '%s' "$html" | grep -F "$apk" >/dev/null
+
+      - name: 관통 검증 — 최신 화면 캡처 설치 파일
+        # 캡처는 **없을 수도 있다**(다른 저장소의 릴리스에 기댄다). 그래서
+        # 「있으면 제대로 서비스되는지」만 본다 — 없다고 배포를 실패로
+        # 돌리면, 캡처를 아직 한 번도 릴리스하지 않은 상태에서 사이트
+        # 배포가 통째로 막힌다.
+        #
+        # 있는데 404 인 것은 진짜 문제다. 버전 파일만 올라가고 바이너리가
+        # 빠지는 사고가 그렇게 보인다.
+        run: |
+          code=$(curl -s -o /tmp/cap.json -w "%{http_code}" --max-time 15 \
+            http://127.0.0.1:5556/downloads/capture.manifest.json || true)
+          if [ "$code" != "200" ]; then
+            echo "캡처 설치 파일 없음 (capture.manifest.json HTTP $code) — 건너뛴다."
+            exit 0
+          fi
+          version=$(python3 -c 'import json;print(json.load(open("/tmp/cap.json"))[0]["version"])')
+          echo "캡처 버전: $version"
+          for f in "quriCapture-${version}-windows-x64.zip" \
+                   "quricapture_${version}_ubuntu24_amd64.deb" \
+                   "quriCapture-${version}-ubuntu24-amd64.tar.gz"; do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 \
+              "http://127.0.0.1:5556/downloads/$f")
+            echo "  $f: HTTP $code"
+            test "$code" = "200"
+          done
+          # 화면에 실제로 그려지는지. 파일만 있고 목록에 안 뜨면 아무도 못 받는다.
+          html=$(curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads)
+          printf '%s' "$html" | grep -F "quricapture_${version}_ubuntu24_amd64.deb" >/dev/null
 
       - name: 관통 검증 — 소개 사이트
         # `/` 는 언어를 골라 302 로 넘긴다(→ /ko). 리다이렉트를 따라가야 한다 —

@@ -31,28 +31,31 @@
         </div>
     }
 
-    @if (Shown.Count == 0 && !ShowAndroidApp)
+    @if (Shown.Count == 0 && ShownBundled.Count == 0)
     {
         <p class="muted text-sm">@T.Common.Empty</p>
     }
     else
     {
         <ul class="dl-list">
-            @if (ShowAndroidApp)
+            @* 이미지에 함께 구워 온 설치 파일. 아래 CMS 목록보다 먼저 보인다 — 배포할 때마다 최신으로 바뀌는 것이라 찾는 빈도가 높다. *@
+            @foreach (var b in ShownBundled)
             {
                 <li class="dl-item">
                     <div class="dl-item__body">
-                        <p class="dl-item__title">@(L == "en" ? "JSini Portal for Android" : "JSini 포털 안드로이드 앱")</p>
-                        <p class="dl-item__desc">@(L == "en"
-                            ? "Install the latest Android app for the JSini portal."
-                            : "JSini 업무 포털을 앱으로 엽니다. main 배포 때 최신 설치 파일로 갱신됩니다.")</p>
+                        <p class="dl-item__title">@b.Title(L)</p>
+                        @if (!string.IsNullOrWhiteSpace(b.Desc(L)))
+                        {
+                            <p class="dl-item__desc">@b.Desc(L)</p>
+                        }
                         <p class="dl-item__meta">
-                            <span>@AndroidAppFileName</span>
-                            <span> · @FormatSize(_androidAppSize)</span>
-                            <span> · v@_androidAppVersion</span>
+                            <span>@b.Spec.File</span>
+                            <span> · @FormatSize(b.Size)</span>
+                            <span> · v@(b.Spec.Version)</span>
                         </p>
                     </div>
-                    <a class="btn-outline-dark" href="@($"/downloads/{AndroidAppFileName}")" download>@T.Common.Download</a>
+                    @* 횟수를 세지 않고 정적 파일로 바로 간다. CMS 자료실(아래)과 달리 서버에 기록이 없다. *@
+                    <a class="btn-outline-dark" href="@($"/downloads/{b.Spec.File}")" download>@T.Common.Download</a>
                 </li>
             }
 
