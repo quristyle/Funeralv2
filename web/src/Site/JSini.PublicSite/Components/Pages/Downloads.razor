@@ -49,13 +49,29 @@
                             <p class="dl-item__desc">@b.Desc(L)</p>
                         }
                         <p class="dl-item__meta">
-                            <span>@b.Spec.File</span>
+                            <span>@b.Name</span>
                             <span> · @FormatSize(b.Size)</span>
                             <span> · v@(b.Spec.Version)</span>
+                            @if (b.External)
+                            {
+                                <span> · GitHub</span>
+                            }
                         </p>
                     </div>
-                    @* 횟수를 세지 않고 정적 파일로 바로 간다. CMS 자료실(아래)과 달리 서버에 기록이 없다. *@
-                    <a class="btn-outline-dark" href="@($"/downloads/{b.Spec.File}")" download>@T.Common.Download</a>
+                    @*
+                        횟수를 세지 않는다. CMS 자료실(아래)과 달리 서버를 거치지 않는다.
+
+                        바깥(GitHub Release)으로 나가는 링크에는 download 를 붙이지 않는다 — 다른 오리진이면 브라우저가 무시하고 그냥 열어 버린다. 새 탭으로 띄우고 rel 로 opener 를 끊는다.
+                    *@
+                    @if (b.External)
+                    {
+                        <a class="btn-outline-dark" href="@b.Href"
+                           target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
+                    }
+                    else
+                    {
+                        <a class="btn-outline-dark" href="@b.Href" download>@T.Common.Download</a>
+                    }
                 </li>
             }
 

@@ -73,6 +73,15 @@ public partial class Downloads
     //   wwwroot/downloads/android-app.manifest.json   ← deploy.yml 의 build-android
     //   wwwroot/downloads/capture.manifest.json       ← deploy.yml 의 fetch-capture
     //
+    // 항목은 두 가지다.
+    //
+    //   file  우리 wwwroot 에 함께 구워 온 것. 있는지 확인한 뒤 그린다.
+    //   url   바깥(GitHub Release)에 있는 것. 크기는 조각에 적힌 값을 쓴다.
+    //
+    // 화면 캡처는 뒤쪽이다. 설치 파일 셋이 6MB 가 넘어 이미지에 넣으면
+    // 사이트를 배포할 때마다 그 레이어가 다시 올라간다 — 캡처와 상관없는
+    // 배포에도 든다. 대신 받는 사람이 github.com 에 닿을 수 있어야 한다.
+    //
     // 조각을 나눈 이유는 **만든 쪽이 자기 파일을 적게** 하기 위해서다. 한 파일에
     // 모으면 두 잡이 같은 JSON 을 각자 고쳐야 하고, 파일 이름 규칙을 여기 C# 에
     // 또 적으면 저쪽 저장소가 이름을 바꿀 때 조용히 안 뜬다.
@@ -83,7 +92,14 @@ public partial class Downloads
     private sealed record BundledSpec(
         string Key,
         string Version,
+        // wwwroot/downloads 안의 파일 이름. 바깥 링크면 비어 있다.
         string File,
+        // 바깥에서 받을 절대 주소. 우리 파일이면 null.
+        string? Url,
+        // 화면에 보일 파일 이름. 바깥 링크는 주소에서 못 읽으므로 적어 둔다.
+        string? FileName,
+        // 바깥 링크의 크기(바이트). 우리 파일은 0 — 디스크에서 읽는다.
+        long Size,
         string? CategoryKo,
         string? CategoryEn,
         string? Title,
@@ -93,6 +109,13 @@ public partial class Downloads
 
     private sealed record BundledItem(BundledSpec Spec, long Size)
     {
+        /// <summary>바깥(GitHub)으로 나가는 링크인지.</summary>
+        public bool External => Spec.Url is not null;
+
+        public string Href => Spec.Url ?? $"/downloads/{Spec.File}";
+
+        public string Name => Spec.FileName ?? Spec.File;
+
         public string Category(string locale) =>
             (locale == "en" ? Spec.CategoryEn ?? Spec.CategoryKo : Spec.CategoryKo) ?? "";
 
@@ -112,9 +135,20 @@ public partial class Downloads
         {
             foreach (var spec in ReadManifest(name))
             {
-                // 같은 파일이 두 조각에 들어오면 한 번만 싣는다.
-                if (!seen.Add(spec.File))
+                // 같은 것이 두 조각에 들어오면 한 번만 싣는다.
+                if (!seen.Add(spec.Url ?? spec.File))
                 {
+                    continue;
+                }
+
+                if (spec.Url is not null)
+                {
+                    // 바깥 링크는 여기서 확인하지 않는다. 화면을 그릴 때마다
+                    // GitHub 에 물어보면 페이지가 그쪽 응답 시간에 묶이고,
+                    // 토큰 없는 호출은 시간당 횟수 제한에도 걸린다. 주소와
+                    // 크기가 맞는지는 **조각을 만들 때** 확인한다
+                    // (.github/scripts/capture_manifest.py).
+                    found.Add(new BundledItem(spec, spec.Size));
                     continue;
                 }
 
@@ -164,10 +198,24 @@ public partial class Downloads
             var list = new List<BundledSpec>();
             foreach (var e in doc.RootElement.EnumerateArray())
             {
+                var url = Str(e, "url");
+                // 주소는 https 만 받는다. 조각은 우리 CI 가 쓰지만, 값 하나로
+                // javascript: 같은 것이 단추에 실리는 길은 막아 둔다.
+                if (url is not null &&
+                    !(Uri.TryCreate(url, UriKind.Absolute, out var parsed) &&
+                      parsed.Scheme == Uri.UriSchemeHttps))
+                {
+                    Log.LogWarning("다운로드 조각에 쓸 수 없는 주소가 있습니다: {Url}", url);
+                    continue;
+                }
+
                 var spec = new BundledSpec(
                     Key: Str(e, "key") ?? "",
                     Version: Str(e, "version") ?? "",
                     File: Str(e, "file") ?? "",
+                    Url: url,
+                    FileName: Str(e, "fileName"),
+                    Size: e.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var n) ? n : 0,
                     CategoryKo: Str(e, "category"),
                     CategoryEn: Str(e, "categoryEn"),
                     Title: Str(e, "title"),
@@ -175,10 +223,11 @@ public partial class Downloads
                     Desc: Str(e, "desc"),
                     DescEn: Str(e, "descEn"));
 
-                // 파일 이름에 경로가 섞여 들어오면 wwwroot 밖을 가리킬 수 있다.
-                // 조각은 우리 CI 가 쓰지만, 값 하나로 경로가 새는 길은 막아 둔다.
-                if (spec.File.Length == 0 ||
-                    spec.File.Contains('/') || spec.File.Contains('\\') || spec.File.Contains(".."))
+                // 우리 파일이면 이름에 경로가 섞이면 안 된다 — wwwroot 밖을
+                // 가리킬 수 있다. 바깥 링크는 File 이 비어 있으므로 건너뛴다.
+                if (spec.Url is null &&
+                    (spec.File.Length == 0 ||
+                     spec.File.Contains('/') || spec.File.Contains('\\') || spec.File.Contains("..")))
                 {
                     Log.LogWarning("다운로드 조각에 쓸 수 없는 파일 이름이 있습니다: {File}", spec.File);
                     continue;
@@ -229,6 +278,9 @@ public partial class Downloads
                 Key: "android-app",
                 Version: version,
                 File: name,
+                Url: null,
+                FileName: null,
+                Size: 0,
                 CategoryKo: "안드로이드 앱",
                 CategoryEn: "Android app",
                 Title: "JSini 포털 안드로이드 앱",

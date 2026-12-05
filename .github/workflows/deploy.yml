@@ -115,27 +115,37 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
-  # ── 화면 캡처 프로그램 (다른 저장소의 릴리스를 가져온다) ──────────
+  # ── 화면 캡처 프로그램 (GitHub Release 를 가리킨다) ──────────────
   #
-  # quriCapture 는 quristyle/quriCaptures 에 있다. **여기서 빌드하지 않는다.**
-  # 저쪽이 태그를 달면 자기 CI 가 Windows·Ubuntu 설치 파일을 만들어 GitHub
-  # Release 에 올리고, 우리는 그 자산을 내려받아 웹 이미지에 굽기만 한다.
+  # quriCapture 는 quristyle/quriCaptures 에 있다. **여기서 빌드하지도,
+  # 내려받지도 않는다.** 저쪽이 태그를 달면 자기 CI 가 Windows·Ubuntu 설치
+  # 파일을 만들어 GitHub Release 에 올리고, 우리는 **받을 곳(URL)과 크기만**
+  # 적어 둔다. 다운로드 단추는 GitHub 로 바로 간다.
   #
   # 빌드하지 않는 이유가 셋이다.
   #   · 소스가 다른 저장소다. 서브모듈로 끌어오면 사이트 배포가 캡처 쪽
   #     커밋에 묶인다.
   #   · Windows 산출물은 windows-latest 러너가 필요하다. 사이트 배포에
   #     Windows 잡을 들이면 전체 시간이 그만큼 늘어난다.
-  #   · 캡처 빌드가 깨져도 사이트 배포는 돌아야 한다. 내려받기만 하면
-  #     직전 릴리스를 계속 싣고 넘어간다.
+  #   · 캡처 빌드가 깨져도 사이트 배포는 돌아야 한다.
   #
-  # 릴리스가 하나도 없거나 내려받기에 실패하면 **빈 손으로 성공한다.**
-  # 그러면 다운로드 화면이 캡처 항목만 띄우지 않는다(Downloads.razor.cs 가
-  # 파일이 실제로 있는지 확인한 뒤에만 그린다). 사이트 배포를 막지 않는다.
+  # 파일을 이미지에 굽지 않는 이유는 둘이다.
+  #   · 설치 파일 셋이 6MB 가 넘는다. 이미지에 넣으면 **사이트를 배포할
+  #     때마다** 그 레이어가 다시 올라간다. 캡처와 상관없는 배포에도 든다.
+  #   · GitHub 가 내려받기 수와 대역폭을 맡아 준다. 우리 서버는 HTML 만 낸다.
+  #
+  # 대신 받는 사람이 GitHub 에 닿을 수 있어야 한다. 사내망에서 github.com 이
+  # 막혀 있으면 이 단추는 동작하지 않는다 — 그때는 자산을 다시 이미지에
+  # 굽는 쪽으로 되돌려야 한다.
+  #
+  # 릴리스가 하나도 없거나 자산이 모자라면 **빈 손으로 성공한다.** 그러면
+  # 다운로드 화면이 캡처 항목만 띄우지 않는다. 사이트 배포를 막지 않는다.
   fetch-capture:
     runs-on: ubuntu-latest
     steps:
-      - name: 최신 릴리스 자산 내려받기
+      - uses: actions/checkout@v4
+
+      - name: 최신 릴리스에서 받을 곳 적어 두기
         env:
           # 공개 저장소면 GITHUB_TOKEN 으로 충분하다. 비공개로 바뀌면
           # CAPTURE_READ_TOKEN(contents:read PAT)을 넣는다.
@@ -144,65 +154,24 @@ jobs:
         run: |
           mkdir -p dist/site/downloads
 
-          tag=$(gh release view --repo "$REPO" --json tagName -q .tagName 2>/dev/null || true)
-          if [ -z "$tag" ]; then
+          # 바이너리를 받아 오지 않는다. 받을 곳과 크기만 적어 둔다.
+          if ! gh release view --repo "$REPO" \
+                 --json tagName,assets > /tmp/capture-release.json 2>/dev/null; then
             echo "::warning::$REPO 에 릴리스가 없다. 캡처 항목 없이 간다."
             exit 0
           fi
-          echo "최신 릴리스: $tag"
 
-          if ! gh release download "$tag" --repo "$REPO" --clobber \
-                 --pattern 'quriCapture-*' --pattern 'quricapture_*' \
-                 --dir dist/site/downloads; then
-            echo "::warning::$tag 자산을 받지 못했다. 캡처 항목 없이 간다."
-            rm -f dist/site/downloads/*
+          # 세 자산이 다 있어야 싣는다. 하나라도 빠지면 다운로드 화면에
+          # 「Windows 는 있는데 Ubuntu 는 없는」 어중간한 상태가 된다.
+          if ! python3 .github/scripts/capture_manifest.py \
+                 /tmp/capture-release.json \
+                 dist/site/downloads/capture.manifest.json; then
+            echo "::warning::자산이 모자라 캡처 항목 없이 간다."
+            rm -f dist/site/downloads/capture.manifest.json
             exit 0
           fi
 
-          # 세 파일이 다 있어야 싣는다. 하나라도 빠지면 다운로드 화면에
-          # 「Windows 는 있는데 Ubuntu 는 없는」 어중간한 상태가 된다.
-          version="${tag#v}"
-          win="quriCapture-${version}-windows-x64.zip"
-          deb="quricapture_${version}_ubuntu24_amd64.deb"
-          tgz="quriCapture-${version}-ubuntu24-amd64.tar.gz"
-          for f in "$win" "$deb" "$tgz"; do
-            if [ ! -s "dist/site/downloads/$f" ]; then
-              echo "::warning::$f 가 없다. 캡처 항목 없이 간다."
-              rm -f dist/site/downloads/*
-              exit 0
-            fi
-          done
-
-          # 다운로드 화면이 읽을 조각. **자기 파일은 자기가 적는다** —
-          # 파일 이름 규칙을 화면 쪽 C# 에 또 적어 두면 저쪽 저장소가 이름을
-          # 바꿀 때 두 군데를 고쳐야 하고, 한쪽을 빠뜨리면 조용히 안 뜬다.
-          # 화면은 조각을 모아 읽고 파일이 실제로 있는지만 확인한다.
-          cat > dist/site/downloads/capture.manifest.json <<JSON
-          [
-            { "key": "quricapture-win", "version": "$version",
-              "file": "$win", "category": "화면 캡처",
-              "title": "quriCapture (Windows)",
-              "titleEn": "quriCapture for Windows",
-              "desc": "Windows 10/11 x64. 압축을 풀고 quriCapture.exe 를 실행합니다.",
-              "descEn": "Windows 10/11 x64. Unzip and run quriCapture.exe." },
-            { "key": "quricapture-deb", "version": "$version",
-              "file": "$deb", "category": "화면 캡처",
-              "title": "quriCapture (Ubuntu .deb)",
-              "titleEn": "quriCapture for Ubuntu (.deb)",
-              "desc": "Ubuntu 24.04 x64. sudo apt install ./내려받은파일.deb",
-              "descEn": "Ubuntu 24.04 x64. sudo apt install ./the-downloaded.deb" },
-            { "key": "quricapture-tgz", "version": "$version",
-              "file": "$tgz", "category": "화면 캡처",
-              "title": "quriCapture (Ubuntu tar.gz)",
-              "titleEn": "quriCapture for Ubuntu (tar.gz)",
-              "desc": "sudo 없이 홈에만 넣습니다. 풀고 ./install.sh 를 실행합니다.",
-              "descEn": "Installs into your home without sudo. Unpack and run ./install.sh." }
-          ]
-          JSON
-          python3 -m json.tool dist/site/downloads/capture.manifest.json >/dev/null
-
-          ls -lh dist/site/downloads/
-          ( cd dist/site/downloads && sha256sum ./* )
+          cat dist/site/downloads/capture.manifest.json
 
       - uses: actions/upload-artifact@v4
         with:
@@ -523,12 +492,14 @@ jobs:
 
       - name: 관통 검증 — 최신 화면 캡처 설치 파일
         # 캡처는 **없을 수도 있다**(다른 저장소의 릴리스에 기댄다). 그래서
-        # 「있으면 제대로 서비스되는지」만 본다 — 없다고 배포를 실패로
-        # 돌리면, 캡처를 아직 한 번도 릴리스하지 않은 상태에서 사이트
-        # 배포가 통째로 막힌다.
+        # 「있으면 제대로 걸렸는지」만 본다 — 없다고 배포를 실패로 돌리면,
+        # 캡처를 아직 한 번도 릴리스하지 않은 상태에서 사이트 배포가 통째로
+        # 막힌다.
         #
-        # 있는데 404 인 것은 진짜 문제다. 버전 파일만 올라가고 바이너리가
-        # 빠지는 사고가 그렇게 보인다.
+        # 파일은 우리가 들고 있지 않고 GitHub Release 를 가리킨다. 그래서
+        # 조각이 서비스되는지와, 그 주소가 **화면에 실제로 박혀 나오는지**를
+        # 본다. GitHub 에 직접 찔러 보는 것은 경고로만 남긴다 — 운영 서버에서
+        # github.com 이 막혀 있어도 사용자 브라우저에서는 열린다.
         run: |
           code=$(curl -s -o /tmp/cap.json -w "%{http_code}" --max-time 15 \
             http://127.0.0.1:5556/downloads/capture.manifest.json || true)
@@ -536,19 +507,15 @@ jobs:
             echo "캡처 설치 파일 없음 (capture.manifest.json HTTP $code) — 건너뛴다."
             exit 0
           fi
-          version=$(python3 -c 'import json;print(json.load(open("/tmp/cap.json"))[0]["version"])')
-          echo "캡처 버전: $version"
-          for f in "quriCapture-${version}-windows-x64.zip" \
-                   "quricapture_${version}_ubuntu24_amd64.deb" \
-                   "quriCapture-${version}-ubuntu24-amd64.tar.gz"; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 \
-              "http://127.0.0.1:5556/downloads/$f")
-            echo "  $f: HTTP $code"
-            test "$code" = "200"
+
+          curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads -o /tmp/capture-dl.html
+          python3 .github/scripts/check_capture_links.py /tmp/cap.json /tmp/capture-dl.html
+
+          for url in $(python3 -c 'import json;[print(i["url"]) for i in json.load(open("/tmp/cap.json"))]'); do
+            code=$(curl -sIL -o /dev/null -w "%{http_code}" --max-time 30 "$url" || true)
+            echo "  GitHub $code  $url"
+            [ "$code" = "200" ] || echo "::warning::GitHub 자산에 닿지 못했다($code). 서버에서 막혔을 수 있다 — 사용자 브라우저는 별개다."
           done
-          # 화면에 실제로 그려지는지. 파일만 있고 목록에 안 뜨면 아무도 못 받는다.
-          html=$(curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads)
-          printf '%s' "$html" | grep -F "quricapture_${version}_ubuntu24_amd64.deb" >/dev/null
 
       - name: 관통 검증 — 소개 사이트
         # `/` 는 언어를 골라 302 로 넘긴다(→ /ko). 리다이렉트를 따라가야 한다 —
