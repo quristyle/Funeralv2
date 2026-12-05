@@ -124,6 +124,37 @@ public sealed class AiAskLayoutTests
     }
 
     [Fact]
+    public void 완료건_일괄확인은_실행기_종류나_작성자로_거르지_않고_미확인_완료건_전부를_대상으로_한다()
+    {
+        var code = PanelCode();
+
+        // CompletedCount 와 ConfirmCompletedBatchAsync 가 IsMine 으로 거르지 않아야 한다 —
+        // 시스템관리자가 다른 사용자의 완료건을 보고 있거나 인증 이름이 비어 있어도 버튼이 비활성화되면 안 된다.
+        Assert.Contains("CompletedCount => BatchConfirmTargets(_done).Count;", code, StringComparison.Ordinal);
+        Assert.Contains("var targets = BatchConfirmTargets(_done);", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("_done.Count(IsMine)", code, StringComparison.Ordinal);
+        Assert.DoesNotContain("_done.Where(IsMine)", code, StringComparison.Ordinal);
+
+        var items = new[]
+        {
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 1, TaskStatus = "succeeded", RunnerKind = "claude", CreId = "admin", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 2, TaskStatus = "succeeded", RunnerKind = "antigravity", CreId = "user1", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 3, TaskStatus = "succeeded", RunnerKind = "copilot", CreId = "user2", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 4, TaskStatus = "SUCCEEDED", RunnerKind = null, CreId = null, UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 5, TaskStatus = "succeeded", RunnerKind = "claude", CreId = "admin", UserConfirmed = true },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 6, TaskStatus = "failed", RunnerKind = "antigravity", CreId = "admin", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 7, TaskStatus = "running", RunnerKind = "copilot", CreId = "admin", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 8, TaskStatus = "queued", RunnerKind = "claude", CreId = "admin", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 9, TaskStatus = "idle", RunnerKind = "claude", CreId = "admin", UserConfirmed = false },
+            new JSini.Web.ProjMng.Api.AiTaskDto { TaskKey = 10, TaskStatus = "canceled", RunnerKind = "antigravity", CreId = "admin", UserConfirmed = false },
+        };
+
+        var targets = JSini.Web.ProjMng.Components.Shared.AiAskPanel.BatchConfirmTargets(items);
+
+        Assert.Equal([1L, 2L, 3L, 4L], targets.Select(t => t.TaskKey).ToArray());
+    }
+
+    [Fact]
     public void 단_수_고르개는_좁으면_아이콘_하나_넓으면_1234_가_모두_선다()
     {
         var razor = PanelRazor();

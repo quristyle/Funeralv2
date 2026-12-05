@@ -18,6 +18,7 @@ public partial class AiAskPanel
     /// <summary>AI 고르개에 한도를 적는다. 대시보드를 부르지 않고 한도 표만 읽는다.</summary>
     [Inject] private AiDashboardClient Dashboard { get; set; } = default!;
     [Inject] private AiAskPrefs Prefs { get; set; } = default!;
+    [Inject] private CurrentUser Me { get; set; } = default!;
     [Inject] private UserFaceClient Faces { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
@@ -318,9 +319,13 @@ public partial class AiAskPanel
     /// <summary>로그인 아이디. 못 읽었으면 <c>null</c> 이다.</summary>
     private string? _me;
 
-    /// <summary>내가 올린 건인가. 「새 남긴말」 배지와 일괄 확인을 내 카드에만 건다 — 시스템관리자에게는 남의 지시도 오고, 아이디 대소문자·공백이 섞일 수 있다.</summary>
+    /// <summary>현재 로그인 아이디. 부트스트랩된 <see cref="CurrentUser.Username"/> 을 우선 보고, 아직이면 인증 클레임(<see cref="_me"/>)으로 채운다.</summary>
+    private string? CurrentLoginId =>
+        !string.IsNullOrWhiteSpace(Me.Username) ? Me.Username.Trim() : _me;
+
+    /// <summary>내가 올린 건인가. 「새 남긴말」 배지를 내 카드에만 세운다 — 시스템관리자에게는 남의 지시도 오고, 아이디 대소문자·공백이 섞일 수 있다.</summary>
     private bool IsMine(AiTaskDto t) =>
-        _me is { Length: > 0 } me
+        CurrentLoginId is { Length: > 0 } me
         && string.Equals(me, t.CreId?.Trim(), StringComparison.OrdinalIgnoreCase);
 
     protected override async Task OnInitializedAsync()
@@ -332,9 +337,14 @@ public partial class AiAskPanel
 
             // 기억을 가르는 것과 카드를 가르는 것이 같은 아이디를 쓴다(<c>IsMine</c>).
             _me = state.User.Identity?.Name?.Trim();
-
-            Prefs.Use(_me);
         }
+
+        if (string.IsNullOrWhiteSpace(_me) && !string.IsNullOrWhiteSpace(Me.Username))
+        {
+            _me = Me.Username.Trim();
+        }
+
+        Prefs.Use(CurrentLoginId);
 
         // 고르개를 세우는 것만 기다린다 — AI 고르개는 목록이 와야 켜진다.
         // 대상 고르개의 기억 얹기는 목록이 와 있다고 가정한다.
@@ -942,7 +952,12 @@ public partial class AiAskPanel
     }
 
     /// <summary>완료인가. 카드에 적히는 글자 그대로다 — 실패·시간초과·취소·중단은 끝났어도 완료가 아니다.</summary>
-    private static bool IsDone(AiTaskDto t) => t.TaskStatus == "succeeded";
+    private static bool IsDone(AiTaskDto t) =>
+        string.Equals(t.TaskStatus?.Trim(), "succeeded", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>완료건 일괄확인 대상. 서버가 권한에 맞춰 내려준 미확인 목록 중 완료(<c>succeeded</c>) 상태인 건 전부다 — AI 실행기 종류나 작성자로 다시 거르지 않는다.</summary>
+    internal static IReadOnlyList<AiTaskDto> BatchConfirmTargets(IEnumerable<AiTaskDto> tasks) =>
+        [.. tasks.Where(t => !t.UserConfirmed && IsDone(t))];
 
     /// <summary>받은 것을 최근 순으로 세우고 완료가 아닌 것 전부와 모자란 만큼의 완료된 것을 꺼낸다. 읽는 자리는 둘이어도 자르는 규칙은 이 하나다.</summary>
     private void Show(IReadOnlyList<AiTaskDto> rows)
@@ -987,8 +1002,8 @@ public partial class AiAskPanel
     /// <summary>완료건 일괄확인을 진행 중인가.</summary>
     private bool _batchConfirming;
 
-    /// <summary>확인 대상인 완료건 수 (TaskStatus == "succeeded").</summary>
-    private int CompletedCount => _done.Count(IsMine);
+    /// <summary>확인 대상인 완료건 수 (미확인 &amp; TaskStatus == "succeeded").</summary>
+    private int CompletedCount => BatchConfirmTargets(_done).Count;
 
     /// <summary>완료된 빠른 지시 건을 모두 사용자 확인 완료 처리한다.</summary>
     private async Task ConfirmCompletedBatchAsync()
@@ -998,8 +1013,8 @@ public partial class AiAskPanel
             return;
         }
 
-        // 내 것만 — 시스템관리자가 남의 완료건까지 확인하면 그 사람 목록에서 결과가 말없이 사라진다.
-        var targets = _done.Where(IsMine).ToList();
+        // 서버가 권한에 맞춰 내려준 목록의 완료건 전부(AI 실행기·작성자 구분 없음).
+        var targets = BatchConfirmTargets(_done);
         if (targets.Count == 0)
         {
             return;
