@@ -39,6 +39,9 @@ public sealed class DownloadItem
     public long? FileSize { get; set; }
     public int DownloadCount { get; set; }
 
+    /// <summary>등록 시각. 서버는 UTC 로 준다.</summary>
+    public DateTimeOffset? CreatedAt { get; set; }
+
     /// <summary>게이트웨이 상대 경로. SiteServer 를 한 번 거친다(횟수를 세고 FileServer 로 넘긴다). FileServer 를 직접 가리키면 셀 수 없다.</summary>
     public string DownloadUrl { get; set; } = string.Empty;
 }

@@ -58,6 +58,8 @@ def build(release):
     if not tag:
         raise SystemExit("릴리스에 태그가 없습니다.")
     version = tag[1:] if tag.startswith("v") else tag
+    # 다운로드 화면의 생성일. 초안으로 남아 있던 릴리스는 게시일이 비어 있다.
+    date = release.get("publishedAt") or release.get("createdAt") or ""
 
     # 이름 → (받을 곳, 크기)
     assets = {}
@@ -81,6 +83,7 @@ def build(release):
                 "url": url,
                 "fileName": name,
                 "size": size,
+                "date": date,
                 "category": CATEGORY,
                 "categoryEn": CATEGORY_EN,
                 "title": spec["title"],

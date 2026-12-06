@@ -697,7 +697,8 @@ a {
 .dl-item__meta {
   margin: 0.25rem 0 0;
   font-size: 0.75rem;
-  color: var(--mist);
+  /* --mist(#d2d2d7)는 흰 바탕에서 읽기 어렵다. 설명(--steel)보다는 한 단 옅게 둔다. */
+  color: #8e8e93;
 }
 
 .dl-item .btn-outline-dark { flex-shrink: 0; }

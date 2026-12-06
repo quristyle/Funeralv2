@@ -41,6 +41,9 @@ public class DownloadDto
     public long? FileSize { get; set; }
     public int DownloadCount { get; set; }
 
+    /// <summary>등록 시각(UTC)</summary>
+    public DateTime CreatedAt { get; set; }
+
     /// <summary>
     /// 내려받기 주소. FileServer 를 직접 가리키지 않는다 —
     /// 이 주소로 오면 횟수를 세고 FileServer 로 넘긴다.

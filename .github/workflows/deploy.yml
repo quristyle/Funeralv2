@@ -161,7 +161,7 @@ jobs:
 
           # 바이너리를 받아 오지 않는다. 받을 곳과 크기만 적어 둔다.
           if ! gh release view --repo "$REPO" \
-                 --json tagName,assets > /tmp/capture-release.json 2>/dev/null; then
+                 --json tagName,publishedAt,createdAt,assets > /tmp/capture-release.json 2>/dev/null; then
             echo "::warning::$REPO 에 릴리스가 없다. 캡처 항목 없이 간다."
             echo "found=no" >> "$GITHUB_OUTPUT"
             exit 0
@@ -286,6 +286,7 @@ jobs:
           cat > dist/site/downloads/android-app.manifest.json <<JSON
           [
             { "key": "android-app", "version": "$VERSION_NAME",
+              "date": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
               "file": "jsini-portal-${VERSION_NAME}.apk", "category": "안드로이드 앱",
               "categoryEn": "Android app",
               "title": "JSini 포털 안드로이드 앱",

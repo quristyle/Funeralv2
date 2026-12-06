@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using JSini.PublicSite.Api;
@@ -100,6 +101,8 @@ public partial class Downloads
         string? FileName,
         // 바깥 링크의 크기(바이트). 우리 파일은 0 — 디스크에서 읽는다.
         long Size,
+        // 만든 시각. 조각에 없으면 우리 파일은 디스크의 수정 시각으로 메운다.
+        DateTimeOffset? Date,
         string? CategoryKo,
         string? CategoryEn,
         string? Title,
@@ -107,7 +110,7 @@ public partial class Downloads
         string? Desc,
         string? DescEn);
 
-    private sealed record BundledItem(BundledSpec Spec, long Size)
+    private sealed record BundledItem(BundledSpec Spec, long Size, DateTimeOffset? Date)
     {
         /// <summary>바깥(GitHub)으로 나가는 링크인지.</summary>
         public bool External => Spec.Url is not null;
@@ -148,7 +151,7 @@ public partial class Downloads
                     // 토큰 없는 호출은 시간당 횟수 제한에도 걸린다. 주소와
                     // 크기가 맞는지는 **조각을 만들 때** 확인한다
                     // (.github/scripts/capture_manifest.py).
-                    found.Add(new BundledItem(spec, spec.Size));
+                    found.Add(new BundledItem(spec, spec.Size, spec.Date));
                     continue;
                 }
 
@@ -162,7 +165,7 @@ public partial class Downloads
                     continue;
                 }
 
-                found.Add(new BundledItem(spec, file.Length));
+                found.Add(new BundledItem(spec, file.Length, spec.Date ?? file.LastModified));
             }
         }
 
@@ -216,6 +219,8 @@ public partial class Downloads
                     Url: url,
                     FileName: Str(e, "fileName"),
                     Size: e.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var n) ? n : 0,
+                    Date: DateTimeOffset.TryParse(Str(e, "date"), CultureInfo.InvariantCulture,
+                        DateTimeStyles.AssumeUniversal, out var date) ? date : null,
                     CategoryKo: Str(e, "category"),
                     CategoryEn: Str(e, "categoryEn"),
                     Title: Str(e, "title"),
@@ -281,12 +286,14 @@ public partial class Downloads
                 Url: null,
                 FileName: null,
                 Size: 0,
+                Date: null,
                 CategoryKo: "안드로이드 앱",
                 CategoryEn: "Android app",
                 Title: "JSini 포털 안드로이드 앱",
                 TitleEn: "JSini Portal for Android",
                 Desc: "JSini 업무 포털을 앱으로 엽니다. main 배포 때 최신 설치 파일로 갱신됩니다.",
                 DescEn: "Install the latest Android app for the JSini portal."),
-            apk.Length);
+            apk.Length,
+            apk.LastModified);
     }
 }

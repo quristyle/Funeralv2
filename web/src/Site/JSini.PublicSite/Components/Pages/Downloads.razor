@@ -52,6 +52,10 @@
                             <span>@b.Name</span>
                             <span> · @FormatSize(b.Size)</span>
                             <span> · v@(b.Spec.Version)</span>
+                            @if (b.Date is { } bd)
+                            {
+                                <span> · @SiteTime.KoreaDate(bd)</span>
+                            }
                             @if (b.External)
                             {
                                 <span> · GitHub</span>
@@ -92,6 +96,10 @@
                             @if (d.FileSize is > 0)
                             {
                                 <span> · @FormatSize(d.FileSize.Value)</span>
+                            }
+                            @if (d.CreatedAt is { } cd)
+                            {
+                                <span> · @SiteTime.KoreaDate(cd)</span>
                             }
                             <span> · @d.DownloadCount</span>
                         </p>
