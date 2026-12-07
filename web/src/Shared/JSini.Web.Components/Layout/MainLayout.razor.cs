@@ -16,6 +16,7 @@ public partial class MainLayout
     [Inject] private IMenuProvider Menus { get; set; } = default!;
     [Inject] private IPermissionContext Permissions { get; set; } = default!;
     [Inject] private ITokenStore Tokens { get; set; } = default!;
+    [Inject] private RefreshedTokens Refreshed { get; set; } = default!;
     [Inject] private ScreenLock Lock { get; set; } = default!;
     [Inject] private MenuFavorites Favorites { get; set; } = default!;
     [Inject] private CurrentUser Me { get; set; } = default!;
@@ -363,6 +364,11 @@ public partial class MainLayout
         Boot.UseWatermark(_userName);
 
         await Bootstrap.LoadAsync(state.User);
+
+        if (LeaveIfSessionRejected(state.User))
+        {
+            return;
+        }
 
         // 부트스트랩이 관리자 설정을 실어 오면 여기서 워터마크를 걷는다. 모르는 동안은 깔아 두는 쪽이 맞다 — 빠지는 쪽이 사고다.
         await ApplyWatermarkAsync();
@@ -908,6 +914,26 @@ public partial class MainLayout
 
         // 같은 차례에 권한도 맞춘다 — 관리자가 역할·메뉴 권한을 바꾸면 30초 안에 사이드바·단추·백엔드 판정이 따라온다.
         await SyncPermissionsAsync();
+
+        LeaveIfSessionRejected((await AuthState.GetAuthenticationStateAsync()).User);
+    }
+
+    /// <summary>갱신 세션이 거절되었으면 로그인으로 보낸다. 셸 쿠키만 살아 있어 이름은 뜨는데 게이트웨이는 전부 401 이라, 두면 메뉴가 빈 채로 로그인한 것처럼 보인다. 새로 여는 요청에서 쿠키 검사(OnValidatePrincipal)가 쿠키를 지운다.</summary>
+    private bool LeaveIfSessionRejected(System.Security.Claims.ClaimsPrincipal user)
+    {
+        if (!Refreshed.IsRejected(user))
+        {
+            return false;
+        }
+
+        _watermarkWatch?.Dispose();
+        _watermarkWatch = null;
+
+        Log.LogInformation("갱신 세션이 거절되어 로그인으로 보낸다 ({User}).", user.Identity?.Name);
+
+        var returnUrl = "/" + Navigation.ToBaseRelativePath(Navigation.Uri);
+        Navigation.NavigateTo($"/login?returnUrl={Uri.EscapeDataString(returnUrl)}", forceLoad: true);
+        return true;
     }
 
     /// <summary>역할·권한이 바뀌었으면 다시 받는다(PortalBootstrap.SyncPermissionsAsync). 실패는 삼킨다 — 못 맞춰도 지금 화면은 그대로 쓸 수 있다.</summary>

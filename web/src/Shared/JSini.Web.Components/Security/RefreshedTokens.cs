@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -50,6 +51,12 @@ public sealed class RefreshedTokens
         rejected = entry.Rejected;
         return true;
     }
+
+    /// <summary>이 사람의 갱신 세션이 AuthServer 에게 거절되었나. 셸 쿠키는 살아 있어도 게이트웨이를 하나도 못 부르는 상태라, 참이면 로그인으로 돌려보낸다.</summary>
+    public bool IsRejected(ClaimsPrincipal? user) =>
+        user?.FindFirstValue(TokenStore.AccessTokenClaim) is { Length: > 0 } original
+        && TryGet(original, out _, out var rejected)
+        && rejected;
 
     public void SetRefreshed(string original, string token) =>
         Put(original, new Entry(token, false, _clock.GetUtcNow() + RefreshedTtl));

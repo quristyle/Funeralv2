@@ -7,6 +7,7 @@ using JSini.Web.Components.Menu;
 using JSini.Web.Components.Security;
 using JSini.Web.Http;
 using System.IO.Compression;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.ResponseCompression;
@@ -147,6 +148,18 @@ public static class JSiniWebApp
                 {
                     context.Response.Redirect("/forbidden");
                     return Task.CompletedTask;
+                };
+
+                // 「로그인 유지」 쿠키는 미끄럼이라 끝이 없지만 AuthServer 세션은 로그인 30일 뒤에 끝나고 비밀번호 변경·다른 기기 로그아웃으로도 닫힌다.
+                // 갱신이 거절된 쿠키를 여기서 버리지 않으면 이름만 뜨고 메뉴·화면이 전부 비는 반쯤 로그인한 상태로 남는다.
+                options.Events.OnValidatePrincipal = async context =>
+                {
+                    var refreshed = context.HttpContext.RequestServices.GetRequiredService<RefreshedTokens>();
+                    if (refreshed.IsRejected(context.Principal))
+                    {
+                        context.RejectPrincipal();
+                        await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+                    }
                 };
 
                 // 하루 근무를 덮는 8시간. 미끄럼 만료라 쓰는 동안에는 풀리지 않는다.

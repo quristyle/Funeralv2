@@ -71,13 +71,13 @@ public sealed class AuthTokenHandler(
 
         if (!refreshed)
         {
-            // 갱신할 길이 없어도 토큰은 버리지 않는다. 버리면 스코프 끝까지 토큰 없이 나가 화면 전체가 「로그인이 필요합니다」가 된다. 세션이 죽었다면 다음 호출이 401 을 받아 그때 셸이 로그인으로 보낸다.
+            // 갱신할 길이 없어도 토큰은 버리지 않는다. 버리면 스코프 끝까지 토큰 없이 나가 화면 전체가 「로그인이 필요합니다」가 된다. 세션이 죽었다면 거절 표시가 남고, 레이아웃이 그것을 보고 로그인으로 보낸다(쿠키는 OnValidatePrincipal 이 지운다).
             if (sessionRejected)
             {
                 tokens.Clear();
             }
 
-            // 401 은 그대로 돌려준다. GatewayClient 가 IsUnauthorized 로 바꿔 셸이 로그인으로 보낸다.
+            // 401 은 그대로 돌려준다. GatewayClient 가 IsUnauthorized 로 바꾼다.
             return new HttpResponseMessage(HttpStatusCode.Unauthorized)
             {
                 RequestMessage = request,
