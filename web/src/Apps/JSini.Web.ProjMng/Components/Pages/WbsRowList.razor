@@ -96,9 +96,10 @@ WBS 상세 목록. 다른 화면의 막대·칸을 누르면 조건이 주소로
                   IconCssClass="jsini-icon-check"
                   Title="단위테스트 상태 일괄 변경 스크립트"
                   Click="@OpenTestStatus" />
-        <DxButton Text="초기화" RenderStyle="ButtonRenderStyle.Secondary"
+        <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                   IconCssClass="jsini-icon-undo"
                   Title="검색 조건 초기화"
+                  aria-label="초기화"
                   Click="@ResetFiltersAsync" />
     </Actions>
 </CommSch>

@@ -32,9 +32,11 @@
         @if (OnReset.HasDelegate || OnSearch.HasDelegate)
         {
             <div class="commsch__run">
+                @* 초기화는 글자 없이 되돌리기 그림 하나다. 새로고침 그림(ReloadIcon)과 겹치면 조회로 읽히므로 undo 를 쓴다. *@
                 @if (OnReset.HasDelegate)
                 {
-                    <DxButton Text="초기화"
+                    <DxButton Title="초기화"
+                              aria-label="초기화"
                               RenderStyle="ButtonRenderStyle.Secondary"
                               IconCssClass="jsini-icon-undo"
                               Click="@(() => OnReset.InvokeAsync())" />

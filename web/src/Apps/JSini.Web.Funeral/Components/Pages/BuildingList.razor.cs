@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using JSini.Web.Components.Data;
 using JSini.Web.Http;
 using JSini.Web.Funeral.Api;
 
@@ -31,6 +32,9 @@ public partial class BuildingList
         }
     }
 
+    /// <summary>접힌 조회줄에 적을 지금 조건(<c>CommSch.MobileSummary</c>).</summary>
+    private string ConditionSummary => SchSummary.Of(SchSummary.Or(_keyword));
+
     protected override Task OnInitializedAsync() => ReloadAsync();
 
     private Task ReloadAsync() => LoadAsync(async () =>
@@ -50,6 +54,13 @@ public partial class BuildingList
 
         return _all.Count;
     }, "등록된 건물이 없습니다.", "건물 목록을 읽지 못했습니다");
+
+    private Task ResetAsync()
+    {
+        _keyword = null;
+
+        return ReloadAsync();
+    }
 
     /// <summary>사진 칸에 적을 글자. 없으면 「미등록」이라고 말한다.</summary>
     private static string PhotoText(List<string>? photos) =>

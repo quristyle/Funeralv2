@@ -70,6 +70,9 @@ public partial class MediaSourceList
         }
     }
 
+    /// <summary>접힌 조회줄에 적을 지금 조건(<c>CommSch.MobileSummary</c>).</summary>
+    private string ConditionSummary => SchSummary.Of(SchSummary.Or(_keyword));
+
     protected override Task OnInitializedAsync() => ReloadAsync();
 
     private Task ReloadAsync() => LoadAsync(async () =>
@@ -77,6 +80,13 @@ public partial class MediaSourceList
         _all = await Api.GetMediaSourcesAsync(SourceType);
         return _all.Count;
     }, "등록된 자료가 없습니다.", "목록을 읽지 못했습니다");
+
+    private Task ResetAsync()
+    {
+        _keyword = null;
+
+        return ReloadAsync();
+    }
 
     /// <summary>자료 정보를 저장한다(이름·정렬). 종류를 다시 실어 보내야 서버가 빈 값으로 덮어쓰지 않는다.</summary>
     private Task SaveAsync((MediaSource Item, bool IsNew) e)
