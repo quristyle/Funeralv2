@@ -370,6 +370,22 @@
   color: var(--jsini-text-muted);
 }
 
+/* 기기 관리는 표 아래에 설정 판이 붙는다. 본문에 CommCont 가 있으면 app.css 가 쪽을 overflow: hidden 으로 막아
+   표 아래 덩어리가 굴릴 길 없이 잘리므로, 설정 판이 섰을 때만 쪽이 구르게 하고 표는 어림 높이로 묶는다. */
+.jsini-shell__content:has(> .fn-devattr) {
+  overflow: auto;
+}
+
+.jsini-shell__content:has(> .fn-devattr) > .commcont,
+.jsini-shell__content > .fn-devattr {
+  flex: 0 0 auto;
+}
+
+.jsini-shell__content:has(> .fn-devattr) > .commcont .commgrd:not(.commgrd--cards) > .dxbl-grid {
+  height: auto;
+  max-height: var(--commgrd-max-height);
+}
+
 .fn-devsec {
   margin-top: 0.9rem;
   padding: 0.6rem 0.8rem;

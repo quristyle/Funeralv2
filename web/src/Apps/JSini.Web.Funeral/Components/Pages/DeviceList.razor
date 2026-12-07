@@ -91,6 +91,8 @@
 
 @if (_selected is not null && _attribute is not null)
 {
+    @* 본문의 직속 자식으로 둔다 — funeral.css 가 이 판이 있을 때만 쪽 굴림을 되살린다. *@
+    <div class="fn-devattr">
     <h2 class="fn-subhead">
         @_selected.Name · 화면 표시 설정
         <span class="fn-note">@TypeName(_selected.DeviceType)</span>
@@ -280,4 +282,5 @@
     <DeviceConfigEditor DeviceId="@_selected.Id" />
     <DeviceRibbonEditor DeviceId="@_selected.Id" />
     <DeviceOverlayEditor DeviceId="@_selected.Id" />
+    </div>
 }
