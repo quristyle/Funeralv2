@@ -1012,7 +1012,7 @@ body {
 }
 
 .jsini-sidebar__tree .dxbl-treeview-empty-data::after {
-  content: "찾는 메뉴가 없습니다.";
+  content: "\00CC3E\00B294  \00BA54\00B274\00AC00  \00C5C6\00C2B5\00B2C8\00B2E4."; /* 찾는 메뉴가 없습니다. */
   font-size: var(--jsini-fs-sm);
   color: var(--jsini-text-muted);
 }
@@ -2444,7 +2444,7 @@ button.jsini-crumbs__item:hover { opacity: 1; }
 
 /* 빈 표는 오류가 아니라 현재 조건의 결과임을 표면으로 드러낸다. 고정 높이 대신 최소 높이만 둔다. */
 .commgrd__empty::before {
-  content: "⌕";
+  content: "\002315"; /* ⌕ */
   display: block;
   margin-bottom: 0.35rem;
   font-size: 1.5rem;
@@ -4287,7 +4287,7 @@ a.jsini-social__btn:focus-visible {
 }
 
 .jsini-ucard__dept::before {
-  content: "·";
+  content: "\0000B7"; /* · */
   margin: 0 0.35em;
 }
 
@@ -8026,7 +8026,7 @@ body {
 }
 
 .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label::after {
-  content: "쪽당 줄 수";
+  content: "\00CABD\00B2F9  \00C904  \00C218"; /* 쪽당 줄 수 */
   font-size: var(--jsini-fs-xs);
 }
 
@@ -8042,7 +8042,7 @@ body {
   }
 
   .commgrd .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label::after {
-    content: "줄수";
+    content: "\00C904\00C218"; /* 줄수 */
   }
 }
 

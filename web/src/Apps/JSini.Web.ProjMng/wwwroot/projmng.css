@@ -551,7 +551,7 @@
 }
 
 .pm-tools__group-title::before {
-  content: "▸";
+  content: "\0025B8"; /* ▸ */
   font-size: 0.7em;
   transition: transform 0.12s ease;
 }
@@ -5539,7 +5539,7 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
 }
 
 .pm-gc-bar__prj::after {
-  content: " ·";
+  content: " \0000B7"; /* · */
 }
 
 /* 목록·표에서 일정이 어느 프로젝트의 것인지 적는 딱지. 색은 막대 왼쪽 띠와 같다. */
@@ -6411,7 +6411,7 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
 }
 
 .pm-aidash__remain::before {
-  content: "·";
+  content: "\0000B7"; /* · */
   margin: 0 0.25rem;
   color: var(--jsini-text-muted);
   font-weight: 400;

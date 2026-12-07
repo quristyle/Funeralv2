@@ -865,11 +865,11 @@
 }
 
 .hd-content-editor .dxbl-toolbar-combobox[custom-placeholder="Font"][field-text=""]:not(:focus-within)::after {
-  content: "글꼴";
+  content: "\00AE00\00AF34"; /* 글꼴 */
 }
 
 .hd-content-editor .dxbl-toolbar-combobox[custom-placeholder="Size"][field-text=""]:not(:focus-within)::after {
-  content: "크기";
+  content: "\00D06C\00AE30"; /* 크기 */
 }
 
 /* 편집기 안의 그림은 원본이 화면 캡처라 칸보다 넓은 것이 보통이다. 묶어 두지 않으면 편집기가 통째로 가로로 늘어난다. */
