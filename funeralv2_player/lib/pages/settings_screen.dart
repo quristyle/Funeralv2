@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../services/auth/device_auth.dart';
 import '../services/display/display_mode_service.dart';
+import '../services/network/link_probe.dart';
 import '../services/update/update_service.dart';
 import '../widgets/update_dialog.dart';
 
@@ -62,6 +63,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String _connectionStatus = 'IDLE';
   // 상태 메시지 텍스트
   String _statusMessage = '서버 연결 상태를 확인해 주십시오.';
+  // 서버를 마지막으로 재 본 시각 (아직 안 쟀으면 null)
+  DateTime? _serverCheckedAt;
+
+  // 인터넷 연결 결과 (아직 안 쟀으면 null)
+  ProbeResult? _internet;
+  bool _checkingInternet = false;
+  // 설정 화면이 열려 있는 동안 연결을 다시 재는 주기
+  static const Duration _linkCheckInterval = Duration(seconds: 10);
+  Timer? _linkTimer;
 
   // 로컬 수동 화면 회전값 (0: 0도, 1: 90도, 2: 180도, 3: 270도)
   late int _screenRotationTurns;
@@ -126,9 +136,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // 첫 프레임이 다 그려진 후 자동으로 헬스체크 및 네트워크 정보 조회를 시도합니다.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _testConnection();
+      _checkInternet();
       _fetchNetworkDetails();
       _checkUpdateQuietly();
     });
+    _linkTimer = Timer.periodic(_linkCheckInterval, (_) => _periodicLinkCheck());
+  }
+
+  @override
+  void dispose() {
+    _linkTimer?.cancel();
+    _serverController.dispose();
+    _codeController.dispose();
+    _deviceTokenController.dispose();
+    _ipController.dispose();
+    _macController.dispose();
+    _publicIpController.dispose();
+    super.dispose();
+  }
+
+  /// [주기 확인]
+  /// 서버 주소를 고치는 중(IDLE)이면 반쯤 친 주소로 재지 않는다 — 붉은 실패가
+  /// 깜빡이면 주소가 틀린 것처럼 보인다. 그때는 새로고침 단추로만 잰다.
+  void _periodicLinkCheck() {
+    _checkInternet();
+    if (_connectionStatus == 'SUCCESS' || _connectionStatus == 'FAIL') {
+      _testConnection(quiet: true);
+    }
+  }
+
+  /// [인터넷 연결 확인]
+  Future<void> _checkInternet() async {
+    if (_checkingInternet) return;
+    _checkingInternet = true;
+    final result = await LinkProbe.internet();
+    _checkingInternet = false;
+    if (!mounted) return;
+    setState(() => _internet = result);
+  }
+
+  /// [연결 다시 확인] 인터넷과 서버를 함께 다시 잰다.
+  void _recheckLinks() {
+    _checkInternet();
+    _testConnection();
   }
 
   /// [새 버전 조용히 확인]
@@ -310,45 +360,114 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// [서버 연결 테스트 (헬스체크)]
-  /// 입력된 통합 서버 주소의 유효성을 검증하기 위해 원격 헬스체크 API 엔드포인트를 호출합니다.
-  /// 4초 타임아웃을 두어 지연 현상을 가드하며 통신 가능 여부를 화면에 피드백합니다.
-  Future<void> _testConnection() async {
+  /// 응답이 오기만 하면(5xx 제외) 닿은 것으로 본다 — 판정은 [LinkProbe.server].
+  /// [quiet] 이면 「확인 중」으로 바꾸지 않는다(주기 확인 때 상태 바가 깜빡이지 않게).
+  Future<void> _testConnection({bool quiet = false}) async {
     final url = _serverController.text.trim();
     if (url.isEmpty) return;
+    if (_connectionStatus == 'TESTING') return;
 
     debugPrint('[Settings] 서버 연결 테스트 시도: $url');
-    setState(() {
-      _connectionStatus = 'TESTING';
-      _statusMessage = '서버 연결 확인 중...';
-    });
-
-    try {
-      // 끝자리에 붙은 슬래시 제거 처리
-      final baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
-      
-      // 장비 헬스체크용 공통 백엔드 API 엔드포인트 기동
-      final response = await http.get(Uri.parse('$baseUrl/api/funeral/building/device/code/HEALTH_CHECK'))
-          .timeout(const Duration(seconds: 4));
-
+    if (!quiet) {
       setState(() {
-        // HTTP 상태코드가 500 미만(200~499 등)이면 서버 포트 및 라우터 자체는 가동 중인 것으로 식별
-        if (response.statusCode < 500) {
-          debugPrint('[Settings] 서버 연결 성공 (Status: ${response.statusCode})');
-          _connectionStatus = 'SUCCESS';
-          _statusMessage = '서버 통신 가능 (정상)';
-        } else {
-          debugPrint('[Settings] 서버 응답 오류: ${response.statusCode}');
-          _connectionStatus = 'FAIL';
-          _statusMessage = '서버 응답 오류 (HTTP ${response.statusCode})';
-        }
-      });
-    } catch (e) {
-      debugPrint('[Settings] 연결 실패 예외: $e');
-      setState(() {
-        _connectionStatus = 'FAIL';
-        _statusMessage = '접속 실패: 서버가 꺼져있거나 주소가 잘못되었습니다.';
+        _connectionStatus = 'TESTING';
+        _statusMessage = '서버 연결 확인 중...';
       });
     }
+
+    final result = await LinkProbe.server(url);
+    debugPrint('[Settings] 서버 연결 결과: ${result.ok} ${result.detail}');
+    if (!mounted) return;
+    // 재는 사이에 주소를 고쳤으면 옛 주소의 결과로 덮지 않는다.
+    if (_serverController.text.trim() != url) return;
+    setState(() {
+      _connectionStatus = result.ok ? 'SUCCESS' : 'FAIL';
+      _statusMessage = result.detail;
+      _serverCheckedAt = result.checkedAt;
+    });
+  }
+
+  static String _hms(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+
+  /// [연결 상태 표시 한 칸] 점 색과 글로 연결됨/끊김/확인 중을 보인다.
+  Widget _buildLinkChip(String label, bool? ok, String? checkedAt, {String pendingText = '확인 중'}) {
+    final Color color = ok == null
+        ? Colors.orangeAccent
+        : (ok ? Colors.greenAccent : Colors.redAccent);
+    final String text = ok == null ? pendingText : (ok ? '연결됨' : '끊김');
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok == null ? Icons.sync : (ok ? Icons.check_circle : Icons.cancel),
+          color: color,
+          size: 16,
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: const TextStyle(color: Colors.white38, fontSize: 13)),
+        const SizedBox(width: 6),
+        Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.bold)),
+        if (checkedAt != null) ...[
+          const SizedBox(width: 6),
+          Text(checkedAt, style: const TextStyle(color: Colors.white38, fontSize: 11, fontFamily: 'Consolas')),
+        ],
+      ],
+    );
+  }
+
+  /// [연결 상태 영역] 인터넷과 서버를 나란히 보인다.
+  /// 인터넷은 되는데 서버가 끊김이면 주소·서버 쪽, 둘 다 끊김이면 현장 망 쪽이다.
+  Widget _buildLinkSection() {
+    final bool? serverOk = switch (_connectionStatus) {
+      'SUCCESS' => true,
+      'FAIL' => false,
+      _ => null,
+    };
+    // 주소를 고친 뒤 아직 안 쟀으면(IDLE) 옛 시각을 보이지 않는다.
+    final String? serverAt = (serverOk != null && _serverCheckedAt != null) ? _hms(_serverCheckedAt!) : null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.02),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 20,
+              runSpacing: 4,
+              children: [
+                _buildLinkChip(
+                  '인터넷',
+                  _internet?.ok,
+                  _internet == null ? null : _hms(_internet!.checkedAt),
+                ),
+                _buildLinkChip(
+                  '서버',
+                  serverOk,
+                  serverAt,
+                  pendingText: _connectionStatus == 'IDLE' ? '확인 전' : '확인 중',
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFC0A060),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              minimumSize: const Size(0, 32),
+            ),
+            onPressed: _recheckLinks,
+            icon: const Icon(Icons.refresh, size: 16),
+            label: const Text('다시 확인', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
   }
 
   /// [화면 빌드]
@@ -539,6 +658,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      _buildLinkSection(),
                       const SizedBox(height: 14),
 
                       // 2) 통합 서버 주소 및 장비 코드 분기형 배치 (가로 모드 2열, 세로 모드 1열)
