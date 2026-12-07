@@ -18,18 +18,13 @@
     </Actions>
 </BuildingFilter>
 
-<div class="jsini-stats">
-    <div class="jsini-stat">
-        <div class="jsini-stat__label">전체</div>
-        <div class="jsini-stat__value">@_devices.Count</div>
-    </div>
-    <div class="jsini-stat">
-        <div class="jsini-stat__label">온라인</div>
-        <div class="jsini-stat__value">@_devices.Count(d => d.Status == "ONLINE")</div>
-    </div>
-</div>
+@* 좌우 분할(DxSplitter). 판은 <Panes> 안에 적어야 한다(빼면 빈 상자, DxSplitterPanesTests 가 막는다).
+   설정 판이 표보다 훨씬 길어 위아래로 붙이면 한쪽이 늘 화면 밖이다 — 판마다 따로 구르게 나란히 둔다. *@
+<DxSplitter CssClass="fn-vsplit" Orientation="Orientation.Horizontal" SeparatorSize="2">
+    <Panes>
 
-<CommCont>
+    <DxSplitterPane Size="42%" MinSize="360px" MaxSize="70%">
+<CommCont CssClass="fn-vsplit__pane fn-vsplit__pane--left">
     @* 선택은 CommGrd 가 선언한 이름으로 받는다. DevExpress 이름을 직접 주면 람다가 EventCallback 으로 감싸이지 않아 그리기 전에 500 이 난다. *@
     <CommGrd TItem="Device" Data="@_devices" PageSize="20"
              ExportName="기기"
@@ -86,30 +81,38 @@
         </RowActions>
     </CommGrd>
 </CommCont>
+    </DxSplitterPane>
 
-<DeviceEditor @bind-Visible="_editing" DeviceId="@_editingId" OnSaved="@ReloadAsync" />
+    <DxSplitterPane>
+<div class="fn-vsplit__pane fn-vsplit__pane--right">
+    <div class="jsini-stats">
+        <div class="jsini-stat">
+            <div class="jsini-stat__label">전체</div>
+            <div class="jsini-stat__value">@_devices.Count</div>
+        </div>
+        <div class="jsini-stat">
+            <div class="jsini-stat__label">온라인</div>
+            <div class="jsini-stat__value">@_devices.Count(d => d.Status == "ONLINE")</div>
+        </div>
+    </div>
 
 @if (_selected is not null && _attribute is not null)
 {
-    @* 본문의 직속 자식으로 둔다 — funeral.css 가 이 판이 있을 때만 쪽 굴림을 되살린다. *@
-    <div class="fn-devattr">
-    <h2 class="fn-subhead">
-        @_selected.Name · 화면 표시 설정
-        <span class="fn-note">@TypeName(_selected.DeviceType)</span>
-    </h2>
-
-    <div class="jsini-toolbar">
+    @* 머리줄(이름 · 저장)은 붙박이로 두고 묶음들만 구른다 — 아래 묶음을 고치다가 저장하러 맨 위로 굴려 올라가지 않게. *@
+    <CommCont CssClass="fn-devattr" Title="@($"{_selected.Name} · 화면 표시 설정")" Hint="@TypeName(_selected.DeviceType)">
+    <Actions>
         <PermissionView Action="MenuAction.Update">
             <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAttributeAsync" />
         </PermissionView>
         <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary"
                   Click="@(() => SelectAsync(_selected))" />
+    </Actions>
 
-        @if (_isNewAttribute)
-        {
-            <span class="fn-note">아직 설정이 없는 기기입니다.</span>
-        }
-    </div>
+    <ChildContent>
+    @if (_isNewAttribute)
+    {
+        <p class="fn-note fn-devattr__new">아직 설정이 없는 기기입니다.</p>
+    }
 
     @* 루프 변수를 section 이라 부르면 @section 디렉티브와 겹쳐 RZ1011 로 빌드가 막힌다. *@
     @foreach (var devSec in Sections(_selected.DeviceType))
@@ -282,5 +285,23 @@
     <DeviceConfigEditor DeviceId="@_selected.Id" />
     <DeviceRibbonEditor DeviceId="@_selected.Id" />
     <DeviceOverlayEditor DeviceId="@_selected.Id" />
-    </div>
+    </ChildContent>
+    </CommCont>
 }
+else if (_selected is null)
+{
+    <CommCont CssClass="fn-devattr" Title="화면 표시 설정">
+        <div class="fn-board-empty" role="status">
+            <span class="jsini-icon-search" aria-hidden="true"></span>
+            <strong>목록에서 장비를 고르세요.</strong>
+            <span>고른 장비의 화면 표시 설정이 여기 열립니다.</span>
+        </div>
+    </CommCont>
+}
+</div>
+    </DxSplitterPane>
+
+    </Panes>
+</DxSplitter>
+
+<DeviceEditor @bind-Visible="_editing" DeviceId="@_editingId" OnSaved="@ReloadAsync" />
