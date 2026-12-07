@@ -1,6 +1,7 @@
 using funeralv2Api.Data;
 using funeralv2Api.DTOs;
 using funeralv2Api.Entities;
+using JSini.Shared.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
 
 namespace funeralv2Api.Services;
@@ -481,9 +482,10 @@ public class DeviceService : IDeviceService
             return false;
         }
 
+        var now = AppTime.UtcNow;
         entity.Status = status;
-        entity.LastSeenAt = DateTime.UtcNow;
-        entity.UpdatedAt = DateTime.UtcNow;
+        entity.LastSeenAt = now;
+        entity.UpdatedAt = now;
 
         if (!string.IsNullOrEmpty(ipAddress))
         {
@@ -503,46 +505,11 @@ public class DeviceService : IDeviceService
             _context.Entry(entity).State = EntityState.Modified;
             await _context.SaveChangesAsync();
 
-            // 동일한 물리 기기(IP 또는 MAC)를 공유하는 다른 기기코드가 있다면 즉시 OFFLINE 전환
             if (status == "ONLINE")
             {
-                var otherDevicesQuery = _context.Devices.Where(d => d.Id != entity.Id && d.Status == "ONLINE" && !d.IsDeleted);
-                List<Device> otherDevices = new();
-
-                if (!string.IsNullOrEmpty(entity.MacAddress))
-                {
-                    otherDevices = await otherDevicesQuery.Where(d => d.MacAddress == entity.MacAddress).ToListAsync();
-                }
-                else if (!string.IsNullOrEmpty(entity.IpAddress))
-                {
-                    otherDevices = await otherDevicesQuery.Where(d => d.IpAddress == entity.IpAddress).ToListAsync();
-                }
-
-                foreach (var other in otherDevices)
-                {
-                    other.Status = "OFFLINE";
-                    other.UpdatedAt = DateTime.UtcNow;
-                    _context.Entry(other).State = EntityState.Modified;
-
-                    _logger.LogInformation("동일 기기(IP/MAC) 감지로 기존 장비 즉시 오프라인 처리. OldCode: {OtherCode}", other.Code);
-
-                    try
-                    {
-                        await _deviceHubSender.SendDeviceStatusChangedAsync(other.Code, "OFFLINE");
-                        await _deviceHubSender.SendDeviceChangedByDeviceIdAsync(other.Id);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "이전 장비 상태 변경 알림 전송 실패. Code: {OtherCode}", other.Code);
-                    }
-                }
-
-                if (otherDevices.Any())
-                {
-                    await _context.SaveChangesAsync();
-                }
+                await ReleaseSameMachineAsync(entity, macAddress, ipAddress, now);
             }
-            
+
             // 실시간 변경 알림 송신
             try
             {
@@ -566,6 +533,94 @@ public class DeviceService : IDeviceService
     // ────────────────────────────────────────────────────────
     // private helper
     // ────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// 한 기기가 장비코드를 바꿔 가며 등록하면 옛 코드 줄이 그 기기의 MAC·IP 를 계속 들고 있어
+    /// 다음 등록 때 서로를 끈다. 지금 등록한 코드만 기기 식별값을 갖도록 다른 줄을 비운다.
+    /// 플레이어 등록은 익명이라 다른 회사 장비는 건드리지 않는다.
+    /// </summary>
+    private async Task ReleaseSameMachineAsync(Device entity, string? reportedMac, string? reportedIp, DateTime now)
+    {
+        var sameCompany = _context.Devices.Where(d => d.Id != entity.Id && !d.IsDeleted && d.CompanyId == entity.CompanyId);
+        // 줄에 남은 값이 아니라 이번에 기기가 보낸 값으로 견준다 — 남은 값은 다른 기기 것일 수 있다.
+        var mac = NormalizeMac(reportedMac);
+        List<Device> others;
+
+        if (mac != null)
+        {
+            // 저장된 표기가 섞여 있어(9C-6B-…, dc:a6:…) 구분자를 걷고 대문자로 맞춰 견준다.
+            others = await sameCompany
+                .Where(d => d.MacAddress != null
+                    && d.MacAddress.Replace("-", "").Replace(":", "").Replace(".", "").Replace(" ", "").ToUpper() == mac)
+                .ToListAsync();
+
+            foreach (var other in others)
+            {
+                // 같은 MAC 과 함께 찍힌 IP 는 그 기기가 보낸 것이라 함께 비운다.
+                other.MacAddress = null;
+                other.IpAddress = null;
+            }
+        }
+        else if (IsUsableIp(reportedIp) && !string.IsNullOrEmpty(entity.PublicIpAddress))
+        {
+            // MAC 을 못 읽은 기기. 사설 IP 는 현장마다 겹치므로 공인 IP 까지 같아야 같은 망으로 본다.
+            // 같은 망에서 한 IP 를 둘이 동시에 쥘 수는 없으니 ONLINE 만 끄고, 식별값은 확신이 없어 남긴다.
+            others = await sameCompany
+                .Where(d => d.Status == "ONLINE"
+                    && d.IpAddress == reportedIp
+                    && d.PublicIpAddress == entity.PublicIpAddress)
+                .ToListAsync();
+        }
+        else
+        {
+            return;
+        }
+
+        if (others.Count == 0) return;
+
+        var wasOnline = others.Where(d => d.Status == "ONLINE").Select(d => d.Id).ToHashSet();
+        foreach (var other in others)
+        {
+            other.Status = "OFFLINE";
+            other.UpdatedAt = now;
+            _logger.LogInformation("동일 기기 감지로 옛 장비코드를 비우고 오프라인 처리. OldCode: {OtherCode}, NewCode: {Code}", other.Code, entity.Code);
+        }
+        await _context.SaveChangesAsync();
+
+        foreach (var other in others)
+        {
+            try
+            {
+                if (wasOnline.Contains(other.Id))
+                {
+                    await _deviceHubSender.SendDeviceStatusChangedAsync(other.Code, "OFFLINE");
+                }
+                await _deviceHubSender.SendDeviceChangedByDeviceIdAsync(other.Id);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "이전 장비 상태 변경 알림 전송 실패. Code: {OtherCode}", other.Code);
+            }
+        }
+    }
+
+    /// <summary>
+    /// MAC 을 구분자 없는 대문자 12자리로 맞춘다. 플레이어가 못 읽었을 때 보내는 「알 수 없음」·「조회 중...」이나
+    /// 00…·FF… 처럼 기기를 가리키지 않는 값은 null 이다.
+    /// </summary>
+    internal static string? NormalizeMac(string? mac)
+    {
+        if (string.IsNullOrWhiteSpace(mac)) return null;
+        var hex = new string(mac.Where(c => c is not ('-' or ':' or '.' or ' ')).ToArray()).ToUpperInvariant();
+        if (hex.Length != 12 || !hex.All(Uri.IsHexDigit)) return null;
+        if (hex == "000000000000" || hex == "FFFFFFFFFFFF") return null;
+        return hex;
+    }
+
+    private static bool IsUsableIp(string? ip) =>
+        System.Net.IPAddress.TryParse(ip, out var addr)
+        && !System.Net.IPAddress.IsLoopback(addr)
+        && !addr.Equals(System.Net.IPAddress.Any);
 
     private static DeviceDto MapToDto(Device d) => new()
     {
