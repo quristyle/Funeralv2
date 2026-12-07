@@ -6,7 +6,7 @@
 
 | 파일 | 서버 위치 | 무엇을 |
 |---|---|---|
-| `00-websocket-upgrade.conf` | `/etc/nginx/conf.d/` | `$connection_upgrade` map (Blazor 회로) |
+| `00-websocket-upgrade.conf` | `/etc/nginx/conf.d/` | `$connection_upgrade` map (Blazor 회로 · 장례식장 허브) |
 | `portal.jsini.co.kr.conf` | `/etc/nginx/sites-available/` | 업무 포털 → `127.0.0.1:5557` |
 | `jsini.co.kr.conf` | `/etc/nginx/sites-available/` | 소개 사이트 → `127.0.0.1:5556` |
 | `html/50x.html` | `/srv/jsini/nginx-errors/` | 뒷단이 죽었을 때의 안내 화면 (502 · 503 · 504) |
@@ -35,6 +35,41 @@ sudo nginx -t && sudo systemctl reload nginx
 **`nginx -t` 를 건너뛰지 않는다.** 설정이 틀린 채로 reload 하면 nginx 는 옛
 설정으로 계속 돌지만, 다음 재기동에서 올라오지 않는다. 그 시차 때문에
 "어제 고친 것" 과 "오늘 안 뜨는 것" 이 연결되지 않는다.
+
+## 장례식장 허브(웹소켓) 반영
+
+`location /api/funeral/hubs/` 가 없으면 `/api/` 가 Upgrade 를 떼어 장비의 실시간
+연결이 열리지 않는다(negotiate 200 → `?id=` 가 200·0바이트 → `?sseClientId=` 400 을
+1~2분마다 되풀이, 장비는 계속 오프라인).
+
+**서버 판에는 50x 화면(`error_page` · `@api_down`)도 아직 안 들어가 있다** — 정본이
+서버보다 그만큼 앞서 있고, 서버에서 손으로 고친 줄은 없다. 그래서 위 「적용」을
+**오류 화면 복사까지 통째로** 한다. `/srv/jsini/nginx-errors/50x.html` 이 없으면
+`nginx -t` 는 통과하지만 뒷단이 죽었을 때 오류 화면 대신 404 가 나간다.
+
+```bash
+# 저장소 판을 서버로 가져온 뒤(예: scp) 위 「적용」 블록을 그대로 돌린다.
+# sites-available 에 넣으면 sites-enabled 의 링크가 그대로 따라간다.
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+확인 — 웹소켓이 `101 Switching Protocols` 로 열리면 된다.
+
+```bash
+# 1) negotiate 로 connectionToken 을 받는다
+curl -s -X POST 'https://portal.jsini.co.kr/api/funeral/hubs/device/negotiate?negotiateVersion=1'
+
+# 2) 그 값으로 업그레이드를 청한다 — 첫 줄이 HTTP/1.1 101 이어야 한다(Ctrl+C 로 끊는다)
+curl -i -N --http1.1 \
+  -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+  -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: SGVsbG8sIHdvcmxkIQ==' \
+  'https://portal.jsini.co.kr/api/funeral/hubs/device?id=<connectionToken>'
+
+# 3) 장비 쪽 — 접근 로그에 hubs/device 의 101 이 찍히고, 1~2분마다의 재협상이 멎는다
+sudo tail -f /var/log/nginx/access.log | grep 'hubs/device'
+```
+
+200·0바이트가 계속 찍히면 아직 옛 설정이다(`reload` 를 빠뜨렸거나 다른 파일을 고쳤다).
 
 ## 뒷단이 죽었을 때의 화면
 
