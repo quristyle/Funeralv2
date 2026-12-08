@@ -420,10 +420,26 @@
   flex-direction: column;
 }
 
-/* 통계는 붙박이, 설정은 머리줄(이름 · 저장)을 붙잡고 묶음들만 구른다. */
-.fn-vsplit__pane--right > .jsini-stats {
+/* 집계는 붙박이, 오른쪽 판은 머리줄(이름 · 저장)과 탭 줄을 붙잡고 탭 안쪽만 구른다. */
+.fn-devcount {
   flex: none;
-  margin-bottom: 0.75rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.6rem;
+  margin-bottom: 0.4rem;
+}
+
+.fn-devcount > .jsini-badge {
+  padding: 0.12rem 0.55rem;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.fn-devcount > .jsini-badge > b {
+  margin-left: 0.2rem;
+  font-weight: 700;
 }
 
 .fn-vsplit__pane--right > .fn-devattr {
@@ -434,7 +450,77 @@
 .fn-vsplit__pane--right > .fn-devattr > .commcont__body {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* DxTabs 뿌리는 DevExpress 가 block 으로 두고, 내용 상자 둘(`dxbl-tabs-content-panel` · `dxbl-tabs-content`)은 `min-height: auto` 라 안쪽 내용보다 작아지지 않는다.
+   묶지 않으면 탭 안의 묶음 여섯이 판 밖으로 늘어나 판째 잘린다(포털관리 `ad-roletabs` 와 같은 자리). */
+.fn-devtabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fn-devtabs > .dxbl-tabs-content-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-devtabs .dxbl-tabs-content {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-devtabs__body {
+  height: 100%;
+  min-height: 0;
   overflow-y: auto;
+  padding: 0.6rem 0.4rem 0 0;
+}
+
+/* 넓은 화면에서는 판 높이를 백분율(`height: 100%`)이 아니라 flex 로 끝까지 내려보낸다.
+   판(`dxbl-splitter-pane`)이 block 이라 안쪽 상자의 `height: 100%` 가 늘어난 판 높이를 기준으로 못 잡는 자리에서는
+   그 아래 사슬이 통째로 내용 높이로 접혀, 표는 줄 수만큼만 서고 탭은 내용만큼만 섰다. */
+@media (width >= 992px) {
+  .fn-vsplit > .dxbl-splitter-pane {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fn-vsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content {
+    flex: 1 1 0;
+    height: auto;
+  }
+
+  /* 줄이 적어도 표(머리줄 · 빈 칸 · 페이저)가 판 바닥까지 서고, 많으면 표 안에서 구른다. */
+  .fn-vsplit__pane--left > .commcont__body > .commgrd {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .fn-vsplit__pane--left > .commcont__body > .commgrd > .dxbl-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .fn-devtabs > .dxbl-tabs-content-panel {
+    flex: 1 1 0;
+  }
+
+  /* 고르기 전 안내는 남은 자리를 다 덮고 그 가운데에 선다. */
+  .fn-devattr--empty > .commcont__body > .fn-board-empty {
+    flex: 1;
+    min-height: 0;
+    align-content: center;
+  }
 }
 
 .fn-vsplit > .dxbl-splitter-separator {
@@ -466,6 +552,19 @@
   .fn-vsplit__pane--right > .fn-devattr > .commcont__body {
     display: block;
     overflow: visible;
+  }
+
+  /* 쪽이 구르는 자리에서 탭 안쪽이 또 구르면 손가락이 두 겹 스크롤 사이를 오간다 — 탭은 내용만큼 편다. */
+  .fn-devtabs,
+  .fn-devtabs > .dxbl-tabs-content-panel,
+  .fn-devtabs .dxbl-tabs-content,
+  .fn-devtabs__body {
+    overflow: visible;
+  }
+
+  .fn-devtabs .dxbl-tabs-content,
+  .fn-devtabs__body {
+    height: auto;
   }
 
   /* 쪽이 구르는 자리라 판이 표 높이를 정해 주지 않는다. 묶지 않으면 표가 스무 줄을 다 펴 설정이 한참 아래로 밀린다. */

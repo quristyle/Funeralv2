@@ -419,3 +419,15 @@ jobs:
             > 파일 이름의 `debugsigned` 는 저장소에 서명 키를 넣지 않아 **빌드마다 서명이
             > 달라지는** 상태다. 이 경우 기존 앱 위에 덮어쓰기 업데이트가 되지 않으니
             > 지운 뒤 다시 설치한다. `releasesigned` 는 서명이 고정되어 덮어쓰기가 된다.
+
+      - name: 소개 사이트 자료실 갱신 요청
+        # deploy.yml 을 깨워 jsini.co.kr/ko/downloads 의 플레이어 항목을 새 판으로
+        # 바꾼다. GITHUB_TOKEN 이 일으킨 이벤트는 다른 워크플로를 깨우지 않지만
+        # repository_dispatch 는 예외다. 실패해도 릴리스는 이미 나갔으므로 막지 않는다 —
+        # 다음 배포 때 따라 올라간다.
+        if: startsWith(github.ref, 'refs/tags/v')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api "repos/${{ github.repository }}/dispatches"             -f event_type=player-released             -f "client_payload[tag]=${GITHUB_REF_NAME}"

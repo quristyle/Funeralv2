@@ -2,7 +2,8 @@
 @attribute [RouteKey("funeral.building.device")]
 
 @* [기기 관리] — DB 메뉴 `/building/device`. 온·오프라인은 서버 Status 를 그대로 쓴다. 화면이 LastSeenAt 을 재면 브라우저 시계에 따라 멀쩡한 기기가 꺼져 보인다.
-상태 변화는 DeviceStatusRelay 가 허브에서 받아 열린 화면에 나눠 준다. 유형에 맞는 속성 묶음은 앞에 두고 나머지는 뒤로 내리되 숨기지는 않는다. *@
+상태 변화는 DeviceStatusRelay 가 허브에서 받아 열린 화면에 나눠 준다. 유형에 맞는 속성 묶음은 앞에 두고 나머지는 뒤로 내리되 숨기지는 않는다.
+고치는 일은 오른쪽 탭에서 한다. 새 기기만 등록 창(DeviceEditor)으로 받는다 — 고를 줄이 아직 없다. *@
 
 @inherits DataPage
 @implements IDisposable
@@ -26,11 +27,12 @@
     <DxSplitterPane Size="42%" MinSize="360px" MaxSize="70%">
 <CommCont CssClass="fn-vsplit__pane fn-vsplit__pane--left">
     @* 선택은 CommGrd 가 선언한 이름으로 받는다. DevExpress 이름을 직접 주면 람다가 EventCallback 으로 감싸이지 않아 그리기 전에 500 이 난다. *@
-    <CommGrd TItem="Device" Data="@_devices" PageSize="20"
+    <CommGrd @ref="_grid" TItem="Device" Data="@_devices" PageSize="20"
              ExportName="기기"
              Reload="@ReloadAsync"
              SelectedItem="@_selected"
-             SelectedItemChanged="@SelectAsync">
+             SelectedItemChanged="@SelectAsync"
+             OnRowDoubleClick="@EditAsync">
         <Columns>
             <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드" Width="120" />
             <DxGridDataColumn FieldName="@nameof(Device.Name)" Caption="기기명" MinWidth="160" />
@@ -53,12 +55,12 @@
             <DxGridDataColumn FieldName="@nameof(Device.LastSeenAt)" Caption="최근 연결" Width="150" DisplayFormat="yyyy-MM-dd HH:mm" />
         </Columns>
 
-        @* 관리 칸은 하나로 모았다(조작이 두 칸으로 갈리면 찾기 어렵다). 수정은 CommGrd 내장 편집이 아니라 DeviceEditor 가 맡는다. *@
+        @* 관리 칸은 하나로 모았다(조작이 두 칸으로 갈리면 찾기 어렵다). 「수정」은 창을 띄우지 않고 그 줄을 골라 오른쪽 「기기 정보」 탭을 연다. *@
         <RowActions Context="d">
             <PermissionView Action="MenuAction.Update">
                 <DxButton IconCssClass="jsini-icon-edit" Title="수정"
                           RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => OpenEdit(d))" />
+                          Click="@(() => EditAsync(d))" />
             </PermissionView>
             <PermissionView Action="MenuAction.Delete">
                 <DxButton IconCssClass="jsini-icon-trash" Title="삭제"
@@ -85,38 +87,108 @@
 
     <DxSplitterPane>
 <div class="fn-vsplit__pane fn-vsplit__pane--right">
-    <div class="jsini-stats">
-        <div class="jsini-stat">
-            <div class="jsini-stat__label">전체</div>
-            <div class="jsini-stat__value">@_devices.Count</div>
-        </div>
-        <div class="jsini-stat">
-            <div class="jsini-stat__label">온라인</div>
-            <div class="jsini-stat__value">@_devices.Count(d => d.Status == "ONLINE")</div>
-        </div>
+    @{ var online = _devices.Count(d => d.Status == "ONLINE"); }
+    @* 집계는 한 줄 배지로 둔다 — 큰 타일이면 아래 탭이 그만큼 세로를 잃는다. *@
+    <div class="fn-devcount" role="status">
+        <span class="jsini-badge">전체 <b>@_devices.Count</b></span>
+        <span class="jsini-badge jsini-badge--on">온라인 <b>@online</b></span>
+        <span class="jsini-badge jsini-badge--off">오프라인 <b>@(_devices.Count - online)</b></span>
     </div>
 
-@if (_selected is not null && _attribute is not null)
+@if (_selected is not null)
 {
-    @* 머리줄(이름 · 저장)은 붙박이로 두고 묶음들만 구른다 — 아래 묶음을 고치다가 저장하러 맨 위로 굴려 올라가지 않게. *@
-    <CommCont CssClass="fn-devattr" Title="@($"{_selected.Name} · 화면 표시 설정")" Hint="@TypeName(_selected.DeviceType)">
+    @* 머리줄(이름 · 저장)은 붙박이로 두고 탭 안쪽만 구른다 — 아래 묶음을 고치다가 저장하러 맨 위로 굴려 올라가지 않게.
+       저장·되돌리기는 지금 탭의 것이다. 「동작 · 장식」 탭은 저장 경로가 셋이라 부품마다 제 단추를 든다. *@
+    <CommCont CssClass="fn-devattr" Title="@_selected.Name" Hint="@TypeName(_selected.DeviceType)">
     <Actions>
-        <PermissionView Action="MenuAction.Update">
-            <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAttributeAsync" />
-        </PermissionView>
-        <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary"
-                  Click="@(() => SelectAsync(_selected))" />
+        @if (_tab == TabInfo)
+        {
+            <PermissionView Action="MenuAction.Update">
+                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveInfoAsync" />
+            </PermissionView>
+            <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@RevertInfo" />
+        }
+        else if (_tab == TabDisplay)
+        {
+            <PermissionView Action="MenuAction.Update">
+                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAttributeAsync" />
+            </PermissionView>
+            <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@RevertAttributeAsync" />
+        }
     </Actions>
 
     <ChildContent>
-    @if (_isNewAttribute)
-    {
-        <p class="fn-note fn-devattr__new">아직 설정이 없는 기기입니다.</p>
-    }
+    @* OnDemand — 한 번 연 탭은 살려 둔다. 탭을 옮겨도 고치던 값(특히 「동작 · 장식」 부품들이 저마다 든 값)이 사라지지 않고 다시 읽지도 않는다. *@
+    <DxTabs CssClass="fn-devtabs" RenderMode="TabsRenderMode.OnDemand" @bind-ActiveTabIndex="_tab">
+        <DxTabPage Text="@(IsInfoDirty ? "기기 정보 *" : "기기 정보")">
+            <div class="fn-devtabs__body">
+                <DeviceInfoForm Form="@_form" />
+            </div>
+        </DxTabPage>
 
-    @* 루프 변수를 section 이라 부르면 @section 디렉티브와 겹쳐 RZ1011 로 빌드가 막힌다. *@
-    @foreach (var devSec in Sections(_selected.DeviceType))
+        <DxTabPage Text="@(IsAttributeDirty ? "화면 표시 *" : "화면 표시")">
+            <div class="fn-devtabs__body">
+            @if (_attribute is null)
+            {
+                <p class="fn-note">읽는 중입니다 …</p>
+            }
+            else
+            {
+                @if (_isNewAttribute)
+                {
+                    <p class="fn-note fn-devattr__new">아직 설정이 없는 기기입니다.</p>
+                }
+
+                @* 루프 변수를 section 이라 부르면 @section 디렉티브와 겹쳐 RZ1011 로 빌드가 막힌다. *@
+                @foreach (var devSec in Sections(_selected.DeviceType))
+                {
+                    @SectionBlock(devSec)
+                }
+            }
+            </div>
+        </DxTabPage>
+
+        <DxTabPage Text="동작 · 장식">
+            <div class="fn-devtabs__body">
+                @* 장식과 문구는 저장 경로가 달라 각자 저장 단추를 든다. 한 단추로 셋을 보내면 실패했을 때 무엇이 저장됐는지 알 수 없다. *@
+                <DeviceConfigEditor DeviceId="@_selected.Id" />
+                <DeviceRibbonEditor DeviceId="@_selected.Id" />
+                <DeviceOverlayEditor DeviceId="@_selected.Id" />
+            </div>
+        </DxTabPage>
+    </DxTabs>
+    </ChildContent>
+    </CommCont>
+}
+else
+{
+    <CommCont CssClass="fn-devattr fn-devattr--empty" Title="기기 정보">
+        <div class="fn-board-empty" role="status">
+            <span class="jsini-icon-search" aria-hidden="true"></span>
+            <strong>목록에서 장비를 고르세요.</strong>
+            <span>고른 장비의 정보와 화면 표시 설정이 여기 열립니다.</span>
+        </div>
+    </CommCont>
+}
+</div>
+    </DxSplitterPane>
+
+    </Panes>
+</DxSplitter>
+
+<DeviceEditor @bind-Visible="_creating" OnSaved="@ReloadAsync" />
+
+<ConfirmDialog @ref="_confirm" />
+
+@code {
+    /// <summary>속성 묶음 한 칸. 마크업이라 코드 파일로 못 옮긴다.</summary>
+    private RenderFragment SectionBlock(AttributeSection devSec) => __builder =>
     {
+        if (_attribute is not { } attr)
+        {
+            return;
+        }
+
         <section class="fn-devsec @(devSec.Relevant ? "is-on" : string.Empty)">
             <h3 class="fn-devsec__head">
                 @devSec.Label
@@ -132,62 +204,62 @@
                     case "layout":
                         <DeviceField Label="화면 방향">
                             <DxComboBox Data="@Orientations" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.DisplayOrientation" />
+                                        @bind-Value="attr.DisplayOrientation" />
                         </DeviceField>
                         <DeviceField Label="세로 배치">
                             <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.PortraitOrientation" />
+                                        @bind-Value="attr.PortraitOrientation" />
                         </DeviceField>
                         <DeviceField Label="전환 간격(초)">
-                            <DxSpinEdit @bind-Value="_attribute.ContentIntervalSec" MinValue="1" MaxValue="3600" />
+                            <DxSpinEdit @bind-Value="attr.ContentIntervalSec" MinValue="1" MaxValue="3600" />
                         </DeviceField>
                         <DeviceField Label="화면 보호기">
-                            <DxCheckBox @bind-Checked="_attribute.IsScreensaverEnabled">켬</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsScreensaverEnabled">켬</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="보호기 대기(초)">
-                            <DxSpinEdit @bind-Value="_attribute.ScreensaverTimeoutSec" MinValue="0" MaxValue="86400" />
+                            <DxSpinEdit @bind-Value="attr.ScreensaverTimeoutSec" MinValue="0" MaxValue="86400" />
                         </DeviceField>
                         <DeviceField Label="여백 (상·하·좌·우)">
                             <div class="fn-quad">
-                                <DxSpinEdit @bind-Value="_attribute.DisplayPaddingTop" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.DisplayPaddingBottom" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.DisplayPaddingLeft" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.DisplayPaddingRight" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.DisplayPaddingTop" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.DisplayPaddingBottom" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.DisplayPaddingLeft" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.DisplayPaddingRight" MinValue="0" />
                             </div>
                         </DeviceField>
                         break;
 
                     case "memorial":
                         <DeviceField Label="영정사진">
-                            <DxCheckBox @bind-Checked="_attribute.IsMemorialPhotoEnabled">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsMemorialPhotoEnabled">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="전환 효과">
                             <DxComboBox Data="@PhotoEffects" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.MemorialPhotoEffect" />
+                                        @bind-Value="attr.MemorialPhotoEffect" />
                         </DeviceField>
                         <DeviceField Label="세로 정렬">
                             <DxComboBox Data="@VerticalAligns" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.PhotoVerticalAlignment" />
+                                        @bind-Value="attr.PhotoVerticalAlignment" />
                         </DeviceField>
                         <DeviceField Label="가로 정렬">
                             <DxComboBox Data="@HorizontalAligns" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.PhotoHorizontalAlignment" />
+                                        @bind-Value="attr.PhotoHorizontalAlignment" />
                         </DeviceField>
                         <DeviceField Label="고인 이름">
-                            <DxCheckBox @bind-Checked="_attribute.IsDeceasedNameVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsDeceasedNameVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="상주 연락처">
-                            <DxCheckBox @bind-Checked="_attribute.IsFamilyContactVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsFamilyContactVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="비율 유지">
-                            <DxCheckBox @bind-Checked="_attribute.IsMemorialPhotoKeepAspectRatio">유지</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsMemorialPhotoKeepAspectRatio">유지</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="사진 여백 (상·하·좌·우)">
                             <div class="fn-quad">
-                                <DxSpinEdit @bind-Value="_attribute.MemorialPaddingTop" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.MemorialPaddingBottom" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.MemorialPaddingLeft" MinValue="0" />
-                                <DxSpinEdit @bind-Value="_attribute.MemorialPaddingRight" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.MemorialPaddingTop" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.MemorialPaddingBottom" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.MemorialPaddingLeft" MinValue="0" />
+                                <DxSpinEdit @bind-Value="attr.MemorialPaddingRight" MinValue="0" />
                             </div>
                         </DeviceField>
                         break;
@@ -196,112 +268,88 @@
                         <DeviceField Label="영상">
                             <DxComboBox Data="@_videos" TextFieldName="@nameof(MediaSource.Name)"
                                         ValueFieldName="@nameof(MediaSource.Id)"
-                                        Value="@_attribute.VideoId"
+                                        Value="@attr.VideoId"
                                         ValueChanged="@((string? v) => PickVideo(v))"
                                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                         </DeviceField>
                         <DeviceField Label="영상 방향">
                             <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.VideoOrientation" />
+                                        @bind-Value="attr.VideoOrientation" />
                         </DeviceField>
                         <DeviceField Label="음악">
                             <DxComboBox Data="@_audios" TextFieldName="@nameof(MediaSource.Name)"
                                         ValueFieldName="@nameof(MediaSource.Id)"
-                                        Value="@_attribute.MusicId"
+                                        Value="@attr.MusicId"
                                         ValueChanged="@((string? v) => PickMusic(v))"
                                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                         </DeviceField>
                         <DeviceField Label="음량">
-                            <DxSpinEdit Value="@(_attribute.MusicVolume ?? 50)"
-                                        ValueChanged="@((int v) => _attribute.MusicVolume = v)"
+                            <DxSpinEdit Value="@(attr.MusicVolume ?? 50)"
+                                        ValueChanged="@((int v) => attr.MusicVolume = v)"
                                         MinValue="0" MaxValue="100" />
                         </DeviceField>
                         <DeviceField Label="배경 이미지">
                             <DxComboBox Data="@_backgrounds" TextFieldName="@nameof(MediaSource.Name)"
                                         ValueFieldName="@nameof(MediaSource.Id)"
-                                        Value="@_attribute.BackgroundImageId"
+                                        Value="@attr.BackgroundImageId"
                                         ValueChanged="@((string? v) => PickBackground(v))"
                                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                         </DeviceField>
                         <DeviceField Label="배경 방향">
                             <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        @bind-Value="_attribute.BackgroundOrientation" />
+                                        @bind-Value="attr.BackgroundOrientation" />
                         </DeviceField>
                         <DeviceField Label="반복 · 음소거">
                             <div class="jsini-inline">
-                                <DxCheckBox @bind-Checked="_attribute.IsMediaLoop">반복</DxCheckBox>
-                                <DxCheckBox @bind-Checked="_attribute.IsMuted">음소거</DxCheckBox>
+                                <DxCheckBox @bind-Checked="attr.IsMediaLoop">반복</DxCheckBox>
+                                <DxCheckBox @bind-Checked="attr.IsMuted">음소거</DxCheckBox>
                             </div>
                         </DeviceField>
                         break;
 
                     case "floorGuide":
                         <DeviceField Label="층별 안내">
-                            <DxCheckBox @bind-Checked="_attribute.IsFloorGuideEnabled">켬</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsFloorGuideEnabled">켬</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="배정 호실 표시">
-                            <DxCheckBox @bind-Checked="_attribute.IsRoomAssignmentVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsRoomAssignmentVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="사용 중만">
-                            <DxCheckBox @bind-Checked="_attribute.IsActiveRoomsOnly">사용 중인 호실만</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsActiveRoomsOnly">사용 중인 호실만</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="갱신 간격(초)">
-                            <DxSpinEdit @bind-Value="_attribute.FloorGuideRefreshSec" MinValue="1" MaxValue="3600" />
+                            <DxSpinEdit @bind-Value="attr.FloorGuideRefreshSec" MinValue="1" MaxValue="3600" />
                         </DeviceField>
                         break;
 
                     case "kiosk":
                         <DeviceField Label="터치">
-                            <DxCheckBox @bind-Checked="_attribute.IsTouchEnabled">허용</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsTouchEnabled">허용</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="QR 코드">
-                            <DxCheckBox @bind-Checked="_attribute.IsQrCodeVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsQrCodeVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="건물 안내도">
-                            <DxCheckBox @bind-Checked="_attribute.IsBuildingMapVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsBuildingMapVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="공지">
-                            <DxCheckBox @bind-Checked="_attribute.IsNoticeVisible">표시</DxCheckBox>
+                            <DxCheckBox @bind-Checked="attr.IsNoticeVisible">표시</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="공지 흐름 속도">
-                            <DxSpinEdit @bind-Value="_attribute.NoticeScrollSpeed" MinValue="0" MaxValue="100" />
+                            <DxSpinEdit @bind-Value="attr.NoticeScrollSpeed" MinValue="0" MaxValue="100" />
                         </DeviceField>
                         <DeviceField Label="입구 인사말" Wide="true">
-                            <DxTextBox @bind-Text="_attribute.EntranceGreeting" />
+                            <DxTextBox @bind-Text="attr.EntranceGreeting" />
                         </DeviceField>
                         break;
 
                     case "remark":
                         <DeviceField Label="비고" Wide="true">
-                            <DxTextBox @bind-Text="_attribute.Remark" />
+                            <DxTextBox @bind-Text="attr.Remark" />
                         </DeviceField>
                         break;
                 }
             </div>
         </section>
-    }
-
-    @* 장식과 문구는 저장 경로가 달라 각자 저장 단추를 든다. 한 단추로 셋을 보내면 실패했을 때 무엇이 저장됐는지 알 수 없다. *@
-    <DeviceConfigEditor DeviceId="@_selected.Id" />
-    <DeviceRibbonEditor DeviceId="@_selected.Id" />
-    <DeviceOverlayEditor DeviceId="@_selected.Id" />
-    </ChildContent>
-    </CommCont>
+    };
 }
-else if (_selected is null)
-{
-    <CommCont CssClass="fn-devattr" Title="화면 표시 설정">
-        <div class="fn-board-empty" role="status">
-            <span class="jsini-icon-search" aria-hidden="true"></span>
-            <strong>목록에서 장비를 고르세요.</strong>
-            <span>고른 장비의 화면 표시 설정이 여기 열립니다.</span>
-        </div>
-    </CommCont>
-}
-</div>
-    </DxSplitterPane>
-
-    </Panes>
-</DxSplitter>
-
-<DeviceEditor @bind-Visible="_editing" DeviceId="@_editingId" OnSaved="@ReloadAsync" />

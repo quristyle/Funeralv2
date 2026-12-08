@@ -30,6 +30,9 @@ setlocal enabledelayedexpansion
 ::   dev.bat allstop         stop everything
 ::   dev.bat status          show what is up
 ::   dev.bat help            this help
+::   dev.bat player          funeral player, Windows build (see APP_KEYS)
+::   dev.bat player build    flutter build windows first, then run it
+::   dev.bat stop player     close that player
 ::
 :: Restarting one service builds only that service.
 ::
@@ -151,6 +154,21 @@ set "SVC_blazor=Blazor Work Portal|web\src\Shell\JSini.Web.Shell|5557|PORTAL_SHE
 :: Replaces the old Vue build (fronts/apps/jsini-site).
 set "SVC_web=Public Site|web\src\Site\JSini.PublicSite|5556|PUBLIC_SITE|%START_CMD%"
 
+:: ------------------------------------------------------------
+:: Desktop apps (Windows only) - not services, so not in SVC_KEYS.
+::
+:: Format: label^|relative path. No port: up/down is decided by the process,
+:: by scripts\dev-player.ps1 (only the exe under this repo's build\windows).
+:: Restart-all and allstop leave it alone on purpose - a full restart
+:: should not pop a player window over the screen.
+::
+:: The player is a window you look at, so it is never hidden. It runs the
+:: newest exe already built (Release or Debug); `player build` rebuilds the
+:: Release one first. Not `flutter run`: that keeps an interactive session
+:: attached, so the panel job would never end and could not be stopped.
+set "APP_KEYS=player"
+set "APP_player=Funeral Player (Windows)|funeralv2_player"
+
 :: ============================================================
 :: Argument parsing
 :: ============================================================
@@ -176,7 +194,7 @@ goto end
 
 :: ------------------------------------------------------------
 :cmd_list
-for %%k in (%SVC_KEYS%) do echo %%k
+for %%k in (%SVC_KEYS% %APP_KEYS%) do echo %%k
 goto end
 
 :: ------------------------------------------------------------
@@ -216,12 +234,18 @@ if "%~1"=="" (
 
 :: Validate every name first. If one is wrong, touch nothing.
 set "TARGETS="
+set "STOP_PLAYER="
 :stop_collect
 if "%~1"=="" goto stop_collected
+if /i "%~1"=="player" (
+    set "STOP_PLAYER=1"
+    shift
+    goto stop_collect
+)
 call :svc_exists %~1
 if errorlevel 1 (
     echo [ERROR] unknown service: %~1
-    echo         available: %SVC_KEYS%   ^(front is the old name of portal^)
+    echo         available: %SVC_KEYS% %APP_KEYS%   ^(front is the old name of portal^)
     set "EXITCODE=1"
     goto end
 )
@@ -230,12 +254,18 @@ shift
 goto stop_collect
 
 :stop_collected
+set "STOP_TITLE=!TARGETS!"
+if defined STOP_PLAYER set "STOP_TITLE=!STOP_TITLE! player"
 echo ====================================================
-echo    Stop:!TARGETS!
+echo    Stop:!STOP_TITLE!
 echo ====================================================
 set "STOP_FAILED="
 for %%k in (!TARGETS!) do (
     call :stop_service %%k
+    if errorlevel 1 set "STOP_FAILED=1"
+)
+if defined STOP_PLAYER (
+    call :player_stop
     if errorlevel 1 set "STOP_FAILED=1"
 )
 echo.
@@ -276,8 +306,19 @@ goto cmd_restart
 :: ------------------------------------------------------------
 :cmd_restart
 set "TARGETS="
+set "RUN_PLAYER="
+set "PLAYER_BUILD="
 :restart_collect
 if "%~1"=="" goto restart_collected
+if /i "%~1"=="player" (
+    set "RUN_PLAYER=1"
+    if /i "%~2"=="build" (
+        set "PLAYER_BUILD=1"
+        shift
+    )
+    shift
+    goto restart_collect
+)
 call :svc_exists %~1
 if errorlevel 1 (
     echo [ERROR] unknown service: %~1
@@ -291,10 +332,14 @@ shift
 goto restart_collect
 
 :restart_collected
-echo ====================================================
-echo    Restart:!TARGETS!
-echo ====================================================
-call :restart_services
+if defined TARGETS (
+    echo ====================================================
+    echo    Restart:!TARGETS!
+    echo ====================================================
+    call :restart_services
+    if errorlevel 1 goto end
+)
+if defined RUN_PLAYER call :player_restart
 goto end
 
 :: ============================================================
@@ -498,6 +543,111 @@ echo ====================================================
 exit /b 0
 
 :: ============================================================
+:: Player (Windows build of funeralv2_player)
+:: ============================================================
+:: Stop -^> (build) -^> start. A running player locks its exe, so a build
+:: has to wait for the stop. With no exe built yet, it builds once.
+:player_restart
+echo.
+echo ^>^>^> player ^(Windows^)
+call :player_stop
+if errorlevel 1 (
+    echo [ERROR] the old player would not close, so nothing was started.
+    set "EXITCODE=1"
+    exit /b 1
+)
+if not defined PLAYER_BUILD (
+    set "PLAYER_EXE="
+    for /f "usebackq delims=" %%e in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\scripts\dev-player.ps1" -Action exe -Root "%ROOT_DIR%"`) do set "PLAYER_EXE=%%e"
+    if not defined PLAYER_EXE (
+        echo    [--] no Windows build yet - building it first
+        set "PLAYER_BUILD=1"
+    )
+)
+if defined PLAYER_BUILD (
+    call :player_build
+    if errorlevel 1 (
+        echo [ERROR] the player failed to build. Nothing was started.
+        set "EXITCODE=1"
+        exit /b 1
+    )
+)
+call :player_start
+if errorlevel 1 (
+    set "EXITCODE=1"
+    exit /b 1
+)
+exit /b 0
+
+:: flutter is not always on PATH (run_player.bat assumes C:\dev\flutter).
+:player_build
+call :find_flutter
+if errorlevel 1 (
+    echo [ERROR] flutter was not found. Put it on PATH or set FLUTTER_ROOT.
+    exit /b 1
+)
+echo    - building the player ^(flutter build windows --release^) ...
+pushd "%ROOT_DIR%\funeralv2_player"
+call flutter build windows --release
+set "BUILD_RC=!errorlevel!"
+popd
+if not "!BUILD_RC!"=="0" exit /b 1
+exit /b 0
+
+:find_flutter
+where flutter > nul 2>&1 && exit /b 0
+if defined FLUTTER_ROOT if exist "%FLUTTER_ROOT%\bin\flutter.bat" (
+    set "PATH=%FLUTTER_ROOT%\bin;!PATH!"
+    exit /b 0
+)
+if exist "C:\dev\flutter\bin\flutter.bat" (
+    set "PATH=C:\dev\flutter\bin;!PATH!"
+    exit /b 0
+)
+exit /b 1
+
+:player_start
+set "P_RESULT="
+set "P_DETAIL="
+for /f "usebackq tokens=1,*" %%a in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\scripts\dev-player.ps1" -Action start -Root "%ROOT_DIR%"`) do (
+    set "P_RESULT=%%a"
+    set "P_DETAIL=%%b"
+)
+if "!P_RESULT!"=="STARTED" (
+    echo    [OK] player started ^(!P_DETAIL!^)
+    echo         console output: logs\player.log
+    exit /b 0
+)
+if "!P_RESULT!"=="NO_EXE" (
+    echo    [XX] player - no exe under funeralv2_player\build\windows
+    exit /b 1
+)
+echo    [XX] player - did not come up ^(!P_DETAIL!^). See logs\player.log
+exit /b 1
+
+:player_stop
+set "P_RESULT="
+set "P_DETAIL="
+for /f "usebackq tokens=1,*" %%a in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\scripts\dev-player.ps1" -Action stop -Root "%ROOT_DIR%"`) do (
+    set "P_RESULT=%%a"
+    set "P_DETAIL=%%b"
+)
+if "!P_RESULT!"=="STOPPED" (
+    echo    [OK] player closed
+    exit /b 0
+)
+if "!P_RESULT!"=="NOT_RUNNING" (
+    echo    [--] player - was not running
+    exit /b 0
+)
+if "!P_RESULT!"=="FAILED" (
+    echo    [XX] player - could not close ^(!P_DETAIL!^)
+    exit /b 1
+)
+echo    [XX] player - state unknown ^(scripts\dev-player.ps1 failed^)
+exit /b 1
+
+:: ============================================================
 :: Output
 :: ============================================================
 :print_usage
@@ -520,6 +670,10 @@ for %%k in (%SVC_KEYS%) do (
     echo   !PADDED! !SVC_LABEL! - port !SVC_PORT!
 )
 echo.
+echo Windows apps ^(not part of restart-all / allstop^)
+echo   player     Funeral Player ^(Windows^) - newest built exe, window shown
+echo              player build = flutter build windows --release, then run
+echo.
 echo Examples
 echo   dev.bat auth              restart AuthServer only
 echo   dev.bat site web          restart the site backend ^(:5480^) and front ^(:5556^)
@@ -527,6 +681,8 @@ echo   dev.bat projmng blazor    restart the ProjMng backend and the work portal
 echo   dev.bat blazor            restart the work portal only ^(:5557^)
 echo   dev.bat stop helpdesk     stop helpdesk only
 echo   dev.bat allstop           stop everything
+echo   dev.bat player            run the player ^(Windows build^)
+echo   dev.bat stop player       close it
 exit /b 0
 
 :print_status
@@ -544,6 +700,12 @@ for %%k in (%SVC_KEYS%) do (
     call :pad6 "!SVC_PORT!"
     echo   !PADDED! !PADDED6! !STATE! !SVC_LABEL!
 )
+set "STATE=DOWN  "
+for /f "usebackq tokens=1" %%a in (`powershell -NoProfile -ExecutionPolicy Bypass -File "%ROOT_DIR%\scripts\dev-player.ps1" -Action status -Root "%ROOT_DIR%"`) do (
+    if "%%a"=="UP" set "STATE=UP    "
+)
+call :pad10 player
+echo   !PADDED! -      !STATE! Funeral Player ^(Windows^)
 echo.
 exit /b 0
 

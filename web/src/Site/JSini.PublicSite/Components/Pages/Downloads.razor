@@ -31,13 +31,56 @@
         </div>
     }
 
-    @if (Shown.Count == 0 && ShownBundled.Count == 0)
+    @if (Shown.Count == 0 && ShownBundled.Count == 0 && !ShowPlayer)
     {
         <p class="muted text-sm">@T.Common.Empty</p>
     }
     else
     {
         <ul class="dl-list">
+            @* 판 하나를 한 항목으로 보인다(OS 별 단추). 릴리스가 없어도 숨기지 않는다 — 장례식장이 찾아오는 자리라 「없다」보다 「준비 중」이 낫다. *@
+            @if (ShowPlayer)
+            {
+                <li class="dl-item dl-item--stack">
+                    <div class="dl-item__body">
+                        <p class="dl-item__title">@T.Player.Title</p>
+                        <p class="dl-item__desc dl-item__desc--wrap">@T.Player.Desc</p>
+                        @if (_player is { } p)
+                        {
+                            <p class="dl-item__meta">
+                                <span>v@(p.Version)</span>
+                                @if (p.Date is { } pd)
+                                {
+                                    <span> · @SiteTime.KoreaDate(pd)</span>
+                                }
+                                <span> · GitHub</span>
+                            </p>
+                        }
+                        else
+                        {
+                            <p class="dl-item__meta">@T.Player.Preparing</p>
+                        }
+                    </div>
+                    @if (_player is { } pl)
+                    {
+                        @* 바깥(GitHub Release) 링크라 download 를 붙이지 않는다 — 아래 설치 파일과 같은 까닭이다. *@
+                        <div class="dl-item__actions">
+                            @foreach (var a in pl.Assets)
+                            {
+                                <a class="btn-outline-dark" href="@a.Url"
+                                   title="@($"{a.FileName} · {FormatSize(a.Size)}")"
+                                   target="_blank" rel="noopener noreferrer">@PlayerLabel(a)</a>
+                            }
+                            @if (pl.ReleaseUrl is { } ru)
+                            {
+                                <a class="link-quiet" href="@ru"
+                                   target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
+                            }
+                        </div>
+                    }
+                </li>
+            }
+
             @* 이미지에 함께 구워 온 설치 파일. 아래 CMS 목록보다 먼저 보인다 — 배포할 때마다 최신으로 바뀌는 것이라 찾는 빈도가 높다. *@
             @foreach (var b in ShownBundled)
             {

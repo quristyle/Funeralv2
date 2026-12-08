@@ -123,6 +123,10 @@ dev.bat list            # 서비스 이름 목록
 서비스 이름: `gateway auth funeral ai file helpdesk projmng site notify life cargo mcp blazor web`
 (`blazor` 가 업무 포털 :5557, `web` 이 소개 사이트 :5556. `front`·`portal`·`mfe` 는 `blazor` 의 옛 이름이라 그대로 받아 준다.)
 
+Windows 에서는 `player` 도 받는다 — 플레이어 Windows 판 창을 띄우고(`dev.bat player`, 이미 빌드된 exe 중 새것) 닫는다(`dev.bat stop player`). `dev.bat player build` 는 `flutter build windows --release` 뒤에 띄운다.
+서비스가 아니라서 **전체 재기동·`allstop` 에는 들지 않고**, 이 저장소 `build\windows` 아래에서 뜬 exe 만 끈다
+(설치본 플레이어는 건드리지 않는다). 제어판에는 「플레이어 · Windows 전용」 칸으로 나오고 콘솔 출력은 `logs/player.log`.
+
 프론트도 이제 dotnet 서비스라 나머지와 똑같이 다룬다:
 
 ```

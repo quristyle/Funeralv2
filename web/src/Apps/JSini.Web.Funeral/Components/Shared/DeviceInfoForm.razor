@@ -1,0 +1,70 @@
+@* [기기 정보 칸] — 등록 창(DeviceEditor)과 기기 관리의 「기기 정보」 탭이 같은 칸을 쓴다. 두 벌로 두면 칸 하나를 더할 때 한쪽만 고쳐진다.
+코드는 등록할 때만 받는다. 원격 명령이 이 값을 열쇠로 쓰므로 바꾸면 명령이 닿지 않는데 화면은 성공으로 보인다.
+건물 → 층 → 호실은 차례로 좁히고, 위를 바꾸면 아래 선택을 푼다. 저장은 부르는 쪽이 한다. *@
+
+@inherits DataPage
+
+@if (Form is null)
+{
+    <p class="fn-note">읽는 중입니다 …</p>
+}
+else
+{
+    <div class="fn-devsec__body">
+        <DeviceField Label="기기명">
+            <DxTextBox @bind-Text="Form.Name" />
+        </DeviceField>
+        <DeviceField Label="약칭">
+            <DxTextBox @bind-Text="Form.ShortName" />
+        </DeviceField>
+
+        <DeviceField Label="코드">
+            @if (IsNew)
+            {
+                <DxTextBox @bind-Text="Form.Code" />
+            }
+            else
+            {
+                <span class="fn-note">@Form.Code</span>
+            }
+        </DeviceField>
+
+        <DeviceField Label="종류">
+            <DxComboBox Data="@Types" TextFieldName="Name" ValueFieldName="Code"
+                        @bind-Value="Form.DeviceType" />
+        </DeviceField>
+
+        <DeviceField Label="건물">
+            <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
+                        ValueFieldName="@nameof(Building.Id)"
+                        Value="@Form.BuildingId"
+                        ValueChanged="@((string? v) => PickBuildingAsync(v))"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </DeviceField>
+
+        <DeviceField Label="층">
+            <DxComboBox Data="@_floors" TextFieldName="@nameof(Floor.Name)"
+                        ValueFieldName="@nameof(Floor.Id)"
+                        Value="@Form.FloorId"
+                        ValueChanged="@((string? v) => PickFloorAsync(v))"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </DeviceField>
+
+        <DeviceField Label="호실">
+            <DxComboBox Data="@_rooms" TextFieldName="@nameof(Room.Name)"
+                        ValueFieldName="@nameof(Room.Id)"
+                        @bind-Value="Form.RoomId"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </DeviceField>
+
+        <DeviceField Label="IP">
+            <DxTextBox @bind-Text="Form.IpAddress" />
+        </DeviceField>
+        <DeviceField Label="MAC">
+            <DxTextBox @bind-Text="Form.MacAddress" />
+        </DeviceField>
+        <DeviceField Label="순서">
+            <DxSpinEdit @bind-Value="Form.SortOrder" MinValue="0" />
+        </DeviceField>
+    </div>
+}

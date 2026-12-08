@@ -23,6 +23,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -83,6 +84,98 @@ def load_services_bat():
     if not out:
         sys.exit("dev.bat 의 서비스 표가 비어 있습니다.")
     return out
+
+
+def load_apps():
+    """dev.bat 의 APP_KEYS — 서비스가 아닌 데스크톱 앱(지금은 Windows 판 플레이어).
+
+    포트가 없어 켜짐/꺼짐은 프로세스로 가르고, 전체 재기동·전체 중지에 들지 않는다.
+    리눅스·맥 스크립트에는 이 표가 없으므로 그쪽 제어판에는 칸 자체가 안 나온다.
+    """
+    if not IS_WIN:
+        return []
+    text = SCRIPT.read_text(encoding="utf-8")
+    m = re.search(r'^set "APP_KEYS=([^"]*)"', text, re.M)
+    if not m:
+        return []
+    rows = dict(re.findall(r'^set "APP_(\w+)=([^"]*)"', text, re.M))
+    out = []
+    for key in m.group(1).split():
+        parts = rows.get(key, "").split("|")
+        if len(parts) >= 2:
+            out.append({"key": key, "label": parts[0],
+                        "path": parts[1].replace("\\", "/"), "group": "app"})
+    return out
+
+
+def app_exe_dir(app):
+    return (ROOT / app["path"] / "build" / "windows").resolve()
+
+
+def app_next_exe(app):
+    """다음에 띄울 exe — scripts/dev-player.ps1 의 Find-Exe 와 같은 규칙(나중에 빌드된 것)."""
+    base = app_exe_dir(app)
+    found = [x for x in base.glob("*/runner/*/*.exe") if x.parent.parent.name == "runner"] \
+        if base.is_dir() else []
+    if not found:
+        return None
+    exe = max(found, key=lambda x: x.stat().st_mtime)
+    return {"kind": exe.parent.name,
+            "built": time.strftime("%m-%d %H:%M", time.localtime(exe.stat().st_mtime))}
+
+
+def running_exe_paths():
+    """떠 있는 프로세스의 실행 파일 경로 집합(소문자). 폴링마다 PowerShell 을 띄우면
+    느려서 Win32 API 를 바로 부른다. 권한 때문에 경로를 못 읽는 프로세스는 빠진다."""
+    if not IS_WIN:
+        return set()
+    import ctypes
+    from ctypes import wintypes
+
+    class PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+                    ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD), ("szExeFile", ctypes.c_wchar * 260)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateToolhelp32Snapshot.restype = ctypes.c_void_p
+    k32.Process32FirstW.argtypes = [ctypes.c_void_p, ctypes.POINTER(PROCESSENTRY32W)]
+    k32.Process32NextW.argtypes = [ctypes.c_void_p, ctypes.POINTER(PROCESSENTRY32W)]
+    k32.OpenProcess.restype = ctypes.c_void_p
+    k32.QueryFullProcessImageNameW.argtypes = [ctypes.c_void_p, wintypes.DWORD,
+                                               ctypes.c_wchar_p, ctypes.POINTER(wintypes.DWORD)]
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+
+    names = {Path(a["path"]).name.lower() + ".exe" for a in APPS}
+    out = set()
+    snap = k32.CreateToolhelp32Snapshot(0x2, 0)          # TH32CS_SNAPPROCESS
+    if not snap or snap == ctypes.c_void_p(-1).value:
+        return out
+    try:
+        e = PROCESSENTRY32W()
+        e.dwSize = ctypes.sizeof(e)
+        ok = k32.Process32FirstW(snap, ctypes.byref(e))
+        while ok:
+            if e.szExeFile.lower() in names:
+                h = k32.OpenProcess(0x1000, False, e.th32ProcessID)   # QUERY_LIMITED_INFORMATION
+                if h:
+                    buf = ctypes.create_unicode_buffer(1024)
+                    size = wintypes.DWORD(len(buf))
+                    if k32.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(size)):
+                        out.add(buf.value.lower())
+                    k32.CloseHandle(h)
+            ok = k32.Process32NextW(snap, ctypes.byref(e))
+    finally:
+        k32.CloseHandle(snap)
+    return out
+
+
+def app_up(app, paths):
+    # 이 저장소의 빌드 폴더에서 뜬 것만 — 설치본 플레이어는 셈하지 않는다.
+    prefix = str(app_exe_dir(app)).lower() + "\\"
+    return any(x.startswith(prefix) for x in paths)
 
 
 def load_modules():
@@ -349,6 +442,8 @@ class Runner:
 RUNNER = Runner()
 SERVICES = load_services()
 BY_KEY = {s["key"]: s for s in SERVICES}
+APPS = load_apps()
+APP_KEYS = {a["key"] for a in APPS}
 MODULES = load_modules()
 # MFE 를 품는 서비스. SERVER_NAME 으로 찾는다 — 경로나 순서보다 덜 흔들린다.
 MODULE_HOST = next((s["key"] for s in SERVICES if s["name"] == "PORTAL_SHELL"), None)
@@ -545,7 +640,7 @@ summary::marker{color:var(--muted)}
 </header>
 <div class="hint">__SCRIPT__ 를 그대로 호출합니다.
   <b>⟳</b> 재기동 · <b>■</b> 중지 · <b>☰</b> 로그 · <b>↗</b> 브라우저로 열기 ·
-  <b>↓</b> 소스 받기(git pull) — 단추에 마우스를 올리면 무엇인지 나옵니다.
+  <b>↓</b> 소스 받기(git pull) · <b>⚙</b> 빌드 후 실행(플레이어) — 단추에 마우스를 올리면 무엇인지 나옵니다.
   서비스는 터미널 창 없이 백그라운드로 뜨고, 서비스마다 작업이 따로 돌기 때문에
   하나를 재기동하는 동안에도 다른 것을 만질 수 있습니다.</div>
 
@@ -553,6 +648,7 @@ summary::marker{color:var(--muted)}
   <div class="left">
     <section id="sec-back"></section>
     <section id="sec-front"></section>
+    <section id="sec-app"></section>
   </div>
   <div class="right">
     <details id="logbox" open><summary>로그</summary>
@@ -564,7 +660,7 @@ summary::marker{color:var(--muted)}
 
 </div><script>
 // view: 지금 보고 있는 로그. {kind:"job",id} 또는 {kind:"svc",key}
-let view = null, pos = 0, jobs = [], services = [], svcTabs = [], globalBusy = false;
+let view = null, pos = 0, jobs = [], services = [], apps = [], svcTabs = [], globalBusy = false;
 const logEl = document.getElementById("log");
 const logBox = document.getElementById("logbox");
 const tabsEl = document.getElementById("tabs");
@@ -597,6 +693,40 @@ function card(s) {
     </div></div>`;
 }
 
+// 앱 카드(Windows 판 플레이어). 포트 자리에 다음에 띄울 exe 를 적는다.
+// ⟳ 는 이미 빌드된 exe 를 띄우고(없으면 한 번 빌드한다) ⚙ 는 소스를 다시 빌드한 뒤 띄운다.
+function appCard(a) {
+  const busy = a.busy || globalBusy;
+  const cls = a.busy ? "work" : (a.up ? "on" : "");
+  const label = a.busy ? (a.jobTitle || "작업 중…") : a.label;
+  const exe = a.exe ? `${a.exe.kind} · ${a.exe.built}` : "빌드 없음";
+  const k = esc(a.key);
+  return `<div class="svc ${cls}">
+    <div class="top"><span class="dot"></span>
+      <span class="name">${k}</span><span class="port" style="white-space:nowrap;font-size:11px" title="다음에 띄울 exe">${esc(exe)}</span></div>
+    <div class="label" title="${esc(label)}">${esc(label)}</div>
+    <div class="btns">
+      <button class="ico" data-a="restart" data-s="${k}" ${busy ? "disabled" : ""}
+              title="${k} 실행 — 빌드된 exe 를 띄웁니다 (떠 있으면 닫고 다시)" aria-label="실행">⟳</button>
+      <button class="ico" data-a="build" data-s="${k}" ${busy ? "disabled" : ""}
+              title="${k} 빌드 후 실행 — flutter build windows --release (몇 분 걸립니다)"
+              aria-label="빌드 후 실행">⚙</button>
+      <button class="ico" data-a="stop" data-s="${k}" ${busy || !a.up ? "disabled" : ""}
+              title="${k} 종료" aria-label="종료">■</button>
+      <button class="ico" data-a="log" data-s="${k}"
+              title="${k} 콘솔 출력 보기" aria-label="로그 보기">☰</button>
+    </div></div>`;
+}
+
+function appSection(el, list) {
+  if (!list.length) { el.innerHTML = ""; return; }
+  const n = list.filter(a => a.up).length;
+  el.innerHTML = `<h2>플레이어 · Windows 전용<span class="count">${n}/${list.length} 실행 중</span></h2>
+    <div class="grid">${list.map(appCard).join("")}</div>
+    <div class="mfe"><div class="mfe-note" style="margin-bottom:3px">창이 화면에 뜨고 콘솔 출력만 로그(☰)로 받습니다.
+      전체 재기동·전체 중지에는 들지 않습니다.</div></div>`;
+}
+
 // MFE 는 셸과 같은 프로세스에 실려 있다. 버튼을 주면 개별 기동이 되는 것처럼
 // 보이므로 정보로만 보여 준다.
 function mfeStrip(mods) {
@@ -625,9 +755,9 @@ function tabState(key, job) {
   if (job && job.running) return {cls: "run", why: "작업 중"};
   if (job && job.exit !== 0) return {cls: "fail", why: `작업 실패 (종료 코드 ${job.exit})`};
   if (!key) return {cls: "done", why: "작업 완료"};       // all·allstop 은 한 서비스가 아니다
-  const s = services.find(x => x.key === key);
+  const s = services.find(x => x.key === key) || apps.find(x => x.key === key);
   if (!s) return {cls: "", why: ""};
-  return s.up ? {cls: "done", why: `${key} 실행 중 (포트 ${s.port})`}
+  return s.up ? {cls: "done", why: s.port ? `${key} 실행 중 (포트 ${s.port})` : `${key} 실행 중`}
               : {cls: "off", why: `${key} 내려가 있음`};
 }
 
@@ -661,13 +791,14 @@ function show(v) {
 async function refresh() {
   const r = await fetch("/api/state");
   const d = await r.json();
-  services = d.services; jobs = d.jobs; globalBusy = d.globalBusy;
+  services = d.services; apps = d.apps || []; jobs = d.jobs; globalBusy = d.globalBusy;
 
   section(document.getElementById("sec-back"), "백엔드",
           services.filter(s => s.group === "back"), "");
   section(document.getElementById("sec-front"), "프론트",
           services.filter(s => s.group === "front"),
           d.modules.length ? mfeStrip(d.modules) : "");
+  appSection(document.getElementById("sec-app"), apps);
 
   const n = services.filter(s => s.up).length;
   const run = jobs.filter(j => j.running).length;
@@ -835,6 +966,16 @@ class Handler(BaseHTTPRequestHandler):
     def _query(self):
         return parse_qs(urlparse(self.path).query)
 
+    def _apps(self, busy_of, global_busy):
+        if not APPS:
+            return []
+        paths = running_exe_paths()
+        return [{"key": a["key"], "label": a["label"], "group": "app", "port": None,
+                 "up": app_up(a, paths),
+                 "busy": a["key"] in busy_of or global_busy,
+                 "jobTitle": busy_of.get(a["key"]),
+                 "exe": app_next_exe(a)} for a in APPS]
+
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/":
@@ -853,6 +994,7 @@ class Handler(BaseHTTPRequestHandler):
                               # 화면이 있는 것만 주소를 준다 (프론트). 백엔드는 API 라 열 것이 없다.
                               "url": f"http://localhost:{s['port']}" if s["group"] == "front" else None}
                              for s in SERVICES],
+                "apps": self._apps(busy_of, global_busy),
                 "modules": MODULES,
                 "moduleHost": MODULE_HOST,
                 "jobs": jobs,
@@ -874,7 +1016,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/svclog":
             q = self._query()
             key = q.get("svc", [""])[0]
-            if key not in BY_KEY:
+            if key not in BY_KEY and key not in APP_KEYS:
                 self._json({"error": f"알 수 없는 서비스: {key}"}, 400)
                 return
             try:
@@ -898,11 +1040,18 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         action, svc = req.get("action"), req.get("svc")
-        if action in ("restart", "stop") and svc not in BY_KEY:
+        if action in ("restart", "stop") and svc not in BY_KEY and svc not in APP_KEYS:
             self._json({"error": f"알 수 없는 서비스: {svc}"}, 400)
             return
+        if action == "build" and svc not in APP_KEYS:
+            self._json({"error": f"빌드 후 실행은 앱에만 있습니다: {svc}"}, 400)
+            return
 
-        if action == "restart":
+        if action == "restart" and svc in APP_KEYS:
+            key, title, args = svc, f"{svc} 실행", [svc]
+        elif action == "build":
+            key, title, args = svc, f"{svc} 빌드 후 실행", [svc, "build"]
+        elif action == "restart":
             key, title, args = svc, f"{svc} 재기동", [svc]
         elif action == "stop":
             key, title, args = svc, f"{svc} 중지", ["stop", svc]

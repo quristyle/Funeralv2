@@ -1,6 +1,10 @@
+using System.Text.Json;
+using DevExpress.Blazor;
 using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Shared;
 
 namespace JSini.Web.Funeral.Components.Pages;
 
@@ -73,12 +77,28 @@ public partial class DeviceList
     private string? _roomId;
     private IReadOnlyList<Device> _devices = [];
 
-    private bool _editing;
-    private string? _editingId;
+    // 탭 차례. 머리줄의 저장·되돌리기가 이 값으로 갈린다.
+    private const int TabInfo = 0;
+    private const int TabDisplay = 1;
 
+    private CommGrd<Device>? _grid;
+    private ConfirmDialog? _confirm;
+
+    private bool _creating;
+    private int _tab = TabInfo;
+
+    /// <summary>표에서 고른 줄. 고치는 값은 여기 두지 않는다 — 치는 대로 목록 글자가 바뀌고 되돌릴 기준도 사라진다.</summary>
     private Device? _selected;
+
+    /// <summary>「기기 정보」 탭이 고치는 복사본과, 열 때 서버에 있던 값.</summary>
+    private Device? _form;
+    private Device? _formOriginal;
+
     private DeviceAttribute? _attribute;
     private bool _isNewAttribute;
+
+    /// <summary>화면 표시 설정을 읽었을 때의 모습. 칸이 마흔 개가 넘어 하나씩 견주지 않고 직렬화한 글자로 견준다.</summary>
+    private string? _attributeSnapshot;
 
     private IReadOnlyList<MediaSource> _videos = [];
     private IReadOnlyList<MediaSource> _audios = [];
@@ -118,22 +138,80 @@ public partial class DeviceList
         _ = InvokeAsync(StateHasChanged);
     }
 
-    private Task ReloadAsync() => LoadAsync(async () =>
-    {
-        _selected = null;
-        _attribute = null;
+    private bool IsInfoDirty =>
+        _form is not null && _formOriginal is not null && !DeviceInfoForm.Same(_form, _formOriginal);
 
+    private bool IsAttributeDirty =>
+        _attribute is not null && _attributeSnapshot is not null
+        && !string.Equals(JsonSerializer.Serialize(_attribute), _attributeSnapshot, StringComparison.Ordinal);
+
+    private bool IsDirty => IsInfoDirty || IsAttributeDirty;
+
+    private Task ReloadAsync() => LoadListAsync(keepPanel: false);
+
+    /// <summary>목록을 다시 읽고 보던 기기를 새 줄로 다시 잡는다. 고치던 값은 그대로 둔다 — 다른 줄을 지우거나 새로 등록했다고 고치던 것이 사라지면 안 된다.
+    /// 보던 기기가 조건 밖으로 빠졌으면 판을 닫되(표의 자동 선택이 첫 줄을 연다), 고치던 것이 있거나 <paramref name="keepPanel"/> 이면 남긴다.</summary>
+    private Task LoadListAsync(bool keepPanel) => LoadAsync(async () =>
+    {
         // 이름을 붙여 넘긴다. 첫 인자가 companyId 라 자리로 넘기면 건물이 회사 자리에 들어가 조건이 어긋난다.
         _devices = await Api.GetDevicesAsync(
             buildingId: _buildingId, floorId: _floorId, roomId: _roomId);
+
+        if (_selected is { } current)
+        {
+            var fresh = _devices.FirstOrDefault(d => string.Equals(d.Id, current.Id, StringComparison.Ordinal));
+
+            if (fresh is not null)
+            {
+                _selected = fresh;
+            }
+            else if (!keepPanel && !IsDirty)
+            {
+                ClosePanel();
+            }
+        }
+
         return _devices.Count;
     }, "조건에 맞는 기기가 없습니다.", "기기 목록을 읽지 못했습니다");
 
-    /// <summary>고른 기기의 화면 표시 설정. 자료 목록은 처음 한 번만 읽는다 — 기기를 바꿀 때마다 읽으면 같은 세 요청이 계속 나간다.</summary>
-    private Task SelectAsync(Device? device)
+    /// <summary>표가 고른 줄을 알려 왔다. 같은 기기면 줄 객체만 갈아 끼우고, 다른 기기면 고치던 것이 있을 때 먼저 묻는다.</summary>
+    private async Task SelectAsync(Device? device)
     {
+        if (device is not null && string.Equals(device.Id, _selected?.Id, StringComparison.Ordinal))
+        {
+            _selected = device;
+            return;
+        }
+
+        if (!await ConfirmLeaveAsync())
+        {
+            return;
+        }
+
+        await OpenAsync(device);
+    }
+
+    /// <summary>줄의 「수정」·두 번 누르기. 그 줄을 고르고 「기기 정보」 탭을 연다.</summary>
+    private async Task EditAsync(Device device)
+    {
+        if (!string.Equals(device.Id, _selected?.Id, StringComparison.Ordinal))
+        {
+            await SelectAsync(device);
+        }
+
+        // 묻는 창에서 머물기를 골랐으면 고른 기기가 그대로다 — 탭도 옮기지 않는다.
+        if (string.Equals(device.Id, _selected?.Id, StringComparison.Ordinal))
+        {
+            _tab = TabInfo;
+        }
+    }
+
+    /// <summary>고른 기기의 정보와 화면 표시 설정. 탭은 옮기지 않는다 — 여러 기기의 같은 설정을 차례로 볼 때 매번 탭을 다시 누르지 않게.
+    /// 자료 목록은 처음 한 번만 읽는다 — 기기를 바꿀 때마다 읽으면 같은 세 요청이 계속 나간다.</summary>
+    private Task OpenAsync(Device? device)
+    {
+        ClosePanel();
         _selected = device;
-        _attribute = null;
 
         if (device is null)
         {
@@ -155,11 +233,171 @@ public partial class DeviceList
                 _backgrounds = backgrounds.Result;
             }
 
+            // 목록 줄에는 없는 칸이 있을 수 있어 한 건을 따로 읽는다(등록·수정 창이 하던 그대로).
+            var detail = Api.GetDeviceAsync(device.Id);
+            var saved = Api.GetDeviceAttributeAsync(device.Id);
+
+            await Task.WhenAll(detail, saved);
+
+            // 읽는 사이 다른 줄을 골랐으면 늦게 온 값을 버린다.
+            if (!ReferenceEquals(_selected, device))
+            {
+                return 1;
+            }
+
+            SetInfo(detail.Result ?? device);
+            SetAttribute(saved.Result, device.Id);
+
+            return 1;
+        }, "설정을 읽지 못했습니다.", "설정을 읽지 못했습니다");
+    }
+
+    private void SetInfo(Device source)
+    {
+        _form = DeviceInfoForm.Copy(source);
+        _formOriginal = DeviceInfoForm.Copy(source);
+    }
+
+    /// <summary>한 번도 설정하지 않은 기기는 속성 행이 없다. 기본값을 채운 새 속성을 보여 준다.</summary>
+    private void SetAttribute(DeviceAttribute? saved, string deviceId)
+    {
+        _isNewAttribute = saved is null;
+        _attribute = saved ?? Defaults(deviceId);
+        _attributeSnapshot = JsonSerializer.Serialize(_attribute);
+    }
+
+    private void ClosePanel()
+    {
+        _selected = null;
+        _form = null;
+        _formOriginal = null;
+        _attribute = null;
+        _attributeSnapshot = null;
+    }
+
+    /// <summary>고치던 것이 있으면 버릴지 묻는다. 탭을 옮길 때는 묻지 않는다 — 값은 이 화면이 들고 있어 탭을 오가도 남는다.</summary>
+    private async Task<bool> ConfirmLeaveAsync()
+    {
+        if (!IsDirty || _confirm is null)
+        {
+            return true;
+        }
+
+        var where = IsInfoDirty && IsAttributeDirty ? "기기 정보·화면 표시"
+            : IsInfoDirty ? "기기 정보"
+            : "화면 표시";
+
+        var ok = await _confirm.AskAsync(
+            $"「{_selected?.Name}」 의 {where} 에 저장하지 않은 변경이 있습니다.\n옮기면 고친 것이 사라집니다.",
+            "저장하지 않은 변경",
+            "버리고 옮기기",
+            ButtonRenderStyle.Warning);
+
+        if (!ok)
+        {
+            await RestoreHighlightAsync();
+        }
+
+        return ok;
+    }
+
+    /// <summary>표가 칠해 둔 새 줄을 고르던 줄로 되돌린다 — 같은 값을 다시 넘기지 않으면 DxGrid 가 바뀐 것으로 보지 않아 강조가 누른 줄에 남는다.</summary>
+    private async Task RestoreHighlightAsync()
+    {
+        if (_grid?.Grid is not { } grid)
+        {
+            return;
+        }
+
+        if (_selected is null)
+        {
+            grid.ClearSelection();
+            return;
+        }
+
+        grid.SelectDataItem(_selected);
+        await grid.SetFocusedDataItemAsync(_selected);
+    }
+
+    // ── 기기 정보 ─────────────────────────────────────────
+
+    /// <summary>등록·수정 창이 하던 수정 저장 그대로다(같은 검증 · 같은 API). 저장 뒤 목록을 다시 읽어 왼쪽 줄(이름 · 호실 · IP)을 맞춘다.</summary>
+    private async Task SaveInfoAsync()
+    {
+        if (_form is null || _selected is null)
+        {
+            return;
+        }
+
+        if (DeviceInfoForm.Validate(_form, isNew: false) is { } problem)
+        {
+            Say(problem, NoticeTone.Warning);
+            return;
+        }
+
+        var id = _selected.Id;
+        var form = _form;
+
+        var saved = await RunAsync(
+            () => Api.UpdateDeviceAsync(id, form),
+            "저장했습니다.",
+            "저장하지 못했습니다");
+
+        if (!saved)
+        {
+            return;
+        }
+
+        // 고친 자리가 지금 조건 밖이어도 판은 남긴다 — 저장하자마자 다른 기기로 넘어가면 무엇이 됐는지 확인할 수 없다.
+        await LoadListAsync(keepPanel: true);
+
+        await LoadAsync(async () =>
+        {
+            var detail = await Api.GetDeviceAsync(id);
+
+            if (_selected is not { } current || !string.Equals(current.Id, id, StringComparison.Ordinal))
+            {
+                return 1;
+            }
+
+            SetInfo(detail ?? form);
+
+            // 목록에서 빠졌으면 머리줄 이름이라도 새 값으로 둔다.
+            if (detail is not null && !_devices.Contains(current))
+            {
+                _selected = detail;
+            }
+
+            return 1;
+        }, string.Empty, "기기 자료를 읽지 못했습니다");
+    }
+
+    private void RevertInfo()
+    {
+        if (_formOriginal is not null)
+        {
+            _form = DeviceInfoForm.Copy(_formOriginal);
+        }
+    }
+
+    // ── 화면 표시 설정 ──────────────────────────────────────
+
+    /// <summary>서버 값으로 다시 읽는다. 「기기 정보」 탭에서 고치던 것은 건드리지 않는다.</summary>
+    private Task RevertAttributeAsync()
+    {
+        if (_selected is not { } device)
+        {
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync(async () =>
+        {
             var saved = await Api.GetDeviceAttributeAsync(device.Id);
 
-            // 한 번도 설정하지 않은 기기는 속성 행이 없다. 기본값을 채운 새 속성을 보여 준다.
-            _isNewAttribute = saved is null;
-            _attribute = saved ?? Defaults(device.Id);
+            if (string.Equals(_selected?.Id, device.Id, StringComparison.Ordinal))
+            {
+                SetAttribute(saved, device.Id);
+            }
 
             return 1;
         }, "설정을 읽지 못했습니다.", "설정을 읽지 못했습니다");
@@ -197,7 +435,7 @@ public partial class DeviceList
 
         if (saved)
         {
-            await SelectAsync(_selected);
+            await RevertAttributeAsync();
         }
     }
 
@@ -240,17 +478,7 @@ public partial class DeviceList
     private static string TypeName(string? code) =>
         code is not null && TypeNames.TryGetValue(code, out var name) ? name : code ?? string.Empty;
 
-    private void OpenNew()
-    {
-        _editingId = null;
-        _editing = true;
-    }
-
-    private void OpenEdit(Device device)
-    {
-        _editingId = device.Id;
-        _editing = true;
-    }
+    private void OpenNew() => _creating = true;
 
     /// <summary>기기를 지운다. 화면 표시 설정·장식·문구가 딸려 있어 서버가 함께 정리하거나 남은 것이 있으면 막는다.</summary>
     private async Task DeleteAsync(Device device)
@@ -260,8 +488,7 @@ public partial class DeviceList
         {
             if (string.Equals(_selected?.Id, device.Id, StringComparison.Ordinal))
             {
-                _selected = null;
-                _attribute = null;
+                ClosePanel();
             }
 
             await ReloadAsync();

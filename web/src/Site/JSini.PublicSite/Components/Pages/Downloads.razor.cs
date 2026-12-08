@@ -39,9 +39,17 @@ public partial class Downloads
                 .Select(c => c!)
                 .ToList();
             categories.AddRange(_bundled.Select(b => b.Category(L)));
+            categories.Add(T.Player.Category);
             return categories.Distinct(StringComparer.Ordinal).ToList();
         }
     }
+
+    /// <summary>플레이어 항목을 그릴지. 릴리스가 없어도 「준비 중」으로 그리므로 분류만 본다.</summary>
+    private bool ShowPlayer => string.IsNullOrEmpty(Category) ||
+                               string.Equals(Category, T.Player.Category, StringComparison.Ordinal);
+
+    /// <summary>최신 플레이어 릴리스. 조각이 없거나 깨졌으면 null — 화면이 「준비 중」을 띄운다.</summary>
+    private PlayerRelease? _player;
 
     private List<DownloadItem> Shown => string.IsNullOrEmpty(Category)
         ? _items
@@ -59,6 +67,7 @@ public partial class Downloads
         // 분류로 걸러 달라고 서버에 넘기지 않는다. 분류 단추를 그리려면 전체 목록이 필요하고, 분류마다 부르면 왕복만 늘어난다.
         _items = await Api.DownloadsAsync(L);
         _bundled = LoadBundled();
+        _player = LoadPlayer();
         Api.RecordVisit($"/{L}/downloads", L);
     }
 
@@ -252,6 +261,94 @@ public partial class Downloads
 
         static string? Str(JsonElement e, string name) =>
             e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+    }
+
+    // -----------------------------------------------------------------------
+    // 빈소 디스플레이 플레이어
+    // -----------------------------------------------------------------------
+    //
+    // 위 설치 파일들과 같은 조각 방식이지만 따로 읽는다. 파일마다 한 줄이 아니라
+    // **한 판을 한 항목으로**(OS 별 단추 여럿) 보이고, 릴리스가 없어도 숨기지 않고
+    // 「준비 중」을 둔다. 조각은 deploy.yml 의 fetch-player 가 이 저장소의
+    // releases/latest 에서 만든다 — 포털 플레이어 다운로드 화면과 같은 정본이다.
+
+    private sealed record PlayerAsset(string Key, string FileName, string Url, long Size);
+
+    private sealed record PlayerRelease(
+        string Version, DateTimeOffset? Date, string? ReleaseUrl, List<PlayerAsset> Assets);
+
+    private string PlayerLabel(PlayerAsset a) => a.Key switch
+    {
+        "windows" => T.Player.Windows,
+        "raspberrypi" => T.Player.RaspberryPi,
+        "ubuntu-x64" => T.Player.UbuntuX64,
+        "ubuntu-arm64" => T.Player.UbuntuArm64,
+        "android" => T.Player.Android,
+        // 조각에 새 갈래가 늘었는데 여기 이름이 아직 없으면 파일 이름으로라도 보인다.
+        _ => a.FileName,
+    };
+
+    private PlayerRelease? LoadPlayer()
+    {
+        var file = Environment.WebRootFileProvider.GetFileInfo("downloads/player.manifest.json");
+        if (!file.Exists)
+        {
+            return null;
+        }
+
+        try
+        {
+            using var stream = file.CreateReadStream();
+            using var doc = JsonDocument.Parse(stream);
+            var root = doc.RootElement;
+
+            var assets = new List<PlayerAsset>();
+            if (root.TryGetProperty("assets", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var e in list.EnumerateArray())
+                {
+                    var url = Str(e, "url");
+                    var name = Str(e, "fileName");
+                    if (!IsHttps(url) || string.IsNullOrWhiteSpace(name))
+                    {
+                        Log.LogWarning("플레이어 조각에 쓸 수 없는 자산이 있습니다: {Url}", url);
+                        continue;
+                    }
+
+                    assets.Add(new PlayerAsset(
+                        Str(e, "key") ?? "",
+                        name,
+                        url!,
+                        e.TryGetProperty("size", out var sz) && sz.TryGetInt64(out var n) ? n : 0));
+                }
+            }
+
+            var version = Str(root, "version");
+            if (string.IsNullOrWhiteSpace(version) || assets.Count == 0)
+            {
+                return null;
+            }
+
+            var releaseUrl = Str(root, "releaseUrl");
+            return new PlayerRelease(
+                version,
+                DateTimeOffset.TryParse(Str(root, "date"), CultureInfo.InvariantCulture,
+                    DateTimeStyles.AssumeUniversal, out var date) ? date : null,
+                IsHttps(releaseUrl) ? releaseUrl : null,
+                assets);
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning(ex, "플레이어 조각을 읽지 못했습니다.");
+            return null;
+        }
+
+        static string? Str(JsonElement e, string name) =>
+            e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+        // 위 ReadManifest 와 같은 까닭으로 https 만 단추에 싣는다.
+        static bool IsHttps(string? url) =>
+            Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps;
     }
 
     /// <summary>조각이 생기기 전 방식 — 버전 한 줄 + 그 버전의 APK.</summary>

@@ -57,6 +57,19 @@ public static class SiteMessages
                 BackToList = "목록으로",
                 LangLabel = "언어",
             },
+            Player = new PlayerMessages
+            {
+                Category = "빈소 디스플레이",
+                Title = "빈소 디스플레이 플레이어",
+                Desc = "빈소·안내 화면에 띄우는 플레이어입니다. 설치한 뒤 설정에서 서버 주소 https://portal.jsini.co.kr 과 포털에 등록한 장비 코드를 넣습니다.",
+                Preparing = "설치 파일을 준비하고 있습니다. 잠시 뒤 다시 확인해 주십시오.",
+                AllFiles = "전체 파일",
+                Windows = "Windows",
+                RaspberryPi = "라즈베리파이",
+                UbuntuX64 = "Ubuntu x64",
+                UbuntuArm64 = "Ubuntu arm64",
+                Android = "Android TV",
+            },
             Contact = new ContactMessages
             {
                 Title = "문의",
@@ -130,6 +143,19 @@ public static class SiteMessages
                 BackToList = "Back to list",
                 LangLabel = "Language",
             },
+            Player = new PlayerMessages
+            {
+                Category = "Memorial display",
+                Title = "Memorial Display Player",
+                Desc = "The player for memorial room and guide screens. After installing, open Settings and enter the server address https://portal.jsini.co.kr and the device code registered in the portal.",
+                Preparing = "The installers are being prepared. Please check back shortly.",
+                AllFiles = "All files",
+                Windows = "Windows",
+                RaspberryPi = "Raspberry Pi",
+                UbuntuX64 = "Ubuntu x64",
+                UbuntuArm64 = "Ubuntu arm64",
+                Android = "Android TV",
+            },
             Contact = new ContactMessages
             {
                 Title = "Contact",
@@ -178,6 +204,7 @@ public sealed class Messages
     public required HeroMessages Hero { get; init; }
     public required WorkMessages Work { get; init; }
     public required CommonMessages Common { get; init; }
+    public required PlayerMessages Player { get; init; }
     public required ContactMessages Contact { get; init; }
     public required FooterMessages Footer { get; init; }
 }
@@ -227,6 +254,26 @@ public sealed class CommonMessages
     public required string Empty { get; init; }
     public required string BackToList { get; init; }
     public required string LangLabel { get; init; }
+}
+
+/// <summary>자료실의 빈소 디스플레이 플레이어 항목. 판 번호와 파일은 릴리스 조각(player.manifest.json)에서 온다.</summary>
+public sealed class PlayerMessages
+{
+    public required string Category { get; init; }
+    public required string Title { get; init; }
+    public required string Desc { get; init; }
+
+    /// <summary>조각이 없을 때(릴리스 전 · 배포가 못 찾음). 항목을 숨기지 않고 이 한 줄을 둔다.</summary>
+    public required string Preparing { get; init; }
+
+    /// <summary>GitHub 릴리스 화면으로 가는 단추. tar.gz · 체크섬처럼 단추로 안 올린 파일이 거기 있다.</summary>
+    public required string AllFiles { get; init; }
+
+    public required string Windows { get; init; }
+    public required string RaspberryPi { get; init; }
+    public required string UbuntuX64 { get; init; }
+    public required string UbuntuArm64 { get; init; }
+    public required string Android { get; init; }
 }
 
 /// <summary>문의 화면.</summary>
