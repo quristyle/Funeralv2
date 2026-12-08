@@ -14,6 +14,7 @@ import 'widgets/auto_hide_cursor.dart';
 import 'services/display/display_mode_service.dart';
 import 'services/display/window_mode_service.dart';
 import 'services/display/player_font_service.dart';
+import 'services/network/device_mac_service.dart';
 import 'package:http/http.dart' as http;
 
 /// 저장된 서버 주소가 없을 때 설정 화면에 미리 채우는 값.
@@ -180,13 +181,22 @@ class _MainRouterState extends State<MainRouter> {
   Future<void> _loadConfiguration() async {
     debugPrint('[MainRouter] _loadConfiguration() 호출됨 - 로컬 SharedPreferences 스캔 시작');
     final prefs = await SharedPreferences.getInstance();
+    var savedMac = prefs.getString('macAddress') ?? '';
+    if (!DeviceMacService.isValidMac(savedMac)) {
+      final resolved = await DeviceMacService.resolve();
+      if (resolved.isValid) {
+        savedMac = resolved.value;
+        await prefs.setString('macAddress', savedMac);
+      }
+    }
+    if (!mounted) return;
     
     setState(() {
       // 저장된 값이 없으면 기본값을 사용하거나 빈 값을 할당합니다.
       serverBaseUrl = prefs.getString('serverBaseUrl') ?? defaultServerBaseUrl;
       deviceCode = prefs.getString('deviceCode');
       ipAddress = prefs.getString('ipAddress') ?? '';
-      macAddress = prefs.getString('macAddress') ?? '';
+      macAddress = savedMac;
       publicIpAddress = prefs.getString('publicIpAddress') ?? '';
       displayOrientation = prefs.getString('displayOrientation') ?? 'LANDSCAPE';
       

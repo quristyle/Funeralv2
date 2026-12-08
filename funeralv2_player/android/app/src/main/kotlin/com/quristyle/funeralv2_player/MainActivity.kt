@@ -1,5 +1,6 @@
 package com.quristyle.funeralv2_player
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,10 +11,24 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.net.NetworkInterface
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.Collections
 import java.util.Locale
 
 class MainActivity : FlutterActivity() {
+    companion object {
+        private const val IDENTITY_PREFS = "funeralv2_device_identity"
+        private const val FALLBACK_MAC_KEY = "virtual_mac"
+        private const val BROKEN_ANDROID_ID = "9774d56d682e549c"
+        private val MAC_REGEX = Regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$")
+        private val INVALID_MACS = setOf(
+            "00:00:00:00:00:00",
+            "02:00:00:00:00:00",
+            "FF:FF:FF:FF:FF:FF",
+        )
+    }
+
     private val CHANNEL = "com.quristyle.funeralv2_player/device_info"
 
     /// 새 버전 설치용 채널. lib/services/update/update_service.dart 가 부른다.
@@ -22,15 +37,16 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
-            if (call.method == "getMacAddress") {
-                val mac = getMacAddress()
-                if (mac != null) {
-                    result.success(mac)
-                } else {
-                    result.error("UNAVAILABLE", "MAC address not available.", null)
+            when (call.method) {
+                "getDeviceIdentity" -> {
+                    val (mac, source) = resolveDeviceIdentity()
+                    result.success(mapOf("mac" to mac, "source" to source))
                 }
-            } else {
-                result.notImplemented()
+                "getMacAddress" -> {
+                    val (mac, _) = resolveDeviceIdentity()
+                    result.success(mac)
+                }
+                else -> result.notImplemented()
             }
         }
 
@@ -116,30 +132,116 @@ class MainActivity : FlutterActivity() {
         startActivity(intent)
     }
 
-    private fun getMacAddress(): String? {
+    /**
+     * 기기 식별 MAC 값을 결정한다.
+     * 1) 실제 하드웨어 MAC (Android 10 이하 또는 접근 허용 기기, 이더넷 우선)
+     * 2) ANDROID_ID 기반 로컬 관리 유니캐스트 MAC (Android 11+ 권장 대체)
+     * 3) 영구 저장 가상 MAC (ANDROID_ID 마저 없는 환경 안전망)
+     */
+    private fun resolveDeviceIdentity(): Pair<String, String> {
+        getHardwareMacAddress()?.let { return it to "hardware" }
+        deriveMacFromAndroidId()?.let { return it to "android_id" }
+        return getOrCreateFallbackMac() to "generated"
+    }
+
+    private fun getHardwareMacAddress(): String? {
         try {
-            val interfaces = Collections.list(NetworkInterface.getNetworkInterfaces())
-            for (intf in interfaces) {
-                // 이더넷(eth) 또는 와이파이(wlan) 인터페이스 검색
-                val name = intf.name.lowercase(Locale.ROOT)
-                if (name.contains("wlan") || name.contains("eth")) {
-                    val mac = intf.hardwareAddress ?: continue
-                    val buf = StringBuilder()
-                    for (b in mac) {
-                        buf.append(String.format("%02X:", b))
+            val rawInterfaces = NetworkInterface.getNetworkInterfaces()
+            if (rawInterfaces != null) {
+                val ordered = Collections.list(rawInterfaces).sortedBy { intf ->
+                    val name = intf.name.lowercase(Locale.ROOT)
+                    when {
+                        name.startsWith("eth") -> 0
+                        name.contains("eth") -> 1
+                        name.startsWith("wlan") -> 2
+                        name.contains("wlan") -> 3
+                        else -> 4
                     }
-                    if (buf.length > 0) {
-                        buf.deleteCharAt(buf.length - 1)
-                    }
-                    val macStr = buf.toString()
-                    if (macStr != "02:00:00:00:00:00" && macStr.isNotEmpty()) {
+                }
+                for (intf in ordered) {
+                    val name = intf.name.lowercase(Locale.ROOT)
+                    if (!name.contains("eth") && !name.contains("wlan")) continue
+                    val macBytes = intf.hardwareAddress ?: continue
+                    if (macBytes.size != 6) continue
+                    val macStr = formatMacBytes(macBytes)
+                    if (isValidMac(macStr)) {
                         return macStr
                     }
                 }
             }
-        } catch (ex: Exception) {
-            ex.printStackTrace()
+        } catch (_: Exception) {
+        }
+
+        // 일부 구버전·제조사 Android TV 박스는 sysfs 직접 읽기가 열려 있다.
+        for (path in listOf("/sys/class/net/eth0/address", "/sys/class/net/wlan0/address")) {
+            try {
+                val file = File(path)
+                if (file.canRead()) {
+                    val macStr = file.readText().trim().uppercase(Locale.ROOT)
+                    if (isValidMac(macStr)) {
+                        return macStr
+                    }
+                }
+            } catch (_: Exception) {
+            }
         }
         return null
     }
+
+    /**
+     * Android 11(API 30) 이상에서는 일반 앱이 하드웨어 MAC 을 읽을 수 없다.
+     * 기기·앱 서명 조합별로 유지되는 ANDROID_ID 를 SHA-256 해시해
+     * 재부팅·재설치 후에도 고정되는 로컬 관리 MAC 형식 식별값을 만든다.
+     */
+    @SuppressLint("HardwareIds")
+    private fun deriveMacFromAndroidId(): String? {
+        return try {
+            val rawId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+                ?.trim()
+                ?.lowercase(Locale.ROOT)
+            if (rawId.isNullOrEmpty() || rawId == BROKEN_ANDROID_ID || rawId.all { it == '0' }) {
+                return null
+            }
+            val digest = MessageDigest.getInstance("SHA-256")
+                .digest("funeralv2_player:$rawId".toByteArray(Charsets.UTF_8))
+            toLocallyAdministeredMac(digest.copyOfRange(0, 6))
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** ANDROID_ID 를 읽을 수 없는 기기에서 앱 실행 간 일관성을 유지하기 위한 영구 가상 MAC. */
+    private fun getOrCreateFallbackMac(): String {
+        val prefs = getSharedPreferences(IDENTITY_PREFS, MODE_PRIVATE)
+        val saved = prefs.getString(FALLBACK_MAC_KEY, null)?.trim()?.uppercase(Locale.ROOT)
+        if (saved != null && isValidMac(saved)) {
+            return saved
+        }
+        val randomBytes = ByteArray(6)
+        SecureRandom().nextBytes(randomBytes)
+        val generated = toLocallyAdministeredMac(randomBytes)
+        prefs.edit().putString(FALLBACK_MAC_KEY, generated).apply()
+        return generated
+    }
+
+    /**
+     * IEEE 802 로컬 관리 유니캐스트 MAC(bit 1 = 1, bit 0 = 0)으로 변환한다.
+     * 제조사 OUI 와 충돌하지 않으며 서버의 12자리 HEX MAC 정규화를 그대로 통과한다.
+     */
+    private fun toLocallyAdministeredMac(sixBytes: ByteArray): String {
+        val bytes = sixBytes.copyOf(6)
+        bytes[0] = ((bytes[0].toInt() and 0xFE) or 0x02).toByte()
+        var mac = formatMacBytes(bytes)
+        if (!isValidMac(mac)) {
+            bytes[5] = 0x01
+            mac = formatMacBytes(bytes)
+        }
+        return mac
+    }
+
+    private fun formatMacBytes(bytes: ByteArray): String =
+        bytes.joinToString(":") { b -> String.format(Locale.ROOT, "%02X", b.toInt() and 0xFF) }
+
+    private fun isValidMac(mac: String): Boolean =
+        MAC_REGEX.matches(mac) && mac !in INVALID_MACS
 }

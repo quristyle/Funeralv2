@@ -8,6 +8,7 @@ import '../services/auth/device_auth.dart';
 import '../services/display/display_mode_service.dart';
 import '../services/display/player_font_service.dart';
 import '../services/display/window_mode_service.dart';
+import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
 import '../services/update/update_service.dart';
 import '../widgets/update_dialog.dart';
@@ -97,6 +98,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // 릴리스 빌드는 워크플로가 --build-name(태그)·--build-number(run_number)로 넣은 값이다.
   PackageInfo? _packageInfo;
+
+  // MAC 주소 출처 (Android 11+ 가상 MAC 일 때 배지 표시용)
+  DeviceMacSource _macSource = DeviceMacSource.unknown;
 
   /// [화면 방향성과 회전 각도 턴수 정합성 보정]
   /// displayOrientation 속성값에 맞추어 수동 회전 각도 상태(_screenRotationTurns)가 모순되지 않도록 맞춥니다.
@@ -400,8 +404,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// [네트워크 상세 정보 조회]
-  /// 다트 표준 라이브러리(`NetworkInterface`)를 통해 기기의 물리 IP 주소를 감지하고,
-  /// 윈도우/리눅스 쉘 명령을 통해 MAC 주소를 파싱하며, 외부 오픈 API를 조회하여 공인 IP 주소를 확보합니다.
+  /// 다트 표준 라이브러리(`NetworkInterface`)로 로컬 IP 를, [DeviceMacService] 로 플랫폼별 MAC(Android 11+ 는 기기 ID 기반 가상 MAC)을,
+  /// 외부 오픈 API 로 공인 IP 주소를 확보합니다.
   Future<void> _fetchNetworkDetails() async {
     String localIp = '알 수 없음';
     String mac = '알 수 없음';
@@ -423,26 +427,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       debugPrint('[Network] 로컬 IP 획득 실패: $e');
     }
 
-    // 2. MAC 주소 조회 (운영체제 명령어 실행)
-    try {
-      if (Platform.isWindows) {
-        final result = await Process.run('getmac', []);
-        if (result.exitCode == 0) {
-          // getmac 결과물에서 MAC 주소 표준 패턴(XX-XX-XX-XX-XX-XX) 정규식 추출
-          final reg = RegExp(r'([0-9A-Fa-f]{2}[:-]){5}([0-9A-Fa-f]{2})');
-          final match = reg.firstMatch(result.stdout.toString());
-          if (match != null) {
-            mac = match.group(0) ?? '알 수 없음';
-          }
-        }
-      } else if (Platform.isLinux) {
-        final result = await Process.run('cat', ['/sys/class/net/eth0/address']);
-        if (result.exitCode == 0) {
-          mac = result.stdout.toString().trim();
-        }
-      }
-    } catch (e) {
-      debugPrint('[Network] MAC 주소 획득 실패: $e');
+    // 2. MAC 주소 조회 (Windows/Linux: NIC MAC, Android: NIC MAC → ANDROID_ID 파생 가상 MAC)
+    final macResult = await DeviceMacService.resolve();
+    if (macResult.isValid) {
+      mac = macResult.value;
+    } else if (DeviceMacService.isValidMac(widget.initialMac)) {
+      mac = widget.initialMac;
     }
 
     // 3. 공인 IP 주소 조회 (인터넷 망 연결 필요)
@@ -459,6 +449,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       setState(() {
         _ipController.text = localIp;
         _macController.text = mac;
+        _macSource = macResult.source;
         _publicIpController.text = publicIp;
       });
     }
@@ -665,6 +656,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return const Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: 12));
   }
 
+  /// Android 11+ OS 제한으로 하드웨어 MAC 대신 기기 고유 ID 기반 가상 MAC 을 쓰는 경우에만 표시한다.
+  Widget? _macStatus() {
+    if (_macSource == DeviceMacSource.androidId ||
+        _macSource == DeviceMacSource.generated) {
+      return const Text(
+        '기기 ID',
+        style: TextStyle(color: Colors.white38, fontSize: 11),
+      );
+    }
+    return null;
+  }
+
   /// [네트워크 정보 표출 행 빌더]
   Widget _buildInfoRow(String label, String value, {Widget? trailing}) {
     return Padding(
@@ -860,7 +863,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             _buildInfoRow("로컬 IP 주소", _ipController.text),
                             _buildInfoRow("공인 IP 주소", _publicIpController.text),
-                            _buildInfoRow("MAC 주소", _macController.text),
+                            _buildInfoRow("MAC 주소", _macController.text, trailing: _macStatus()),
                             _buildInfoRow("앱 버전", _versionText(), trailing: _versionStatus()),
                           ],
                         ),
