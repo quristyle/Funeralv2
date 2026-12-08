@@ -442,6 +442,41 @@
   font-weight: 700;
 }
 
+/* 기기 목록 상태 칸. 넓은 화면은 배지 글자, 휴대폰(≤767px)은 작은 아이콘으로 바꾼다.
+   tabler.css 가 뒤에 실려 `.jsini-badge` 에 display 를 덮어쓰므로 자릿수를 둘(.fn-dev-status > ...)로 둔다. */
+.fn-dev-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+.fn-dev-status > .fn-dev-status__icon {
+  display: none;
+  flex: 0 0 auto;
+  --jsini-icon-size: 0.9rem;
+  width: var(--jsini-icon-size);
+  height: var(--jsini-icon-size);
+}
+
+.fn-dev-status--on > .fn-dev-status__icon {
+  color: var(--tb-green, var(--jsini-success, #2e7d32));
+}
+
+.fn-dev-status--off > .fn-dev-status__icon {
+  color: var(--tb-muted, var(--jsini-text-muted, #6b7280));
+}
+
+@media (max-width: 767px) {
+  .fn-dev-status > .fn-dev-status__badge {
+    display: none;
+  }
+
+  .fn-dev-status > .fn-dev-status__icon {
+    display: inline-block;
+  }
+}
+
 .fn-vsplit__pane--right > .fn-devattr {
   flex: 1;
   min-height: 0;
