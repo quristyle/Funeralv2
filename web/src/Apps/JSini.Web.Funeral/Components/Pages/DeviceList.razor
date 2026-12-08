@@ -266,22 +266,33 @@ else
 
                     case "media":
                         <DeviceField Label="영상">
-                            <DxComboBox Data="@_videos" TextFieldName="@nameof(MediaSource.Name)"
-                                        ValueFieldName="@nameof(MediaSource.Id)"
+                            @* 칸이 둘이면 DevExpress 가 두 칸 모두에서 찾는다. 닫힌 칸은 EditFormat 의 {0}(약칭)만 보인다. *@
+                            <DxComboBox Data="@_videos" ValueFieldName="@nameof(MediaPick.Id)"
+                                        EditFormat="{0}"
                                         Value="@attr.VideoId"
                                         ValueChanged="@((string? v) => PickVideo(v))"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
+                                <Columns>
+                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
+                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
+                                </Columns>
+                            </DxComboBox>
                         </DeviceField>
                         <DeviceField Label="영상 방향">
                             <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
                                         @bind-Value="attr.VideoOrientation" />
                         </DeviceField>
                         <DeviceField Label="음악">
-                            <DxComboBox Data="@_audios" TextFieldName="@nameof(MediaSource.Name)"
-                                        ValueFieldName="@nameof(MediaSource.Id)"
+                            <DxComboBox Data="@_audios" ValueFieldName="@nameof(MediaPick.Id)"
+                                        EditFormat="{0}"
                                         Value="@attr.MusicId"
                                         ValueChanged="@((string? v) => PickMusic(v))"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
+                                <Columns>
+                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
+                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
+                                </Columns>
+                            </DxComboBox>
                         </DeviceField>
                         <DeviceField Label="음량">
                             <DxSpinEdit Value="@(attr.MusicVolume ?? 50)"

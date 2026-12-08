@@ -100,9 +100,20 @@ public partial class DeviceList
     /// <summary>화면 표시 설정을 읽었을 때의 모습. 칸이 마흔 개가 넘어 하나씩 견주지 않고 직렬화한 글자로 견준다.</summary>
     private string? _attributeSnapshot;
 
-    private IReadOnlyList<MediaSource> _videos = [];
-    private IReadOnlyList<MediaSource> _audios = [];
+    private IReadOnlyList<MediaPick> _videos = [];
+    private IReadOnlyList<MediaPick> _audios = [];
     private IReadOnlyList<MediaSource> _backgrounds = [];
+
+    /// <summary>
+    /// 영상·음악 고르개의 한 줄. 닫힌 칸은 약칭을, 펼친 목록은 약칭과 이름을 함께 보인다.
+    /// 약칭이 빈 자료가 빈 칸으로 닫히지 않게 <see cref="Label"/> 이 이름으로 대신한다
+    /// (DevExpress 의 EditFormat 은 칸 값을 그대로 넣을 뿐 대신할 값을 고르지 못한다).
+    /// </summary>
+    internal sealed record MediaPick(string Id, string Label, string Name)
+    {
+        public static MediaPick From(MediaSource m) =>
+            new(m.Id, string.IsNullOrWhiteSpace(m.ShortName) ? m.Name : m.ShortName.Trim(), m.Name);
+    }
 
     /// <summary>장비 상태 방송 구독. 화면이 사라질 때 놓는다.</summary>
     private IDisposable? _statusWatch;
@@ -228,8 +239,8 @@ public partial class DeviceList
 
                 await Task.WhenAll(videos, audios, backgrounds);
 
-                _videos = videos.Result;
-                _audios = audios.Result;
+                _videos = [.. videos.Result.Select(MediaPick.From)];
+                _audios = [.. audios.Result.Select(MediaPick.From)];
                 _backgrounds = backgrounds.Result;
             }
 
