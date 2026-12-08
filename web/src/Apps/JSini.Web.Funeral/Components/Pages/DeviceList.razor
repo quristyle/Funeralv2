@@ -11,13 +11,7 @@
 <PageTitle>기기 관리 · 장례식장</PageTitle>
 
 <BuildingFilter @bind-BuildingId="_buildingId" @bind-FloorId="_floorId" @bind-RoomId="_roomId"
-                ShowFloor="true" ShowRoom="true" Search="@ReloadAsync">
-    <Actions>
-        <PermissionView Action="MenuAction.Create">
-            <DxButton Text="기기 등록" RenderStyle="ButtonRenderStyle.Success" Click="@OpenNew" />
-        </PermissionView>
-    </Actions>
-</BuildingFilter>
+                ShowFloor="true" ShowRoom="true" Search="@ReloadAsync" />
 
 @* 좌우 분할(DxSplitter). 판은 <Panes> 안에 적어야 한다(빼면 빈 상자, DxSplitterPanesTests 가 막는다).
    설정 판이 표보다 훨씬 길어 위아래로 붙이면 한쪽이 늘 화면 밖이다 — 판마다 따로 구르게 나란히 둔다. *@
@@ -33,6 +27,12 @@
              SelectedItem="@_selected"
              SelectedItemChanged="@SelectAsync"
              OnRowDoubleClick="@EditAsync">
+        <ContextMenuItems>
+            <PermissionView Action="MenuAction.Create">
+                <CommMenuItem Text="기기 등록" IconCssClass="jsini-icon-plus" Click="@OpenNew" />
+            </PermissionView>
+        </ContextMenuItems>
+
         <Columns>
             <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드" Width="120" />
             <DxGridDataColumn FieldName="@nameof(Device.Name)" Caption="기기명" MinWidth="160" />
