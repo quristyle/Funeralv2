@@ -22,6 +22,7 @@
 <CommCont CssClass="fn-vsplit__pane fn-vsplit__pane--left">
     @* 선택은 CommGrd 가 선언한 이름으로 받는다. DevExpress 이름을 직접 주면 람다가 EventCallback 으로 감싸이지 않아 그리기 전에 500 이 난다. *@
     <CommGrd @ref="_grid" TItem="Device" Data="@_devices" PageSize="20"
+             MobileCards="false"
              ExportName="기기"
              Reload="@ReloadAsync"
              SelectedItem="@_selected"
