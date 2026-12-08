@@ -1,9 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth/device_auth.dart';
 import '../services/display/display_mode_service.dart';
+import '../services/display/player_font_service.dart';
+import '../services/display/window_mode_service.dart';
 import '../services/network/link_probe.dart';
 import '../services/update/update_service.dart';
 import '../widgets/update_dialog.dart';
@@ -83,9 +87,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // 해상도 적용 중 여부 (중복 클릭 방지)
   bool _applyingAspect = false;
 
+  // 「창조절과이동」(Windows 전용). 체크하는 즉시 저장하고 창에 적용한다.
+  bool _windowFreeMove = false;
+  bool _applyingWindowMode = false;
+
   // 새 버전 확인 결과. 화면을 열 때 조용히 한 번 확인해 두고,
   // 새 버전이 있으면 머리줄 아이콘에 점을 찍는다.
   UpdateCheck? _updateCheck;
+
+  // 릴리스 빌드는 워크플로가 --build-name(태그)·--build-number(run_number)로 넣은 값이다.
+  PackageInfo? _packageInfo;
 
   /// [화면 방향성과 회전 각도 턴수 정합성 보정]
   /// displayOrientation 속성값에 맞추어 수동 회전 각도 상태(_screenRotationTurns)가 모순되지 않도록 맞춥니다.
@@ -127,6 +138,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     DisplayModeService.loadSaved().then((aspect) {
       if (mounted) setState(() => _displayAspect = aspect);
     });
+
+    if (WindowModeService.isSupported) {
+      WindowModeService.loadSaved().then((v) {
+        if (mounted) setState(() => _windowFreeMove = v);
+      });
+    }
+
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _packageInfo = info);
+    }).catchError((_) {});
 
     // 저장된 장비 인증 키를 불러옵니다 (없으면 빈 칸).
     DeviceAuth.load().then((token) {
@@ -230,19 +251,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
         onPressed: enabled ? () => _applyDisplayAspect(aspect) : null,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(aspect.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-            Text(
-              '${aspect.preferred.$1}x${aspect.preferred.$2}',
-              style: TextStyle(
-                fontSize: 11,
-                color: selected ? Colors.black54 : Colors.white38,
-              ),
-            ),
-          ],
-        ),
+        // 실제로 걸리는 해상도는 패널이 받는 후보에 따라 달라서 비율만 보인다.
+        child: Text(aspect.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
       ),
     );
   }
@@ -270,6 +280,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ? (_aspectMessage ?? '패널 비율에 맞는 해상도를 선택하면 즉시 적용됩니다.')
               : '해상도 전환은 라즈베리파이(Linux) 환경에서만 지원됩니다.',
           style: const TextStyle(color: Colors.white38, fontSize: 11),
+        ),
+      ],
+    );
+  }
+
+  /// [글꼴 선택 단추 한 개] 단추 글자를 그 글꼴로 그려 미리보기를 겸한다.
+  Widget _buildFontButton(PlayerFont font, PlayerFont current) {
+    final bool selected = current == font;
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: selected ? const Color(0xFFC0A060) : Colors.transparent,
+          foregroundColor: selected ? Colors.black : Colors.white70,
+          side: BorderSide(color: selected ? const Color(0xFFC0A060) : Colors.white24),
+          minimumSize: const Size(0, 44),
+          // 넷이 한 줄에 서므로 좁은 화면(폭 360)에서는 단추가 70dp 남짓이다 — 기본 여백이면 글자가 꺾인다.
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        ),
+        onPressed: () => PlayerFontService.save(font),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            font.label,
+            maxLines: 1,
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, fontFamily: font.family),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [글꼴 설정 영역] 고르는 즉시 저장되고, 표출 화면으로 돌아가면 다시 시작 없이 적용된다.
+  Widget _buildFontSection() {
+    return ValueListenableBuilder<PlayerFont>(
+      valueListenable: PlayerFontService.current,
+      builder: (context, current, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '글꼴',
+            style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final font in PlayerFont.values) ...[
+                if (font != PlayerFont.values.first) const SizedBox(width: 8),
+                _buildFontButton(font, current),
+              ],
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '영정·빈소 안내·입구 안내·키오스크 화면의 글꼴입니다. 고르면 바로 저장되고 다시 시작하지 않아도 적용됩니다.',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _setWindowFreeMove(bool value) async {
+    if (_applyingWindowMode) return;
+    setState(() {
+      _applyingWindowMode = true;
+      _windowFreeMove = value;
+    });
+    await WindowModeService.instance.setFreeMove(value);
+    if (mounted) setState(() => _applyingWindowMode = false);
+  }
+
+  /// [창조절과이동 영역] Windows 에서만 그린다.
+  Widget _buildWindowModeSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        CheckboxListTile(
+          value: _windowFreeMove,
+          onChanged: _applyingWindowMode ? null : (v) => _setWindowFreeMove(v ?? false),
+          controlAffinity: ListTileControlAffinity.leading,
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          activeColor: const Color(0xFFC0A060),
+          checkColor: Colors.black,
+          title: const Text(
+            '창조절과이동',
+            style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
+          ),
+          subtitle: Text(
+            _windowFreeMove
+                ? '제목줄을 끌어 창을 옮기고, 가장자리를 끌어 크기를 바꿀 수 있습니다. 위치와 크기는 기억합니다.'
+                : '전체화면·항상 위 고정 창입니다. 체크하면 즉시 일반 창으로 바뀝니다.',
+            style: const TextStyle(color: Colors.white38, fontSize: 11),
+          ),
         ),
       ],
     );
@@ -520,22 +625,71 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// 예: `1.0.3 (빌드 12) · Windows Release`
+  String _versionText() {
+    final info = _packageInfo;
+    final String version;
+    if (info == null || info.version.trim().isEmpty) {
+      version = UpdateService.unknownVersion;
+    } else {
+      final build = info.buildNumber.trim();
+      version = build.isEmpty ? info.version : '${info.version} (빌드 $build)';
+    }
+    return '$version · ${_platformName()} ${_buildMode()}';
+  }
+
+  static String _platformName() {
+    if (Platform.isWindows) return 'Windows';
+    if (Platform.isAndroid) return 'Android';
+    if (Platform.isLinux) return 'Linux';
+    if (Platform.isMacOS) return 'macOS';
+    return Platform.operatingSystem;
+  }
+
+  static String _buildMode() =>
+      kReleaseMode ? 'Release' : (kProfileMode ? 'Profile' : 'Debug');
+
+  /// 최신 여부 표시. 확인에 실패하면 아무것도 붙이지 않는다(조용히 확인하는 까닭과 같다).
+  Widget? _versionStatus() {
+    final check = _updateCheck;
+    if (check == null) {
+      return const Text('확인 중', style: TextStyle(color: Colors.white38, fontSize: 12));
+    }
+    if (check.error != null || check.currentUnknown) return null;
+    if (check.hasUpdate) {
+      return Text(
+        '새 버전 ${check.latestVersion}',
+        style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
+      );
+    }
+    return const Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: 12));
+  }
+
   /// [네트워크 정보 표출 행 빌더]
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, {Widget? trailing}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: Colors.white38, fontSize: 13)),
-          Text(
-            value,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                value,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing,
+              ],
+            ],
           ),
         ],
       ),
@@ -707,6 +861,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             _buildInfoRow("로컬 IP 주소", _ipController.text),
                             _buildInfoRow("공인 IP 주소", _publicIpController.text),
                             _buildInfoRow("MAC 주소", _macController.text),
+                            _buildInfoRow("앱 버전", _versionText(), trailing: _versionStatus()),
                           ],
                         ),
                       ),
@@ -716,6 +871,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                       // 4) 화면 비율(해상도) 프리셋 선택 영역
                       _buildAspectSection(),
+                      const SizedBox(height: 10),
+                      _buildFontSection(),
+                      if (WindowModeService.isSupported) ...[
+                        const SizedBox(height: 6),
+                        _buildWindowModeSection(),
+                      ],
                       const SizedBox(height: 20),
 
                       // 5) 버튼 제어 영역

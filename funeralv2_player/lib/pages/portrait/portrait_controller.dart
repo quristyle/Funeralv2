@@ -70,10 +70,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
 
       // 로컬 영정사진 셋업
       if (device!.isMemorialPhotoEnabled && deceased != null) {
-        final photoPath = (deceased!.memorialEditedPhotoUrl != null && deceased!.memorialEditedPhotoUrl!.isNotEmpty)
-            ? deceased!.memorialEditedPhotoUrl
-            : deceased!.memorialPhotoUrl;
-        localPhotoPath = await _cacheManager.getLocalFile(photoPath);
+        localPhotoPath = await _cacheManager.getLocalFile(deceased!.displayPhotoUrl);
       }
 
       // 로컬 근조 리본 장식 셋업
@@ -135,14 +132,16 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
           fetchedDeceased = await _apiService.fetchDeceased(serverBaseUrl, deviceCode);
         }
 
-        // 핵심 정보 변경점 대조 (장비 렌더링 속성 전체 + 고인 정보)
-        bool isChanged = device == null ||
+        final bool isChanged = device == null ||
             !device!.signageEquals(fetchedDevice) ||
-            deceased?.id != fetchedDeceased?.id ||
-            deceased?.name != fetchedDeceased?.name;
+            !DeceasedDto.sameForSignage(deceased, fetchedDeceased);
+        // 정보가 같아도 캐시에 없는 파일은 받아 채운다. 사진 없이 저장된 채 굳은 기기가 이 길로 풀린다.
+        final bool needsFill = !isChanged && _hasMissingMedia();
 
-        if (isChanged) {
-          debugPrint('[PortraitController] [Background Sync] 변경점 발견 -> UI 리프레시');
+        if (isChanged || needsFill) {
+          debugPrint(isChanged
+              ? '[PortraitController] [Background Sync] 변경점 발견 -> UI 리프레시'
+              : '[PortraitController] [Background Sync] 캐시에 없는 미디어 -> 내려받기');
           device = fetchedDevice;
           deceased = fetchedDeceased;
 
@@ -172,10 +171,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
 
           // 영정사진 갱신
           if (device!.isMemorialPhotoEnabled && deceased != null) {
-            final photoPath = (deceased!.memorialEditedPhotoUrl != null && deceased!.memorialEditedPhotoUrl!.isNotEmpty)
-                ? deceased!.memorialEditedPhotoUrl
-                : deceased!.memorialPhotoUrl;
-            localPhotoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, photoPath);
+            localPhotoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, deceased!.displayPhotoUrl);
           } else {
             localPhotoPath = null;
           }
@@ -216,6 +212,19 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
         notifyListeners();
       }
     }
+  }
+
+  /// 지금 설정으로 띄워야 하는데 로컬 경로가 비어 있는 미디어가 있는가.
+  bool _hasMissingMedia() {
+    final d = device;
+    if (d == null) return false;
+    if (d.isVideoEnabled && d.videoId != null && localVideoPath == null) return true;
+    if (d.isMusicEnabled && d.musicId != null && localMusicPath == null) return true;
+    if (d.isBackgroundImageEnabled && (d.backgroundImageUrl?.isNotEmpty ?? false) && localBackgroundPath == null) return true;
+    final dec = deceased;
+    if (dec == null) return false;
+    if (d.isMemorialPhotoEnabled && (dec.displayPhotoUrl?.isNotEmpty ?? false) && localPhotoPath == null) return true;
+    return dec.deviceRibbons.any((r) => (r.mediaSourceUrl?.isNotEmpty ?? false) && !ribbonPaths.containsKey(r.id));
   }
 
   /// [고인 영정사진 파일 경로 Getter]

@@ -357,6 +357,19 @@ class DeceasedDto {
       'deviceTextOverlays': jsonEncode(deviceTextOverlays.map((e) => e.toJson()).toList()),
     };
   }
+
+  /// 화면에 띄울 영정사진 주소. 보정본이 비어 있으면 원본을 쓴다.
+  String? get displayPhotoUrl =>
+      (memorialEditedPhotoUrl != null && memorialEditedPhotoUrl!.isNotEmpty) ? memorialEditedPhotoUrl : memorialPhotoUrl;
+
+  /// [사이니지 렌더링 상태 동등성 비교]
+  /// [DeviceDto.signageEquals] 와 같은 방식으로 toMap 을 통째로 비교한다.
+  /// id·이름만 보면 사진이 나중에 등록돼도 「변경 없음」이 되어 사진을 끝내 받지 않는다.
+  bool signageEquals(DeceasedDto other) => mapEquals(toMap(), other.toMap());
+
+  /// 한쪽만 없으면 다르다고 본다.
+  static bool sameForSignage(DeceasedDto? a, DeceasedDto? b) =>
+      (a == null || b == null) ? (a == null && b == null) : a.signageEquals(b);
 }
 
 /// [입구 안내용 호실 정보 DTO]
@@ -375,6 +388,23 @@ class EntranceGuideRoomDto {
     roomId: json['roomId'] ?? '', roomName: json['roomName'] ?? '', floorName: json['floorName'] ?? '', sortOrder: (json['sortOrder'] ?? 0).toInt(),
     deceasedDetail: json['deceasedDetail'] != null ? DeceasedDto.fromJson(json['deceasedDetail']) : null,
   );
+
+  /// [사이니지 렌더링 상태 동등성 비교] 호실 정보와 고인 상세 전체를 비교한다.
+  bool signageEquals(EntranceGuideRoomDto other) =>
+      roomId == other.roomId &&
+      roomName == other.roomName &&
+      floorName == other.floorName &&
+      sortOrder == other.sortOrder &&
+      DeceasedDto.sameForSignage(deceasedDetail, other.deceasedDetail);
+
+  /// 목록의 개수·순서·각 항목을 모두 비교한다.
+  static bool listSignageEquals(List<EntranceGuideRoomDto> a, List<EntranceGuideRoomDto> b) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (!a[i].signageEquals(b[i])) return false;
+    }
+    return true;
+  }
 }
 
 /// [종합 키오스크 안내 응답 DTO]

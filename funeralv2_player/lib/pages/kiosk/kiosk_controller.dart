@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import '../../models/device_models.dart';
 import '../../services/api/api_service.dart';
@@ -27,6 +28,7 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
   Map<String, String> deceasedPhotoPaths = {};
   List<String> localBuildingPhotos = [];
   List<String> localParkingPhotos = [];
+  String? _localVideoPath; // 지금 재생 중인 배경 영상의 로컬 경로
 
   /// [자원 해제]
   @override
@@ -93,7 +95,7 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
       for (var room in rooms) {
         final dec = room.deceasedDetail;
         if (dec != null) {
-          final photoPath = dec.memorialEditedPhotoUrl ?? dec.memorialPhotoUrl;
+          final photoPath = dec.displayPhotoUrl;
           if (photoPath != null && photoPath.isNotEmpty) {
             final lp = await _cacheManager.getLocalFile(photoPath);
             if (lp != null) {
@@ -122,6 +124,7 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getLocalFile(cachedVideoPath);
           if (cachedLocalVideo != null && !_isDisposed) {
+            _localVideoPath = cachedLocalVideo;
             await playerService.playVideo(cachedLocalVideo, onVideoInitialized);
           }
         }
@@ -146,26 +149,18 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
       if (fetchedDevice != null && !_isDisposed) {
         final kioskData = await _apiService.fetchKioskRooms(serverBaseUrl, deviceCode);
 
-        // 변경점 검사 (장비 렌더링 속성 전체 + 호실/주차 목록)
-        bool isChanged = device == null ||
+        final bool isChanged = device == null ||
             !device!.signageEquals(fetchedDevice) ||
-            rooms.length != kioskData.rooms.length ||
-            parkingPhotos.length != kioskData.parkingPhotos.length;
+            !EntranceGuideRoomDto.listSignageEquals(rooms, kioskData.rooms) ||
+            !listEquals(buildingPhotos, kioskData.buildingPhotos) ||
+            !listEquals(parkingPhotos, kioskData.parkingPhotos);
+        // 정보가 같아도 캐시에 없는 파일은 받아 채운다. 사진 없이 저장된 채 굳은 기기가 이 길로 풀린다.
+        final bool needsFill = !isChanged && _hasMissingMedia();
 
-        if (!isChanged) {
-          // 세부 탭 매핑 상태 비교
-          for (int i = 0; i < rooms.length; i++) {
-            if (rooms[i].roomId != kioskData.rooms[i].roomId ||
-                rooms[i].deceasedDetail?.id != kioskData.rooms[i].deceasedDetail?.id ||
-                rooms[i].deceasedDetail?.name != kioskData.rooms[i].deceasedDetail?.name) {
-              isChanged = true;
-              break;
-            }
-          }
-        }
-
-        if (isChanged) {
-          debugPrint('[KioskController] [Background Sync] 변경점 발견 -> UI 리프레시');
+        if (isChanged || needsFill) {
+          debugPrint(isChanged
+              ? '[KioskController] [Background Sync] 변경점 발견 -> UI 리프레시'
+              : '[KioskController] [Background Sync] 캐시에 없는 미디어 -> 내려받기');
           device = fetchedDevice;
           rooms = kioskData.rooms;
           buildingPhotos = kioskData.buildingPhotos;
@@ -176,7 +171,7 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
           for (var room in rooms) {
             final dec = room.deceasedDetail;
             if (dec != null) {
-              final photoPath = dec.memorialEditedPhotoUrl ?? dec.memorialPhotoUrl;
+              final photoPath = dec.displayPhotoUrl;
               if (photoPath != null && photoPath.isNotEmpty) {
                 final lp = await _cacheManager.getCachedFileByPath(serverBaseUrl, photoPath);
                 if (lp != null) {
@@ -203,11 +198,14 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
           if (device!.isVideoEnabled && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final localVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
-            if (localVideoPath != null && !_isDisposed) {
+            // 같은 영상이면 다시 틀지 않는다. 고인 정보만 바뀌어도 이 길을 타므로 매번 틀면 영상이 처음으로 돌아간다.
+            if (localVideoPath != null && !_isDisposed && localVideoPath != _localVideoPath) {
+              _localVideoPath = localVideoPath;
               await playerService.playVideo(localVideoPath, onVideoInitialized);
             }
           } else {
             await playerService.stopVideo();
+            _localVideoPath = null;
           }
 
           notifyListeners();
@@ -223,5 +221,25 @@ class KioskController extends ChangeNotifier with DeviceAutoSync {
         notifyListeners();
       }
     }
+  }
+
+  /// 지금 설정으로 띄워야 하는데 로컬 경로가 비어 있는 미디어가 있는가.
+  bool _hasMissingMedia() {
+    final d = device;
+    if (d == null) return false;
+    if (d.isVideoEnabled && d.videoId != null && _localVideoPath == null) return true;
+    final photoMissing = rooms.any((room) {
+      final dec = room.deceasedDetail;
+      final photoUrl = dec?.displayPhotoUrl;
+      return dec != null && photoUrl != null && photoUrl.isNotEmpty && !deceasedPhotoPaths.containsKey(dec.id);
+    });
+    if (photoMissing) return true;
+    bool anyEmpty(List<String> urls, List<String> locals) {
+      for (int i = 0; i < urls.length; i++) {
+        if (urls[i].isNotEmpty && (i >= locals.length || locals[i].isEmpty)) return true;
+      }
+      return false;
+    }
+    return anyEmpty(buildingPhotos, localBuildingPhotos) || anyEmpty(parkingPhotos, localParkingPhotos);
   }
 }

@@ -74,12 +74,7 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
 
       // 로컬 영정사진 캐시 즉시 매핑
       if (deceased != null) {
-        final photoPath = (deceased!.memorialEditedPhotoUrl != null && deceased!.memorialEditedPhotoUrl!.isNotEmpty)
-            ? deceased!.memorialEditedPhotoUrl
-            : deceased!.memorialPhotoUrl;
-        if (photoPath != null) {
-          deceasedPhotoPath = await _cacheManager.getLocalFile(photoPath);
-        }
+        deceasedPhotoPath = await _cacheManager.getLocalFile(deceased!.displayPhotoUrl);
       }
 
       // 즉각 로딩 해제 후 먼저 로컬 UI 표출
@@ -105,15 +100,16 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
           fetchedDeceased = await _apiService.fetchDeceased(serverBaseUrl, deviceCode);
         }
 
-        // 기존 캐시 상태와 백엔드 최신 상태 간에 변경 사항이 존재하는지 비교 (장비 렌더링 속성 전체 + 고인 정보)
-        bool isChanged = device == null ||
+        final bool isChanged = device == null ||
             !device!.signageEquals(fetchedDevice) ||
-            deceased?.id != fetchedDeceased?.id ||
-            deceased?.name != fetchedDeceased?.name ||
-            deceased?.burialDate != fetchedDeceased?.burialDate;
+            !DeceasedDto.sameForSignage(deceased, fetchedDeceased);
+        // 정보가 같아도 캐시에 없는 파일은 받아 채운다. 사진 없이 저장된 채 굳은 기기가 이 길로 풀린다.
+        final bool needsFill = !isChanged && _hasMissingMedia();
 
-        if (isChanged) {
-          debugPrint('[RoomGuideController] [Background Sync] 변경점 발견 -> UI 업데이트 수행');
+        if (isChanged || needsFill) {
+          debugPrint(isChanged
+              ? '[RoomGuideController] [Background Sync] 변경점 발견 -> UI 업데이트 수행'
+              : '[RoomGuideController] [Background Sync] 캐시에 없는 미디어 -> 내려받기');
           device = fetchedDevice;
           deceased = fetchedDeceased;
 
@@ -132,10 +128,7 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
 
           // 영정사진 갱신
           if (deceased != null) {
-            final photoPath = (deceased!.memorialEditedPhotoUrl != null && deceased!.memorialEditedPhotoUrl!.isNotEmpty)
-                ? deceased!.memorialEditedPhotoUrl
-                : deceased!.memorialPhotoUrl;
-            deceasedPhotoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, photoPath);
+            deceasedPhotoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, deceased!.displayPhotoUrl);
           } else {
             deceasedPhotoPath = null;
           }
@@ -153,5 +146,14 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
         notifyListeners();
       }
     }
+  }
+
+  /// 지금 설정으로 띄워야 하는데 로컬 경로가 비어 있는 미디어가 있는가.
+  bool _hasMissingMedia() {
+    final d = device;
+    if (d == null) return false;
+    if (d.isVideoEnabled && d.videoId != null && localVideoPath == null) return true;
+    final photoUrl = deceased?.displayPhotoUrl;
+    return photoUrl != null && photoUrl.isNotEmpty && deceasedPhotoPath == null;
   }
 }

@@ -258,6 +258,29 @@ mkdir -p "$DEB_ROOT/DEBIAN" \
          "$DEB_ROOT/etc/default"
 
 cp -a "$BUNDLE/." "$DEB_ROOT/opt/$PKG_NAME/"
+
+# 아이콘과 .desktop. 키오스크(cage)에는 창 장식이 없어 안 보이지만, 데스크톱 배포판에서는
+# Wayland 가 창 아이콘을 **앱 ID 와 같은 이름의 .desktop** 에서 찾는다(linux/CMakeLists.txt 의
+# APPLICATION_ID). 메뉴에서 띄우면 서비스가 띄운 것과 둘이 되므로 메뉴에는 숨긴다.
+if [ -f "$BUNDLE/data/app_icon.png" ]; then
+  install -D -m 644 "$BUNDLE/data/app_icon.png" \
+    "$DEB_ROOT/usr/share/icons/hicolor/256x256/apps/$PKG_NAME.png"
+  install -d "$DEB_ROOT/usr/share/applications"
+  cat > "$DEB_ROOT/usr/share/applications/com.quristyle.funeralv2_player.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=JSINI 플레이어
+Comment=장례식장 사이니지 플레이어
+Exec=/opt/$PKG_NAME/funeralv2_player
+Icon=$PKG_NAME
+Terminal=false
+NoDisplay=true
+StartupWMClass=com.quristyle.funeralv2_player
+Categories=AudioVideo;
+DESKTOP
+  chmod 644 "$DEB_ROOT/usr/share/applications/com.quristyle.funeralv2_player.desktop"
+fi
+
 write_launcher     "$DEB_ROOT/usr/bin/funeralv2-player-session"
 write_unit         "$DEB_ROOT/lib/systemd/system/funeral-player.service"
 write_defaults     "$DEB_ROOT/etc/default/$PKG_NAME"

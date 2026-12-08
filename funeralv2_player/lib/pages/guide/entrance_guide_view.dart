@@ -196,7 +196,7 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
               children: [
                 Text(_formatDate(now), style: const TextStyle(color: Colors.white70, fontSize: 18)),
                 const SizedBox(width: 16),
-                Text(_formatTime(now), style: const TextStyle(color: Color(0xFFC5A880), fontSize: 22, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
+                Text(_formatTime(now), style: const TextStyle(color: Color(0xFFC5A880), fontSize: 22, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()])),
               ],
             );
           },

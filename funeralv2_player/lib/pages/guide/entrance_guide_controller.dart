@@ -22,6 +22,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
 
   // 고인 ID별 로컬 영정사진 파일 경로 매핑 테이블
   Map<String, String> deceasedPhotoPaths = {};
+  String? _localVideoPath; // 지금 재생 중인 배경 영상의 로컬 경로
 
   /// [자원 해제]
   /// 컨트롤러가 제거될 때 자원 누수를 막기 위해 미디어 재생기도 함께 파괴합니다.
@@ -78,7 +79,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
       for (var room in guideRooms) {
         final dec = room.deceasedDetail;
         if (dec != null) {
-          final photoPath = dec.memorialEditedPhotoUrl ?? dec.memorialPhotoUrl;
+          final photoPath = dec.displayPhotoUrl;
           if (photoPath != null && photoPath.isNotEmpty) {
             final lp = await _cacheManager.getLocalFile(photoPath);
             if (lp != null) {
@@ -94,6 +95,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getLocalFile(cachedVideoPath);
           if (cachedLocalVideo != null && !_isDisposed) {
+            _localVideoPath = cachedLocalVideo;
             await playerService.playVideo(cachedLocalVideo, onVideoInitialized);
           }
         }
@@ -119,25 +121,16 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
       if (fetchedDevice != null && !_isDisposed) {
         final fetchedRooms = await _apiService.fetchEntranceGuideRooms(serverBaseUrl, deviceCode);
 
-        // 변경 사항 검출 (장비 렌더링 속성 전체 + 안내 호실 목록)
-        bool isChanged = device == null ||
+        final bool isChanged = device == null ||
             !device!.signageEquals(fetchedDevice) ||
-            guideRooms.length != fetchedRooms.length;
+            !EntranceGuideRoomDto.listSignageEquals(guideRooms, fetchedRooms);
+        // 정보가 같아도 캐시에 없는 파일은 받아 채운다. 사진 없이 저장된 채 굳은 기기가 이 길로 풀린다.
+        final bool needsFill = !isChanged && _hasMissingMedia();
 
-        if (!isChanged) {
-          // 리스트 개수가 같아도 세부 고인/방 ID 등의 매핑 상태 변경 비교
-          for (int i = 0; i < guideRooms.length; i++) {
-            if (guideRooms[i].roomId != fetchedRooms[i].roomId ||
-                guideRooms[i].deceasedDetail?.id != fetchedRooms[i].deceasedDetail?.id ||
-                guideRooms[i].deceasedDetail?.name != fetchedRooms[i].deceasedDetail?.name) {
-              isChanged = true;
-              break;
-            }
-          }
-        }
-
-        if (isChanged) {
-          debugPrint('[EntranceGuideController] [Background Sync] 변경점 발견 -> UI 리프레시');
+        if (isChanged || needsFill) {
+          debugPrint(isChanged
+              ? '[EntranceGuideController] [Background Sync] 변경점 발견 -> UI 리프레시'
+              : '[EntranceGuideController] [Background Sync] 캐시에 없는 미디어 -> 내려받기');
           device = fetchedDevice;
           guideRooms = fetchedRooms;
 
@@ -146,7 +139,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
           for (var room in guideRooms) {
             final dec = room.deceasedDetail;
             if (dec != null) {
-              final photoPath = dec.memorialEditedPhotoUrl ?? dec.memorialPhotoUrl;
+              final photoPath = dec.displayPhotoUrl;
               if (photoPath != null && photoPath.isNotEmpty) {
                 final lp = await _cacheManager.getCachedFileByPath(serverBaseUrl, photoPath);
                 if (lp != null) {
@@ -160,11 +153,14 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
           if (device!.isVideoEnabled && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final localVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
-            if (localVideoPath != null && !_isDisposed) {
+            // 같은 영상이면 다시 틀지 않는다. 고인 정보만 바뀌어도 이 길을 타므로 매번 틀면 영상이 처음으로 돌아간다.
+            if (localVideoPath != null && !_isDisposed && localVideoPath != _localVideoPath) {
+              _localVideoPath = localVideoPath;
               await playerService.playVideo(localVideoPath, onVideoInitialized);
             }
           } else {
             await playerService.stopVideo();
+            _localVideoPath = null;
           }
 
           notifyListeners();
@@ -180,5 +176,17 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
         notifyListeners();
       }
     }
+  }
+
+  /// 지금 설정으로 띄워야 하는데 로컬 경로가 비어 있는 미디어가 있는가.
+  bool _hasMissingMedia() {
+    final d = device;
+    if (d == null) return false;
+    if (d.isVideoEnabled && d.videoId != null && _localVideoPath == null) return true;
+    return guideRooms.any((room) {
+      final dec = room.deceasedDetail;
+      final photoUrl = dec?.displayPhotoUrl;
+      return dec != null && photoUrl != null && photoUrl.isNotEmpty && !deceasedPhotoPaths.containsKey(dec.id);
+    });
   }
 }

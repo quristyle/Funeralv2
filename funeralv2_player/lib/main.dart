@@ -11,6 +11,8 @@ import 'services/update/update_service.dart';
 import 'services/cache/cache_manager.dart';
 import 'widgets/auto_hide_cursor.dart';
 import 'services/display/display_mode_service.dart';
+import 'services/display/window_mode_service.dart';
+import 'services/display/player_font_service.dart';
 import 'package:http/http.dart' as http;
 
 /// [앱의 시작점] main 함수
@@ -28,9 +30,17 @@ void main() async {
   // 장비 인증 키를 메모리에 올린다. 설정 화면을 열기 전의 첫 동기화(ApiService)도
   // 키를 실어야 하므로 여기서 한 번 읽는다. 키가 없으면 아무 영향이 없다.
   await DeviceAuth.load();
+  await PlayerFontService.load();
 
-  // 현재 실행되는 운영체제가 Windows 또는 Linux인 경우 창 설정을 진행합니다.
-  if (Platform.isWindows || Platform.isLinux) {
+  if (Platform.isWindows) {
+    try {
+      await windowManager.ensureInitialized();
+      // 설정 화면의 「창조절과이동」 값에 따라 고정 창 또는 일반 창으로 띄운다.
+      await WindowModeService.instance.applyOnStartup();
+    } catch (e) {
+      debugPrint('[Main] 창 설정 실패: $e');
+    }
+  } else if (Platform.isLinux) {
     try {
       // 창 관리자(window_manager)를 초기화합니다.
       await windowManager.ensureInitialized();
@@ -258,7 +268,8 @@ class _MainRouterState extends State<MainRouter> {
 
     // 설정이 완료되었다면 '장비 디스패처'를 반환하여 실제 콘텐츠 화면을 띄웁니다.
     debugPrint('[MainRouter] DeviceDispatcher로 분기합니다. (코드: $deviceCode)');
-    return DeviceDispatcher(
+    return PlayerFontScope(
+      child: DeviceDispatcher(
       serverBaseUrl: serverBaseUrl!,
       deviceCode: deviceCode!,
       ipAddress: ipAddress ?? '',
@@ -290,6 +301,7 @@ class _MainRouterState extends State<MainRouter> {
           isConfigured = false;
         });
       },
+      ),
     );
   }
 }
