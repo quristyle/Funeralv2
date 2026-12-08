@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:media_kit/media_kit.dart';
@@ -14,6 +15,12 @@ import 'services/display/display_mode_service.dart';
 import 'services/display/window_mode_service.dart';
 import 'services/display/player_font_service.dart';
 import 'package:http/http.dart' as http;
+
+/// 저장된 서버 주소가 없을 때 설정 화면에 미리 채우는 값.
+/// 디버그 빌드는 로컬 게이트웨이를 둬서 개발 중 운영 서버에 붙는 일을 막는다.
+/// 창 모드 판정은 저장된 값만 보므로 이 값은 첫 기동의 창 모양을 바꾸지 않는다.
+const String defaultServerBaseUrl =
+    kDebugMode ? 'http://localhost:5265' : 'https://portal.jsini.co.kr';
 
 /// [앱의 시작점] main 함수
 /// Flutter 앱이 구동될 때 가장 먼저 호출되는 함수입니다.
@@ -176,7 +183,7 @@ class _MainRouterState extends State<MainRouter> {
     
     setState(() {
       // 저장된 값이 없으면 기본값을 사용하거나 빈 값을 할당합니다.
-      serverBaseUrl = prefs.getString('serverBaseUrl') ?? 'http://localhost:5265';
+      serverBaseUrl = prefs.getString('serverBaseUrl') ?? defaultServerBaseUrl;
       deviceCode = prefs.getString('deviceCode');
       ipAddress = prefs.getString('ipAddress') ?? '';
       macAddress = prefs.getString('macAddress') ?? '';
@@ -252,7 +259,7 @@ class _MainRouterState extends State<MainRouter> {
             'initialOrientation=${displayOrientation ?? 'LANDSCAPE'}, '
             'initialRotationTurns=$displayRotationTurns');
       return SettingsScreen(
-        initialServer: serverBaseUrl ?? 'http://localhost:5265',
+        initialServer: serverBaseUrl ?? defaultServerBaseUrl,
         initialCode: deviceCode ?? '',
         initialIp: ipAddress ?? '',
         initialMac: macAddress ?? '',
