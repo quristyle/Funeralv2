@@ -87,7 +87,7 @@ public partial class DeviceList
     private bool _creating;
     private int _tab = TabInfo;
 
-    /// <summary>휴대폰 폭(≤767px)인가. <c>DxLayoutBreakpoint</c> 가 채운다 — 상태 칸 폭과 정렬을 작은 아이콘에 맞춘다.</summary>
+    /// <summary>휴대폰 폭(≤767px)인가. <c>DxLayoutBreakpoint</c> 가 채운다 — 모바일에서 코드·기기명·종류 세 칸만 남기고 폭을 맞춘다.</summary>
     private bool _isPhone;
 
     private void OnPhoneChanged(bool active) => _isPhone = active;

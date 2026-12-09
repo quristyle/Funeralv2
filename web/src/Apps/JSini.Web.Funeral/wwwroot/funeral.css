@@ -442,37 +442,45 @@
   font-weight: 700;
 }
 
-/* 기기 목록 상태 칸. 넓은 화면은 배지 글자, 휴대폰(≤767px)은 작은 아이콘으로 바꾼다.
-   tabler.css 가 뒤에 실려 `.jsini-badge` 에 display 를 덮어쓰므로 자릿수를 둘(.fn-dev-status > ...)로 둔다. */
-.fn-dev-status {
+/* 기기 목록 코드 칸의 상태 LED. 넓은 화면은 별도 상태 칸(배지)이 보이므로 LED 를 숨기고,
+   휴대폰(≤767px)에서는 상태 칸 대신 코드 앞에 켜진/꺼진 LED 표시등으로 상태를 나타낸다. */
+.fn-dev-code {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 0.4rem;
+  max-width: 100%;
   vertical-align: middle;
 }
 
-.fn-dev-status > .fn-dev-status__icon {
+.fn-dev-code__text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-dev-led {
   display: none;
   flex: 0 0 auto;
-  --jsini-icon-size: 0.9rem;
-  width: var(--jsini-icon-size);
-  height: var(--jsini-icon-size);
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
 }
 
-.fn-dev-status--on > .fn-dev-status__icon {
-  color: var(--tb-green, var(--jsini-success, #2e7d32));
+.fn-dev-led--on {
+  background-color: var(--tb-green, var(--jsini-success, #2fb344));
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--tb-green, var(--jsini-success, #2fb344)) 22%, transparent),
+    0 0 6px color-mix(in srgb, var(--tb-green, var(--jsini-success, #2fb344)) 65%, transparent);
 }
 
-.fn-dev-status--off > .fn-dev-status__icon {
-  color: var(--tb-muted, var(--jsini-text-muted, #6b7280));
+.fn-dev-led--off {
+  background-color: var(--tb-muted, var(--jsini-text-muted, #9ca3af));
+  opacity: 0.55;
+  box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.25);
 }
 
 @media (max-width: 767px) {
-  .fn-dev-status > .fn-dev-status__badge {
-    display: none;
-  }
-
-  .fn-dev-status > .fn-dev-status__icon {
+  .fn-dev-led {
     display: inline-block;
   }
 }

@@ -9832,6 +9832,26 @@ body.jsini-imgview-open {
     height: auto;
     max-height: none;
   }
+
+  /* 휴대폰 표 모드(카드 아님)에서는 우측 관리(⋮) 칸의 좌우 여백과 단추 폭을 줄여 32px 안에 맞춘다. */
+  .commgrd:not(.commgrd--cards) .dxbl-grid-table > tbody > tr > td.commgrd__cell--act,
+  .commgrd:not(.commgrd--cards) .dxbl-grid-table > thead > tr > th.commgrd__cell--act {
+    padding-left: 0.125rem;
+    padding-right: 0.125rem;
+    --dxbl-grid-text-cell-padding-x: 0.125rem;
+  }
+
+  .commgrd:not(.commgrd--cards) .dxbl-grid-table > thead > tr > th.commgrd__cell--act .dxbl-grid-header-content {
+    padding-left: 0.125rem;
+    padding-right: 0.125rem;
+  }
+
+  .commgrd:not(.commgrd--cards) .commgrd__more .dxbl-btn {
+    width: 1.5rem;
+    height: 1.75rem;
+    --dxbl-btn-padding-x: 0.125rem;
+    --dxbl-btn-padding-y: 0.125rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

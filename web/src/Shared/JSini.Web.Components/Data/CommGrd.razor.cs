@@ -215,15 +215,19 @@ public partial class CommGrd<TItem>
         _ => null,
     };
 
-    /// <summary>관리 칸 너비(px). 「⋮」 하나만 서므로 화면과 무관하게 같다.</summary>
+    /// <summary>관리 칸 너비(px). 데스크톱은 48px, 휴대폰(≤767px)은 32px 로 줄여 데이터 칸 폭을 더 확보한다.</summary>
     private const int ActionsPixels = 48;
+    private const int MobileActionsPixels = 32;
 
     /// <summary>관리 칸을 세우는가 — 그 안의 판도 같은 조건이다.</summary>
     private bool HasActions => EditsInPopup || OnDelete.HasDelegate || RowActions is not null;
 
+    /// <summary>현재 화면 폭에 맞는 관리 칸 너비(px).</summary>
+    private int ActionsColumnPixels => _isPhone ? MobileActionsPixels : ActionsPixels;
+
     /// <summary><c>Width</c> 는 글자로, <c>MinWidth</c> 는 정수로 받는다.</summary>
     private string ActionsColumnWidth =>
-        ActionsPixels.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        ActionsColumnPixels.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private IGrid? _grid;
     private IReadOnlyDictionary<string, object>? _forwarded;
@@ -814,6 +818,16 @@ public partial class CommGrd<TItem>
             return;
         }
 
+        if (e.ElementType == GridElementType.HeaderCell)
+        {
+            if (e.Column?.Name == ActionsColumnName)
+            {
+                e.CssClass = "commgrd__cell--act";
+            }
+
+            return;
+        }
+
         if (e.ElementType != GridElementType.DataCell)
         {
             return;
@@ -825,7 +839,14 @@ public partial class CommGrd<TItem>
             e.CssClass = "commgrd__cell--center";
         }
 
-        if (MobileCards)
+        // 관리 칸은 카드 여부와 무관하게 표시 클래스를 붙여 휴대폰 표 모드에서도 좌우 여백을 줄일 수 있게 한다.
+        if (e.Column?.Name == ActionsColumnName)
+        {
+            e.CssClass = string.IsNullOrEmpty(e.CssClass)
+                ? "commgrd__cell--act"
+                : $"{e.CssClass} commgrd__cell--act";
+        }
+        else if (MobileCards)
         {
             LabelForCard(e);
         }

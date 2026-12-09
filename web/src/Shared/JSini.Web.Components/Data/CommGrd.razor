@@ -129,7 +129,7 @@
             {
                 @* 칸에 붙박는다 — 가로로 구르는 관리 화면에서 수정·삭제가 스크롤 저편으로 사라지지 않게 한다. 카드로 펴면 붙박음을 푼다: 가로로 구를 일이 없고, 두면 세로 굴림 막대가 붙박은 칸만큼 왼쪽으로 밀려 카드 한가운데를 가른다. *@
                 <DxGridDataColumn Name="@ActionsColumnName" Caption=""
-                                  Width="@ActionsColumnWidth" MinWidth="@ActionsPixels"
+                                  Width="@ActionsColumnWidth" MinWidth="@ActionsColumnPixels"
                                   FixedPosition="@(Carded ? GridColumnFixedPosition.None : GridColumnFixedPosition.Right)"
                                   AllowSort="false" AllowGroup="false">
                     <CellDisplayTemplate Context="cell">

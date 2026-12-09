@@ -37,37 +37,55 @@
         </ContextMenuItems>
 
         <Columns>
-            @* 휴대폰에서는 상태 칸을 좁히고 배지 글자 대신 작은 아이콘만 보여 첫 화면에 코드·기기명까지 함께 들어오게 한다. *@
+            @* 넓은 화면은 상태 배지·호실·IP·최근 연결까지 모두 보인다.
+               휴대폰(≤767px)에서는 상태·호실·IP·최근 연결 컬럼을 숨기고, 코드 앞에 LED 표시등으로 상태를 나타내어 코드·기기명·종류만 보이게 한다. *@
             <DxGridDataColumn FieldName="@nameof(Device.Status)" Caption="상태"
-                              Width="@(_isPhone ? "54" : "100")"
-                              TextAlignment="@(_isPhone ? GridTextAlignment.Center : GridTextAlignment.Left)">
+                              Width="100"
+                              Visible="@(!_isPhone)">
+                <CellDisplayTemplate>
+                    @{
+                        var d = (Device)context.DataItem;
+                        var online = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
+                    }
+                    <span class="jsini-badge @(online ? "jsini-badge--on" : "jsini-badge--off")">
+                        @(online ? "온라인" : "오프라인")
+                    </span>
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드"
+                              Width="@(_isPhone ? "104" : "120")"
+                              TextAlignment="@(_isPhone ? GridTextAlignment.Left : GridTextAlignment.Auto)">
                 <CellDisplayTemplate>
                     @{
                         var d = (Device)context.DataItem;
                         var online = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
                         var label = online ? "온라인" : "오프라인";
                     }
-                    <span class="fn-dev-status @(online ? "fn-dev-status--on" : "fn-dev-status--off")"
-                          title="@label" aria-label="@label">
-                        <span class="jsini-badge @(online ? "jsini-badge--on" : "jsini-badge--off") fn-dev-status__badge">
-                            @label
-                        </span>
-                        <span class="fn-dev-status__icon @(online ? "jsini-icon-check-circle" : "jsini-icon-close-circle")"
-                              aria-hidden="true"></span>
+                    <span class="fn-dev-code">
+                        <span class="fn-dev-led @(online ? "fn-dev-led--on" : "fn-dev-led--off")"
+                              title="@label" aria-label="@label" role="img"></span>
+                        <span class="fn-dev-code__text">@d.Code</span>
                     </span>
                 </CellDisplayTemplate>
             </DxGridDataColumn>
-            <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드" Width="120" />
-            <DxGridDataColumn FieldName="@nameof(Device.Name)" Caption="기기명" MinWidth="160" />
-            <DxGridDataColumn FieldName="@nameof(Device.RoomName)" Caption="호실" Width="130" />
-            <DxGridDataColumn FieldName="@nameof(Device.DeviceType)" Caption="종류" Width="110">
+            <DxGridDataColumn FieldName="@nameof(Device.Name)" Caption="기기명"
+                              MinWidth="@(_isPhone ? 100 : 160)" />
+            <DxGridDataColumn FieldName="@nameof(Device.RoomName)" Caption="호실"
+                              Width="130"
+                              Visible="@(!_isPhone)" />
+            <DxGridDataColumn FieldName="@nameof(Device.DeviceType)" Caption="종류"
+                              Width="@(_isPhone ? "92" : "110")">
                 <CellDisplayTemplate>
                     @{ var d = (Device)context.DataItem; }
                     <span>@TypeName(d.DeviceType)</span>
                 </CellDisplayTemplate>
             </DxGridDataColumn>
-            <DxGridDataColumn FieldName="@nameof(Device.IpAddress)" Caption="IP" Width="140" />
-            <DxGridDataColumn FieldName="@nameof(Device.LastSeenAt)" Caption="최근 연결" Width="150" DisplayFormat="yyyy-MM-dd HH:mm" />
+            <DxGridDataColumn FieldName="@nameof(Device.IpAddress)" Caption="IP"
+                              Width="140"
+                              Visible="@(!_isPhone)" />
+            <DxGridDataColumn FieldName="@nameof(Device.LastSeenAt)" Caption="최근 연결"
+                              Width="150" DisplayFormat="yyyy-MM-dd HH:mm"
+                              Visible="@(!_isPhone)" />
         </Columns>
 
         @* 관리 칸은 하나로 모았다(조작이 두 칸으로 갈리면 찾기 어렵다). 「수정」은 창을 띄우지 않고 그 줄을 골라 오른쪽 「기기 정보」 탭을 연다. *@
