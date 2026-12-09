@@ -44,6 +44,33 @@ public sealed class MenuListTreeExpandTests
         Assert.Contains("Title=\"선택 하위 모두 접기\"", text);
     }
 
+    /// <summary>
+    /// 나무 아래 띠·오른쪽 클릭 창의 「선택 하위 펼치기」는 CommTree 기본 단추(「선택 하위 모두 열기」)가 맡는다.
+    /// 화면이 같은 항목을 또 넘기면 단추가 하나 늘어 휴대폰 폭에서 페이저와 겹친다.
+    /// </summary>
+    [Fact]
+    public void MenuList_나무의_선택_하위_펼치기는_CommTree_기본_단추가_맡는다()
+    {
+        var text = File.ReadAllText(MenuListRazorPath);
+
+        var start = text.IndexOf("<ContextMenuItems>", StringComparison.Ordinal);
+        var end = text.IndexOf("</ContextMenuItems>", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start, "MenuList 의 ContextMenuItems 블록을 찾지 못했습니다.");
+        var menu = text[start..end];
+
+        Assert.DoesNotContain("ExpandSelectedSubtree", menu);
+        Assert.DoesNotContain("선택 하위 모두 펼치기", menu);
+        Assert.Contains("CollapseSelectedSubtree", menu);
+
+        // 기본 단추를 끄면 그 기능이 나무에서 통째로 사라진다.
+        Assert.DoesNotContain("ShowExpandButtons=\"false\"", text);
+
+        var tree = File.ReadAllText(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Data", "CommTree.razor"));
+        Assert.Contains("Title=\"선택 하위 모두 열기\"", tree);
+        Assert.Contains("Click=\"@ExpandSelectedSubtree\"", tree);
+    }
+
     [Fact]
     public void MenuList_코드비하인드에_트리_펼침_접기_메서드가_존재한다()
     {

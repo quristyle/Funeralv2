@@ -235,12 +235,24 @@ public partial class CommGrd<TItem>
     /// <summary>우리가 걷혔는가(화면이 이 표를 render tree 에서 뺐는가). _grid 가 남아 있어도 살아 있다는 뜻이 아니다 — 걷힌 뒤 GetVisibleRowCount 를 부르면 회로가 내려간다.</summary>
     private bool _gone;
 
-    void IDisposable.Dispose() => _gone = true;
+    void IDisposable.Dispose()
+    {
+        _gone = true;
+
+        // 기다리지 않는다 — 회로가 이미 닫혔을 수 있고, 못 떼어도 JS 쪽이 뿌리가 걷힌 것을 보고 스스로 뗀다.
+        if (_footJs is { } js)
+        {
+            _ = UnwatchFooterAsync(js);
+        }
+    }
 
     /// <summary>표를 감싼 칸. 구를 칸을 이 안에서 찾는다(<c>grid-scroll.js</c>).</summary>
     private ElementReference _root;
 
     private IJSObjectReference? _scrollJs;
+
+    /// <summary>아래 띠의 폭을 재어 페이저 줄이 비울 자리로 알리는 모듈(<c>grid-footer.js</c>). 띠를 그리는 표만 부른다.</summary>
+    private IJSObjectReference? _footJs;
 
     /// <summary>구른 자리를 되돌리는 일이 끝났는가. 끝나면 더 부르지 않는다.</summary>
     private bool _scrollSynced;
@@ -497,6 +509,11 @@ public partial class CommGrd<TItem>
 
         await SyncScrollAsync();
 
+        if (firstRender && ShowFooter)
+        {
+            await WatchFooterAsync();
+        }
+
         // 바로 위의 JS 호출 뒤에 화면이 다시 그려져 표가 걷혔을 수 있다 — 묻지 않고 만지면 회로가 내려간다.
         if (_gone)
         {
@@ -641,6 +658,43 @@ public partial class CommGrd<TItem>
             _scrollSynced = true;
         }
     }
+
+    /// <summary>아래 띠의 실제 폭을 재게 한다. 한 번 걸면 띠가 서고 걷히는 것까지 JS 가 따라간다. 못 걸면 CSS 의 고정 값으로 비운다.</summary>
+    private async Task WatchFooterAsync()
+    {
+        try
+        {
+            _footJs ??= await Js.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/JSini.Web.Components/js/grid-footer.js");
+
+            if (!_gone)
+            {
+                await _footJs.InvokeVoidAsync("watch", _root);
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+            // 프리렌더(JS 없음)이거나 회로가 닫혔다 — 페이저 줄은 CSS 의 고정 값으로 자리를 비운다.
+        }
+    }
+
+    private async Task UnwatchFooterAsync(IJSObjectReference js)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("unwatch", _root);
+            await js.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
+
+    /// <summary>아래 띠 건수의 전체 문구. 좁은 표에서 수만 남을 때 title 로 읽힌다.</summary>
+    private string FooterCountTitle(int total) =>
+        _filtered is { } shown && shown != total
+            ? $"총 {Count(total)}{Unit} 중 {Count(shown)}{Unit}"
+            : $"총 {Count(total)}{Unit}";
 
     /// <summary>표의 모습을 맡겨 둘 열쇠. StateKey 가 비면 없다.</summary>
     private string? LayoutSlot =>

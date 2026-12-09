@@ -159,12 +159,6 @@
                                   Click="@ExpandSelectedSubtree" />
                     </Toolbar>
 
-                    <ContextMenuItems>
-                        <CommMenuItem Text="모두 확장" IconCssClass="jsini-icon-unfold" Click="@ExpandAll" />
-                        <CommMenuItem Text="모두 축소" IconCssClass="jsini-icon-fold" Click="@CollapseAll" />
-                        <CommMenuItem Text="선택 하위 모두 열기" IconCssClass="jsini-icon-child-unfold" Click="@ExpandSelectedSubtree" />
-                    </ContextMenuItems>
-
                     <Columns>
                         <DxTreeListDataColumn Caption="메뉴" MinWidth="240">
                             <CellDisplayTemplate Context="cell">

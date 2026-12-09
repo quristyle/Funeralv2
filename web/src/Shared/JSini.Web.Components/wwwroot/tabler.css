@@ -572,8 +572,7 @@ a { color: var(--tb-primary); }
 .commgrd__actions .dxbl-btn,
 .commtree__actions .dxbl-btn,
 .jsini-actions .dxbl-btn,
-.commgrd__footer .dxbl-btn,
-.commtree__footer .dxbl-btn {
+.commgrd__footer .dxbl-btn {
   --dxbl-btn-padding-x: 0.3125rem;
   --dxbl-btn-padding-y: 0.25rem;
 }
@@ -1087,8 +1086,7 @@ a { color: var(--tb-primary); }
   border: 0;
 }
 
-.commgrd__footer,
-.commtree__footer {
+.commgrd__footer {
   color: var(--tb-muted);
 }
 

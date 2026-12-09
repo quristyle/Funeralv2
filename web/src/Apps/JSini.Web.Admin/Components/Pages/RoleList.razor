@@ -203,12 +203,6 @@
                                           Click="@ExpandSelectedSubtree" />
                             </Toolbar>
 
-                            <ContextMenuItems>
-                                <CommMenuItem Text="모두 확장" IconCssClass="jsini-icon-unfold" Click="@ExpandAll" />
-                                <CommMenuItem Text="모두 축소" IconCssClass="jsini-icon-fold" Click="@CollapseAll" />
-                                <CommMenuItem Text="선택 하위 모두 열기" IconCssClass="jsini-icon-child-unfold" Click="@ExpandSelectedSubtree" />
-                            </ContextMenuItems>
-
                             <FooterLeft>
                                 @* 누르는 즉시 저장되므로 단추 대신 지금 보내는 중인지만 적는다 — 끝나기 전에 다른 역할로 옮겨도 되는지 알 수 있어야 한다. *@
                                 @if (_pendingSaves > 0)

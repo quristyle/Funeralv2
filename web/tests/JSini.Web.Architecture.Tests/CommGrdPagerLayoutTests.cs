@@ -5,11 +5,14 @@ namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
 /// 공통그리드(CommGrd) 하단 아래 띠(.commgrd__footer)의 아이콘·건수와
-/// DevExpress 페이지네비게이션(.dxbl-grid-bottom-panel)이 데스크탑에서 겹치지 않도록
-/// app.css 의 핵심 배치 규칙을 지킨다.
+/// DevExpress 페이지네비게이션(.dxbl-grid-bottom-panel)이 폭과 무관하게 한 줄에 겹치지 않고
+/// 서도록 app.css · CommGrd · grid-footer.js 의 핵심 배치 규칙을 지킨다.
 /// </summary>
 public sealed class CommGrdPagerLayoutTests
 {
+    /// <summary>페이저·띠 규칙의 앞머리. 나무(CommTree)도 같은 규칙을 쓰므로 <c>:is(.commgrd, .commtree)</c> 로 함께 겨눈다.</summary>
+    private const string Host = @"(?::is\(\.commgrd, \.commtree\)|\.commgrd)";
+
     private static string AppCssPath()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -28,7 +31,7 @@ public sealed class CommGrdPagerLayoutTests
         var css = RazorSource.Read(AppCssPath());
         var match = Regex.Match(
             css,
-            @"\.commgrd\s+\.dxbl-grid-bottom-panel\s+\.dxbl-pager-page-size-selector\s*\{(?<body>[^}]*)\}");
+            Host + @"\s+\.dxbl-grid-bottom-panel\s+\.dxbl-pager-page-size-selector\s*\{(?<body>[^}]*)\}");
 
         Assert.True(match.Success, ".dxbl-pager-page-size-selector 규칙을 찾지 못했습니다.");
         Assert.DoesNotMatch(@"margin-left\s*:\s*auto\b", match.Groups["body"].Value);
@@ -40,7 +43,7 @@ public sealed class CommGrdPagerLayoutTests
         var css = RazorSource.Read(AppCssPath());
         var blocks = Regex.Matches(
             css,
-            @"\.commgrd:has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
+            Host + @":has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
 
         Assert.NotEmpty(blocks);
 
@@ -49,21 +52,30 @@ public sealed class CommGrdPagerLayoutTests
             Assert.DoesNotMatch(@"padding[^;]*\b10rem\b", block.Groups["body"].Value);
         }
 
-        Assert.Contains(".commgrd:has(.dxbl-grid-bottom-panel):has(> .commgrd__footer)", css);
+        Assert.Contains(":is(.commgrd, .commtree):has(.dxbl-grid-bottom-panel):has(> .commgrd__foot)", css);
         Assert.Contains("var(--commgrd-footer-pad", css);
     }
 
+    /// <summary>좁은 화면에서 띠를 페이저 아래 제 줄로 내리던 규칙이 되살아나면 다시 두 줄이 된다 — 띠는 어느 폭에서나 페이저 줄 위에 겹쳐 앉는다.</summary>
     [Fact]
-    public void 좁은_화면_아래띠_줄바꿈_규칙이_데스크탑_절대배치_규칙보다_뒤에_온다()
+    public void 좁은_화면에서도_아래띠를_페이저_아래_줄로_내리지_않는다()
     {
         var css = RazorSource.Read(AppCssPath());
-        var desktopPos = css.IndexOf("position: absolute;", css.IndexOf(".commgrd:has(.dxbl-grid-bottom-panel) .commgrd__footer", StringComparison.Ordinal), StringComparison.Ordinal);
-        var mobilePos = css.LastIndexOf("position: static;", StringComparison.Ordinal);
-        var footerMobileIdx = css.LastIndexOf(".commgrd:has(.dxbl-grid-bottom-panel) .commgrd__footer", StringComparison.Ordinal);
 
-        Assert.True(desktopPos > 0);
-        Assert.True(footerMobileIdx > desktopPos, "모바일 .commgrd__footer 규칙이 데스크탑 규칙보다 뒤에 와야 덮어쓰기가 동작합니다.");
-        Assert.True(mobilePos > footerMobileIdx);
+        foreach (Match rule in Regex.Matches(css, @"(?<sel>[^{}]*\.commgrd__foot(?:er)?\b[^{}]*)\{(?<body>[^}]*)\}"))
+        {
+            var body = rule.Groups["body"].Value;
+            Assert.DoesNotMatch(@"position\s*:\s*static\b", body);
+            Assert.DoesNotMatch(@"\border\s*:\s*2\b", body);
+            Assert.DoesNotMatch(@"flex-wrap\s*:\s*wrap\b", body);
+        }
+
+        var overlay = Regex.Match(
+            css,
+            Host + @":has\(\.dxbl-grid-bottom-panel\)\s*>\s*\.commgrd__foot\s*\{(?<body>[^}]*)\}");
+        Assert.True(overlay.Success, "페이저 줄 위에 띠를 얹는 규칙(.commgrd:has(.dxbl-grid-bottom-panel) > .commgrd__foot)이 없습니다.");
+        Assert.Matches(@"position\s*:\s*absolute\b", overlay.Groups["body"].Value);
+        Assert.Matches(@"pointer-events\s*:\s*none\b", overlay.Groups["body"].Value);
     }
 
     [Fact]
@@ -72,7 +84,7 @@ public sealed class CommGrdPagerLayoutTests
         var css = RazorSource.Read(AppCssPath());
         var blocks = Regex.Matches(
             css,
-            @"\.commgrd:has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
+            Host + @":has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
 
         Assert.NotEmpty(blocks);
 
@@ -83,34 +95,112 @@ public sealed class CommGrdPagerLayoutTests
         Assert.DoesNotMatch(@"flex-wrap\s*:\s*wrap\b", combined);
     }
 
+    /// <summary>아래 띠와 페이저 줄은 줄바꿈하지 않는다 — 「한 줄 유지」의 바닥 규칙이다.</summary>
     [Fact]
-    public void 페이저_폭이_협소하면_요약과_쪽당줄수_라벨을_단계적으로_단순화하거나_숨긴다()
+    public void 아래띠와_페이저_줄은_줄바꿈하지_않는다()
     {
         var css = RazorSource.Read(AppCssPath());
 
-        var stage1Idx = css.IndexOf("@container commgrd-pager (max-width: 640px)", StringComparison.Ordinal);
-        var stage2Idx = css.IndexOf("@container commgrd-pager (max-width: 440px)", StringComparison.Ordinal);
-        var stage3Idx = css.IndexOf("@container commgrd-pager (max-width: 300px)", StringComparison.Ordinal);
+        var footer = Regex.Match(css, @"(?m)^\.commgrd__footer\s*\{(?<body>[^}]*)\}");
+        Assert.True(footer.Success, ".commgrd__footer 기본 규칙을 찾지 못했습니다.");
+        Assert.Matches(@"flex-wrap\s*:\s*nowrap\b", footer.Groups["body"].Value);
 
-        Assert.True(stage1Idx > 0, "1단계(640px 이하) 컨테이너 쿼리가 없습니다.");
-        Assert.True(stage2Idx > stage1Idx, "2단계(440px 이하) 컨테이너 쿼리가 1단계 뒤에 와야 합니다.");
-        Assert.True(stage3Idx > stage2Idx, "3단계(300px 이하) 컨테이너 쿼리가 2단계 뒤에 와야 합니다.");
+        var bar = Regex.Matches(
+            css,
+            Host + @":has\(\.dxbl-grid-bottom-panel\)\s+\.dxbl-grid-bottom-panel\s*\{(?<body>[^}]*)\}");
+        Assert.Contains(bar, m => Regex.IsMatch(m.Groups["body"].Value, @"flex-wrap\s*:\s*nowrap\b"));
+        Assert.DoesNotContain(bar, m => Regex.IsMatch(m.Groups["body"].Value, @"flex-wrap\s*:\s*wrap\b"));
+    }
 
-        var stage1 = css[stage1Idx..stage2Idx];
-        Assert.Contains(".dxbl-pager-summary", stage1);
-        Assert.Matches(@"display\s*:\s*none\b", stage1);
-        Assert.Contains(".dxbl-pager-page-size-selector > label::after", stage1);
+    /// <summary>
+    /// 페이저는 남은 폭(commgrd-pager)이 줄수록 덜 중요한 것부터 걷는다 —
+    /// 요약 → 「of N」 → 처음·끝 단추 → 「쪽당 줄 수」 라벨 → 쪽 칸·고르개 폭 → 고르개.
+    /// 이전·다음 단추와 지금 쪽 칸은 어느 단계에서도 감추지 않는다.
+    /// </summary>
+    [Fact]
+    public void 페이저_폭이_협소하면_덜_중요한_것부터_단계적으로_줄이거나_숨긴다()
+    {
+        var css = RazorSource.Read(AppCssPath());
+        var stages = Stages(css, "commgrd-pager");
 
-        var stage2 = css[stage2Idx..stage3Idx];
-        Assert.Contains(".dxbl-pager-page-size-selector > label", stage2);
-        Assert.Matches(@"display\s*:\s*none\b", stage2);
+        Assert.True(stages.Count >= 5, "페이저 축약 단계가 다섯 이상이어야 합니다.");
+        Assert.Equal(stages.Select(x => x.Width).OrderByDescending(w => w), stages.Select(x => x.Width));
 
-        var mobileIdx = css.IndexOf("@media (max-width: 767px)", stage3Idx, StringComparison.Ordinal);
-        Assert.True(mobileIdx > stage3Idx);
-        var stage3 = css[stage3Idx..mobileIdx];
-        Assert.Contains(".dxbl-pager-first-page-btn", stage3);
-        Assert.Contains(".dxbl-pager-last-page-btn", stage3);
-        Assert.Contains(".dxbl-pager-page-btn:not(.dxbl-pager-active-page-btn)", stage3);
+        int StageOf(string needle, string what)
+        {
+            var i = stages.FindIndex(x => x.Body.Contains(needle, StringComparison.Ordinal));
+            Assert.True(i >= 0, $"{what} 을(를) 다루는 단계가 없습니다.");
+            return i;
+        }
+
+        var summary = StageOf(".dxbl-pager-summary", "요약");
+        var ofN = StageOf(".dxbl-pager-page-edit-text", "of N");
+        var firstLast = StageOf("button:first-child", "처음·끝 단추");
+        var label = StageOf(".dxbl-pager-page-size-selector > label {", "쪽당 줄 수 라벨");
+        var narrow = StageOf(".dxbl-pager-page-edit {", "쪽 칸 폭");
+
+        Assert.True(summary < ofN && ofN < firstLast && firstLast < label && label < narrow,
+            "요약 → of N → 처음·끝 → 라벨 → 쪽 칸 폭 순으로 걷혀야 합니다.");
+        Assert.Contains(".dxbl-pager-page-size-selector > label::after", stages[summary].Body);
+
+        // 줄 수 고르개를 통째로 감추는 것은 맨 끝 단계뿐이다.
+        var selectorHidden = stages.FindIndex(x =>
+            Regex.IsMatch(x.Body, @"\.dxbl-pager-page-size-selector\s*\{\s*display\s*:\s*none"));
+        Assert.Equal(stages.Count - 1, selectorHidden);
+
+        foreach (var (_, body) in stages)
+        {
+            Assert.DoesNotContain("Previous", body);
+            Assert.DoesNotContain("Next", body);
+            Assert.DoesNotMatch(@"\.dxbl-pager-page-edit\s*\{[^}]*display\s*:\s*none", body);
+        }
+    }
+
+    /// <summary>
+    /// 아래 띠는 표 폭(commgrd-foot)으로 줄인다 — 「총 N건」은 수만 남기고 아이콘 단추는 폭·간격만 좁힌다.
+    /// 기능 단추를 감추는 단계는 없다.
+    /// </summary>
+    [Fact]
+    public void 아래띠는_표_폭으로_건수와_아이콘_간격만_줄이고_단추는_감추지_않는다()
+    {
+        var css = RazorSource.Read(AppCssPath());
+        Assert.Matches(@"\.commgrd__foot\s*\{[^}]*container\s*:\s*commgrd-foot\s*/\s*inline-size", css);
+
+        var stages = Stages(css, "commgrd-foot");
+        Assert.True(stages.Count >= 2, "아래 띠 축약 단계가 둘 이상이어야 합니다.");
+
+        var first = stages[0].Body;
+        Assert.Matches(@"\.commgrd__total--footer\s*\{[^}]*font-size\s*:\s*0\b", first);
+        Assert.Matches(@"\.commgrd__total--footer b\s*\{[^}]*font-size\s*:\s*var\(--jsini-fs-sm\)", first);
+
+        foreach (var (_, body) in stages)
+        {
+            Assert.DoesNotMatch(@"display\s*:\s*none", body);
+            Assert.DoesNotContain("visibility", body);
+        }
+    }
+
+    /// <summary>
+    /// 페이저 줄이 비울 자리는 띠의 **실제 폭**이다. CommGrd 가 띠를 통(.commgrd__foot)으로 감싸 grid-footer.js 에 맡기고,
+    /// 그 모듈이 뿌리에 --commgrd-footer-pad 를 적는다 — 셋 중 하나만 어긋나도 좁은 표에서 페이저가 띠 밑으로 들어간다.
+    /// </summary>
+    [Fact]
+    public void 아래띠_폭을_재어_페이저_줄이_비울_자리로_넘긴다()
+    {
+        var components = Path.GetDirectoryName(Path.GetDirectoryName(AppCssPath()))!;
+
+        var grid = RazorSource.Read(Path.Combine(components, "Data", "CommGrd.razor"));
+        var foot = grid.IndexOf("<div class=\"commgrd__foot\">", StringComparison.Ordinal);
+        var footer = grid.IndexOf("<div class=\"commgrd__footer\">", StringComparison.Ordinal);
+        Assert.True(foot > 0 && footer > foot, "CommGrd.razor 의 아래 띠가 .commgrd__foot 통 안에 있어야 합니다.");
+        Assert.Contains("js/grid-footer.js", grid);
+        Assert.Contains("\"watch\"", grid);
+
+        var js = File.ReadAllText(Path.Combine(components, "wwwroot", "js", "grid-footer.js"));
+        Assert.Contains("--commgrd-footer-pad", js);
+        Assert.Contains(".commgrd__foot > .commgrd__footer", js);
+        Assert.Contains("export function watch", js);
+        Assert.Contains("export function unwatch", js);
     }
 
     [Fact]
@@ -131,5 +221,26 @@ public sealed class CommGrdPagerLayoutTests
 
         Assert.True(modeIdx > 0, "CommGrd.razor 에 PagerNavigationMode=\"PagerNavigationMode.InputBox\" 기본 설정이 없습니다.");
         Assert.True(splatIdx > modeIdx, "화면에서 덮어쓸 수 있도록 PagerNavigationMode 기본값은 @attributes 앞에 있어야 합니다.");
+    }
+
+    /// <summary>한 컨테이너 이름의 단계를 넓은 것부터 차례로 꺼낸다(짝 맞는 닫는 괄호까지가 한 단계).</summary>
+    private static List<(int Width, string Body)> Stages(string css, string container)
+    {
+        var list = new List<(int Width, string Body)>();
+        var head = new Regex(@"@container\s+" + Regex.Escape(container) + @"\s*\(max-width:\s*(?<w>\d+)px\)\s*\{");
+
+        foreach (Match m in head.Matches(css))
+        {
+            var depth = 1;
+            var i = m.Index + m.Length;
+            for (; i < css.Length && depth > 0; i++)
+            {
+                depth += css[i] == '{' ? 1 : css[i] == '}' ? -1 : 0;
+            }
+
+            list.Add((int.Parse(m.Groups["w"].Value), css[(m.Index + m.Length)..i]));
+        }
+
+        return list;
     }
 }

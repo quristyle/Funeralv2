@@ -113,8 +113,8 @@ else
               ItemsDropped="@OnDroppedAsync"
               SelectedItem="@_selectedMenu"
               SelectedItemChanged="@OnSelectedMenuChanged">
+        @* 「선택 하위 모두 열기」는 CommTree 기본 단추·오른쪽 클릭 항목이 이미 있어 접기만 넘긴다. *@
         <ContextMenuItems>
-            <CommMenuItem Text="선택 하위 모두 펼치기" IconCssClass="jsini-icon-child-unfold" Click="@ExpandSelectedSubtree" />
             <CommMenuItem Text="선택 하위 모두 접기" IconCssClass="jsini-icon-child-fold" Click="@CollapseSelectedSubtree" />
         </ContextMenuItems>
         <Columns>

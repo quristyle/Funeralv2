@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using DevExpress.Blazor;
 using JSini.Web.Abstractions;
 using JSini.Web.Components.Layout;
@@ -9,6 +10,8 @@ namespace JSini.Web.Components.Data;
 public partial class CommTree<TItem>
 {
     [Inject] private ThemeSize Size { get; set; } = default!;
+
+    [Inject] private IJSRuntime Js { get; set; } = default!;
 
     /// <summary>나무에 넣을 자료.</summary>
     [Parameter, EditorRequired] public object Data { get; set; } = default!;
@@ -34,7 +37,7 @@ public partial class CommTree<TItem>
     /// <summary>나무 위에 놓을 것. 보통은 비운다 — 조건은 CommSch 로 간다.</summary>
     [Parameter] public RenderFragment? Toolbar { get; set; }
 
-    /// <summary>아래 띠 왼쪽. 동작 단추는 두지 않는다 — 동작은 ContextMenuItems 로 간다.</summary>
+    /// <summary>아래 띠의 기본 단추 뒤. 화면만의 동작은 여기가 아니라 ContextMenuItems 로 보낸다 — 띠와 오른쪽 클릭 창에 함께 선다.</summary>
     [Parameter] public RenderFragment? FooterLeft { get; set; }
 
     /// <summary>아래 띠의 오른쪽 끝. <see cref="FooterLeft"/> 와 같은 규칙이다.</summary>
@@ -81,9 +84,13 @@ public partial class CommTree<TItem>
     /// <summary>확장·축소·선택확장 아이콘 단추를 아래 띠(페이지네비게이션 영역)에 보일지. 기본은 참.</summary>
     [Parameter] public bool ShowExpandButtons { get; set; } = true;
 
+    /// <summary>오른쪽 클릭 창의 동작(등록·다시 읽기·칸별 검색·엑셀)을 아래 띠에도 세울지. CommGrd 와 같은 기본값이다.</summary>
+    [Parameter] public bool ShowFooterActions { get; set; } = true;
+
     /// <summary>아래 띠(페이지네비게이션 영역)에 표시할 내용이 있는가.</summary>
     private bool HasFooterContent =>
         ShowExpandButtons
+        || (ShowFooterActions && (OnSave.HasDelegate || Reload.HasDelegate || ShowFilterToggle || ShowExcelExport || _screenItems.Count > 0))
         || FooterLeft is not null
         || FooterRight is not null;
 
@@ -178,6 +185,65 @@ public partial class CommTree<TItem>
     private bool _filterRowSeeded;
     private bool _hasFilter;
     private bool _expanded;
+
+    /// <summary>나무를 감싼 칸. grid-footer.js 가 이 안에서 띠와 페이저 줄을 찾는다.</summary>
+    private ElementReference _root;
+
+    /// <summary>아래 띠의 폭을 재어 페이저 줄이 비울 자리로 알리는 모듈(<c>grid-footer.js</c>, CommGrd 와 같은 것).</summary>
+    private IJSObjectReference? _footJs;
+
+    private bool _gone;
+
+    void IDisposable.Dispose()
+    {
+        _gone = true;
+
+        // 기다리지 않는다 — 회로가 이미 닫혔을 수 있고, 못 떼어도 JS 쪽이 뿌리가 걷힌 것을 보고 스스로 뗀다.
+        if (_footJs is { } js)
+        {
+            _ = UnwatchFooterAsync(js);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        if (firstRender && ShowFooter)
+        {
+            await WatchFooterAsync();
+        }
+    }
+
+    /// <summary>한 번 걸면 띠가 서고 걷히는 것까지 JS 가 따라간다. 못 걸면(프리렌더·회로 닫힘) CSS 의 고정 값으로 비운다.</summary>
+    private async Task WatchFooterAsync()
+    {
+        try
+        {
+            _footJs ??= await Js.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/JSini.Web.Components/js/grid-footer.js");
+
+            if (!_gone)
+            {
+                await _footJs.InvokeVoidAsync("watch", _root);
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
+
+    private async Task UnwatchFooterAsync(IJSObjectReference js)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("unwatch", _root);
+            await js.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+    }
 
     private static readonly Dictionary<string, Type> DxTreeListParameterTypes =
         typeof(DxTreeList)

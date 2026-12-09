@@ -52,6 +52,16 @@
 
   <ItemGroup>
     <!--
+      공통그리드·공통나무 아래 띠 아이콘(GridIcon). 강조색 path 를 살리려면 인라인 SVG 여야 해서
+      정적 자산 파일을 어셈블리에도 실어 한 번만 읽는다 — 마크업을 C# 에 옮겨 적으면
+      원본(icos/imgs)을 고쳐 복사해도 화면이 안 바뀐다. 이름이 GridIcon 의 열쇠다.
+    -->
+    <EmbeddedResource Include="wwwroot\icons\grid\*.svg"
+                      LogicalName="JSini.GridIcons.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!--
       테스트가 internal 을 볼 수 있게 한다.
 
       규칙 검사만 하던 테스트 프로젝트에 순수 함수 시험이 이미 여럿 있다

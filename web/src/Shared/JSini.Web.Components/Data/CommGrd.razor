@@ -230,11 +230,14 @@
     @* 아래 띠: 건수, 동작 단추, 화면 추가 요소가 페이지네비게이션 영역에 표시된다. *@
     @if (ShowFooter && HasFooterContent)
     {
+        @* 띠를 감싼 통이 표 폭을 받아 띠의 축약 단계를 가른다 — 띠 자신은 내용만큼만 넓다(app.css 「아래 띠를 담는 통」). *@
+        <div class="commgrd__foot">
         <CascadingValue Name="@ThemeSize.CascadeName" TValue="SizeMode?" Value="@Size.Chrome">
         <div class="commgrd__footer">
             @if (ShowFooterCount && _total is { } total)
             {
-                <span class="commgrd__total commgrd__total--footer">
+                @* 좁은 표에서는 「총」·「건」이 걷히고 수만 남으므로 전체 문구를 title 에 둔다. *@
+                <span class="commgrd__total commgrd__total--footer" title="@FooterCountTitle(total)">
                     @if (_filtered is { } shown && shown != total)
                     {
                         <text>총 @Count(total)<span class="commgrd__unit">@Unit</span> 중 <b>@Count(shown)</b><span class="commgrd__unit">@Unit</span></text>
@@ -248,13 +251,14 @@
 
             @if (ShowFooterActions)
             {
+                @* 다섯 기본 단추는 강조색이 든 인라인 SVG(GridIcon)로 그린다. 화면이 넘기는 단추는 IconCssClass 마스크 그대로다. *@
                 @if (OnSave.HasDelegate)
                 {
                     <PermissionView Action="MenuAction.Create">
-                        <DxButton IconCssClass="jsini-icon-plus"
-                                  Title="@CreateTitle"
+                        <DxButton Title="@CreateTitle"
                                   RenderStyle="ButtonRenderStyle.Link"
-                                  Click="@CreateAsync" />
+                                  CssClass="commgrd__gbtn"
+                                  Click="@CreateAsync"><GridIcon Name="add" /></DxButton>
                     </PermissionView>
                 }
 
@@ -270,37 +274,35 @@
 
                 @if (Reload.HasDelegate)
                 {
-                    <DxButton IconCssClass="jsini-icon-refresh"
-                              Title="다시 읽기"
+                    <DxButton Title="다시 읽기"
                               RenderStyle="ButtonRenderStyle.Link"
-                              Click="@(() => Reload.InvokeAsync())" />
+                              CssClass="commgrd__gbtn"
+                              Click="@(() => Reload.InvokeAsync())"><GridIcon Name="refresh" /></DxButton>
                 }
 
                 @if (ShowFilterToggle && !Carded)
                 {
-                    <DxButton IconCssClass="jsini-icon-filter"
-                              Title="@(_filterRow ? "칸별 검색 줄 감추기" : "칸별 검색 줄 보이기")"
+                    <DxButton Title="@(_filterRow ? "칸별 검색 줄 감추기" : "칸별 검색 줄 보이기")"
                               RenderStyle="ButtonRenderStyle.Link"
-                              CssClass="@(_filterRow ? "commgrd__icon--on" : null)"
-                              Click="@ToggleFilterRow" />
+                              CssClass="@(_filterRow ? "commgrd__gbtn commgrd__icon--on" : "commgrd__gbtn")"
+                              Click="@ToggleFilterRow"><GridIcon Name="filter" /></DxButton>
                 }
 
                 @if (_hasFilter)
                 {
-                    <DxButton IconCssClass="jsini-icon-filter-off"
-                              Title="칸별 검색 지우기"
+                    <DxButton Title="칸별 검색 지우기"
                               RenderStyle="ButtonRenderStyle.Link"
-                              CssClass="commgrd__icon--warn"
-                              Click="@ClearFilter" />
+                              CssClass="commgrd__gbtn commgrd__icon--warn"
+                              Click="@ClearFilter"><GridIcon Name="filter-off" /></DxButton>
                 }
 
                 @if (ShowExcelExport)
                 {
                     <PermissionView Action="MenuAction.Excel">
-                        <DxButton IconCssClass="jsini-icon-excel"
-                                  Title="@($"{ExportName} 을(를) 엑셀로 내려받기")"
+                        <DxButton Title="@($"{ExportName} 을(를) 엑셀로 내려받기")"
                                   RenderStyle="ButtonRenderStyle.Link"
-                                  Click="@ExportAsync" />
+                                  CssClass="commgrd__gbtn"
+                                  Click="@ExportAsync"><GridIcon Name="excel" /></DxButton>
                     </PermissionView>
                 }
             }
@@ -312,6 +314,7 @@
             @FooterRight
         </div>
         </CascadingValue>
+        </div>
     }
 
 </div>

@@ -34,9 +34,9 @@ public sealed class CommTreeExpandCommonTests
     {
         var text = File.ReadAllText(CommTreeRazorPath);
 
-        Assert.Contains("jsini-icon-unfold", text);
-        Assert.Contains("jsini-icon-fold", text);
-        Assert.Contains("jsini-icon-child-unfold", text);
+        Assert.Contains("<GridIcon Name=\"expand-all\" />", text);
+        Assert.Contains("<GridIcon Name=\"collapse-all\" />", text);
+        Assert.Contains("<GridIcon Name=\"expand-children\" />", text);
 
         Assert.Contains("Title=\"모두 확장\"", text);
         Assert.Contains("Title=\"모두 축소\"", text);
@@ -75,7 +75,7 @@ public sealed class CommTreeExpandCommonTests
     {
         var css = File.ReadAllText(AppCssPath);
 
-        Assert.Contains(".commtree:has(.dxbl-grid-bottom-panel)", css);
-        Assert.Contains(".commtree__footer", css);
+        // 나무는 띠·페이저 규칙을 표와 함께 쓴다(CommTreeFooterLayoutTests).
+        Assert.Contains(":is(.commgrd, .commtree):has(.dxbl-grid-bottom-panel)", css);
     }
 }
