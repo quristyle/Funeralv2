@@ -442,8 +442,7 @@
   font-weight: 700;
 }
 
-/* 기기 목록 코드 칸의 상태 LED. 넓은 화면은 별도 상태 칸(배지)이 보이므로 LED 를 숨기고,
-   휴대폰(≤767px)에서는 상태 칸 대신 코드 앞에 켜진/꺼진 LED 표시등으로 상태를 나타낸다. */
+/* 기기 목록 코드 칸의 상태 LED. 상태 칸이 따로 없어 넓은 화면·휴대폰 모두 이것이 온·오프라인의 유일한 표시다. */
 .fn-dev-code {
   display: inline-flex;
   align-items: center;
@@ -459,7 +458,7 @@
 }
 
 .fn-dev-led {
-  display: none;
+  display: inline-block;
   flex: 0 0 auto;
   width: 0.5rem;
   height: 0.5rem;
@@ -477,12 +476,6 @@
   background-color: var(--tb-muted, var(--jsini-text-muted, #9ca3af));
   opacity: 0.55;
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.25);
-}
-
-@media (max-width: 767px) {
-  .fn-dev-led {
-    display: inline-block;
-  }
 }
 
 .fn-vsplit__pane--right > .fn-devattr {
@@ -566,13 +559,35 @@
   }
 }
 
+/* 보이는 선은 2px(SeparatorSize) 그대로 두고, 잡는 자리만 상자 밖 의사요소로 좌우 5px 씩 넓힌다(잡이 12px — 셸 구분선과 같은 수).
+   넓힌 자리는 양옆 판의 여백(0.375rem = 6px) 안에 들어가 판 내용을 덮지 않는다.
+   DevExpress 는 분리 막대에 `overflow: hidden` 을 걸어 두어 그대로면 의사요소가 잘린다. */
 .fn-vsplit > .dxbl-splitter-separator {
+  position: relative;
+  overflow: visible;
+  /* 오른쪽 판이 DOM 에서 뒤라 층을 올리지 않으면 잡이의 오른쪽 절반이 그 판에 먹힌다. */
+  z-index: 1;
   background: var(--jsini-border);
+  cursor: col-resize;
 }
 
-/* 끌 수 있다는 것은 해 보기 전에는 안 보인다 — 올리면 강조색을 옅게 깐다(셸 구분선과 같은 뜻). */
-.fn-vsplit > .dxbl-splitter-separator:hover {
-  background: color-mix(in srgb, var(--jsini-accent) 55%, transparent);
+.fn-vsplit > .dxbl-splitter-separator::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -5px;
+  cursor: col-resize;
+}
+
+/* 끌 수 있다는 것은 해 보기 전에는 안 보인다 — 올리면 경계에 강조색 4px 선을 세운다.
+   끄는 동안(:active)에도 유지한다 — 손이 선에서 벗어나도 누르고 있는 동안은 :active 가 남는다. */
+.fn-vsplit > .dxbl-splitter-separator:hover::before,
+.fn-vsplit > .dxbl-splitter-separator:active::before {
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 2px),
+    var(--jsini-accent) calc(50% - 2px) calc(50% + 2px),
+    transparent calc(50% + 2px));
 }
 
 /* 좁은 화면은 위아래로 쌓고 쪽이 구른다. 판을 지우지 않고 상자만 없앤다(`display: contents`) — 마크업을 갈아 끼우면 경계를 넘을 때 고른 기기와 고치던 값이 다시 만들어진다. */

@@ -37,21 +37,8 @@
         </ContextMenuItems>
 
         <Columns>
-            @* 넓은 화면은 상태 배지·호실·IP·최근 연결까지 모두 보인다.
-               휴대폰(≤767px)에서는 상태·호실·IP·최근 연결 컬럼을 숨기고, 코드 앞에 LED 표시등으로 상태를 나타내어 코드·기기명·종류만 보이게 한다. *@
-            <DxGridDataColumn FieldName="@nameof(Device.Status)" Caption="상태"
-                              Width="100"
-                              Visible="@(!_isPhone)">
-                <CellDisplayTemplate>
-                    @{
-                        var d = (Device)context.DataItem;
-                        var online = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
-                    }
-                    <span class="jsini-badge @(online ? "jsini-badge--on" : "jsini-badge--off")">
-                        @(online ? "온라인" : "오프라인")
-                    </span>
-                </CellDisplayTemplate>
-            </DxGridDataColumn>
+            @* 상태는 따로 칸을 두지 않고 코드 앞의 표시등으로 보인다(넓은 화면·휴대폰 공통). 칸은 FieldName=Code 라 정렬·칸별 검색은 코드 기준이다.
+               휴대폰(≤767px)에서는 호실·IP·최근 연결도 숨겨 코드·기기명·종류만 남긴다. *@
             <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드"
                               Width="@(_isPhone ? "104" : "120")"
                               TextAlignment="@(_isPhone ? GridTextAlignment.Left : GridTextAlignment.Auto)">

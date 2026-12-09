@@ -4,8 +4,8 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// /funeral/building/device 화면의 그리드 컬럼 구성(데스크톱 전체 7컬럼, 모바일 코드·기기명·종류 3컬럼)과
-/// 모바일 환경(≤767px)에서 상태 컬럼을 숨기고 코드 앞에 LED 표시등으로 상태를 나타내는 규칙을 검증한다.
+/// /funeral/building/device 화면의 그리드 컬럼 구성(데스크톱 6컬럼, 모바일 코드·기기명·종류 3컬럼)과
+/// 상태 칸 없이 코드 앞의 LED 표시등으로 온·오프라인을 나타내는 규칙을 검증한다.
 /// </summary>
 public sealed class DeviceListColumnsTests
 {
@@ -28,7 +28,7 @@ public sealed class DeviceListColumnsTests
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
 
     [Fact]
-    public void 기기관리_그리드_컬럼은_상태_코드_기기명_호실_종류_순으로_배치된다()
+    public void 기기관리_그리드_컬럼은_코드_기기명_호실_종류_순이고_상태_칸이_없다()
     {
         var text = File.ReadAllText(DeviceListRazorPath);
         var gridMatch = Regex.Match(text, @"<CommGrd\b[\s\S]*?</CommGrd>");
@@ -42,7 +42,8 @@ public sealed class DeviceListColumnsTests
             .Select(m => m.Groups[1].Value)
             .ToArray();
 
-        Assert.Equal(["상태", "코드", "기기명", "호실", "종류", "IP", "최근 연결"], captions);
+        Assert.Equal(["코드", "기기명", "호실", "종류", "IP", "최근 연결"], captions);
+        Assert.DoesNotContain("nameof(Device.Status)", columnsMatch.Groups[1].Value);
     }
 
     [Fact]
@@ -81,7 +82,7 @@ public sealed class DeviceListColumnsTests
         }
 
         Assert.Equal(["코드", "기기명", "종류"], mobileVisibleCaptions);
-        Assert.Equal(["상태", "호실", "IP", "최근 연결"], mobileHiddenCaptions);
+        Assert.Equal(["호실", "IP", "최근 연결"], mobileHiddenCaptions);
     }
 
     [Fact]
@@ -100,6 +101,8 @@ public sealed class DeviceListColumnsTests
         Assert.Contains("fn-dev-led", codeCol.Value);
         Assert.Contains("fn-dev-led--on", codeCol.Value);
         Assert.Contains("fn-dev-led--off", codeCol.Value);
+        Assert.Contains("title=\"@label\"", codeCol.Value);
+        Assert.Contains("aria-label=\"@label\"", codeCol.Value);
 
         var ledIdx = codeCol.Value.IndexOf("fn-dev-led", StringComparison.Ordinal);
         var codeIdx = codeCol.Value.IndexOf("@d.Code", StringComparison.Ordinal);
@@ -107,19 +110,16 @@ public sealed class DeviceListColumnsTests
     }
 
     [Fact]
-    public void funeral_css가_데스크톱에서는_LED를_숨기고_모바일에서_표시등으로_보인다()
+    public void funeral_css의_LED는_넓은_화면과_휴대폰_모두에서_보인다()
     {
         var css = File.ReadAllText(FuneralCssPath);
 
-        Assert.Matches(@"\.fn-dev-led\s*\{[^}]*display:\s*none", css);
+        Assert.Matches(@"\.fn-dev-led\s*\{[^}]*display:\s*inline-block", css);
         Assert.Matches(@"\.fn-dev-led\s*\{[^}]*border-radius:\s*50%", css);
         Assert.Contains(".fn-dev-led--on", css);
         Assert.Contains(".fn-dev-led--off", css);
 
-        var mobileBlock = Regex.Match(
-            css,
-            @"@media\s*\(max-width:\s*767px\)\s*\{\s*\.fn-dev-led\s*\{[^}]*display:\s*inline-block[^}]*\}\s*\}");
-
-        Assert.True(mobileBlock.Success, "funeral.css 에 767px 모바일 LED 표시 규칙이 없습니다.");
+        // 상태 칸이 없어졌으니 LED 를 감추는 규칙이 어디에도 있으면 넓은 화면에서 상태가 통째로 사라진다.
+        Assert.DoesNotMatch(@"\.fn-dev-led\s*\{[^}]*display:\s*none", css);
     }
 }
