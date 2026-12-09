@@ -234,6 +234,9 @@ public static class JSiniWebApp
         // 「화면 유지」 메뉴의 화면을 탭이 열린 동안 살려 두는 통(KeepAliveScreens).
         services.AddScoped<KeepAliveScreens>();
 
+        // 열린 화면 하나를 새로 만들어 달라는 부탁 통(ScreenReload). 헤더·탭 메뉴가 부탁하고 레이아웃이 받는다.
+        services.AddScoped<ScreenReload>();
+
         // 토스트 통. 회로마다 하나여야 한다(싱글턴이면 남의 알림이 뜬다).
         services.AddScoped<Toasts>();
 

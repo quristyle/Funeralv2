@@ -80,6 +80,21 @@ public sealed class KeepAliveScreens
     public bool Remove(string href) =>
         _items.RemoveAll(s => Same(s.Href, href)) > 0;
 
+    /// <summary>보이고 있는 살려 둔 화면을 새로 만든다(화면 새로 고침). <c>@key</c> 가 바뀌어 옛 부품은 Dispose 되고 새 부품이 OnInitialized 부터 다시 돈다.</summary>
+    /// <returns>지금 보이는 것이 이 주소의 살려 둔 화면이었는가. 아니면 레이아웃이 <c>@Body</c> 쪽을 새로 만든다.</returns>
+    public bool Renew(string href)
+    {
+        var item = _items.FirstOrDefault(s => s.Active && Same(s.Href, href));
+
+        if (item is null)
+        {
+            return false;
+        }
+
+        item.Generation++;
+        return true;
+    }
+
     /// <summary>레이아웃이 새로 생겼다. 옛 레이아웃과 함께 부품도 사라졌으므로 숨은 것까지 한꺼번에 다시 만들지 않게 비운다.</summary>
     public void Reset() => _items.Clear();
 
@@ -107,4 +122,10 @@ public sealed class KeptScreen
 
     /// <summary>지금 보이는가.</summary>
     public bool Active { get; set; }
+
+    /// <summary>새로 고친 횟수. 주소만으로 <c>@key</c> 를 지으면 새로 고쳐도 Blazor 가 같은 부품으로 보고 그대로 둔다.</summary>
+    public int Generation { get; set; }
+
+    /// <summary>레이아웃이 다는 <c>@key</c>. 주소와 새로 고친 횟수를 함께 본다.</summary>
+    public object Key => (Href, Generation);
 }

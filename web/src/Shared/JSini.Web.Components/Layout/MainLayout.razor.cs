@@ -25,6 +25,17 @@ public partial class MainLayout
     [Inject] private PortalTabs Tabs { get; set; } = default!;
     [Inject] private KeepAliveScreens KeepAlive { get; set; } = default!;
     [Inject] private MenuReveal Reveal { get; set; } = default!;
+    [Inject] private ScreenReload Reload { get; set; } = default!;
+    [Inject] private JSini.Web.Components.Data.ScreenState State { get; set; } = default!;
+
+    /// <summary>본문의 <c>@key</c>. 「화면 새로 고침」 때만 하나 올린다.</summary>
+    private int _bodyGeneration;
+
+    /// <summary>다른 탭의 새로 고침을 부탁받아 그 주소로 옮기는 중이다. 본문이 갈리면 그 화면을 새로 만든다.</summary>
+    private string? _reloadPending;
+
+    /// <summary>이번 그림에서 화면을 새로 만들었다. 그림이 끝나면 ScreenState 를 다시 열어 준다.</summary>
+    private bool _reloaded;
 
     /// <summary>사용자 판 접기 손잡이. ☰ 로 사이드바를 펼 때 함께 접는다 — 휴대폰에서 그 판이 헤더 아래를 덮어 안 접으면 메뉴가 가린다.</summary>
     [Inject] private UserMenuDrawer UserDrawer { get; set; } = default!;
@@ -232,6 +243,7 @@ public partial class MainLayout
 
         // 브레드크럼을 누르면 사이드바가 접혀 있을 때 여기서 편다 — 접힘은 이 레이아웃이 든 상태라 트리 쪽에서는 못 한다.
         Reveal.Requested += OnMenuRevealRequested;
+        Reload.Requested += OnReloadRequested;
 
         // 헤더의 권한 그룹은 이 값으로 그려진다. 내 정보는 부트스트랩이 끝나야 실리므로 듣지 않으면 다음 렌더까지 비어 있다.
         Me.Changed += OnMeChanged;
@@ -389,6 +401,13 @@ public partial class MainLayout
             Transition.Rendered();
         }
 
+        // 버려진 화면의 Dispose 는 이 그림 안에서 끝났다 — 이제부터 새 화면이 맡기는 짐은 받는다.
+        if (_reloaded)
+        {
+            _reloaded = false;
+            State.Unmute();
+        }
+
         if (!firstRender)
         {
             return;
@@ -521,7 +540,21 @@ public partial class MainLayout
         {
             _body = Body;
             _bodyChanged = true;
+
+            // 새 화면이 만들어지기 전에 적는다 — 화면이 짐을 찾는 순간(OnInitialized)의 주소가 그 짐의 주인이 된다.
+            State.Screen = CurrentHref();
             ShowKeptScreen();
+
+            // 옮기는 길이 막혔으면(뒤로 가기로 메뉴만 닫힘) 다른 주소로 와 있다. 그때는 버린다 — 남기면 나중에 그 탭을 열 때 뜬금없이 새로 고쳐진다.
+            if (_reloadPending is { } pending)
+            {
+                _reloadPending = null;
+
+                if (string.Equals(pending, State.Screen, StringComparison.OrdinalIgnoreCase))
+                {
+                    RenewScreen(pending);
+                }
+            }
         }
 
         ApplyViewport();
@@ -838,6 +871,38 @@ public partial class MainLayout
         KeepAlive.Release(StillKept);
     }
 
+    /// <summary>「화면 새로 고침」을 부탁받았다. 지금 화면이면 그 자리에서 새로 만들고, 다른 탭이면 그리로 옮긴 뒤 본문이 갈릴 때 새로 만든다(OnParametersSet).</summary>
+    private void OnReloadRequested(string? href) => _ = InvokeAsync(() =>
+    {
+        var current = CurrentHref();
+        var target = string.IsNullOrEmpty(href) ? current : href;
+
+        if (string.Equals(target, current, StringComparison.OrdinalIgnoreCase))
+        {
+            RenewScreen(current);
+            StateHasChanged();
+            return;
+        }
+
+        _reloadPending = target;
+        Navigation.NavigateTo(target);
+    });
+
+    /// <summary>
+    /// 이 주소의 화면을 새로 만든다. 다른 탭의 화면·짐은 건드리지 않는다.
+    /// 화면이 맡겨 둔 짐(ScreenState)도 함께 버린다 — 남기면 새 화면이 OnInitialized 에서 옛 목록을 되찾고 「되찾았으면 다시 묻지 않는다」 규칙대로 조회를 건너뛴다.
+    /// </summary>
+    private void RenewScreen(string href)
+    {
+        State.Forget(href);
+        _reloaded = true;
+
+        if (!KeepAlive.Renew(href))
+        {
+            _bodyGeneration++;
+        }
+    }
+
     /// <summary>이 주소의 메뉴가 아직 「화면 유지」인가. 메뉴관리에서 끄면 숨은 화면이 탭을 닫을 때까지 타이머째 남는다.</summary>
     private bool StillKept(string href)
     {
@@ -964,6 +1029,7 @@ public partial class MainLayout
         Navigation.LocationChanged -= OnLocationChanged;
         Tabs.Changed -= OnTabsChanged;
         Reveal.Requested -= OnMenuRevealRequested;
+        Reload.Requested -= OnReloadRequested;
         _navigating?.Dispose();
         Me.Changed -= OnMeChanged;
         Boot.FabPositionChanged -= OnFabPositionChanged;

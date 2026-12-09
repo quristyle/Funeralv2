@@ -126,7 +126,7 @@ public sealed class KeepAliveScreensTests
         var layout = File.ReadAllText(Path.Combine(
             SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Layout", "MainLayout.razor"));
 
-        Assert.Matches(@"@foreach \(var kept in KeepAlive\.Items\)[\s\S]{0,300}?@key=""kept\.Href""[\s\S]{0,300}?<DynamicComponent Type=""@kept\.PageType""", layout);
+        Assert.Matches(@"@foreach \(var kept in KeepAlive\.Items\)[\s\S]{0,300}?@key=""kept\.Key""[\s\S]{0,300}?<DynamicComponent Type=""@kept\.PageType""", layout);
         Assert.Contains("!KeepAlive.ActiveKept", layout, StringComparison.Ordinal);
 
         var css = File.ReadAllText(Path.Combine(

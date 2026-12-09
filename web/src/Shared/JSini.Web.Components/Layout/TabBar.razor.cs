@@ -21,6 +21,7 @@ public partial class TabBar
     [Inject] private Toasts Toasts { get; set; } = default!;
     [Inject] private GatewayClient Gateway { get; set; } = default!;
     [Inject] private KeepAliveScreens KeepAlive { get; set; } = default!;
+    [Inject] private ScreenReload Reload { get; set; } = default!;
     [Inject] private PortalBootstrap Bootstrap { get; set; } = default!;
     [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
 
@@ -201,9 +202,8 @@ public partial class TabBar
         }
     }
 
-    /// <summary>같은 주소로 다시 이동해 화면만 새로 만든다. forceLoad 를 켜지 않는다 — 켜면 문서를 새로 받아 회로가 끊기고 탭이 사라진다.</summary>
-    private void Refresh(PortalTab tab) =>
-        Navigation.NavigateTo(tab.Href, forceLoad: false, replace: true);
+    /// <summary>이 탭의 화면만 새로 만든다. 다른 탭이면 그리로 옮긴 뒤 새로 만든다. 같은 주소로 NavigateTo 하는 것으로는 부품이 그대로라 안 되고, forceLoad 는 회로가 끊겨 탭이 사라진다(ScreenReload).</summary>
+    private void Refresh(PortalTab tab) => Reload.Request(tab.Href);
 
     private Task OpenInNewWindowAsync(PortalTab tab) =>
         Js.InvokeVoidAsync("open", tab.Href, "_blank", "noopener").AsTask();

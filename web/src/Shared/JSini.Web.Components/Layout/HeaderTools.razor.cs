@@ -22,6 +22,7 @@ public partial class HeaderTools
     [Inject] private NotificationDrawer NotificationDrawerHandle { get; set; } = default!;
     [Inject] private ThemeSize Size { get; set; } = default!;
     [Inject] private HeaderIconManager HeaderIcons { get; set; } = default!;
+    [Inject] private ScreenReload Reload { get; set; } = default!;
     [Inject] private IPermissionContext Permissions { get; set; } = default!;
 
     /// <summary>사용자 판을 접는 손잡이. 이 띠가 여는 것은 모두 그 판 뒤로 들어간다 — 휴대폰에서 판이 헤더 아래를 덮기 때문이다.</summary>
@@ -310,9 +311,8 @@ public partial class HeaderTools
         }
     }
 
-    /// <summary>같은 주소로 다시 이동해 화면만 새로 만든다. forceLoad 를 켜면 문서를 새로 받아 회로가 끊기므로 켜지 않는다.</summary>
-    private void Refresh() =>
-        Navigation.NavigateTo(Navigation.Uri, forceLoad: false, replace: true);
+    /// <summary>지금 화면만 새로 만든다. 같은 주소로 NavigateTo 하면 라우터가 부품을 그대로 둬서 아무 일도 없고, forceLoad 는 회로가 끊겨 다른 탭이 다 사라진다(ScreenReload).</summary>
+    private void Refresh() => Reload.Request();
 
     private Task ToggleFullScreenAsync() =>
         Js.InvokeAsync<bool>("jsiniScreen.toggle").AsTask();

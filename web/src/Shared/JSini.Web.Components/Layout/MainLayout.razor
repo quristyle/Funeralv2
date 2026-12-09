@@ -91,7 +91,8 @@
                         @* 옮기는 동안 본문을 덮는다. 머리줄·탭·길잡이는 덮지 않아야 어디로 가는 중인지 읽힌다. 본문이 여럿이라 그 바깥에 깐다. *@
                         <PageSpinner />
 
-                        <main class="@ContentCss(!KeepAlive.ActiveKept || _denied)" inert="@(KeepAlive.ActiveKept && !_denied)">
+                        @* @key 는 「화면 새로 고침」 때 바뀐다 — 본문째 새로 만들어야 같은 화면 형식의 부품이 OnInitialized 부터 다시 돈다(ScreenReload). *@
+                        <main @key="_bodyGeneration" class="@ContentCss(!KeepAlive.ActiveKept || _denied)" inert="@(KeepAlive.ActiveKept && !_denied)">
                             @* 메뉴에 있는 화면이라도 볼 권한이 없으면 만들지 않는다 — 주소를 직접 치거나 고정 탭으로 들어오는 길이 있어 사이드바에서 감추는 것만으로는 막히지 않는다(Track). *@
                             @if (_denied)
                             {
@@ -103,11 +104,11 @@
                             }
                         </main>
 
-                        @* 「화면 유지」 메뉴의 화면은 @Body 가 아니라 여기서 그린다 — 떠나도 감추기만 하고 버리지 않는다. @key 가 있어야 탭을 오가도 같은 부품이 남는다. *@
+                        @* 「화면 유지」 메뉴의 화면은 @Body 가 아니라 여기서 그린다 — 떠나도 감추기만 하고 버리지 않는다. @key 가 있어야 탭을 오가도 같은 부품이 남는다 — 주소에 새로 고친 횟수를 더한 값이라 「화면 새로 고침」 때만 바뀐다. *@
                         @foreach (var kept in KeepAlive.Items)
                         {
                             var shown = kept.Active && !_denied;
-                            <main @key="kept.Href" class="@ContentCss(shown)" inert="@(!shown)"
+                            <main @key="kept.Key" class="@ContentCss(shown)" inert="@(!shown)"
                                   data-keepalive="@kept.Href">
                                 <DynamicComponent Type="@kept.PageType" Parameters="@kept.Parameters" />
                             </main>
