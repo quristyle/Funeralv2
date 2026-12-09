@@ -173,9 +173,36 @@ jobs:
       - name: 빌드 의존성 설치
         # 러너에는 기본 도구가 이미 있다. Flutter 리눅스 빌드에 필요한 것만 더한다.
         # (noble 의 기본 GCC 는 13 이라 libstdc++-13-dev 다. trixie 는 14.)
+        # ubuntu-24.04 러너의 Azure 미러·서드파티 저장소 지연이나 대화형 프롬프트에
+        # apt-get 이 걸리지 않도록 공식 저장소·IPv4·비대화형·타임아웃을 지정한다.
+        timeout-minutes: 10
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
+            [ -f "$f" ] && sudo sed -i 's|azure\.archive\.ubuntu\.com|archive.ubuntu.com|g' "$f"
+          done
+          for f in /etc/apt/sources.list.d/*; do
+            [ -e "$f" ] || continue
+            case "$(basename "$f")" in
+              ubuntu*.sources|ubuntu*.list) ;;
+              *) sudo rm -f "$f" ;;
+            esac
+          done
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get \
+            -o Acquire::ForceIPv4=true \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 \
+            -o Acquire::Retries=3 \
+            -o DPkg::Lock::Timeout=60 \
+            update
+          sudo DEBIAN_FRONTEND=noninteractive NEEDRESTART_MODE=a apt-get \
+            -o Acquire::ForceIPv4=true \
+            -o Acquire::http::Timeout=30 \
+            -o Acquire::https::Timeout=30 \
+            -o Acquire::Retries=3 \
+            -o DPkg::Lock::Timeout=60 \
+            -o Dpkg::Options::="--force-confdef" \
+            -o Dpkg::Options::="--force-confold" \
+            install -y --no-install-recommends \
             clang cmake ninja-build pkg-config file dpkg-dev \
             libgtk-3-dev liblzma-dev libstdc++-13-dev libmpv-dev libepoxy-dev
 
