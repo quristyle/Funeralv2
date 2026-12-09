@@ -703,7 +703,7 @@ a {
 
 .dl-item .btn-outline-dark { flex-shrink: 0; }
 
-/* 단추가 여럿인 항목(플레이어). 옆에 세우면 좁은 화면에서 본문이 밀려나므로 아래로 내린다. */
+/* 하위 목록을 아래로 펼치는 항목(플레이어). */
 .dl-item--stack {
   flex-direction: column;
   align-items: stretch;
@@ -715,14 +715,38 @@ a {
   overflow-wrap: anywhere;
 }
 
-.dl-item__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
+.dl-item__meta .link-quiet {
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-.dl-item__actions .link-quiet { margin-left: 0.25rem; }
+.dl-sublist {
+  margin: 0.25rem 0 0;
+  padding: 0 0 0 1rem;
+  list-style: none;
+  border-left: 2px solid var(--mist);
+}
+
+.dl-subitem {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.875rem 0;
+}
+
+.dl-subitem + .dl-subitem { border-top: 1px solid var(--mist); }
+
+.dl-subitem__title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.dl-subitem .dl-item__meta { overflow-wrap: anywhere; }
+
+.dl-subitem .btn-outline-dark { flex-shrink: 0; }
 
 /* ── 문의 폼 ────────────────────────────────────────────── */
 

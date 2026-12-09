@@ -267,8 +267,8 @@ public partial class Downloads
     // 빈소 디스플레이 플레이어
     // -----------------------------------------------------------------------
     //
-    // 위 설치 파일들과 같은 조각 방식이지만 따로 읽는다. 파일마다 한 줄이 아니라
-    // **한 판을 한 항목으로**(OS 별 단추 여럿) 보이고, 릴리스가 없어도 숨기지 않고
+    // 위 설치 파일들과 같은 조각 방식이지만 따로 읽는다. 한 판 아래에 OS 별
+    // 설치 파일(이름·설명·크기)을 펼쳐 보이고, 릴리스가 없어도 숨기지 않고
     // 「준비 중」을 둔다. 조각은 deploy.yml 의 fetch-player 가 이 저장소의
     // releases/latest 에서 만든다 — 포털 플레이어 다운로드 화면과 같은 정본이다.
 
@@ -286,6 +286,16 @@ public partial class Downloads
         "android" => T.Player.Android,
         // 조각에 새 갈래가 늘었는데 여기 이름이 아직 없으면 파일 이름으로라도 보인다.
         _ => a.FileName,
+    };
+
+    private string? PlayerDesc(PlayerAsset a) => a.Key switch
+    {
+        "windows" => T.Player.WindowsDesc,
+        "raspberrypi" => T.Player.RaspberryPiDesc,
+        "ubuntu-x64" => T.Player.UbuntuX64Desc,
+        "ubuntu-arm64" => T.Player.UbuntuArm64Desc,
+        "android" => T.Player.AndroidDesc,
+        _ => null,
     };
 
     private PlayerRelease? LoadPlayer()

@@ -627,7 +627,7 @@ jobs:
           import html, json
           items = json.load(open("/tmp/player.json"))["assets"]
           page = html.unescape(open("/tmp/player-dl.html", encoding="utf-8").read())
-          missing = [i["fileName"] for i in items if i["url"] not in page]
+          missing = [i["fileName"] for i in items if i["url"] not in page or i["fileName"] not in page]
           if missing:
               raise SystemExit(f"플레이어 자산이 화면에 없다: {missing}")
           print(f"플레이어 자산 {len(items)}개가 모두 화면에 걸렸다.")

@@ -38,7 +38,7 @@
     else
     {
         <ul class="dl-list">
-            @* 판 하나를 한 항목으로 보인다(OS 별 단추). 릴리스가 없어도 숨기지 않는다 — 장례식장이 찾아오는 자리라 「없다」보다 「준비 중」이 낫다. *@
+            @* 판 하나를 한 항목으로 두고 OS 별 설치 파일(파일명·설명·크기)을 아래에 펼친다. 릴리스가 없어도 숨기지 않는다 — 장례식장이 찾아오는 자리라 「없다」보다 「준비 중」이 낫다. *@
             @if (ShowPlayer)
             {
                 <li class="dl-item dl-item--stack">
@@ -54,6 +54,12 @@
                                     <span> · @SiteTime.KoreaDate(pd)</span>
                                 }
                                 <span> · GitHub</span>
+                                @if (p.ReleaseUrl is { } ru)
+                                {
+                                    <span> · </span>
+                                    <a class="link-quiet" href="@ru"
+                                       target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
+                                }
                             </p>
                         }
                         else
@@ -64,19 +70,31 @@
                     @if (_player is { } pl)
                     {
                         @* 바깥(GitHub Release) 링크라 download 를 붙이지 않는다 — 아래 설치 파일과 같은 까닭이다. *@
-                        <div class="dl-item__actions">
+                        <ul class="dl-sublist">
                             @foreach (var a in pl.Assets)
                             {
-                                <a class="btn-outline-dark" href="@a.Url"
-                                   title="@($"{a.FileName} · {FormatSize(a.Size)}")"
-                                   target="_blank" rel="noopener noreferrer">@PlayerLabel(a)</a>
+                                var desc = PlayerDesc(a);
+                                <li class="dl-subitem">
+                                    <div class="dl-item__body">
+                                        <p class="dl-subitem__title">@PlayerLabel(a)</p>
+                                        @if (!string.IsNullOrWhiteSpace(desc))
+                                        {
+                                            <p class="dl-item__desc dl-item__desc--wrap">@desc</p>
+                                        }
+                                        <p class="dl-item__meta">
+                                            <span>@a.FileName</span>
+                                            @if (a.Size > 0)
+                                            {
+                                                <span> · @FormatSize(a.Size)</span>
+                                            }
+                                        </p>
+                                    </div>
+                                    <a class="btn-outline-dark" href="@a.Url"
+                                       aria-label="@($"{PlayerLabel(a)} {T.Common.Download}")"
+                                       target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
+                                </li>
                             }
-                            @if (pl.ReleaseUrl is { } ru)
-                            {
-                                <a class="link-quiet" href="@ru"
-                                   target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
-                            }
-                        </div>
+                        </ul>
                     }
                 </li>
             }

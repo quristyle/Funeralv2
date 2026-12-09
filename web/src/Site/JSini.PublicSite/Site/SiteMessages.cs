@@ -65,10 +65,15 @@ public static class SiteMessages
                 Preparing = "설치 파일을 준비하고 있습니다. 잠시 뒤 다시 확인해 주십시오.",
                 AllFiles = "전체 파일",
                 Windows = "Windows",
+                WindowsDesc = "Windows 10/11 64비트(x64). 압축을 풀고 funeralv2_player.exe 를 실행합니다.",
                 RaspberryPi = "라즈베리파이",
+                RaspberryPiDesc = "Raspberry Pi OS 64비트(Debian 13, Pi 4 이상). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 UbuntuX64 = "Ubuntu x64",
+                UbuntuX64Desc = "Ubuntu 24.04 LTS 64비트(미니PC). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 UbuntuArm64 = "Ubuntu arm64",
+                UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64(Jetson 등). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 Android = "Android TV",
+                AndroidDesc = "Android 5.0 이상(TV 박스 · 태블릿). 알 수 없는 출처 설치를 허용한 뒤 APK 로 설치합니다.",
             },
             Contact = new ContactMessages
             {
@@ -151,10 +156,15 @@ public static class SiteMessages
                 Preparing = "The installers are being prepared. Please check back shortly.",
                 AllFiles = "All files",
                 Windows = "Windows",
+                WindowsDesc = "Windows 10/11 64-bit (x64). Unzip and run funeralv2_player.exe.",
                 RaspberryPi = "Raspberry Pi",
+                RaspberryPiDesc = "Raspberry Pi OS 64-bit (Debian 13, Pi 4+). Run sudo apt install ./the-downloaded.deb and reboot.",
                 UbuntuX64 = "Ubuntu x64",
+                UbuntuX64Desc = "Ubuntu 24.04 LTS 64-bit (mini PC). Run sudo apt install ./the-downloaded.deb and reboot.",
                 UbuntuArm64 = "Ubuntu arm64",
+                UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64 (Jetson, etc.). Run sudo apt install ./the-downloaded.deb and reboot.",
                 Android = "Android TV",
+                AndroidDesc = "Android 5.0+ (TV box / tablet). Allow installs from unknown sources and install the APK.",
             },
             Contact = new ContactMessages
             {
@@ -270,10 +280,15 @@ public sealed class PlayerMessages
     public required string AllFiles { get; init; }
 
     public required string Windows { get; init; }
+    public required string WindowsDesc { get; init; }
     public required string RaspberryPi { get; init; }
+    public required string RaspberryPiDesc { get; init; }
     public required string UbuntuX64 { get; init; }
+    public required string UbuntuX64Desc { get; init; }
     public required string UbuntuArm64 { get; init; }
+    public required string UbuntuArm64Desc { get; init; }
     public required string Android { get; init; }
+    public required string AndroidDesc { get; init; }
 }
 
 /// <summary>문의 화면.</summary>
