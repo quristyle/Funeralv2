@@ -8,22 +8,21 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// [플레이어 새 버전 확인 · 내려받기 서비스]
+import 'sha256.dart';
+
+/// [플레이어 새 버전 확인 · 내려받기 · 업데이트 적용 서비스]
 ///
 /// 설치 파일은 GitHub Releases 에서 온다. 저장소에 버전 태그(`v1.0.0`)를 밀면
-/// `.github/workflows/release.yml` 이 OS 별 산출물을 만들어 릴리스에 첨부한다.
-/// 포털의 `/system/player-download` 화면이 보는 것과 **같은 곳**을 본다.
+/// `.github/workflows/release.yml` 이 OS 별 산출물과 `SHA256SUMS.txt` 를 첨부한다.
+/// 포털의 `/funeral/player-download` 화면과 **같은 릴리스**를 본다.
 ///
-/// [왜 통합 서버를 거치지 않고 GitHub 을 직접 보는가]
-/// 저장소가 공개라 인증 없이 읽힌다. 포털 화면도 브라우저에서 같은 API 를 직접 부른다.
-/// 서버를 거치게 하면 엔드포인트가 하나 더 늘 뿐 얻는 것이 없다.
-/// 대신 **인터넷이 닿아야 한다** — 설정 화면이 공인 IP 를 보려고 api.ipify.org 를
-/// 부르는 것과 같은 전제다. 닿지 않으면 확인이 실패하고, 그때도 재생은 그대로 돈다.
-///
-/// [이 서비스가 하지 않는 것]
-/// 데스크톱(윈도우 · 리눅스)에서 **스스로 교체하지 않는다.** 돌고 있는 실행 파일을
-/// 자기가 덮어쓸 수 없고, 리눅스는 `.deb` 설치에 root 가 필요하다.
-/// 무엇을 어떻게 자동화할지는 결정 대기다 — docs/analysis/48-player-self-update.md.
+/// [플랫폼별 업데이트 적용 방식]
+/// - Windows: 분리 실행 PowerShell 도우미가 종료 대기 → `_prev` 백업 → zip 교체 →
+///   새 exe 기동 → 60초 생존 확인(실패 시 자동 되돌림)을 수행한다.
+/// - Linux(.deb 설치본): `/var/lib/funeralv2-player/updates` 에 복사한 뒤
+///   sudoers 에 허용된 `systemd-run ... /usr/lib/funeralv2-player/apply-update` 로
+///   패키지 검증·`apt-get install`·서비스 재시작을 수행한다.
+/// - Android / Android TV: FileProvider(`content://`) 로 시스템 APK 설치 화면을 띄운다.
 class UpdateService {
   /// 릴리스가 올라가는 저장소. 포털 다운로드 화면과 같은 값이다.
   static const String repo = 'quristyle/Funeralv2';
@@ -35,9 +34,15 @@ class UpdateService {
   static const MethodChannel _channel =
       MethodChannel('com.quristyle.funeralv2_player/update');
 
-  /// 이 플랫폼에서 앱이 스스로 설치까지 할 수 있는지.
-  /// 안드로이드만 가능하다 — 시스템 설치 화면을 띄우는 길이 열려 있다.
+  /// 리눅스 root 업데이트 도우미 경로 (`packaging/build_deb.sh` 가 설치).
+  static const String linuxApplyHelperPath = '/usr/lib/funeralv2-player/apply-update';
+
+  /// 안드로이드 시스템 설치 화면을 직접 띄울 수 있는지.
   static bool get canInstallInPlace => !kIsWeb && Platform.isAndroid;
+
+  /// 이 플랫폼이 앱 내부에서 다운로드 후 업데이트 적용까지 지원하는지.
+  static bool get canAutoUpdate =>
+      !kIsWeb && (Platform.isAndroid || Platform.isWindows || Platform.isLinux);
 
   // ── 버전 비교 ────────────────────────────────────────────────────────────
 
@@ -159,7 +164,10 @@ class UpdateService {
       final res = await http
           .get(
             Uri.parse('https://api.github.com/repos/$repo/releases/latest'),
-            headers: const {'Accept': 'application/vnd.github+json'},
+            headers: const {
+              'Accept': 'application/vnd.github+json',
+              'User-Agent': 'funeralv2-player',
+            },
           )
           .timeout(const Duration(seconds: 8));
 
@@ -168,6 +176,13 @@ class UpdateService {
           current,
           myTarget,
           '아직 발행된 릴리스가 없습니다.',
+        );
+      }
+      if (res.statusCode == 403 && res.headers['x-ratelimit-remaining'] == '0') {
+        return UpdateCheck.failed(
+          current,
+          myTarget,
+          'GitHub 요청 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.',
         );
       }
       if (res.statusCode != 200) {
@@ -186,8 +201,17 @@ class UpdateService {
             name: (a['name'] ?? '').toString(),
             url: (a['browser_download_url'] ?? '').toString(),
             size: (a['size'] as num?)?.toInt() ?? 0,
+            sha256: ReleaseAsset.parseDigest(a['digest']),
           ),
       ];
+
+      String? checksumsUrl;
+      for (final a in assets) {
+        if (a.name.toUpperCase() == 'SHA256SUMS.TXT' && a.url.isNotEmpty) {
+          checksumsUrl = a.url;
+          break;
+        }
+      }
 
       return UpdateCheck(
         currentVersion: current,
@@ -196,6 +220,7 @@ class UpdateService {
         asset: myTarget.pick(assets),
         releaseUrl: (body['html_url'] ?? releasesPage).toString(),
         publishedAt: (body['published_at'] ?? '').toString(),
+        checksumsUrl: checksumsUrl,
         // 현재 버전을 모르면 새 버전이 있다고 하지 않는다. 모르는 것과
         // "낮다" 는 것은 다르고, 붉은 점만 계속 찍혀 있으면 아무도 안 보게 된다.
         hasUpdate: tag.isNotEmpty &&
@@ -253,17 +278,22 @@ class UpdateService {
 
     // 같은 이름·같은 크기로 이미 받아 둔 것이 있으면 다시 받지 않는다.
     // 100MB 짜리(APK)를 다시 받게 하면 현장 회선을 두 번 먹는다.
-    if (await saved.exists() && await saved.length() == asset.size) {
+    if (asset.size > 0 && await saved.exists() && await saved.length() == asset.size) {
       onProgress?.call(asset.size, asset.size);
       return saved;
     }
+
+    // 이전 버전 설치 파일이 저용량 셋톱/라즈베리파이 저장소를 채우지 않도록 정리한다.
+    await _cleanupOldDownloads(dir, keepName: asset.name);
 
     final part = File('${saved.path}.part');
     if (await part.exists()) await part.delete();
 
     final client = http.Client();
     try {
-      final res = await client.send(http.Request('GET', Uri.parse(asset.url)));
+      final request = http.Request('GET', Uri.parse(asset.url))
+        ..headers['User-Agent'] = 'funeralv2-player';
+      final res = await client.send(request);
       if (res.statusCode != 200) {
         throw HttpException('HTTP ${res.statusCode}', uri: Uri.parse(asset.url));
       }
@@ -282,9 +312,118 @@ class UpdateService {
       if (await saved.exists()) await saved.delete();
       await part.rename(saved.path);
       return saved;
+    } catch (_) {
+      if (await part.exists()) {
+        try {
+          await part.delete();
+        } catch (_) {}
+      }
+      rethrow;
     } finally {
       client.close();
     }
+  }
+
+  /// 이전에 받아 둔 플레이어 설치 파일(.apk·.zip·.deb·.part)을 정리한다.
+  static Future<void> _cleanupOldDownloads(
+    Directory dir, {
+    required String keepName,
+  }) async {
+    try {
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = entity.path.split(Platform.pathSeparator).last;
+        if (name == keepName) continue;
+        final lower = name.toLowerCase();
+        final isPlayerInstaller =
+            (lower.startsWith('funeralv2_player-') ||
+                lower.startsWith('funeralv2-player_')) &&
+            (lower.endsWith('.apk') ||
+                lower.endsWith('.zip') ||
+                lower.endsWith('.deb') ||
+                lower.endsWith('.part'));
+        if (isPlayerInstaller) {
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {
+      // 폴더 접근 실패는 다운로드 자체를 막지 않는다.
+    }
+  }
+
+  // ── 무결성 검증 (SHA-256) ────────────────────────────────────────────────
+
+  /// `SHA256SUMS.txt` 내용에서 특정 파일의 64자리 SHA-256 해시를 찾는다.
+  static String? parseSha256Sums(String content, String fileName) {
+    final target = fileName.trim().toLowerCase();
+    for (final rawLine in content.split('\n')) {
+      final line = rawLine.trim();
+      if (line.isEmpty) continue;
+      final match = RegExp(r'^([0-9a-fA-F]{64})\s+\*?(.+)$').firstMatch(line);
+      if (match == null) continue;
+      final name = match.group(2)!.trim().toLowerCase();
+      if (name == target || name.endsWith('/$target')) {
+        return match.group(1)!.toLowerCase();
+      }
+    }
+    return null;
+  }
+
+  /// 기대 SHA-256 해시를 구한다. GitHub 자산 digest 를 우선 쓰고, 없으면 SHA256SUMS.txt 를 읽는다.
+  static Future<String?> resolveExpectedSha256(
+    ReleaseAsset asset, {
+    String? checksumsUrl,
+  }) async {
+    if (asset.sha256 != null && asset.sha256!.length == 64) {
+      return asset.sha256;
+    }
+    if (checksumsUrl == null || checksumsUrl.isEmpty) return null;
+    try {
+      final res = await http
+          .get(
+            Uri.parse(checksumsUrl),
+            headers: const {'User-Agent': 'funeralv2-player'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) return null;
+      return parseSha256Sums(utf8.decode(res.bodyBytes), asset.name);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// 내려받은 설치 파일의 SHA-256 을 검증한다.
+  ///
+  /// 불일치 시 깨진 파일을 삭제하여 다음 시도에서 새로 내려받도록 한다.
+  /// 릴리스에 해시 정보가 없으면 `Sha256VerifyStatus.skipped` 를 돌려준다.
+  static Future<Sha256VerifyResult> verifySha256(
+    File file,
+    ReleaseAsset asset, {
+    String? checksumsUrl,
+  }) async {
+    final expected =
+        await resolveExpectedSha256(asset, checksumsUrl: checksumsUrl);
+    if (expected == null) {
+      return const Sha256VerifyResult(status: Sha256VerifyStatus.skipped);
+    }
+    final actual = await Sha256Hasher.hashFile(file);
+    if (actual != expected) {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
+      return Sha256VerifyResult(
+        status: Sha256VerifyStatus.mismatch,
+        expected: expected,
+        actual: actual,
+      );
+    }
+    return Sha256VerifyResult(
+      status: Sha256VerifyStatus.verified,
+      expected: expected,
+      actual: actual,
+    );
   }
 
   /// 받은 파일을 둘 곳.
@@ -369,13 +508,20 @@ class UpdateService {
 
     final helper = File(
         '${(await getTemporaryDirectory()).path}${Platform.pathSeparator}jsini_player_update.ps1');
-    await helper.writeAsString(_windowsHelperScript, flush: true);
+    // Windows PowerShell 5.1 은 BOM 없는 UTF-8 을 CP949 로 읽어 한글 문자열·따옴표가 깨진다.
+    await helper.writeAsBytes(
+      <int>[0xEF, 0xBB, 0xBF, ...utf8.encode(_windowsHelperScript)],
+      flush: true,
+    );
 
     // 분리 실행 — 앱이 죽어도 도우미는 살아서 교체를 진행한다.
     await Process.start(
       'powershell.exe',
       [
-        '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', helper.path,
+        '-NoProfile',
+        '-WindowStyle', 'Hidden',
+        '-ExecutionPolicy', 'Bypass',
+        '-File', helper.path,
         '-ProcId', '$pid',
         '-InstallDir', installDir,
         '-ZipPath', zip.path,
@@ -434,6 +580,7 @@ try {
   if (Get-Process -Id $ProcId -ErrorAction SilentlyContinue) {
     Log "앱이 120초 안에 종료되지 않아 중단한다"; exit 1
   }
+  Start-Sleep -Seconds 1
   Log "앱 종료 확인"
 
   $staging = Join-Path $env:TEMP ("jsini_player_new_" + [guid]::NewGuid().ToString('N'))
@@ -469,6 +616,9 @@ try {
   exit 2
 } catch {
   Log ("오류: " + ($_ | Out-String).Trim())
+  if ($staging -and (Test-Path -LiteralPath $staging)) {
+    Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+  }
   # 교체 도중 어디서 멈췄든, 백업이 있으면 화면부터 되살린다.
   $prev = Join-Path $InstallDir '_prev'
   if (Test-Path -LiteralPath $prev) { Restore-Prev $InstallDir $prev $ExeName }
@@ -486,19 +636,41 @@ try {
   /// 도우미가 집어 가는 고정 폴더. postinst 가 플레이어 계정 소유로 만들어 둔다.
   static const String linuxUpdatesDir = '/var/lib/funeralv2-player/updates';
 
+  /// 리눅스 장비가 .deb 자동 업데이트 구성을 갖추었는지 확인한다.
+  static Future<bool> canInstallLinuxInPlace() async {
+    if (!Platform.isLinux) return false;
+    return await Directory(linuxUpdatesDir).exists() &&
+        await File(linuxApplyHelperPath).exists();
+  }
+
   /// 받은 .deb 를 설치한다. 성공하면 곧 systemd 가 앱을 재시작하므로
   /// 이 함수가 돌아온 직후 앱이 죽는 것이 정상이다.
   /// 실패하면 (사람이 볼) 실패 사유를 돌려준다.
   static Future<String?> installLinuxUpdate(File deb) async {
     try {
       final dir = Directory(linuxUpdatesDir);
-      if (!await dir.exists()) {
-        return '업데이트 폴더가 없습니다 ($linuxUpdatesDir).\n'
-            '이 기능은 v1.0.2 이상 .deb 로 설치된 장비에서만 동작합니다 — '
-            '이번 한 번은 수동으로 설치해 주세요.';
+      if (!await dir.exists() || !await File(linuxApplyHelperPath).exists()) {
+        return '자동 업데이트 구성이 없는 환경입니다 ($linuxUpdatesDir).\n'
+            'v1.0.2 이상 .deb 로 설치된 장비에서만 자동 적용됩니다 — '
+            '아래 안내대로 수동으로 설치해 주세요.';
       }
+
+      // 이전 .deb 가 남아 있으면 apply-update 가 잘못된 파일을 집지 않도록 먼저 비운다.
+      await for (final entity in dir.list()) {
+        if (entity is File && entity.path.endsWith('.deb')) {
+          try {
+            await entity.delete();
+          } catch (_) {}
+        }
+      }
+
       final name = deb.path.split(Platform.pathSeparator).last;
-      await deb.copy('$linuxUpdatesDir/$name');
+      final staging = File('$linuxUpdatesDir/.$name.part');
+      final target = File('$linuxUpdatesDir/$name');
+      if (await staging.exists()) await staging.delete();
+      await deb.copy(staging.path);
+      if (await target.exists()) await target.delete();
+      await staging.rename(target.path);
 
       // sudoers 의 허용 줄과 **정확히 같은** 명령이어야 한다. 인자를 더하면 거부된다.
       final result = await Process.run('sudo', [
@@ -506,7 +678,7 @@ try {
         '/usr/bin/systemd-run',
         '--unit=funeralv2-player-update',
         '--collect',
-        '/usr/lib/funeralv2-player/apply-update',
+        linuxApplyHelperPath,
       ]);
       if (result.exitCode != 0) {
         return '설치 권한이 없습니다 (sudo 거부).\n'
@@ -549,6 +721,17 @@ try {
       debugPrint('[Update] 원격 지시: ${r.latestVersion} 내려받기 시작 (${r.asset!.name})');
       final file = await download(r.asset!);
       debugPrint('[Update] 내려받기 완료: ${file.path}');
+
+      final verify = await verifySha256(
+        file,
+        r.asset!,
+        checksumsUrl: r.checksumsUrl,
+      );
+      if (verify.status == Sha256VerifyStatus.mismatch) {
+        debugPrint(
+            '[Update] 원격 지시: SHA-256 불일치로 중단 (기대=${verify.expected}, 실제=${verify.actual})');
+        return;
+      }
 
       if (Platform.isWindows) {
         if (!await canReplaceInPlace()) {
@@ -637,11 +820,23 @@ class ReleaseAsset {
     required this.name,
     required this.url,
     required this.size,
+    this.sha256,
   });
 
   final String name;
   final String url;
   final int size;
+
+  /// GitHub Releases API `digest` (`sha256:...`) 에서 추출한 소문자 64자리 해시.
+  final String? sha256;
+
+  /// `"sha256:<64hex>"` 형식에서 소문자 64자리 SHA-256 해시를 꺼낸다.
+  static String? parseDigest(Object? raw) {
+    if (raw is! String) return null;
+    final match =
+        RegExp(r'^sha256:([0-9a-fA-F]{64})$').firstMatch(raw.trim());
+    return match?.group(1)?.toLowerCase();
+  }
 
   /// `40.1 MB` 처럼 사람이 읽는 크기
   String get sizeText {
@@ -650,6 +845,22 @@ class ReleaseAsset {
     }
     return '${(size / 1024).toStringAsFixed(0)} KB';
   }
+}
+
+/// SHA-256 무결성 검증 상태
+enum Sha256VerifyStatus { verified, skipped, mismatch }
+
+/// SHA-256 무결성 검증 결과
+class Sha256VerifyResult {
+  const Sha256VerifyResult({
+    required this.status,
+    this.expected,
+    this.actual,
+  });
+
+  final Sha256VerifyStatus status;
+  final String? expected;
+  final String? actual;
 }
 
 /// 확인 결과 한 벌
@@ -662,6 +873,7 @@ class UpdateCheck {
     required this.releaseUrl,
     required this.publishedAt,
     required this.hasUpdate,
+    this.checksumsUrl,
     this.error,
   });
 
@@ -690,9 +902,19 @@ class UpdateCheck {
   final String releaseUrl;
   final String publishedAt;
   final bool hasUpdate;
+  final String? checksumsUrl;
   final String? error;
 
   bool get failed => error != null;
+
+  /// ISO-8601 `publishedAt` 에서 날짜(`YYYY-MM-DD`)만 꺼낸다.
+  String get publishedDateText {
+    final trimmed = publishedAt.trim();
+    if (trimmed.length >= 10 && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(trimmed)) {
+      return trimmed.substring(0, 10);
+    }
+    return '';
+  }
 
   /// 현재 버전을 읽지 못한 경우. 이때는 새 버전 여부를 판정하지 않고,
   /// 최신 버전과 받을 파일만 보여 준다(사람이 보고 판단한다).

@@ -209,11 +209,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// [새 버전 조용히 확인]
   /// 설정 화면을 열 때 한 번만 확인한다. 실패하면 아무것도 알리지 않는다 —
   /// 인터넷이 닿지 않는 현장이 있고, 그때 붉은 문구가 뜨면 설정이 잘못된 것처럼 보인다.
-  /// 결과는 머리줄 아이콘의 점으로만 알리고, 자세한 것은 아이콘을 눌러 팝업에서 본다.
+  /// 결과는 업데이트 버튼 배지·앱 버전 행·머리줄 아이콘에 반영한다.
   Future<void> _checkUpdateQuietly() async {
     final result = await UpdateService.check();
     if (!mounted) return;
     setState(() => _updateCheck = result);
+  }
+
+  /// [업데이트 팝업 열기]
+  /// 팝업 안에서 다시 확인한 결과를 설정 화면 상태에도 즉시 동기화한다.
+  Future<void> _openUpdateDialog() async {
+    final latest = await UpdateDialog.show(
+      context,
+      initial: _updateCheck,
+      quarterTurns: _screenRotationTurns,
+      onCheckUpdated: (result) {
+        if (mounted) setState(() => _updateCheck = result);
+      },
+    );
+    if (mounted && latest != null) {
+      setState(() => _updateCheck = latest);
+    }
   }
 
   /// [화면 비율(해상도) 프리셋 적용]
@@ -640,7 +656,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static String _buildMode() =>
       kReleaseMode ? 'Release' : (kProfileMode ? 'Profile' : 'Debug');
 
-  /// 최신 여부 표시. 확인에 실패하면 아무것도 붙이지 않는다(조용히 확인하는 까닭과 같다).
+  /// 최신 여부 표시. 탭하면 업데이트 팝업을 연다. 확인에 실패하면 아무것도 붙이지 않는다.
   Widget? _versionStatus() {
     final check = _updateCheck;
     if (check == null) {
@@ -648,12 +664,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     if (check.error != null || check.currentUnknown) return null;
     if (check.hasUpdate) {
-      return Text(
-        '새 버전 ${check.latestVersion}',
-        style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.bold),
+      return InkWell(
+        onTap: _openUpdateDialog,
+        borderRadius: BorderRadius.circular(4),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          child: Text(
+            '새 버전 ${check.latestVersion}',
+            style: const TextStyle(
+              color: Colors.orangeAccent,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
       );
     }
-    return const Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: 12));
+    return InkWell(
+      onTap: _openUpdateDialog,
+      borderRadius: BorderRadius.circular(4),
+      child: const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
+      ),
+    );
+  }
+
+  /// 하단 버튼 영역의 [업데이트] 버튼. 새 버전이 감지되면 금색 테두리·배지로 강조한다.
+  Widget _buildUpdateActionButton() {
+    final hasUpdate = _updateCheck?.hasUpdate == true;
+    const gold = Color(0xFFC0A060);
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: hasUpdate ? gold.withValues(alpha: 0.14) : Colors.transparent,
+        foregroundColor: hasUpdate ? gold : Colors.white70,
+        side: BorderSide(color: hasUpdate ? gold : Colors.white24),
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      ),
+      onPressed: _openUpdateDialog,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.system_update,
+                  size: 18,
+                  color: hasUpdate ? gold : Colors.white70,
+                ),
+                if (hasUpdate)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: Colors.redAccent,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 6),
+            const Text(
+              '업데이트',
+              maxLines: 1,
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Android 11+ OS 제한으로 하드웨어 MAC 대신 기기 고유 ID 기반 가상 MAC 을 쓰는 경우에만 표시한다.
@@ -676,23 +764,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: const TextStyle(color: Colors.white38, fontSize: 13)),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                value,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
+          const SizedBox(width: 12),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                Flexible(
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
+                    ),
+                  ),
                 ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 8),
-                trailing,
+                if (trailing != null) ...[
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -745,12 +841,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               tooltip: _updateCheck?.hasUpdate == true
                   ? '새 버전 ${_updateCheck!.latestVersion} 있음'
-                  : '버전 확인',
-              onPressed: () => UpdateDialog.show(
-                context,
-                initial: _updateCheck,
-                quarterTurns: _screenRotationTurns,
-              ),
+                  : '업데이트 확인',
+              onPressed: _openUpdateDialog,
             ),
             // 수동 화면 시계방향 회전 버튼
             IconButton(
@@ -768,17 +860,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
         body: Stack(
           fit: StackFit.expand,
           children: [
-            Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 580), // 카드 최대 폭 제한
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFC0A060).withValues(alpha: 0.2)),
-                  borderRadius: BorderRadius.circular(12),
-                  color: Colors.white.withValues(alpha: 0.01),
-                ),
-                child: Form(
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Center(
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 580), // 카드 최대 폭 제한
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: const Color(0xFFC0A060).withValues(alpha: 0.2)),
+                          borderRadius: BorderRadius.circular(12),
+                          color: Colors.white.withValues(alpha: 0.01),
+                        ),
+                        child: Form(
                   key: _formKey,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -885,6 +982,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       // 5) 버튼 제어 영역
                       Row(
                         children: [
+                          Expanded(child: _buildUpdateActionButton()),
+                          const SizedBox(width: 10),
                           if (widget.onCancel != null) ...[
                             Expanded(
                               child: OutlinedButton(
@@ -892,13 +991,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   foregroundColor: Colors.white70,
                                   side: const BorderSide(color: Colors.white24),
                                   minimumSize: const Size(0, 44),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                                 ),
                                 onPressed: widget.onCancel,
-                                child: const Text('취소', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                child: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('취소', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                ),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                           ],
                           Expanded(
                             flex: widget.onCancel != null ? 1 : 2,
@@ -907,6 +1010,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 backgroundColor: const Color(0xFFC0A060),
                                 foregroundColor: Colors.black,
                                 minimumSize: const Size(double.infinity, 44),
+                                padding: const EdgeInsets.symmetric(horizontal: 8),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                               ),
                               onPressed: () async {
@@ -924,7 +1028,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   );
                                 }
                               },
-                              child: const Text('저장 및 실행', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              child: const FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('저장 및 실행', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                              ),
                             ),
                           ),
                         ],
@@ -933,6 +1040,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ),
+            ),
+                  ),
+                );
+              },
             ),
             
             // 우하단 레이어: 디버그 모니터링 텍스트 오버레이 박스

@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:funeralv2_player/services/update/sha256.dart';
 import 'package:funeralv2_player/services/update/update_service.dart';
 
 /// [새 버전 판정 규칙 시험]
@@ -157,6 +161,83 @@ void main() {
     test('1MB 이상은 MB, 그 아래는 KB', () {
       expect(ReleaseAsset(name: 'a', url: '', size: 40065853).sizeText, '38.2 MB');
       expect(ReleaseAsset(name: 'a', url: '', size: 877).sizeText, '1 KB');
+    });
+  });
+
+  group('SHA-256 무결성 검증', () {
+    test('FIPS 180-4 표준 벡터와 일치한다', () {
+      expect(
+        Sha256Hasher.hashBytes(const []),
+        'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      );
+      expect(
+        Sha256Hasher.hashBytes(utf8.encode('abc')),
+        'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      );
+    });
+
+    test('스트리밍 청크 입력과 단일 입력이 같은 해시를 만든다', () {
+      final data = List<int>.generate(1024, (i) => i & 0xff);
+      final single = Sha256Hasher.hashBytes(data);
+      final streamed = Sha256Hasher();
+      for (var i = 0; i < data.length; i += 17) {
+        streamed.add(data.sublist(i, i + 17 > data.length ? data.length : i + 17));
+      }
+      expect(streamed.digestHex(), single);
+    });
+
+    test('GitHub API digest 문자열에서 SHA-256 해시를 꺼낸다', () {
+      const hex =
+          '287c561e31640fcfd020d49317ccdebcbda6040fd9e47b7f04e0dce2ffdd456d';
+      expect(ReleaseAsset.parseDigest('sha256:$hex'), hex);
+      expect(ReleaseAsset.parseDigest('sha256:${hex.toUpperCase()}'), hex);
+      expect(ReleaseAsset.parseDigest('md5:1234'), isNull);
+      expect(ReleaseAsset.parseDigest(null), isNull);
+    });
+
+    test('SHA256SUMS.txt 에서 대상 파일 해시를 찾는다', () {
+      const sums = '''
+166cc2282c3a77cc075b7b31575eb8779cda9af8b0edfc3e384f9d99d552ca84  funeralv2-player_1.0.3_debian13_arm64.deb
+287c561e31640fcfd020d49317ccdebcbda6040fd9e47b7f04e0dce2ffdd456d  funeralv2_player-1.0.3-windows-x64.zip
+''';
+      expect(
+        UpdateService.parseSha256Sums(sums, 'funeralv2_player-1.0.3-windows-x64.zip'),
+        '287c561e31640fcfd020d49317ccdebcbda6040fd9e47b7f04e0dce2ffdd456d',
+      );
+      expect(UpdateService.parseSha256Sums(sums, 'missing.zip'), isNull);
+    });
+
+    test('파일 해시 불일치 시 깨진 파일을 삭제하고 mismatch 를 반환한다', () async {
+      final dir = await Directory.systemTemp.createTemp('funeral_sha_test_');
+      try {
+        final file = File('${dir.path}${Platform.pathSeparator}sample.zip');
+        await file.writeAsString('corrupted');
+        const asset = ReleaseAsset(
+          name: 'sample.zip',
+          url: 'https://example.invalid/sample.zip',
+          size: 9,
+          sha256:
+              '0000000000000000000000000000000000000000000000000000000000000000',
+        );
+        final res = await UpdateService.verifySha256(file, asset);
+        expect(res.status, Sha256VerifyStatus.mismatch);
+        expect(await file.exists(), isFalse);
+      } finally {
+        if (await dir.exists()) await dir.delete(recursive: true);
+      }
+    });
+
+    test('publishedDateText 는 ISO 시각에서 날짜만 꺼낸다', () {
+      const r = UpdateCheck(
+        currentVersion: '1.0.0',
+        latestVersion: 'v1.0.3',
+        target: PlayerTarget(key: 'windows-x64', label: 'Windows x64'),
+        asset: null,
+        releaseUrl: UpdateService.releasesPage,
+        publishedAt: '2026-12-08T14:17:45Z',
+        hasUpdate: true,
+      );
+      expect(r.publishedDateText, '2026-12-08');
     });
   });
 }
