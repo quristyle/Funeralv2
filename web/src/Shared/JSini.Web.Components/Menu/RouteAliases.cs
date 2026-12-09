@@ -75,7 +75,6 @@ public static class RouteAliases
         ["/system/status"] = "/admin/status",
         ["/system/server-status"] = "/admin/status/server",
         ["/system/deploy-status"] = "/admin/status/deploy",
-        ["/system/player-release"] = "/admin/status/player-release",
         ["/profile"] = "/admin/profile",
 
         // ── 소개사이트·AI ───────────────────────────────────────

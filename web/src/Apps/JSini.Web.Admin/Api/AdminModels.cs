@@ -552,21 +552,6 @@ public sealed class BizSelectConfigDto
     public DateTime? CreatedAt { get; set; }
 }
 
-/// <summary>플레이어 배포 상태.</summary>
-public sealed class PlayerReleaseDto
-{
-    /// <summary>배포에 필요한 설정이 갖춰졌는가.</summary>
-    public bool Configured { get; set; }
-
-    /// <summary>안 갖춰졌을 때 무엇을 채워야 하는지.</summary>
-    public string? SetupHint { get; set; }
-
-    public bool CanRelease { get; set; }
-    public string Repository { get; set; } = string.Empty;
-    public string Branch { get; set; } = string.Empty;
-    public string? HeadSha { get; set; }
-}
-
 /// <summary>푸시 발송 요약.</summary>
 public sealed class PushStatsDto
 {

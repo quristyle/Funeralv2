@@ -120,7 +120,7 @@
 | /system/server-status | /admin/status/server | portal/system/server-status/index |
 | /system/server-status/jin114 | /admin/status/jin114 | EMBEDDED iframe https://sec.jin114.co.kr/ |
 | /system/deploy-status | /admin/status/deploy | portal/system/deploy-status/index |
-| /system/player-release | /admin/status/player-release | portal/system/player-release/index |
+| ~~/system/player-release~~ | (지움 — 포털에서 릴리스를 걸지 않는다. 내려받기는 `/funeral/player-download` · 소개 사이트) | portal/system/player-release/index |
 | /profile | /admin/profile | portal/_core/profile/index |
 
 (그룹 노드: /system /common /auth /company /system/push /system/status → /admin 아래로 정규화)

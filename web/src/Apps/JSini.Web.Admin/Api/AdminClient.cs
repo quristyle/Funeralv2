@@ -247,9 +247,6 @@ public sealed class AdminClient(GatewayClient gateway)
         => gateway.PostAsync<DockerCleanupDto>(
             $"auth/deploy-status/cleanup?dryRun={(dryRun ? "true" : "false")}", body: null, ct);
 
-    public Task<PlayerReleaseDto?> GetPlayerReleaseStatusAsync(CancellationToken ct = default)
-        => gateway.GetOneAsync<PlayerReleaseDto>("auth/system/player-release/status", ct);
-
     // ── 푸시 발송 기록 (NotificationServer) ─────────────────────
     // 포털관리의 「메시지 발송」은 알림 서비스로 보내므로 **보낸 것이 화면에 한 줄도 안 나왔다.** 이제 보낸 쪽(NotificationServer)이 자기 기록을 갖고 그것을
     // 낸다 (`scom.push_send_logs`). 봉투 모양은 헬프데스크 것과 같게 맞춰 두어서 화면은 그대로 두고 주소만 옮겼다.

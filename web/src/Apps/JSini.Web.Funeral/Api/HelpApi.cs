@@ -210,7 +210,7 @@ public sealed class HelpApi(GatewayClient gateway)
 
     // ── 플레이어 배포본 ─────────────────────────────────────────
 
-    /// <summary>최신 플레이어 릴리스와 그 첨부 파일. 경로가 player-release 인 것은 포털관리 릴리스 화면과 같은 통로이기 때문이다. GitHub 토큰은 AuthServer 에만 있다.</summary>
+    /// <summary>최신 플레이어 릴리스와 그 첨부 파일. GitHub 토큰은 AuthServer 에만 있다.</summary>
     public async Task<PlayerLatest> GetPlayerLatestAsync(CancellationToken ct = default)
         => await gateway.GetOneAsync<PlayerLatest>("auth/system/player-release/latest", ct)
            ?? new PlayerLatest();

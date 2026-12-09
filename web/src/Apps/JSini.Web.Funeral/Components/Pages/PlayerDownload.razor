@@ -1,7 +1,7 @@
 @page "/funeral/player-download"
 @attribute [RouteKey("funeral.player-download")]
 
-@* [플레이어 다운로드] — DB 메뉴 `/system/player-download`. 빈소 디스플레이에 설치하는 Flutter 플레이어를 OS 별로 내려받는다. 파일은 GitHub Releases 에 있고, 거는 쪽은 포털관리의 플레이어 릴리스 화면이다.
+@* [플레이어 다운로드] — DB 메뉴 `/system/player-download`. 빈소 디스플레이에 설치하는 Flutter 플레이어를 OS 별로 내려받는다. 파일은 GitHub Releases 에 있다.
 리눅스는 배포판마다 파일이 다르다. Flutter 리눅스 빌드는 빌드한 곳의 glibc 를 요구하므로 자산 이름에 배포판이 들어가고, 짝짓기도 배포판·아키텍처까지 본다. 이름 규칙의 정본은 packaging/build_deb.sh 다.
 GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 익명 호출 제한을 피한다). 내려받기 자체는 브라우저가 GitHub 에서 바로 한다 — 수백 MB 를 포털이 중계하면 회로가 묶인다. *@
 

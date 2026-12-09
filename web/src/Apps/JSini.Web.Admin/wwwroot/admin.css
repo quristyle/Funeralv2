@@ -10,14 +10,6 @@
   font-weight: 700;
 }
 
-/* 값이 숫자가 아니라 글자인 통계 타일. 기본 크기(1.5rem)로 두면 저장소 경로 같은 긴 값이 두 줄로 넘쳐 타일 높이가 들쭉날쭉해진다. */
-.ad-stat--text {
-  font-size: var(--jsini-fs-lg);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .ad-stamp {
   font-size: var(--jsini-fs-sm);
   color: var(--jsini-text-muted);

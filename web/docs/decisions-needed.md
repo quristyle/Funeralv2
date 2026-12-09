@@ -297,7 +297,6 @@ DB 를 안 바꿔도 메뉴가 열린다. SQL 을 돌려도 멱등이라 그대�
 | 동작 | 무슨 일이 벌어지나 | 화면 |
 |---|---|---|
 | 사이트 문의 **답장 발송** | 고객에게 메일이 나간다 | `/site/inquiries` |
-| 플레이어 **릴리스 걸기** | 태그를 만들고 GitHub 워크플로가 돈다 | `/admin/status/player-release` |
 | 요청 **담당자 재배정** | 새 담당자에게 알림이 나간다 | `/helpdesk/request/edit/{id}` |
 | 푸시 **시험 발송** | 실제로 알림이 간다 (이건 붙여 두었다) | `/funeral/setting/environment` |
 
