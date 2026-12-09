@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import '../player_shell.dart';
 import 'multimedia_controller.dart';
 import '../../models/device_models.dart';
+import '../../widgets/signage_viewport.dart';
 
-/// [멀티미디어 추모 롤링 뷰 위젯]
+/// [멀티미디어 추모 롤링 뷰 위젯 (MULTIMEDIA)]
 /// 빈소 안쪽에 조문객들이 고인의 생전 추억을 돌아볼 수 있도록 설치하는 추모 액자 사이니지 화면입니다.
-/// 유족이 올린 슬라이드 이미지들을 장비 설정 효과(FADE, SLIDE 등)에 맞추어 루프 렌더링합니다.
+/// 장비 데이터 및 미디어를 로드하여 공통 셸(`PlayerShell`) 위에 비율 고정 콘텐츠를 렌더링합니다.
 class MultimediaView extends StatefulWidget {
   final String serverBaseUrl; // 통합 서버 Base URL
   final String deviceCode; // 장비 식별 코드
@@ -67,17 +68,57 @@ class _MultimediaViewState extends State<MultimediaView> {
       builder: (context, child) {
         final dev = _controller.device;
 
-        if (_controller.isLoading && dev == null) return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
-        if (dev == null) return const Center(child: Text("데이터 로드 실패", style: TextStyle(color: Colors.white)));
+        if (_controller.isLoading && dev == null) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
+        }
+        if (dev == null) {
+          return const Center(child: Text("데이터 로드 실패", style: TextStyle(color: Colors.white)));
+        }
 
         return PlayerShell(
           device: dev,
           playerService: _controller.playerService,
           onOpenSettings: widget.onOpenSettings,
           debugFileName: 'multimedia_view.dart',
-          child: _buildPhotoLayer(dev, _controller.deceased), // 사진 슬라이드 레이어 생성 주입
+          child: MultimediaContent(
+            device: dev,
+            deceased: _controller.deceased,
+            serverBaseUrl: widget.serverBaseUrl,
+            localPhotoPaths: _controller.localPhotoPaths,
+            currentPhotoIndex: _controller.currentPhotoIndex,
+          ),
         );
       },
+    );
+  }
+}
+
+/// 멀티미디어 추모 사진 콘텐츠 본문.
+/// [SignageViewport] 안에서 기준 해상도(가로 1920×1080, 세로 1080×1920)로 그려져
+/// 창 크기나 모니터 해상도가 달라져도 동일한 비율과 전환 범위로 표출된다.
+class MultimediaContent extends StatelessWidget {
+  final DeviceDto device;
+  final DeceasedDto? deceased;
+  final String serverBaseUrl;
+  final List<String> localPhotoPaths;
+  final int currentPhotoIndex;
+
+  const MultimediaContent({
+    super.key,
+    required this.device,
+    this.deceased,
+    this.serverBaseUrl = '',
+    this.localPhotoPaths = const [],
+    this.currentPhotoIndex = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isPortrait = device.displayOrientation == 'PORTRAIT';
+
+    return SignageViewport(
+      isPortrait: isPortrait,
+      child: _buildPhotoLayer(device, deceased),
     );
   }
 
@@ -90,13 +131,15 @@ class _MultimediaViewState extends State<MultimediaView> {
       return const Center(child: Text("추모 사진이 없습니다.", style: TextStyle(color: Colors.white54, fontSize: 24)));
     }
 
+    final safeIndex = currentPhotoIndex.clamp(0, dec.familyPhotos.length - 1);
+
     // 현재 인덱스의 로컬 파일 경로 확인
-    final localPath = _controller.localPhotoPaths.length > _controller.currentPhotoIndex
-        ? _controller.localPhotoPaths[_controller.currentPhotoIndex]
+    final localPath = localPhotoPaths.length > safeIndex
+        ? localPhotoPaths[safeIndex]
         : null;
 
     // 현재 인덱스에 해당하는 패밀리 포토 이미지 서버 주소 획득
-    final imageUrl = "${widget.serverBaseUrl}${dec.familyPhotos[_controller.currentPhotoIndex]}";
+    final imageUrl = "$serverBaseUrl${dec.familyPhotos[safeIndex]}";
 
     // 1) SLIDE 효과 분기 처리 (우측에서 좌측으로 흐름)
     if (dev.memorialPhotoEffect == 'SLIDE') {
@@ -112,7 +155,7 @@ class _MultimediaViewState extends State<MultimediaView> {
           );
         },
         // 이미지 객체의 갱신 및 스위칭 감지를 위해 ValueKey 주입
-        child: _buildImage(localPath, imageUrl, ValueKey(_controller.currentPhotoIndex)),
+        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex)),
       );
     } else {
       // 2) 기본값 FADE 교차 효과 처리 (불투명도가 점점 살아남)
@@ -124,7 +167,7 @@ class _MultimediaViewState extends State<MultimediaView> {
             child: child,
           );
         },
-        child: _buildImage(localPath, imageUrl, ValueKey(_controller.currentPhotoIndex)),
+        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex)),
       );
     }
   }

@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import '../player_shell.dart';
 import 'entrance_guide_controller.dart';
 import '../../models/device_models.dart';
+import '../../widgets/signage_viewport.dart';
 
-/// [입구 종합 안내 뷰 위젯]
+/// [입구 종합 안내 뷰 위젯 (ENTRANCE_GUIDE)]
 /// 장례식장 로비나 층별 입구에 배치되는 대형 사이니지 화면입니다.
-/// 현재 운영 중인 빈소의 호실 명칭, 상주, 고인, 발인 및 장지 정보를 그리드(Grid) 카드 형태로 표출합니다.
+/// 장비 데이터 및 미디어를 로드하여 공통 셸(`PlayerShell`) 위에 비율 고정 콘텐츠를 렌더링합니다.
 class EntranceGuideView extends StatefulWidget {
   final String serverBaseUrl; // 통합 서버 Base URL
   final String deviceCode; // 장비 식별 코드
@@ -29,9 +30,6 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
   final EntranceGuideController _controller = EntranceGuideController();
   // 실시간 현재 시각 렌더링을 위한 1초 단위 타이머 스트림
   late Stream<DateTime> _timeStream;
-
-  // 요일 명칭 매핑 상수
-  static const List<String> _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
 
   /// [위젯 초기 상태 셋업]
   /// 컨트롤러의 `init`을 기동하여 데이터를 조회하고, 매 1초마다 이벤트를 방출하는 날짜/시간 스트림을 생성합니다.
@@ -68,6 +66,66 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
     }
   }
 
+  /// [위젯 빌드]
+  /// 컨트롤러 상태 변경에 맞춰 뼈대 셸(`PlayerShell`)을 두르고,
+  /// 비율 고정 콘텐츠([EntranceGuideContent])를 주입합니다.
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        final dev = _controller.device;
+        debugPrint('[EntranceView] build() - isLoading=${_controller.isLoading}, hasDevice=${dev != null}, roomsCount=${_controller.guideRooms.length}');
+
+        if (_controller.isLoading && dev == null) {
+          return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
+        }
+
+        if (dev == null) {
+          return const Center(child: Text("장치 정보 없음", style: TextStyle(color: Colors.red, fontSize: 20)));
+        }
+
+        return PlayerShell(
+          device: dev,
+          playerService: _controller.playerService,
+          onOpenSettings: widget.onOpenSettings,
+          debugFileName: 'entrance_guide_view.dart',
+          child: EntranceGuideContent(
+            device: dev,
+            guideRooms: _controller.guideRooms,
+            deceasedPhotoPaths: _controller.deceasedPhotoPaths,
+            serverBaseUrl: widget.serverBaseUrl,
+            timeStream: _timeStream,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 입구 종합 안내 콘텐츠 본문.
+/// [SignageViewport] 안에서 기준 해상도(가로 1920×1080, 세로 1080×1920)로 그려져
+/// 창 크기나 모니터 해상도가 달라져도 동일한 비율과 배치로 표출된다.
+class EntranceGuideContent extends StatelessWidget {
+  final DeviceDto device;
+  final List<EntranceGuideRoomDto> guideRooms;
+  final Map<String, String> deceasedPhotoPaths;
+  final String serverBaseUrl;
+  final Stream<DateTime>? timeStream;
+  final DateTime? currentTime;
+
+  static const List<String> _weekdays = ['월', '화', '수', '목', '금', '토', '일'];
+
+  const EntranceGuideContent({
+    super.key,
+    required this.device,
+    required this.guideRooms,
+    this.deceasedPhotoPaths = const {},
+    this.serverBaseUrl = '',
+    this.timeStream,
+    this.currentTime,
+  });
+
   /// [날짜 포맷 헬퍼]
   /// DateTime 객체를 'YYYY년 MM월 DD일 (요일)' 형태의 문자열로 변환합니다.
   String _formatDate(DateTime dt) {
@@ -92,67 +150,47 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
     }
   }
 
-  /// [위젯 빌드]
-  /// 컨트롤러 상태 변경에 맞춰 뼈대 셸(`PlayerShell`)을 두르고,
-  /// 층/건물 정보 헤더 및 호실 목록 그리드 카드를 조합하여 최종 렌더링합니다.
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) {
-        final dev = _controller.device;
-        debugPrint('[EntranceView] build() - isLoading=${_controller.isLoading}, hasDevice=${dev != null}, roomsCount=${_controller.guideRooms.length}');
+    final bool isPortrait = device.displayOrientation == 'PORTRAIT';
 
-        if (_controller.isLoading && dev == null) {
-          return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
-        }
+    return SignageViewport(
+      isPortrait: isPortrait,
+      child: Container(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 1. 헤더 영역 (현재 위치 타이틀 및 실시간 시계)
+            _buildHeader(device),
+            const SizedBox(height: 24),
 
-        if (dev == null) {
-          return const Center(child: Text("장치 정보 없음", style: TextStyle(color: Colors.red, fontSize: 20)));
-        }
-
-        return PlayerShell(
-          device: dev,
-          playerService: _controller.playerService,
-          onOpenSettings: widget.onOpenSettings,
-          debugFileName: 'entrance_guide_view.dart',
-          child: Container(
-            padding: const EdgeInsets.all(24.0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // 1. 헤더 영역 (현재 위치 타이틀 및 실시간 시계)
-                _buildHeader(dev),
-                const SizedBox(height: 24),
-
-                // 2. 호실 그리드 목록 영역
-                Expanded(
-                  child: _controller.guideRooms.isEmpty
-                      ? const Center(
-                          child: Text(
-                            "안내할 호실 정보가 없습니다.",
-                            style: TextStyle(color: Colors.white60, fontSize: 24),
-                          ),
-                        )
-                      : GridView.builder(
-                          itemCount: _controller.guideRooms.length,
-                          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                            maxCrossAxisExtent: 450, // 개별 카드의 최대 가로폭
-                            mainAxisSpacing: 20, // 위아래 카드 간격
-                            crossAxisSpacing: 20, // 좌우 카드 간격
-                            childAspectRatio: 1.4, // 카드의 가로/세로 비율
-                          ),
-                          itemBuilder: (context, index) {
-                            final room = _controller.guideRooms[index];
-                            return _buildRoomCard(room); // 개별 카드 생성
-                          },
-                        ),
-                ),
-              ],
+            // 2. 호실 그리드 목록 영역
+            Expanded(
+              child: guideRooms.isEmpty
+                  ? const Center(
+                      child: Text(
+                        "안내할 호실 정보가 없습니다.",
+                        style: TextStyle(color: Colors.white60, fontSize: 24),
+                      ),
+                    )
+                  : GridView.builder(
+                      itemCount: guideRooms.length,
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 450, // 개별 카드의 최대 가로폭
+                        mainAxisSpacing: 20, // 위아래 카드 간격
+                        crossAxisSpacing: 20, // 좌우 카드 간격
+                        childAspectRatio: 1.4, // 카드의 가로/세로 비율
+                      ),
+                      itemBuilder: (context, index) {
+                        final room = guideRooms[index];
+                        return _buildRoomCard(room); // 개별 카드 생성
+                      },
+                    ),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
 
@@ -171,35 +209,58 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 6,
-              height: 32,
-              decoration: BoxDecoration(
-                color: const Color(0xFFC5A880),
-                borderRadius: BorderRadius.circular(3),
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: 6,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFC5A880),
+                  borderRadius: BorderRadius.circular(3),
+                ),
               ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              "$locationTitle 안내",
-              style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 1.5),
-            ),
-          ],
+              const SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  "$locationTitle 안내",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 1.5),
+                ),
+              ),
+            ],
+          ),
         ),
-        StreamBuilder<DateTime>(
-          stream: _timeStream,
-          builder: (context, snapshot) {
-            final now = snapshot.data ?? DateTime.now();
-            return Row(
-              children: [
-                Text(_formatDate(now), style: const TextStyle(color: Colors.white70, fontSize: 18)),
-                const SizedBox(width: 16),
-                Text(_formatTime(now), style: const TextStyle(color: Color(0xFFC5A880), fontSize: 22, fontWeight: FontWeight.bold, fontFeatures: [FontFeature.tabularFigures()])),
-              ],
-            );
-          },
+        const SizedBox(width: 24),
+        if (timeStream != null)
+          StreamBuilder<DateTime>(
+            stream: timeStream,
+            builder: (context, snapshot) {
+              final now = snapshot.data ?? currentTime ?? DateTime.now();
+              return _buildClock(now);
+            },
+          )
+        else
+          _buildClock(currentTime ?? DateTime.now()),
+      ],
+    );
+  }
+
+  Widget _buildClock(DateTime now) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(_formatDate(now), style: const TextStyle(color: Colors.white70, fontSize: 18)),
+        const SizedBox(width: 16),
+        Text(
+          _formatTime(now),
+          style: const TextStyle(
+            color: Color(0xFFC5A880),
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );
@@ -231,7 +292,15 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(room.roomName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
+                  Expanded(
+                    child: Text(
+                      room.roomName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
                   if (hasDeceased)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -267,7 +336,14 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
                                 Row(
                                   children: [
                                     const Text("故 ", style: TextStyle(color: Colors.white54, fontSize: 18, fontWeight: FontWeight.bold)),
-                                    Text(deceased.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                    Flexible(
+                                      child: Text(
+                                        deceased.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                                      ),
+                                    ),
                                     const SizedBox(width: 8),
                                     Text("(${deceased.age}세/${deceased.gender == 'MALE' ? '남' : '여'})", style: const TextStyle(color: Colors.white70, fontSize: 14)),
                                   ],
@@ -332,10 +408,12 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
   /// 엑박이 나거나 주소가 없을 경우 실루엣 아이콘 플레이스홀더를 매핑합니다.
   Widget _buildMemorialPhoto(DeceasedDto deceased) {
     final photoUrl = deceased.memorialEditedPhotoUrl ?? deceased.memorialPhotoUrl;
-    final localPath = _controller.deceasedPhotoPaths[deceased.id];
+    final localPath = deceasedPhotoPaths[deceased.id];
+    final hasNetworkUrl = photoUrl != null && photoUrl.isNotEmpty;
 
     return Container(
-      width: 80, height: 105,
+      width: 80,
+      height: 105,
       decoration: BoxDecoration(border: Border.all(color: const Color(0xFFC5A880), width: 1.5), borderRadius: BorderRadius.circular(8), color: Colors.black26),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(6),
@@ -343,14 +421,16 @@ class _EntranceGuideViewState extends State<EntranceGuideView> {
             ? Image.file(
                 io.File(localPath),
                 fit: BoxFit.cover,
-                errorBuilder: (c, e, s) => Image.network(
-                  "${widget.serverBaseUrl}$photoUrl",
-                  fit: BoxFit.cover,
-                  errorBuilder: (c, e, s) => _buildPlaceholderPhoto(),
-                ),
+                errorBuilder: (c, e, s) => hasNetworkUrl
+                    ? Image.network(
+                        "$serverBaseUrl$photoUrl",
+                        fit: BoxFit.cover,
+                        errorBuilder: (c, e, s) => _buildPlaceholderPhoto(),
+                      )
+                    : _buildPlaceholderPhoto(),
               )
-            : (photoUrl != null && photoUrl.isNotEmpty)
-                ? Image.network("${widget.serverBaseUrl}$photoUrl", fit: BoxFit.cover, errorBuilder: (c, e, s) => _buildPlaceholderPhoto())
+            : hasNetworkUrl
+                ? Image.network("$serverBaseUrl$photoUrl", fit: BoxFit.cover, errorBuilder: (c, e, s) => _buildPlaceholderPhoto())
                 : _buildPlaceholderPhoto(),
       ),
     );

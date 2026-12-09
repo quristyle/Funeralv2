@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import '../player_shell.dart';
 import 'kiosk_controller.dart';
 import '../../models/device_models.dart';
+import '../../widgets/signage_viewport.dart';
 
-/// [종합 안내 키오스크 뷰 위젯]
+/// [종합 안내 키오스크 뷰 위젯 (KIOSK)]
 /// 방문 조문객들을 위한 터치 스크린 방식의 종합 안내판 화면입니다.
-/// 전체 호실 찾기/검색(층별 필터 및 6개 카드 단위 터치 페이지네이션) 및
-/// 주차 안내(약도 이미지 터치 슬라이더)의 두 가지 탭 기능을 탑재하고 있습니다.
+/// 장비 데이터 및 미디어를 로드하여 공통 셸(`PlayerShell`) 위에 비율 고정 키오스크 콘텐츠를 렌더링합니다.
 class KioskView extends StatefulWidget {
   final String serverBaseUrl; // 통합 서버 Base URL
   final String deviceCode; // 장비 식별 코드
@@ -29,29 +29,10 @@ class _KioskViewState extends State<KioskView> {
   // 키오스크 데이터를 관리하는 비즈니스 로직 컨트롤러
   final KioskController _controller = KioskController();
 
-  // 현재 선택된 상단 탭 키 ("ROOM_GUIDE" 또는 "PARKING_GUIDE")
-  String _selectedTab = "ROOM_GUIDE";
-
-  // 현재 선택된 필터용 층 이름 ("전체" 또는 특정 층 명칭)
-  String _selectedFloor = "전체";
-
-  // 호실 그리드 페이징 인덱스 (0-indexed)
-  int _currentPage = 0;
-  // 한 화면에 표출할 호실 카드의 수 (터치 환경을 고려해 6개로 스로틀)
-  static const int _itemsPerPage = 6;
-
-  // 주차 약도 슬라이드를 제어하는 페이지 뷰 컨트롤러
-  late PageController _parkingPageController;
-  // 현재 슬라이딩된 주차 이미지 인덱스
-  int _currentParkingPageIndex = 0;
-
   /// [위젯 초기 구동]
-  /// 컨트롤러 `init`를 동작시켜 장비 및 키오스크 데이터를 서버에서 호출해 오고,
-  /// 주차장 페이지 제어를 위한 `PageController` 세션을 엽니다.
   @override
   void initState() {
     super.initState();
-    _parkingPageController = PageController(initialPage: 0);
     _controller.init(
       widget.serverBaseUrl,
       widget.deviceCode,
@@ -62,7 +43,6 @@ class _KioskViewState extends State<KioskView> {
   /// [자원 소멸]
   @override
   void dispose() {
-    _parkingPageController.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -81,7 +61,7 @@ class _KioskViewState extends State<KioskView> {
   }
 
   /// [위젯 빌드]
-  /// 로딩 상태 분기 및 공통 셸(`PlayerShell`)을 바탕에 입히고 탭에 맞는 메인 콘텐츠 뷰를 주입합니다.
+  /// 로딩 상태 분기 및 공통 셸(`PlayerShell`)을 바탕에 입히고 비율 고정 콘텐츠([KioskContent])를 주입합니다.
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
@@ -114,25 +94,107 @@ class _KioskViewState extends State<KioskView> {
           playerService: _controller.playerService,
           onOpenSettings: widget.onOpenSettings,
           debugFileName: 'kiosk_view.dart',
-          child: Scaffold(
-            backgroundColor: Colors.transparent, // 배경 비디오 노출을 위해 투명 처리
-            body: SafeArea(
-              child: Column(
-                children: [
-                  // 1. 상단 타이틀 및 대형 터치형 탭 버튼 바
-                  _buildHeader(dev),
-                  // 2. 탭에 매핑된 상세 콘텐츠 영역
-                  Expanded(
-                    child: _selectedTab == "ROOM_GUIDE"
-                        ? _buildRoomGuideContent()
-                        : _buildParkingGuideContent(),
-                  ),
-                ],
-              ),
-            ),
+          child: KioskContent(
+            device: dev,
+            rooms: _controller.rooms,
+            parkingPhotos: _controller.parkingPhotos,
+            localParkingPhotos: _controller.localParkingPhotos,
+            deceasedPhotoPaths: _controller.deceasedPhotoPaths,
+            serverBaseUrl: widget.serverBaseUrl,
           ),
         );
       },
+    );
+  }
+}
+
+/// 종합 안내 키오스크 콘텐츠 본문.
+/// [SignageViewport] 안에서 기준 해상도(가로 1920×1080, 세로 1080×1920)로 그려져
+/// 창 크기나 모니터 해상도가 달라져도 동일한 비율과 배치로 표출되며 터치 인터랙션도 유지된다.
+class KioskContent extends StatefulWidget {
+  final DeviceDto device;
+  final List<EntranceGuideRoomDto> rooms;
+  final List<String> parkingPhotos;
+  final List<String> localParkingPhotos;
+  final Map<String, String> deceasedPhotoPaths;
+  final String serverBaseUrl;
+
+  const KioskContent({
+    super.key,
+    required this.device,
+    required this.rooms,
+    this.parkingPhotos = const [],
+    this.localParkingPhotos = const [],
+    this.deceasedPhotoPaths = const {},
+    this.serverBaseUrl = '',
+  });
+
+  @override
+  State<KioskContent> createState() => _KioskContentState();
+}
+
+class _KioskContentState extends State<KioskContent> {
+  // 현재 선택된 상단 탭 키 ("ROOM_GUIDE" 또는 "PARKING_GUIDE")
+  String _selectedTab = "ROOM_GUIDE";
+
+  // 현재 선택된 필터용 층 이름 ("전체" 또는 특정 층 명칭)
+  String _selectedFloor = "전체";
+
+  // 호실 그리드 페이징 인덱스 (0-indexed)
+  int _currentPage = 0;
+  // 한 화면에 표출할 호실 카드의 수 (터치 환경을 고려해 6개로 스로틀)
+  static const int _itemsPerPage = 6;
+
+  // 주차 약도 슬라이드를 제어하는 페이지 뷰 컨트롤러
+  late PageController _parkingPageController;
+  // 현재 슬라이딩된 주차 이미지 인덱스
+  int _currentParkingPageIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _parkingPageController = PageController(initialPage: 0);
+  }
+
+  @override
+  void didUpdateWidget(covariant KioskContent oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.parkingPhotos.isEmpty) {
+      _currentParkingPageIndex = 0;
+    } else if (_currentParkingPageIndex >= widget.parkingPhotos.length) {
+      _currentParkingPageIndex = widget.parkingPhotos.length - 1;
+    }
+  }
+
+  @override
+  void dispose() {
+    _parkingPageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isPortrait = widget.device.displayOrientation == 'PORTRAIT';
+
+    return SignageViewport(
+      isPortrait: isPortrait,
+      child: Scaffold(
+        backgroundColor: Colors.transparent, // 배경 비디오 노출을 위해 투명 처리
+        body: SafeArea(
+          child: Column(
+            children: [
+              // 1. 상단 타이틀 및 대형 터치형 탭 버튼 바
+              _buildHeader(widget.device),
+              // 2. 탭에 매핑된 상세 콘텐츠 영역
+              Expanded(
+                child: _selectedTab == "ROOM_GUIDE"
+                    ? _buildRoomGuideContent(isPortrait: isPortrait)
+                    : _buildParkingGuideContent(),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -150,30 +212,37 @@ class _KioskViewState extends State<KioskView> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.business, color: Color(0xFFC5A880), size: 36),
-              const SizedBox(width: 15),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dev.buildingName ?? dev.name,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 1.2,
-                    ),
+          Expanded(
+            child: Row(
+              children: [
+                const Icon(Icons.business, color: Color(0xFFC5A880), size: 36),
+                const SizedBox(width: 15),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        dev.buildingName ?? dev.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const Text(
+                        "종합 안내 키오스크",
+                        style: TextStyle(color: Colors.white60, fontSize: 13),
+                      ),
+                    ],
                   ),
-                  const Text(
-                    "종합 안내 키오스크",
-                    style: TextStyle(color: Colors.white60, fontSize: 13),
-                  ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 20),
           Row(
             children: [
               _buildTabButton("호실안내(검색)", "ROOM_GUIDE"),
@@ -232,8 +301,8 @@ class _KioskViewState extends State<KioskView> {
 
   /// [호실 안내(검색) 콘텐츠 영역 빌더]
   /// 좌측에는 층별 필터 터치 패널을 배치하고, 우측에는 해당 층에 안치된 빈소 카드 그리드를 페이징 컨트롤러와 함께 렌더링합니다.
-  Widget _buildRoomGuideContent() {
-    if (_controller.rooms.isEmpty) {
+  Widget _buildRoomGuideContent({required bool isPortrait}) {
+    if (widget.rooms.isEmpty) {
       return const Center(
         child: Text(
           "배정된 호실 정보가 없습니다.",
@@ -243,7 +312,7 @@ class _KioskViewState extends State<KioskView> {
     }
 
     final floors = <String>["전체"];
-    for (var r in _controller.rooms) {
+    for (var r in widget.rooms) {
       if (r.floorName.isNotEmpty && !floors.contains(r.floorName)) {
         floors.add(r.floorName);
       }
@@ -254,7 +323,7 @@ class _KioskViewState extends State<KioskView> {
       return a.compareTo(b);
     });
 
-    final filteredRooms = _controller.rooms.where((r) {
+    final filteredRooms = widget.rooms.where((r) {
       if (_selectedFloor == "전체") return true;
       return r.floorName == _selectedFloor;
     }).toList();
@@ -268,15 +337,17 @@ class _KioskViewState extends State<KioskView> {
         ? filteredRooms.sublist(startIndex, endIndex)
         : <EntranceGuideRoomDto>[];
 
-    final bool isPortrait = _controller.device?.displayOrientation == 'PORTRAIT';
-
     if (isPortrait) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildTopFloorFilterBar(floors),
           Expanded(
-            child: _buildGridContentPanel(paginatedRooms),
+            child: _buildGridContentPanel(
+              paginatedRooms,
+              totalFilteredRooms: totalRooms,
+              isPortrait: isPortrait,
+            ),
           ),
         ],
       );
@@ -285,7 +356,11 @@ class _KioskViewState extends State<KioskView> {
         children: [
           _buildSideFloorFilterBar(floors),
           Expanded(
-            child: _buildGridContentPanel(paginatedRooms),
+            child: _buildGridContentPanel(
+              paginatedRooms,
+              totalFilteredRooms: totalRooms,
+              isPortrait: isPortrait,
+            ),
           ),
         ],
       );
@@ -420,6 +495,8 @@ class _KioskViewState extends State<KioskView> {
                       child: Center(
                         child: Text(
                           floorName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: isSelected ? const Color(0xFFC5A880) : Colors.white70,
                             fontSize: 18,
@@ -439,12 +516,11 @@ class _KioskViewState extends State<KioskView> {
   }
 
   /// [메인 그리드 콘텐츠 패널 빌더]
-  Widget _buildGridContentPanel(List<EntranceGuideRoomDto> paginatedRooms) {
-    final filteredRooms = _controller.rooms.where((r) {
-      if (_selectedFloor == "전체") return true;
-      return r.floorName == _selectedFloor;
-    }).toList();
-    final totalFilteredRooms = filteredRooms.length;
+  Widget _buildGridContentPanel(
+    List<EntranceGuideRoomDto> paginatedRooms, {
+    required int totalFilteredRooms,
+    required bool isPortrait,
+  }) {
     final maxPage = (totalFilteredRooms / _itemsPerPage).ceil();
 
     return Container(
@@ -462,8 +538,6 @@ class _KioskViewState extends State<KioskView> {
                   )
                 : LayoutBuilder(
                     builder: (context, constraints) {
-                      final bool isPortrait = _controller.device?.displayOrientation == 'PORTRAIT';
-                      
                       final int crossAxisCount = isPortrait ? 2 : 3;
                       final int rowCount = isPortrait ? 3 : 2;
 
@@ -475,7 +549,7 @@ class _KioskViewState extends State<KioskView> {
 
                       final double cardWidth = (availableWidth - (crossAxisSpacing * (crossAxisCount - 1))) / crossAxisCount;
                       final double cardHeight = (availableHeight - (mainAxisSpacing * (rowCount - 1))) / rowCount;
-                      final double dynamicAspectRatio = (cardHeight > 0) ? (cardWidth / cardHeight) : 1.05;
+                      final double dynamicAspectRatio = (cardWidth > 0 && cardHeight > 0) ? (cardWidth / cardHeight) : 1.05;
 
                       return GridView.builder(
                         physics: const NeverScrollableScrollPhysics(), // 드래그 차단
@@ -638,20 +712,27 @@ class _KioskViewState extends State<KioskView> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const Icon(Icons.door_sliding, color: Color(0xFFC5A880), size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      room.roomName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.door_sliding, color: Color(0xFFC5A880), size: 18),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          room.roomName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
@@ -690,12 +771,16 @@ class _KioskViewState extends State<KioskView> {
                                 crossAxisAlignment: CrossAxisAlignment.baseline,
                                 textBaseline: TextBaseline.alphabetic,
                                 children: [
-                                  Text(
-                                    "故 ${deceased.name}",
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
+                                  Flexible(
+                                    child: Text(
+                                      "故 ${deceased.name}",
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 6),
@@ -752,7 +837,8 @@ class _KioskViewState extends State<KioskView> {
   /// [고인 보정 영정 이미지 컴포넌트 빌더]
   Widget _buildMemorialPhoto(DeceasedDto deceased) {
     final photoUrl = deceased.memorialEditedPhotoUrl ?? deceased.memorialPhotoUrl;
-    final localPath = _controller.deceasedPhotoPaths[deceased.id];
+    final localPath = widget.deceasedPhotoPaths[deceased.id];
+    final hasNetworkUrl = photoUrl != null && photoUrl.isNotEmpty;
 
     return Container(
       width: 60,
@@ -768,13 +854,15 @@ class _KioskViewState extends State<KioskView> {
             ? Image.file(
                 io.File(localPath),
                 fit: BoxFit.cover,
-                errorBuilder: (c, e, s) => Image.network(
-                  "${widget.serverBaseUrl}$photoUrl",
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
-                ),
+                errorBuilder: (c, e, s) => hasNetworkUrl
+                    ? Image.network(
+                        "${widget.serverBaseUrl}$photoUrl",
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
+                      )
+                    : _buildPlaceholderPhoto(),
               )
-            : photoUrl != null && photoUrl.isNotEmpty
+            : hasNetworkUrl
                 ? Image.network(
                     "${widget.serverBaseUrl}$photoUrl",
                     fit: BoxFit.cover,
@@ -873,7 +961,7 @@ class _KioskViewState extends State<KioskView> {
   /// [주차 안내 탭 콘텐츠 영역 빌더]
   /// 서버에 등록된 주차 약도 사진 목록을 PageView 기반 터치 슬라이더(좌우 넘김 화살표 제공)로 매핑합니다.
   Widget _buildParkingGuideContent() {
-    final parkingPhotos = _controller.parkingPhotos;
+    final parkingPhotos = widget.parkingPhotos;
 
     if (parkingPhotos.isEmpty) {
       return Center(
@@ -929,8 +1017,8 @@ class _KioskViewState extends State<KioskView> {
               },
               itemBuilder: (context, index) {
                 final photoUrl = parkingPhotos[index];
-                final localPath = _controller.localParkingPhotos.length > index
-                    ? _controller.localParkingPhotos[index]
+                final localPath = widget.localParkingPhotos.length > index
+                    ? widget.localParkingPhotos[index]
                     : null;
 
                 return ClipRRect(

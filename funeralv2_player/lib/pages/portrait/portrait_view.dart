@@ -3,12 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'portrait_controller.dart';
 import '../../models/device_models.dart';
+import '../../widgets/signage_viewport.dart';
 import '../player_shell.dart';
 
-/// [영정 메인 뷰 위젯]
+/// [영정 메인 뷰 위젯 (FUNERAL_PORTRAIT)]
 /// 사이니지에 얹어지는 영정 전용 화면 뷰입니다.
-/// `PlayerShell` 골조 아래에 5가지 비주얼 레이어(배경 스킨 -> 영정사진 -> 근조리본 -> 정보 뱃지 -> 사용자 텍스트 오버레이)를
-/// 적층 방식으로 구성하여 최종 디스플레이 화면을 완성합니다.
+/// `PlayerShell` 골조 아래에 비율 고정 콘텐츠([PortraitContent])를 적층하여 렌더링합니다.
 /// 관리자 설정 아이콘을 미노출하고 화면 전체 영역의 단일 탭(클릭)을 통해 환경설정으로 이동하도록 지원합니다.
 class PortraitView extends StatefulWidget {
   final String serverBaseUrl; // 통합 서버 Base URL
@@ -62,7 +62,7 @@ class _PortraitViewState extends State<PortraitView> {
   }
 
   /// [위젯 빌드]
-  /// 로딩 상태에 따라 분기하며, 정상 상태 도달 시 공통 골조 셸(`PlayerShell`) 하단에 적층 스택 구조를 주입합니다.
+  /// 로딩 상태에 따라 분기하며, 정상 상태 도달 시 공통 골조 셸(`PlayerShell`) 하단에 비율 고정 영정 콘텐츠를 주입합니다.
   /// 설정 아이콘 숨김([showSettingsIcon] = false) 처리를 하고, 단일 탭 제스처 감지기([GestureDetector])를 연동합니다.
   @override
   Widget build(BuildContext context) {
@@ -87,24 +87,80 @@ class _PortraitViewState extends State<PortraitView> {
           child: GestureDetector(
             behavior: HitTestBehavior.translucent, // 하위 렌더 레이어 터치 뚫고 지나가도록 설정
             onTap: widget.onOpenSettings, // 요구사항 반영: 화면 단순 클릭(탭)만으로 즉시 환경설정 이동
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // [레이어 0] 배경 스킨 이미지 레이어 (동영상 바로 위, 영정 아래 배치)
-                _buildBackgroundImageLayer(dev),
-                // [레이어 1] 고인 영정사진 이미지 레이어
-                _buildPortraitPhotoLayer(dev),
-                // [레이어 2] 화면 장식 레이어 (서버 연동 근조 리본 장식 등)
-                _buildDecorationsLayer(dev),
-                // [레이어 3] 정보 레이아웃 레이어 (故 고인 성함 한자명 및 상주 명단 박스)
-                _buildUILayoutLayer(dev),
-                // [레이어 4] 텍스트 오버레이 레이어 (원격 커스텀 텍스트 렌더러)
-                _buildTextOverlaysLayer(dev),
-              ],
+            child: PortraitContent(
+              device: dev,
+              deceased: _controller.deceased,
+              serverBaseUrl: widget.serverBaseUrl,
+              localBackgroundPath: _controller.localBackgroundPath,
+              deceasedPhotoPath: _controller.deceasedPhotoPath,
+              ribbonPaths: _controller.ribbonPaths,
             ),
           ),
         );
       },
+    );
+  }
+
+  /// [로딩 컴포넌트 렌더러]
+  Widget _buildLoadingView() {
+    return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
+  }
+
+  /// [에러 경고 컴포넌트 렌더러]
+  Widget _buildErrorView() {
+    return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+      const Icon(Icons.error_outline, color: Colors.redAccent, size: 60),
+      const SizedBox(height: 20),
+      Text(_controller.statusMessage, style: const TextStyle(color: Colors.white, fontSize: 18)),
+      const SizedBox(height: 40),
+      ElevatedButton(onPressed: widget.onOpenSettings, child: const Text('설정 다시 하기')),
+    ]));
+  }
+}
+
+/// 영정 화면 콘텐츠 본문.
+/// [SignageViewport] 안에서 기준 해상도(가로 1920×1080, 세로 1080×1920)로 그려져
+/// 배경 스킨·영정사진·근조리본·정보 레이아웃·텍스트 오버레이가 창 크기·비율 변화에도
+/// 동일한 상대 위치와 비율을 유지한다.
+class PortraitContent extends StatelessWidget {
+  final DeviceDto device;
+  final DeceasedDto? deceased;
+  final String serverBaseUrl;
+  final String? localBackgroundPath;
+  final String? deceasedPhotoPath;
+  final Map<String, String> ribbonPaths;
+
+  const PortraitContent({
+    super.key,
+    required this.device,
+    this.deceased,
+    this.serverBaseUrl = '',
+    this.localBackgroundPath,
+    this.deceasedPhotoPath,
+    this.ribbonPaths = const {},
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isPortrait = device.displayOrientation == 'PORTRAIT';
+
+    return SignageViewport(
+      isPortrait: isPortrait,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          // [레이어 0] 배경 스킨 이미지 레이어 (동영상 바로 위, 영정 아래 배치)
+          _buildBackgroundImageLayer(device),
+          // [레이어 1] 고인 영정사진 이미지 레이어
+          _buildPortraitPhotoLayer(device),
+          // [레이어 2] 화면 장식 레이어 (서버 연동 근조 리본 장식 등)
+          _buildDecorationsLayer(device),
+          // [레이어 3] 정보 레이아웃 레이어 (故 고인 성함 한자명 및 상주 명단 박스)
+          _buildUILayoutLayer(device),
+          // [레이어 4] 텍스트 오버레이 레이어 (원격 커스텀 텍스트 렌더러)
+          _buildTextOverlaysLayer(device),
+        ],
+      ),
     );
   }
 
@@ -114,7 +170,7 @@ class _PortraitViewState extends State<PortraitView> {
   /// 서버 디렉토리 설정에서 내려온 텍스트 오버레이 객체들을 화면 가로세로 비율 좌표(%)에 맞추어 절대 좌표로 위치시킵니다.
   /// 폰트 크기 비율, 글자 두께, 정렬, 배경색 및 가시성 개선을 위한 텍스트 음영(Shadow) 처리를 수행합니다.
   Widget _buildTextOverlaysLayer(DeviceDto dev) {
-    final overlays = _controller.deceased?.deviceTextOverlays;
+    final overlays = deceased?.deviceTextOverlays;
     if (overlays == null || overlays.isEmpty) return const SizedBox();
 
     // 장비 물리 방향에 따른 베이스 회전 각도값 계산
@@ -148,7 +204,7 @@ class _PortraitViewState extends State<PortraitView> {
                 child: Text(
                   text.textContent,
                   style: TextStyle(
-                    fontSize: width * (text.fontSize / 100), // 모니터 스케일에 맞춘 반응형 폰트 크기 계산
+                    fontSize: width * (text.fontSize / 100), // 기준 캔버스 스케일에 맞춘 폰트 크기 계산
                     color: _parseColor(text.fontColor),
                     fontWeight: text.fontWeight == 'bold' ? FontWeight.bold : FontWeight.normal,
                     shadows: [
@@ -194,15 +250,15 @@ class _PortraitViewState extends State<PortraitView> {
   /// 글자색 밝기(Luminance)가 밝은 톤일 경우 어두운 음영을, 어두운 톤일 경우 밝은 음영을 매핑하여 대비를 줍니다.
   Color _getShadowColor(String fontColorStr) {
     Color fontColor = _parseColor(fontColorStr);
-    return fontColor.computeLuminance() > 0.5 
-        ? Colors.black.withValues(alpha: 0.8) 
+    return fontColor.computeLuminance() > 0.5
+        ? Colors.black.withValues(alpha: 0.8)
         : Colors.white.withValues(alpha: 0.8);
   }
 
   /// [레이어 2: 근조 리본 장식 레이어]
   /// 제단용 모바일 사이니지 화면의 모서리나 특정 영역에 절대 비율(%)로 근조 리본 이미지를 얹어 렌더링합니다.
   Widget _buildDecorationsLayer(DeviceDto dev) {
-    final ribbons = _controller.deceased?.deviceRibbons;
+    final ribbons = deceased?.deviceRibbons;
     if (ribbons == null || ribbons.isEmpty) {
       return const SizedBox();
     }
@@ -222,8 +278,8 @@ class _PortraitViewState extends State<PortraitView> {
       return Stack(
         children: ribbons.map((ribbon) {
           if (ribbon.mediaSourceUrl == null) return const SizedBox();
-          
-          final String? localPath = _controller.ribbonPaths[ribbon.id];
+
+          final String? localPath = ribbonPaths[ribbon.id];
           final itemTurns = (ribbon.rotation / 90).round();
           final finalTurns = (itemTurns + deviceTurns) % 4;
 
@@ -258,7 +314,7 @@ class _PortraitViewState extends State<PortraitView> {
 
   /// [네트워크 이미지 요청 헬퍼]
   Widget _buildNetworkImage(String url) {
-    final fullUrl = url.startsWith('http') ? url : '${widget.serverBaseUrl}$url';
+    final fullUrl = url.startsWith('http') ? url : '$serverBaseUrl$url';
     return Image.network(
       fullUrl,
       fit: BoxFit.fill,
@@ -269,7 +325,7 @@ class _PortraitViewState extends State<PortraitView> {
   /// [레이어 0: 제단 스킨 배경 이미지 레이어]
   /// 동영상 백그라운드 위에 얹어지는 정적 배경 디자인 플레이트 스킨입니다.
   Widget _buildBackgroundImageLayer(DeviceDto dev) {
-    if (!dev.isBackgroundImageEnabled || _controller.localBackgroundPath == null) {
+    if (!dev.isBackgroundImageEnabled || localBackgroundPath == null) {
       return const SizedBox();
     }
 
@@ -295,7 +351,7 @@ class _PortraitViewState extends State<PortraitView> {
 
   /// [로컬 배경 이미지 렌더러]
   Widget _buildBackgroundImage() {
-    final path = _controller.localBackgroundPath;
+    final path = localBackgroundPath;
     if (path == null) return const SizedBox();
 
     if (kIsWeb) {
@@ -315,7 +371,7 @@ class _PortraitViewState extends State<PortraitView> {
   /// [레이어 1: 보정 완료된 영정사진 레이아웃 빌더]
   /// 영정사진 배치 정렬 조건 및 영정 내부 여백 마진 비율([memorialPadding])을 가산하여 렌더링하고 방향을 잡습니다.
   Widget _buildPortraitPhotoLayer(DeviceDto dev) {
-    if (!dev.isMemorialPhotoEnabled || _controller.deceasedPhotoPath == null) {
+    if (!dev.isMemorialPhotoEnabled || deceasedPhotoPath == null) {
       return const SizedBox();
     }
 
@@ -347,7 +403,7 @@ class _PortraitViewState extends State<PortraitView> {
           child: SizedBox.expand(
             child: RotatedBox(
               quarterTurns: turns,
-              child: _buildDeceasedImage(Alignment(x, y)),
+              child: _buildDeceasedImage(dev, Alignment(x, y)),
             ),
           ),
         );
@@ -367,7 +423,7 @@ class _PortraitViewState extends State<PortraitView> {
 
   /// [가로 모니터용 성함 및 상주 정보 빌더]
   Widget _buildHorizontalUILayout(DeviceDto dev, {required bool infoAtLeft}) {
-    final dec = _controller.deceased;
+    final dec = deceased;
     final spacer = const Expanded(flex: 1, child: SizedBox());
     final infoWidget = Expanded(
       flex: 1,
@@ -388,7 +444,7 @@ class _PortraitViewState extends State<PortraitView> {
 
   /// [세로 모니터용 성함 및 상주 정보 빌더]
   Widget _buildVerticalUILayout(DeviceDto dev, {required bool infoAtBottom}) {
-    final dec = _controller.deceased;
+    final dec = deceased;
     final spacer = const Expanded(flex: 2, child: SizedBox());
     final infoWidget = Expanded(
       flex: 3,
@@ -400,9 +456,9 @@ class _PortraitViewState extends State<PortraitView> {
         padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 60),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: infoAtBottom 
-            ? [const SizedBox(height: 100), spacer, infoWidget]
-            : [infoWidget, const SizedBox(height: 100), spacer],
+          children: infoAtBottom
+              ? [const SizedBox(height: 100), spacer, infoWidget]
+              : [infoWidget, const SizedBox(height: 100), spacer],
         ),
       ),
     );
@@ -416,10 +472,24 @@ class _PortraitViewState extends State<PortraitView> {
       crossAxisAlignment: isHorizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         if (dev.isDeceasedNameVisible)
-          Text('故 ${dec.name} 魂靈', style: TextStyle(color: Colors.white, fontSize: isHorizontal ? 80 : 60, fontWeight: FontWeight.bold, letterSpacing: isHorizontal ? 5 : 4)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: isHorizontal ? Alignment.centerLeft : Alignment.center,
+            child: Text(
+              '故 ${dec.name} 魂靈',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: isHorizontal ? 80 : 60,
+                fontWeight: FontWeight.bold,
+                letterSpacing: isHorizontal ? 5 : 4,
+              ),
+            ),
+          ),
         const SizedBox(height: 24),
         if (dev.isFamilyContactVisible && dec.chiefMourner != null)
-          _buildChiefMournerBox(dec.chiefMourner!, isHorizontal ? 36 : 28, 16, 24, 48),
+          Flexible(
+            child: _buildChiefMournerBox(dec.chiefMourner!, isHorizontal ? 36 : 28, 16, 24, 48),
+          ),
       ],
     );
   }
@@ -433,48 +503,36 @@ class _PortraitViewState extends State<PortraitView> {
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: Colors.white12, width: 1),
       ),
-      child: Text('상주 : $name', style: TextStyle(color: Colors.white70, fontSize: fontS, fontWeight: FontWeight.w500)),
+      child: Text(
+        '상주 : $name',
+        maxLines: 4,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: Colors.white70, fontSize: fontS, fontWeight: FontWeight.w500),
+      ),
     );
   }
 
   /// [영정사진 렌더러]
-  Widget _buildDeceasedImage(Alignment alignment) {
-    final path = _controller.deceasedPhotoPath;
-    final dev = _controller.device;
-    final BoxFit fitMode = (dev?.isMemorialPhotoKeepAspectRatio ?? true) ? BoxFit.contain : BoxFit.fill;
+  Widget _buildDeceasedImage(DeviceDto dev, Alignment alignment) {
+    final path = deceasedPhotoPath;
+    final BoxFit fitMode = dev.isMemorialPhotoKeepAspectRatio ? BoxFit.contain : BoxFit.fill;
     const placeholder = Icon(Icons.person, color: Colors.white24, size: 120);
 
     if (path == null) return placeholder;
 
     if (kIsWeb) {
       return Image.network(
-        path, 
-        fit: fitMode, 
+        path,
+        fit: fitMode,
         alignment: alignment,
-        errorBuilder: (c, e, s) => placeholder
+        errorBuilder: (c, e, s) => placeholder,
       );
     }
     return Image.file(
-      io.File(path), 
-      fit: fitMode, 
+      io.File(path),
+      fit: fitMode,
       alignment: alignment,
-      errorBuilder: (c, e, s) => placeholder
+      errorBuilder: (c, e, s) => placeholder,
     );
-  }
-
-  /// [로딩 컴포넌트 렌더러]
-  Widget _buildLoadingView() {
-    return const Center(child: CircularProgressIndicator(color: Color(0xFFC0A060)));
-  }
-
-  /// [에러 경고 컴포넌트 렌더러]
-  Widget _buildErrorView() {
-    return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-      const Icon(Icons.error_outline, color: Colors.redAccent, size: 60),
-      const SizedBox(height: 20),
-      Text(_controller.statusMessage, style: const TextStyle(color: Colors.white, fontSize: 18)),
-      const SizedBox(height: 40),
-      ElevatedButton(onPressed: widget.onOpenSettings, child: const Text('설정 다시 하기')),
-    ]));
   }
 }
