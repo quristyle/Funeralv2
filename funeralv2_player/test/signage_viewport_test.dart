@@ -9,8 +9,14 @@ import 'package:funeralv2_player/pages/guide/room_guide_view.dart';
 import 'package:funeralv2_player/pages/kiosk/kiosk_view.dart';
 import 'package:funeralv2_player/pages/multimedia/multimedia_view.dart';
 import 'package:funeralv2_player/pages/portrait/portrait_view.dart';
+import 'package:funeralv2_player/pages/settings_screen.dart';
+import 'package:funeralv2_player/services/display/display_mode_service.dart';
 import 'package:funeralv2_player/services/display/player_font_service.dart';
+import 'package:funeralv2_player/services/network/device_mac_service.dart';
+import 'package:funeralv2_player/services/network/link_probe.dart';
+import 'package:funeralv2_player/services/update/update_service.dart';
 import 'package:funeralv2_player/widgets/signage_viewport.dart';
+import 'package:funeralv2_player/widgets/update_dialog.dart';
 
 DeviceDto _makeDevice({
   String deviceType = 'ROOM_GUIDE',
@@ -808,5 +814,408 @@ void main() {
         expect(textRect.height, closeTo(portraitBaseline.height, 1e-3), reason: 'portrait size=$size height');
       }
     }
+  });
+
+  testWidgets('환경설정(SettingsContent) 가로형 화면이 창 크기 변경에도 동일 비율로 표출되고 축소 창에서도 입력·버튼이 동작한다', (tester) async {
+    final formKey = GlobalKey<FormState>();
+    final serverController = TextEditingController(text: 'https://portal.jsini.co.kr');
+    final codeController = TextEditingController(text: 'JSI-06-0007');
+    final tokenController = TextEditingController();
+    final ipController = TextEditingController(text: '192.168.0.10');
+    final macController = TextEditingController(text: 'AA:BB:CC:DD:EE:FF');
+    final publicIpController = TextEditingController(text: '203.0.113.10');
+    addTearDown(() {
+      serverController.dispose();
+      codeController.dispose();
+      tokenController.dispose();
+      ipController.dispose();
+      macController.dispose();
+      publicIpController.dispose();
+    });
+
+    final internetResult = ProbeResult(true, '연결됨');
+    final serverCheckedAt = DateTime(2026, 12, 9, 14, 30, 0);
+    const updateCheck = UpdateCheck(
+      currentVersion: '1.0.4',
+      latestVersion: 'v1.0.5',
+      target: PlayerTarget(key: 'windows-x64', label: 'Windows x64'),
+      asset: ReleaseAsset(
+        name: 'funeralv2_player-1.0.5-windows-x64.zip',
+        url: 'https://example.invalid/update.zip',
+        size: 40 * 1024 * 1024,
+      ),
+      releaseUrl: UpdateService.releasesPage,
+      publishedAt: '2026-12-09T05:00:00Z',
+      hasUpdate: true,
+    );
+
+    const windowSizes = [
+      Size(1920, 1080),
+      Size(1280, 720),
+      Size(960, 540),
+      Size(640, 360),
+      Size(320, 200),
+      Size(3840, 2160),
+      Size(800, 600),
+      Size(400, 700),
+    ];
+
+    Rect? baselineTitle;
+    Rect? baselineCard;
+    Rect? baselineSave;
+    Rect? baselineUpdate;
+    addTearDown(tester.view.reset);
+
+    Widget buildSettings({
+      int rotationTurns = 0,
+      bool windowFreeMove = false,
+      VoidCallback? onRotate,
+      VoidCallback? onSave,
+      VoidCallback? onCancel,
+      VoidCallback? onOpenUpdate,
+      ValueChanged<PlayerFont>? onSelectFont,
+      ValueChanged<bool>? onToggleWindow,
+    }) {
+      return MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
+        home: SettingsContent(
+          formKey: formKey,
+          rotationTurns: rotationTurns,
+          serverController: serverController,
+          codeController: codeController,
+          deviceTokenController: tokenController,
+          ipController: ipController,
+          macController: macController,
+          publicIpController: publicIpController,
+          connectionStatus: 'SUCCESS',
+          statusMessage: '서버 연결 정상',
+          serverCheckedAt: serverCheckedAt,
+          internetResult: internetResult,
+          displayAspect: DisplayAspect.ratio16x9,
+          isDisplayModeSupported: true,
+          applyingAspect: false,
+          showWindowModeSection: true,
+          windowFreeMove: windowFreeMove,
+          applyingWindowMode: false,
+          updateCheck: updateCheck,
+          versionText: '1.0.4 (빌드 5) · Windows Release',
+          macSource: DeviceMacSource.androidId,
+          onRotate: onRotate ?? () {},
+          onServerChanged: () {},
+          onTestConnection: () {},
+          onRecheckLinks: () {},
+          onOpenUpdateDialog: onOpenUpdate ?? () {},
+          onApplyDisplayAspect: (_) {},
+          onSelectFont: onSelectFont ?? (_) {},
+          onToggleWindowFreeMove: onToggleWindow ?? (_) {},
+          onCancel: onCancel ?? () {},
+          onSave: onSave ?? () {},
+        ),
+      );
+    }
+
+    for (final size in windowSizes) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(buildSettings());
+      expect(tester.takeException(), isNull, reason: 'size=$size');
+
+      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final rawCardRect = tester.getRect(find.byKey(const ValueKey('settings_card')));
+      expect(rawCardRect.top, greaterThanOrEqualTo(canvasRect.top - 1e-3), reason: 'size=$size card top');
+      expect(rawCardRect.bottom, lessThanOrEqualTo(canvasRect.bottom + 1e-3), reason: 'size=$size card bottom');
+
+      final titleRect = _normalizeRect(tester.getRect(find.text('환경 설정')), canvasRect);
+      final cardRect = _normalizeRect(rawCardRect, canvasRect);
+      final saveRect = _normalizeRect(tester.getRect(find.text('저장 및 실행')), canvasRect);
+      final updateRect = _normalizeRect(tester.getRect(find.text('업데이트')), canvasRect);
+
+      if (baselineTitle == null) {
+        baselineTitle = titleRect;
+        baselineCard = cardRect;
+        baselineSave = saveRect;
+        baselineUpdate = updateRect;
+      } else {
+        for (final pair in [
+          ('title', titleRect, baselineTitle),
+          ('card', cardRect, baselineCard!),
+          ('save', saveRect, baselineSave!),
+          ('update', updateRect, baselineUpdate!),
+        ]) {
+          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
+          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
+          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
+          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
+        }
+      }
+    }
+
+    // 축소된 창(640×360)에서도 텍스트 입력·회전·글꼴·체크박스·저장/취소/업데이트 버튼이 정상 동작한다.
+    tester.view.physicalSize = const Size(640, 360);
+    tester.view.devicePixelRatio = 1.0;
+
+    int rotateCount = 0;
+    int saveCount = 0;
+    int cancelCount = 0;
+    int updateCount = 0;
+    PlayerFont? selectedFont;
+    bool? toggledWindow;
+
+    await tester.pumpWidget(
+      buildSettings(
+        onRotate: () => rotateCount++,
+        onSave: () => saveCount++,
+        onCancel: () => cancelCount++,
+        onOpenUpdate: () => updateCount++,
+        onSelectFont: (f) => selectedFont = f,
+        onToggleWindow: (v) => toggledWindow = v,
+      ),
+    );
+    expect(tester.takeException(), isNull);
+
+    await tester.enterText(find.widgetWithText(TextFormField, 'JSI-06-0007'), 'JSI-99-0001');
+    await tester.pump();
+    expect(codeController.text, 'JSI-99-0001');
+    expect(find.textContaining('Code: JSI-99-0001'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('화면 회전'));
+    await tester.tap(find.text('명조1'));
+    await tester.tap(find.text('창조절과이동'));
+    await tester.tap(find.text('업데이트'));
+    await tester.tap(find.text('취소'));
+    await tester.tap(find.text('저장 및 실행'));
+    await tester.pump();
+
+    expect(rotateCount, 1);
+    expect(selectedFont, PlayerFont.myeongjo1);
+    expect(toggledWindow, isTrue);
+    expect(updateCount, 1);
+    expect(cancelCount, 1);
+    expect(saveCount, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('환경설정(SettingsContent) 세로 회전·긴 문구·검증 오류·OS 글자 배율에서도 비율을 유지하고 넘치지 않는다', (tester) async {
+    final formKey = GlobalKey<FormState>();
+    final serverController = TextEditingController(text: 'https://portal.jsini.co.kr');
+    final codeController = TextEditingController(text: 'JSI-06-0007');
+    final tokenController = TextEditingController();
+    final ipController = TextEditingController(text: '192.168.0.10');
+    final macController = TextEditingController(text: 'AA:BB:CC:DD:EE:FF');
+    final publicIpController = TextEditingController(text: '203.0.113.10');
+    addTearDown(() {
+      serverController.dispose();
+      codeController.dispose();
+      tokenController.dispose();
+      ipController.dispose();
+      macController.dispose();
+      publicIpController.dispose();
+    });
+    addTearDown(tester.view.reset);
+
+    Widget buildPortrait({
+      int rotationTurns = 1,
+      double textScale = 1.0,
+      String statusMessage = '서버 연결 실패: 아주 긴 오류 메시지가 들어와도 레이아웃이 깨지거나 오버플로가 나지 않아야 합니다.',
+    }) {
+      return MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: SettingsContent(
+          formKey: formKey,
+          rotationTurns: rotationTurns,
+          serverController: serverController,
+          codeController: codeController,
+          deviceTokenController: tokenController,
+          ipController: ipController,
+          macController: macController,
+          publicIpController: publicIpController,
+          connectionStatus: 'FAIL',
+          statusMessage: statusMessage,
+          displayAspect: DisplayAspect.ratio16x10,
+          aspectMessage: '16:10 해상도 적용 실패: 모니터 EDID 후보 목록을 확인해 주세요.',
+          isDisplayModeSupported: true,
+          applyingAspect: false,
+          showWindowModeSection: true,
+          windowFreeMove: true,
+          applyingWindowMode: false,
+          versionText: '1.0.4 (빌드 5) · Windows Release',
+          macSource: DeviceMacSource.hardware,
+          onRotate: () {},
+          onServerChanged: () {},
+          onTestConnection: () {},
+          onRecheckLinks: () {},
+          onOpenUpdateDialog: () {},
+          onApplyDisplayAspect: (_) {},
+          onSelectFont: (_) {},
+          onToggleWindowFreeMove: (_) {},
+          onCancel: () {},
+          onSave: () {},
+        ),
+      );
+    }
+
+    // 90도 회전(세로형 1080×1920 캔버스)이 16:9 모니터·축소 창·4:3 창에서 동일 비율 유지
+    Rect? portraitCardBaseline;
+    for (final size in const [
+      Size(1920, 1080),
+      Size(1280, 720),
+      Size(640, 360),
+      Size(320, 200),
+      Size(800, 600),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(buildPortrait(rotationTurns: 1));
+      expect(tester.takeException(), isNull, reason: 'portrait size=$size');
+
+      // 90도 회전된 1080×1920 캔버스는 화면 전역 좌표계에서 1920×1080 비율 영역을 차지한다.
+      final globalCanvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final cardRect = _normalizeRect(
+        tester.getRect(find.byKey(const ValueKey('settings_card'))),
+        globalCanvasRect,
+      );
+
+      if (portraitCardBaseline == null) {
+        portraitCardBaseline = cardRect;
+      } else {
+        expect(cardRect.left, closeTo(portraitCardBaseline.left, 1e-3), reason: 'portrait size=$size left');
+        expect(cardRect.top, closeTo(portraitCardBaseline.top, 1e-3), reason: 'portrait size=$size top');
+        expect(cardRect.width, closeTo(portraitCardBaseline.width, 1e-3), reason: 'portrait size=$size width');
+        expect(cardRect.height, closeTo(portraitCardBaseline.height, 1e-3), reason: 'portrait size=$size height');
+      }
+    }
+
+    // OS 글자 배율(1.8x) 변경에도 카드 크기·위치가 흔들리지 않는다.
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1.0;
+
+    await tester.pumpWidget(buildPortrait(rotationTurns: 0, textScale: 1.0));
+    expect(tester.takeException(), isNull);
+    final normalCardRect = tester.getRect(find.byKey(const ValueKey('settings_card')));
+
+    await tester.pumpWidget(buildPortrait(rotationTurns: 0, textScale: 1.8));
+    expect(tester.takeException(), isNull);
+    final enlargedCardRect = tester.getRect(find.byKey(const ValueKey('settings_card')));
+
+    expect(enlargedCardRect.left, closeTo(normalCardRect.left, 1e-3));
+    expect(enlargedCardRect.top, closeTo(normalCardRect.top, 1e-3));
+    expect(enlargedCardRect.width, closeTo(normalCardRect.width, 1e-3));
+    expect(enlargedCardRect.height, closeTo(normalCardRect.height, 1e-3));
+
+    // 빈 값 검증 오류 문구가 함께 표시되는 최소 창(320×200)에서도 넘치지 않는다.
+    tester.view.physicalSize = const Size(320, 200);
+    tester.view.devicePixelRatio = 1.0;
+    serverController.clear();
+    codeController.clear();
+
+    await tester.pumpWidget(buildPortrait(rotationTurns: 0));
+    expect(formKey.currentState!.validate(), isFalse);
+    await tester.pump();
+    expect(find.text('서버 주소 필수'), findsOneWidget);
+    expect(find.text('장비 코드 필수'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('업데이트 팝업(UpdateDialog.show)도 창 크기·회전 변경 시 동일 비율을 유지하고 넘치지 않는다', (tester) async {
+    const initial = UpdateCheck(
+      currentVersion: '1.0.4',
+      latestVersion: 'v1.0.5',
+      target: PlayerTarget(key: 'windows-x64', label: 'Windows x64'),
+      asset: ReleaseAsset(
+        name: 'funeralv2_player-1.0.5-windows-x64.zip',
+        url: 'https://example.invalid/update.zip',
+        size: 40 * 1024 * 1024,
+      ),
+      releaseUrl: UpdateService.releasesPage,
+      publishedAt: '2026-12-09T05:00:00Z',
+      hasUpdate: true,
+    );
+    addTearDown(tester.view.reset);
+
+    Rect? baselineTitle;
+    Rect? baselineClose;
+
+    for (final size in const [
+      Size(1920, 1080),
+      Size(1280, 720),
+      Size(640, 360),
+      Size(320, 200),
+      Size(3840, 2160),
+    ]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      late BuildContext hostContext;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: UniqueKey(),
+          home: Builder(
+            builder: (context) {
+              hostContext = context;
+              return const Scaffold(body: SizedBox.expand());
+            },
+          ),
+        ),
+      );
+
+      final dialogFuture = UpdateDialog.show(hostContext, initial: initial, quarterTurns: 0);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'dialog size=$size');
+
+      final canvasRect = _expectedCanvasRect(size, UpdateDialog.landscapeDialogDesignSize);
+      final titleRect = _normalizeRect(tester.getRect(find.text('프로그램 업데이트')), canvasRect);
+      final closeRect = _normalizeRect(tester.getRect(find.text('닫기')), canvasRect);
+
+      if (baselineTitle == null) {
+        baselineTitle = titleRect;
+        baselineClose = closeRect;
+      } else {
+        expect(titleRect.left, closeTo(baselineTitle.left, 1e-3), reason: 'dialog size=$size title left');
+        expect(titleRect.top, closeTo(baselineTitle.top, 1e-3), reason: 'dialog size=$size title top');
+        expect(titleRect.width, closeTo(baselineTitle.width, 1e-3), reason: 'dialog size=$size title width');
+        expect(titleRect.height, closeTo(baselineTitle.height, 1e-3), reason: 'dialog size=$size title height');
+        expect(closeRect.left, closeTo(baselineClose!.left, 1e-3), reason: 'dialog size=$size close left');
+        expect(closeRect.top, closeTo(baselineClose.top, 1e-3), reason: 'dialog size=$size close top');
+        expect(closeRect.width, closeTo(baselineClose.width, 1e-3), reason: 'dialog size=$size close width');
+        expect(closeRect.height, closeTo(baselineClose.height, 1e-3), reason: 'dialog size=$size close height');
+      }
+
+      await tester.tap(find.text('닫기'));
+      await tester.pumpAndSettle();
+      await dialogFuture;
+      expect(find.text('프로그램 업데이트'), findsNothing);
+    }
+
+    // 세로 회전(quarterTurns: 1)에서도 작은 창에서 넘치지 않고 닫기 동작이 유지된다.
+    tester.view.physicalSize = const Size(320, 200);
+    tester.view.devicePixelRatio = 1.0;
+
+    late BuildContext portraitContext;
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        home: Builder(
+          builder: (context) {
+            portraitContext = context;
+            return const Scaffold(body: SizedBox.expand());
+          },
+        ),
+      ),
+    );
+    final portraitDialogFuture = UpdateDialog.show(portraitContext, initial: initial, quarterTurns: 1);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('프로그램 업데이트'), findsOneWidget);
+
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    await portraitDialogFuture;
+    expect(find.text('프로그램 업데이트'), findsNothing);
   });
 }

@@ -3,12 +3,18 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../services/update/update_service.dart';
+import 'signage_viewport.dart';
 
 /// [새 버전 확인 · 업데이트 팝업]
 ///
 /// 환경 설정 화면의「업데이트」버튼·버전 행·머리줄 아이콘으로 연다.
 /// 확인 → 내려받기 → SHA-256 무결성 검증 → 플랫폼별 자동 적용까지 한 흐름으로 처리한다.
 class UpdateDialog extends StatefulWidget {
+  /// 팝업용 기준 설계 해상도 (가로 16:9, 세로 9:16).
+  /// 환경설정 화면과 같은 화면 비율로 맞춰 창 크기·해상도가 달라져도 동일한 비율을 유지한다.
+  static const Size landscapeDialogDesignSize = Size(1280, 720);
+  static const Size portraitDialogDesignSize = Size(720, 1280);
+
   const UpdateDialog({
     super.key,
     this.initial,
@@ -21,22 +27,29 @@ class UpdateDialog extends StatefulWidget {
   /// 팝업 안에서 다시 확인했을 때 부모 화면의 상태도 함께 갱신한다.
   final ValueChanged<UpdateCheck>? onCheckUpdated;
 
-  /// 팝업을 띄운다. 화면 회전([quarterTurns])을 그대로 물려받아
-  /// 세로로 세운 패널에서도 글자가 바로 서게 한다.
+  /// 팝업을 띄운다. 화면 회전([quarterTurns])과 비율 고정 뷰포트([SignageViewport])를
+  /// 함께 적용해 세로 패널·축소 창·고해상도 모니터에서도 동일한 비율로 표출한다.
   static Future<UpdateCheck?> show(
     BuildContext context, {
     UpdateCheck? initial,
     int quarterTurns = 0,
     ValueChanged<UpdateCheck>? onCheckUpdated,
   }) {
+    final bool isPortrait = quarterTurns % 2 == 1;
     return showDialog<UpdateCheck>(
       context: context,
       barrierColor: Colors.black87,
       builder: (_) => RotatedBox(
         quarterTurns: quarterTurns,
-        child: UpdateDialog(
-          initial: initial,
-          onCheckUpdated: onCheckUpdated,
+        child: SignageViewport(
+          isPortrait: isPortrait,
+          designSize: isPortrait
+              ? portraitDialogDesignSize
+              : landscapeDialogDesignSize,
+          child: UpdateDialog(
+            initial: initial,
+            onCheckUpdated: onCheckUpdated,
+          ),
         ),
       ),
     );

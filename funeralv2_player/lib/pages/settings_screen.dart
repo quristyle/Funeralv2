@@ -11,6 +11,7 @@ import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
 import '../services/update/update_service.dart';
+import '../widgets/signage_viewport.dart';
 import '../widgets/update_dialog.dart';
 
 /// [환경 설정 화면 위젯]
@@ -256,112 +257,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  /// [화면 비율 선택 버튼 한 개]
-  Widget _buildAspectButton(DisplayAspect aspect) {
-    final bool selected = _displayAspect == aspect;
-    final bool enabled = DisplayModeService.isSupported && !_applyingAspect;
-
-    return Expanded(
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: selected ? const Color(0xFFC0A060) : Colors.transparent,
-          foregroundColor: selected ? Colors.black : Colors.white70,
-          side: BorderSide(color: selected ? const Color(0xFFC0A060) : Colors.white24),
-          minimumSize: const Size(0, 44),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        onPressed: enabled ? () => _applyDisplayAspect(aspect) : null,
-        // 실제로 걸리는 해상도는 패널이 받는 후보에 따라 달라서 비율만 보인다.
-        child: Text(aspect.label, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-      ),
-    );
-  }
-
-  /// [화면 비율(해상도) 설정 영역]
-  Widget _buildAspectSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text(
-          '화면 해상도',
-          style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            _buildAspectButton(DisplayAspect.ratio16x9),
-            const SizedBox(width: 12),
-            _buildAspectButton(DisplayAspect.ratio16x10),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          DisplayModeService.isSupported
-              ? (_aspectMessage ?? '패널 비율에 맞는 해상도를 선택하면 즉시 적용됩니다.')
-              : '해상도 전환은 라즈베리파이(Linux) 환경에서만 지원됩니다.',
-          style: const TextStyle(color: Colors.white38, fontSize: 11),
-        ),
-      ],
-    );
-  }
-
-  /// [글꼴 선택 단추 한 개] 단추 글자를 그 글꼴로 그려 미리보기를 겸한다.
-  Widget _buildFontButton(PlayerFont font, PlayerFont current) {
-    final bool selected = current == font;
-    return Expanded(
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: selected ? const Color(0xFFC0A060) : Colors.transparent,
-          foregroundColor: selected ? Colors.black : Colors.white70,
-          side: BorderSide(color: selected ? const Color(0xFFC0A060) : Colors.white24),
-          minimumSize: const Size(0, 44),
-          // 넷이 한 줄에 서므로 좁은 화면(폭 360)에서는 단추가 70dp 남짓이다 — 기본 여백이면 글자가 꺾인다.
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        ),
-        onPressed: () => PlayerFontService.save(font),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            font.label,
-            maxLines: 1,
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, fontFamily: font.family),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// [글꼴 설정 영역] 고르는 즉시 저장되고, 표출 화면으로 돌아가면 다시 시작 없이 적용된다.
-  Widget _buildFontSection() {
-    return ValueListenableBuilder<PlayerFont>(
-      valueListenable: PlayerFontService.current,
-      builder: (context, current, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '글꼴',
-            style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              for (final font in PlayerFont.values) ...[
-                if (font != PlayerFont.values.first) const SizedBox(width: 8),
-                _buildFontButton(font, current),
-              ],
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            '영정·빈소 안내·입구 안내·키오스크 화면의 글꼴입니다. 고르면 바로 저장되고 다시 시작하지 않아도 적용됩니다.',
-            style: TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _setWindowFreeMove(bool value) async {
     if (_applyingWindowMode) return;
     setState(() {
@@ -370,34 +265,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     await WindowModeService.instance.setFreeMove(value);
     if (mounted) setState(() => _applyingWindowMode = false);
-  }
-
-  /// [창조절과이동 영역] Windows 에서만 그린다.
-  Widget _buildWindowModeSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        CheckboxListTile(
-          value: _windowFreeMove,
-          onChanged: _applyingWindowMode ? null : (v) => _setWindowFreeMove(v ?? false),
-          controlAffinity: ListTileControlAffinity.leading,
-          contentPadding: EdgeInsets.zero,
-          dense: true,
-          activeColor: const Color(0xFFC0A060),
-          checkColor: Colors.black,
-          title: const Text(
-            '창조절과이동',
-            style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
-          ),
-          subtitle: Text(
-            _windowFreeMove
-                ? '제목줄을 끌어 창을 옮기고, 가장자리를 끌어 크기를 바꿀 수 있습니다. 위치와 크기는 기억합니다.'
-                : '전체화면·항상 위 고정 창입니다. 체크하면 즉시 일반 창으로 바뀝니다.',
-            style: const TextStyle(color: Colors.white38, fontSize: 11),
-          ),
-        ),
-      ],
-    );
   }
 
   /// [위젯 설정값 변경 감지 수신]
@@ -499,139 +366,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
   }
 
-  static String _hms(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
-
-  /// [연결 상태 표시 한 칸] 점 색과 글로 연결됨/끊김/확인 중을 보인다.
-  Widget _buildLinkChip(String label, bool? ok, String? checkedAt, {String pendingText = '확인 중'}) {
-    final Color color = ok == null
-        ? Colors.orangeAccent
-        : (ok ? Colors.greenAccent : Colors.redAccent);
-    final String text = ok == null ? pendingText : (ok ? '연결됨' : '끊김');
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(
-          ok == null ? Icons.sync : (ok ? Icons.check_circle : Icons.cancel),
-          color: color,
-          size: 16,
-        ),
-        const SizedBox(width: 6),
-        Text(label, style: const TextStyle(color: Colors.white38, fontSize: 13)),
-        const SizedBox(width: 6),
-        Text(text, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.bold)),
-        if (checkedAt != null) ...[
-          const SizedBox(width: 6),
-          Text(checkedAt, style: const TextStyle(color: Colors.white38, fontSize: 11, fontFamily: 'Consolas')),
-        ],
-      ],
-    );
-  }
-
-  /// [연결 상태 영역] 인터넷과 서버를 나란히 보인다.
-  /// 인터넷은 되는데 서버가 끊김이면 주소·서버 쪽, 둘 다 끊김이면 현장 망 쪽이다.
-  Widget _buildLinkSection() {
-    final bool? serverOk = switch (_connectionStatus) {
-      'SUCCESS' => true,
-      'FAIL' => false,
-      _ => null,
-    };
-    // 주소를 고친 뒤 아직 안 쟀으면(IDLE) 옛 시각을 보이지 않는다.
-    final String? serverAt = (serverOk != null && _serverCheckedAt != null) ? _hms(_serverCheckedAt!) : null;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 14),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Wrap(
-              spacing: 20,
-              runSpacing: 4,
-              children: [
-                _buildLinkChip(
-                  '인터넷',
-                  _internet?.ok,
-                  _internet == null ? null : _hms(_internet!.checkedAt),
-                ),
-                _buildLinkChip(
-                  '서버',
-                  serverOk,
-                  serverAt,
-                  pendingText: _connectionStatus == 'IDLE' ? '확인 전' : '확인 중',
-                ),
-              ],
-            ),
-          ),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFFC0A060),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 32),
-            ),
-            onPressed: _recheckLinks,
-            icon: const Icon(Icons.refresh, size: 16),
-            label: const Text('다시 확인', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// [화면 빌드]
-  /// 상위 위젯 전체를 `RotatedBox`로 감싸주어 우측 상단 수동 회전 버튼을 누를 때마다 전체 레이아웃이 90도씩 물리적으로 회전 연출되게 렌더합니다.
-  /// 로컬 IP, 공인 IP, MAC 주소는 `readOnly: true` 옵션을 인가하여 확인용 읽기 전용 필드로 렌더링합니다.
-  /// Scaffold body 영역에 Stack 구조를 인가하여 우하단 겹침 포지션에 노란색 텍스트 디버그 박스를 배치합니다.
-  /// [서버 주소 입력 필드 빌더]
-  Widget _buildServerField() {
-    return TextFormField(
-      controller: _serverController,
-      style: const TextStyle(fontSize: 14, color: Colors.white),
-      decoration: const InputDecoration(
-        labelText: '통합 서버 주소',
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      ),
-      onChanged: (_) => setState(() => _connectionStatus = 'IDLE'),
-      validator: (v) => (v == null || v.isEmpty) ? '서버 주소 필수' : null,
-    );
-  }
-
-  /// [장비 인증 키 입력 필드 빌더 (선택)]
-  /// 서버의 장비 토큰 검증(D-M1)이 켜진 환경에서만 필요하다. 비워 두면
-  /// 아무것도 전송하지 않아 지금과 같게 동작하므로 필수 검증을 걸지 않는다.
-  Widget _buildDeviceTokenField() {
-    return TextFormField(
-      controller: _deviceTokenController,
-      style: const TextStyle(fontSize: 14, color: Colors.white),
-      obscureText: true, // 비밀값이다 — 어깨 너머로 읽히지 않게 가린다
-      decoration: const InputDecoration(
-        labelText: '장비 인증 키 (선택 — 서버가 요구할 때만)',
-        border: OutlineInputBorder(),
-        isDense: true,
-        contentPadding: EdgeInsets.symmetric(vertical: 12, horizontal: 12),
-      ),
-    );
-  }
-
-  /// [장비 식별 코드 입력 필드 빌더]
-  Widget _buildCodeField() {
-    return TextFormField(
-      controller: _codeController,
-      style: const TextStyle(fontSize: 14, color: Colors.white),
-      decoration: const InputDecoration(
-        labelText: '장비 코드',
-        border: OutlineInputBorder(),
-        contentPadding: EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-      ),
-      validator: (v) => (v == null || v.isEmpty) ? '장비 코드 필수' : null,
-    );
-  }
-
   /// 예: `1.0.3 (빌드 12) · Windows Release`
   String _versionText() {
     final info = _packageInfo;
@@ -656,24 +390,532 @@ class _SettingsScreenState extends State<SettingsScreen> {
   static String _buildMode() =>
       kReleaseMode ? 'Release' : (kProfileMode ? 'Profile' : 'Debug');
 
+  /// [화면 빌드]
+  /// 비율 고정 뷰포트([SettingsContent])에 상태와 콜백을 주입해 창 크기·해상도·DPI 배율과 무관하게
+  /// 동일한 비율과 배치로 환경설정 화면을 렌더링합니다.
+  @override
+  Widget build(BuildContext context) {
+    debugPrint('[SettingsScreen] build() 진입 - 현재 적용할 _screenRotationTurns=$_screenRotationTurns');
+    return SettingsContent(
+      formKey: _formKey,
+      rotationTurns: _screenRotationTurns,
+      serverController: _serverController,
+      codeController: _codeController,
+      deviceTokenController: _deviceTokenController,
+      ipController: _ipController,
+      macController: _macController,
+      publicIpController: _publicIpController,
+      connectionStatus: _connectionStatus,
+      statusMessage: _statusMessage,
+      serverCheckedAt: _serverCheckedAt,
+      internetResult: _internet,
+      displayAspect: _displayAspect,
+      aspectMessage: _aspectMessage,
+      isDisplayModeSupported: DisplayModeService.isSupported,
+      applyingAspect: _applyingAspect,
+      showWindowModeSection: WindowModeService.isSupported,
+      windowFreeMove: _windowFreeMove,
+      applyingWindowMode: _applyingWindowMode,
+      updateCheck: _updateCheck,
+      versionText: _versionText(),
+      macSource: _macSource,
+      onRotate: () {
+        setState(() {
+          _screenRotationTurns = (_screenRotationTurns + 1) % 4;
+        });
+      },
+      onServerChanged: () => setState(() => _connectionStatus = 'IDLE'),
+      onTestConnection: _testConnection,
+      onRecheckLinks: _recheckLinks,
+      onOpenUpdateDialog: _openUpdateDialog,
+      onApplyDisplayAspect: _applyDisplayAspect,
+      onSelectFont: PlayerFontService.save,
+      onToggleWindowFreeMove: _setWindowFreeMove,
+      onCancel: widget.onCancel,
+      onSave: () async {
+        if (_formKey.currentState!.validate()) {
+          // 장비 인증 키는 onSave 시그니처를 바꾸지 않고 여기서 직접
+          // 저장한다 — ApiService·SignalR 이 DeviceAuth 에서 읽는다.
+          await DeviceAuth.save(_deviceTokenController.text);
+          widget.onSave(
+            _serverController.text.trim(),
+            _codeController.text.trim(),
+            _ipController.text.trim(),
+            _macController.text.trim(),
+            _publicIpController.text.trim(),
+            _screenRotationTurns,
+          );
+        }
+      },
+    );
+  }
+}
+
+/// 환경 설정 화면 콘텐츠 본문.
+/// [SignageViewport] 안에서 기준 해상도(가로 1920×1080, 세로 1080×1920)로 그려져
+/// 창 크기나 모니터 해상도·DPI 배율이 달라져도 동일한 비율과 배치로 표출된다.
+class SettingsContent extends StatelessWidget {
+  static const Color _gold = Color(0xFFC0A060);
+
+  final GlobalKey<FormState> formKey;
+  final int rotationTurns;
+  final TextEditingController serverController;
+  final TextEditingController codeController;
+  final TextEditingController deviceTokenController;
+  final TextEditingController ipController;
+  final TextEditingController macController;
+  final TextEditingController publicIpController;
+  final String connectionStatus;
+  final String statusMessage;
+  final DateTime? serverCheckedAt;
+  final ProbeResult? internetResult;
+  final DisplayAspect displayAspect;
+  final String? aspectMessage;
+  final bool isDisplayModeSupported;
+  final bool applyingAspect;
+  final bool showWindowModeSection;
+  final bool windowFreeMove;
+  final bool applyingWindowMode;
+  final UpdateCheck? updateCheck;
+  final String versionText;
+  final DeviceMacSource macSource;
+  final VoidCallback onRotate;
+  final VoidCallback onServerChanged;
+  final VoidCallback onTestConnection;
+  final VoidCallback onRecheckLinks;
+  final VoidCallback onOpenUpdateDialog;
+  final ValueChanged<DisplayAspect> onApplyDisplayAspect;
+  final ValueChanged<PlayerFont> onSelectFont;
+  final ValueChanged<bool> onToggleWindowFreeMove;
+  final VoidCallback? onCancel;
+  final VoidCallback onSave;
+
+  const SettingsContent({
+    super.key,
+    required this.formKey,
+    required this.rotationTurns,
+    required this.serverController,
+    required this.codeController,
+    required this.deviceTokenController,
+    required this.ipController,
+    required this.macController,
+    required this.publicIpController,
+    required this.connectionStatus,
+    required this.statusMessage,
+    this.serverCheckedAt,
+    this.internetResult,
+    required this.displayAspect,
+    this.aspectMessage,
+    required this.isDisplayModeSupported,
+    required this.applyingAspect,
+    required this.showWindowModeSection,
+    required this.windowFreeMove,
+    required this.applyingWindowMode,
+    this.updateCheck,
+    required this.versionText,
+    required this.macSource,
+    required this.onRotate,
+    required this.onServerChanged,
+    required this.onTestConnection,
+    required this.onRecheckLinks,
+    required this.onOpenUpdateDialog,
+    required this.onApplyDisplayAspect,
+    required this.onSelectFont,
+    required this.onToggleWindowFreeMove,
+    this.onCancel,
+    required this.onSave,
+  });
+
+  static String _hms(DateTime t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:${t.second.toString().padLeft(2, '0')}';
+
+  /// [연결 상태 표시 한 칸] 점 색과 글로 연결됨/끊김/확인 중을 보인다.
+  Widget _buildLinkChip(
+    String label,
+    bool? ok,
+    String? checkedAt, {
+    required bool isPortrait,
+    String pendingText = '확인 중',
+  }) {
+    final Color color = ok == null
+        ? Colors.orangeAccent
+        : (ok ? Colors.greenAccent : Colors.redAccent);
+    final String text = ok == null ? pendingText : (ok ? '연결됨' : '끊김');
+    final double fontSize = isPortrait ? 19 : 18;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          ok == null ? Icons.sync : (ok ? Icons.check_circle : Icons.cancel),
+          color: color,
+          size: isPortrait ? 23 : 22,
+        ),
+        const SizedBox(width: 8),
+        Text(label, style: TextStyle(color: Colors.white38, fontSize: fontSize)),
+        const SizedBox(width: 8),
+        Text(
+          text,
+          style: TextStyle(color: color, fontSize: fontSize, fontWeight: FontWeight.bold),
+        ),
+        if (checkedAt != null) ...[
+          const SizedBox(width: 8),
+          Text(
+            checkedAt,
+            style: TextStyle(
+              color: Colors.white38,
+              fontSize: isPortrait ? 17 : 16,
+              fontFamily: 'Consolas',
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// [연결 상태 영역] 인터넷과 서버를 나란히 보인다.
+  /// 인터넷은 되는데 서버가 끊김이면 주소·서버 쪽, 둘 다 끊김이면 현장 망 쪽이다.
+  Widget _buildLinkSection({required bool isPortrait}) {
+    final bool? serverOk = switch (connectionStatus) {
+      'SUCCESS' => true,
+      'FAIL' => false,
+      _ => null,
+    };
+    // 주소를 고친 뒤 아직 안 쟀으면(IDLE) 옛 시각을 보이지 않는다.
+    final String? serverAt =
+        (serverOk != null && serverCheckedAt != null) ? _hms(serverCheckedAt!) : null;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.02),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Wrap(
+              spacing: 28,
+              runSpacing: 6,
+              children: [
+                _buildLinkChip(
+                  '인터넷',
+                  internetResult?.ok,
+                  internetResult == null ? null : _hms(internetResult!.checkedAt),
+                  isPortrait: isPortrait,
+                ),
+                _buildLinkChip(
+                  '서버',
+                  serverOk,
+                  serverAt,
+                  isPortrait: isPortrait,
+                  pendingText: connectionStatus == 'IDLE' ? '확인 전' : '확인 중',
+                ),
+              ],
+            ),
+          ),
+          TextButton.icon(
+            style: TextButton.styleFrom(
+              foregroundColor: _gold,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              minimumSize: Size(0, isPortrait ? 44 : 42),
+            ),
+            onPressed: onRecheckLinks,
+            icon: Icon(Icons.refresh, size: isPortrait ? 23 : 22),
+            label: Text(
+              '다시 확인',
+              style: TextStyle(
+                fontSize: isPortrait ? 19 : 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [서버 주소 입력 필드 빌더]
+  Widget _buildServerField({required bool isPortrait}) {
+    final double fontSize = isPortrait ? 21 : 20;
+    final double labelSize = isPortrait ? 19 : 18;
+    return TextFormField(
+      controller: serverController,
+      style: TextStyle(fontSize: fontSize, color: Colors.white),
+      decoration: InputDecoration(
+        labelText: '통합 서버 주소',
+        labelStyle: TextStyle(fontSize: labelSize),
+        floatingLabelStyle: TextStyle(fontSize: labelSize),
+        errorStyle: TextStyle(fontSize: isPortrait ? 16 : 15),
+        border: const OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(
+          vertical: isPortrait ? 18 : 16,
+          horizontal: 16,
+        ),
+      ),
+      onChanged: (_) => onServerChanged(),
+      validator: (v) => (v == null || v.isEmpty) ? '서버 주소 필수' : null,
+    );
+  }
+
+  /// [장비 식별 코드 입력 필드 빌더]
+  Widget _buildCodeField({required bool isPortrait}) {
+    final double fontSize = isPortrait ? 21 : 20;
+    final double labelSize = isPortrait ? 19 : 18;
+    return TextFormField(
+      controller: codeController,
+      style: TextStyle(fontSize: fontSize, color: Colors.white),
+      decoration: InputDecoration(
+        labelText: '장비 코드',
+        labelStyle: TextStyle(fontSize: labelSize),
+        floatingLabelStyle: TextStyle(fontSize: labelSize),
+        errorStyle: TextStyle(fontSize: isPortrait ? 16 : 15),
+        border: const OutlineInputBorder(),
+        contentPadding: EdgeInsets.symmetric(
+          vertical: isPortrait ? 18 : 16,
+          horizontal: 16,
+        ),
+      ),
+      validator: (v) => (v == null || v.isEmpty) ? '장비 코드 필수' : null,
+    );
+  }
+
+  /// [장비 인증 키 입력 필드 빌더 (선택)]
+  /// 서버의 장비 토큰 검증(D-M1)이 켜진 환경에서만 필요하다. 비워 두면
+  /// 아무것도 전송하지 않아 지금과 같게 동작하므로 필수 검증을 걸지 않는다.
+  Widget _buildDeviceTokenField({required bool isPortrait}) {
+    final double fontSize = isPortrait ? 21 : 20;
+    final double labelSize = isPortrait ? 19 : 18;
+    return TextFormField(
+      controller: deviceTokenController,
+      style: TextStyle(fontSize: fontSize, color: Colors.white),
+      obscureText: true, // 비밀값이다 — 어깨 너머로 읽히지 않게 가린다
+      decoration: InputDecoration(
+        labelText: '장비 인증 키 (선택 — 서버가 요구할 때만)',
+        labelStyle: TextStyle(fontSize: labelSize),
+        floatingLabelStyle: TextStyle(fontSize: labelSize),
+        border: const OutlineInputBorder(),
+        isDense: true,
+        contentPadding: EdgeInsets.symmetric(
+          vertical: isPortrait ? 16 : 14,
+          horizontal: 16,
+        ),
+      ),
+    );
+  }
+
+  /// [화면 비율 선택 버튼 한 개]
+  Widget _buildAspectButton(DisplayAspect aspect, {required bool isPortrait}) {
+    final bool selected = displayAspect == aspect;
+    final bool enabled = isDisplayModeSupported && !applyingAspect;
+
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: selected ? _gold : Colors.transparent,
+          foregroundColor: selected ? Colors.black : Colors.white70,
+          side: BorderSide(color: selected ? _gold : Colors.white24),
+          minimumSize: Size(0, isPortrait ? 62 : 58),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        onPressed: enabled ? () => onApplyDisplayAspect(aspect) : null,
+        // 실제로 걸리는 해상도는 패널이 받는 후보에 따라 달라서 비율만 보인다.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            aspect.label,
+            maxLines: 1,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: isPortrait ? 21 : 20,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [화면 비율(해상도) 설정 영역]
+  Widget _buildAspectSection({required bool isPortrait}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '화면 해상도',
+          style: TextStyle(
+            color: _gold,
+            fontWeight: FontWeight.bold,
+            fontSize: isPortrait ? 20 : 19,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            _buildAspectButton(DisplayAspect.ratio16x9, isPortrait: isPortrait),
+            const SizedBox(width: 14),
+            _buildAspectButton(DisplayAspect.ratio16x10, isPortrait: isPortrait),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Text(
+          isDisplayModeSupported
+              ? (aspectMessage ?? '패널 비율에 맞는 해상도를 선택하면 즉시 적용됩니다.')
+              : '해상도 전환은 라즈베리파이(Linux) 환경에서만 지원됩니다.',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: Colors.white38, fontSize: isPortrait ? 17 : 16),
+        ),
+      ],
+    );
+  }
+
+  /// [글꼴 선택 단추 한 개] 단추 글자를 그 글꼴로 그려 미리보기를 겸한다.
+  Widget _buildFontButton(
+    PlayerFont font,
+    PlayerFont current, {
+    required bool isPortrait,
+  }) {
+    final bool selected = current == font;
+    return Expanded(
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: selected ? _gold : Colors.transparent,
+          foregroundColor: selected ? Colors.black : Colors.white70,
+          side: BorderSide(color: selected ? _gold : Colors.white24),
+          minimumSize: Size(0, isPortrait ? 62 : 58),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+        onPressed: () => onSelectFont(font),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            font.label,
+            maxLines: 1,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: isPortrait ? 21 : 20,
+              fontFamily: font.family,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// [글꼴 설정 영역] 고르는 즉시 저장되고, 표출 화면으로 돌아가면 다시 시작 없이 적용된다.
+  Widget _buildFontSection({required bool isPortrait}) {
+    return ValueListenableBuilder<PlayerFont>(
+      valueListenable: PlayerFontService.current,
+      builder: (context, current, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '글꼴',
+            style: TextStyle(
+              color: _gold,
+              fontWeight: FontWeight.bold,
+              fontSize: isPortrait ? 20 : 19,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final font in PlayerFont.values) ...[
+                if (font != PlayerFont.values.first) const SizedBox(width: 12),
+                _buildFontButton(font, current, isPortrait: isPortrait),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '영정·빈소 안내·입구 안내·키오스크 화면의 글꼴입니다. 고르면 바로 저장되고 다시 시작하지 않아도 적용됩니다.',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white38, fontSize: isPortrait ? 17 : 16),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// [창조절과이동 영역] Windows 에서만 그린다.
+  Widget _buildWindowModeSection({required bool isPortrait}) {
+    return InkWell(
+      onTap: applyingWindowMode ? null : () => onToggleWindowFreeMove(!windowFreeMove),
+      borderRadius: BorderRadius.circular(10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Transform.scale(
+              scale: 1.25,
+              child: Checkbox(
+                value: windowFreeMove,
+                onChanged: applyingWindowMode
+                    ? null
+                    : (v) => onToggleWindowFreeMove(v ?? false),
+                activeColor: _gold,
+                checkColor: Colors.black,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '창조절과이동',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _gold,
+                      fontWeight: FontWeight.bold,
+                      fontSize: isPortrait ? 20 : 19,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    windowFreeMove
+                        ? '제목줄을 끌어 창을 옮기고, 가장자리를 끌어 크기를 바꿀 수 있습니다. 위치와 크기는 기억합니다.'
+                        : '전체화면·항상 위 고정 창입니다. 체크하면 즉시 일반 창으로 바뀝니다.',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: isPortrait ? 17 : 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// 최신 여부 표시. 탭하면 업데이트 팝업을 연다. 확인에 실패하면 아무것도 붙이지 않는다.
-  Widget? _versionStatus() {
-    final check = _updateCheck;
+  Widget? _versionStatus({required bool isPortrait}) {
+    final check = updateCheck;
+    final double fontSize = isPortrait ? 17 : 16;
     if (check == null) {
-      return const Text('확인 중', style: TextStyle(color: Colors.white38, fontSize: 12));
+      return Text('확인 중', style: TextStyle(color: Colors.white38, fontSize: fontSize));
     }
     if (check.error != null || check.currentUnknown) return null;
     if (check.hasUpdate) {
       return InkWell(
-        onTap: _openUpdateDialog,
-        borderRadius: BorderRadius.circular(4),
+        onTap: onOpenUpdateDialog,
+        borderRadius: BorderRadius.circular(6),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           child: Text(
             '새 버전 ${check.latestVersion}',
-            style: const TextStyle(
+            style: TextStyle(
               color: Colors.orangeAccent,
-              fontSize: 12,
+              fontSize: fontSize,
               fontWeight: FontWeight.bold,
             ),
           ),
@@ -681,29 +923,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       );
     }
     return InkWell(
-      onTap: _openUpdateDialog,
-      borderRadius: BorderRadius.circular(4),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
+      onTap: onOpenUpdateDialog,
+      borderRadius: BorderRadius.circular(6),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        child: Text('최신', style: TextStyle(color: Colors.greenAccent, fontSize: fontSize)),
       ),
     );
   }
 
   /// 하단 버튼 영역의 [업데이트] 버튼. 새 버전이 감지되면 금색 테두리·배지로 강조한다.
-  Widget _buildUpdateActionButton() {
-    final hasUpdate = _updateCheck?.hasUpdate == true;
-    const gold = Color(0xFFC0A060);
+  Widget _buildUpdateActionButton({required bool isPortrait}) {
+    final hasUpdate = updateCheck?.hasUpdate == true;
     return OutlinedButton(
       style: OutlinedButton.styleFrom(
-        backgroundColor: hasUpdate ? gold.withValues(alpha: 0.14) : Colors.transparent,
-        foregroundColor: hasUpdate ? gold : Colors.white70,
-        side: BorderSide(color: hasUpdate ? gold : Colors.white24),
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        backgroundColor: hasUpdate ? _gold.withValues(alpha: 0.14) : Colors.transparent,
+        foregroundColor: hasUpdate ? _gold : Colors.white70,
+        side: BorderSide(color: hasUpdate ? _gold : Colors.white24),
+        minimumSize: Size(0, isPortrait ? 68 : 62),
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      onPressed: _openUpdateDialog,
+      onPressed: onOpenUpdateDialog,
       child: FittedBox(
         fit: BoxFit.scaleDown,
         child: Row(
@@ -714,16 +955,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Icon(
                   Icons.system_update,
-                  size: 18,
-                  color: hasUpdate ? gold : Colors.white70,
+                  size: isPortrait ? 26 : 24,
+                  color: hasUpdate ? _gold : Colors.white70,
                 ),
                 if (hasUpdate)
                   Positioned(
                     right: -2,
                     top: -2,
                     child: Container(
-                      width: 7,
-                      height: 7,
+                      width: 9,
+                      height: 9,
                       decoration: const BoxDecoration(
                         color: Colors.redAccent,
                         shape: BoxShape.circle,
@@ -732,11 +973,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
               ],
             ),
-            const SizedBox(width: 6),
-            const Text(
+            const SizedBox(width: 8),
+            Text(
               '업데이트',
               maxLines: 1,
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: isPortrait ? 22 : 21,
+              ),
             ),
           ],
         ),
@@ -745,26 +989,36 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   /// Android 11+ OS 제한으로 하드웨어 MAC 대신 기기 고유 ID 기반 가상 MAC 을 쓰는 경우에만 표시한다.
-  Widget? _macStatus() {
-    if (_macSource == DeviceMacSource.androidId ||
-        _macSource == DeviceMacSource.generated) {
-      return const Text(
+  Widget? _macStatus({required bool isPortrait}) {
+    if (macSource == DeviceMacSource.androidId ||
+        macSource == DeviceMacSource.generated) {
+      return Text(
         '기기 ID',
-        style: TextStyle(color: Colors.white38, fontSize: 11),
+        style: TextStyle(color: Colors.white38, fontSize: isPortrait ? 16 : 15),
       );
     }
     return null;
   }
 
   /// [네트워크 정보 표출 행 빌더]
-  Widget _buildInfoRow(String label, String value, {Widget? trailing}) {
+  Widget _buildInfoRow(
+    String label,
+    String value, {
+    required bool isPortrait,
+    Widget? trailing,
+  }) {
+    final double fontSize = isPortrait ? 19 : 18;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: EdgeInsets.symmetric(vertical: isPortrait ? 7 : 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.white38, fontSize: 13)),
-          const SizedBox(width: 12),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(color: Colors.white38, fontSize: fontSize),
+          ),
+          const SizedBox(width: 14),
           Expanded(
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -775,16 +1029,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Colors.white70,
-                      fontSize: 13,
+                      fontSize: fontSize,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
                     ),
                   ),
                 ),
                 if (trailing != null) ...[
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 10),
                   trailing,
                 ],
               ],
@@ -795,276 +1049,388 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// [화면 빌드]
-  /// 상위 위젯 전체를 `RotatedBox`로 감싸주어 우측 상단 수동 회전 버튼을 누를 때마다 전체 레이아웃이 90도씩 물리적으로 회전 연출되게 렌더합니다.
-  /// 저해상도 모니터 대응 컨셉(No Scroll)을 유지하기 위해 가로형 레이아웃에서는 입력 폼을 2열로 자동 스위칭하고 여백을 극대화 축소합니다.
+  Widget _buildDeviceInfoSection({required bool isPortrait}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '기기 식별 정보 (수정 불가)',
+          style: TextStyle(
+            color: _gold,
+            fontWeight: FontWeight.bold,
+            fontSize: isPortrait ? 20 : 19,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 18),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.02),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+          ),
+          child: Column(
+            children: [
+              _buildInfoRow('로컬 IP 주소', ipController.text, isPortrait: isPortrait),
+              _buildInfoRow('공인 IP 주소', publicIpController.text, isPortrait: isPortrait),
+              _buildInfoRow(
+                'MAC 주소',
+                macController.text,
+                isPortrait: isPortrait,
+                trailing: _macStatus(isPortrait: isPortrait),
+              ),
+              _buildInfoRow(
+                '앱 버전',
+                versionText,
+                isPortrait: isPortrait,
+                trailing: _versionStatus(isPortrait: isPortrait),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatusBar(Color statusColor, {required bool isPortrait}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 18),
+      decoration: BoxDecoration(
+        color: statusColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: statusColor.withValues(alpha: 0.2)),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            connectionStatus == 'SUCCESS' ? Icons.check_circle : Icons.error,
+            color: statusColor,
+            size: isPortrait ? 25 : 24,
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              statusMessage,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: statusColor,
+                fontSize: isPortrait ? 20 : 19,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.refresh, size: isPortrait ? 25 : 24),
+            onPressed: onTestConnection,
+            color: statusColor,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons({required bool isPortrait}) {
+    final double buttonHeight = isPortrait ? 68 : 62;
+    final double buttonFontSize = isPortrait ? 22 : 21;
+    return Row(
+      children: [
+        Expanded(child: _buildUpdateActionButton(isPortrait: isPortrait)),
+        const SizedBox(width: 16),
+        if (onCancel != null) ...[
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white70,
+                side: const BorderSide(color: Colors.white24),
+                minimumSize: Size(0, buttonHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+              onPressed: onCancel,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '취소',
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: buttonFontSize,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+        ],
+        Expanded(
+          flex: onCancel != null ? 1 : 2,
+          child: ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _gold,
+              foregroundColor: Colors.black,
+              minimumSize: Size(double.infinity, buttonHeight),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: onSave,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                '저장 및 실행',
+                maxLines: 1,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: buttonFontSize,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLandscapeFormBody() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // 왼쪽 열: 서버·장비 접속 설정 및 기기 식별 정보
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildServerField(isPortrait: false),
+              const SizedBox(height: 16),
+              _buildCodeField(isPortrait: false),
+              const SizedBox(height: 16),
+              _buildDeviceTokenField(isPortrait: false),
+              const SizedBox(height: 20),
+              const Divider(color: Colors.white12, height: 1),
+              const SizedBox(height: 16),
+              _buildDeviceInfoSection(isPortrait: false),
+            ],
+          ),
+        ),
+        const SizedBox(width: 40),
+        // 오른쪽 열: 해상도·글꼴·창 모드 설정
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildAspectSection(isPortrait: false),
+              const SizedBox(height: 24),
+              const Divider(color: Colors.white12, height: 1),
+              const SizedBox(height: 20),
+              _buildFontSection(isPortrait: false),
+              if (showWindowModeSection) ...[
+                const SizedBox(height: 20),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 14),
+                _buildWindowModeSection(isPortrait: false),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPortraitFormBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildServerField(isPortrait: true),
+        const SizedBox(height: 16),
+        _buildCodeField(isPortrait: true),
+        const SizedBox(height: 16),
+        _buildDeviceTokenField(isPortrait: true),
+        const SizedBox(height: 22),
+        const Divider(color: Colors.white12, height: 1),
+        const SizedBox(height: 20),
+        _buildDeviceInfoSection(isPortrait: true),
+        const SizedBox(height: 22),
+        const Divider(color: Colors.white12, height: 1),
+        const SizedBox(height: 20),
+        _buildAspectSection(isPortrait: true),
+        const SizedBox(height: 22),
+        _buildFontSection(isPortrait: true),
+        if (showWindowModeSection) ...[
+          const SizedBox(height: 18),
+          _buildWindowModeSection(isPortrait: true),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    debugPrint('[SettingsScreen] build() 진입 - 현재 적용할 _screenRotationTurns=$_screenRotationTurns');
-    Color statusColor = _connectionStatus == 'SUCCESS' 
-        ? Colors.greenAccent 
-        : (_connectionStatus == 'FAIL' ? Colors.redAccent : Colors.orangeAccent);
+    final Color statusColor = connectionStatus == 'SUCCESS'
+        ? Colors.greenAccent
+        : (connectionStatus == 'FAIL' ? Colors.redAccent : Colors.orangeAccent);
 
-    // 가로 방향 모드(0도, 180도 회전) 여부 판별
-    final bool isFormHorizontal = _screenRotationTurns % 2 == 0;
+    // 홀수 턴(90도, 270도)은 세로형 캔버스(1080×1920), 짝수 턴(0도, 180도)은 가로형 캔버스(1920×1080)
+    final bool isPortrait = rotationTurns % 2 == 1;
 
-    return RotatedBox(
-      quarterTurns: _screenRotationTurns, // 수동 설정 회전값 바인딩 (0, 1, 2, 3)
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          title: const Text('환경 설정', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)), 
-          centerTitle: true, 
-          backgroundColor: Colors.black,
-          toolbarHeight: 46, // 헤더 높이 축소로 가용 면적 확보
-          actions: [
-            // 새 버전 확인 버튼. 새 버전이 있으면 아이콘 오른쪽 위에 점이 찍힌다.
-            IconButton(
-              icon: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  const Icon(Icons.system_update, color: Color(0xFFC0A060), size: 24),
-                  if (_updateCheck?.hasUpdate == true)
-                    Positioned(
-                      right: -1,
-                      top: -1,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Colors.redAccent,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: RotatedBox(
+        quarterTurns: rotationTurns,
+        child: SignageViewport(
+          isPortrait: isPortrait,
+          child: Scaffold(
+            backgroundColor: Colors.black,
+            resizeToAvoidBottomInset: false,
+            appBar: AppBar(
+              primary: false,
+              automaticallyImplyLeading: false,
+              title: Text(
+                '환경 설정',
+                style: TextStyle(
+                  fontSize: isPortrait ? 32 : 30,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              tooltip: _updateCheck?.hasUpdate == true
-                  ? '새 버전 ${_updateCheck!.latestVersion} 있음'
-                  : '업데이트 확인',
-              onPressed: _openUpdateDialog,
-            ),
-            // 수동 화면 시계방향 회전 버튼
-            IconButton(
-              icon: const Icon(Icons.rotate_right, color: Color(0xFFC0A060), size: 24),
-              tooltip: '화면 회전',
-              onPressed: () {
-                setState(() {
-                  _screenRotationTurns = (_screenRotationTurns + 1) % 4;
-                });
-              },
-            ),
-            const SizedBox(width: 16),
-          ],
-        ),
-        body: Stack(
-          fit: StackFit.expand,
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                return SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Center(
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 580), // 카드 최대 폭 제한
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFC0A060).withValues(alpha: 0.2)),
-                          borderRadius: BorderRadius.circular(12),
-                          color: Colors.white.withValues(alpha: 0.01),
-                        ),
-                        child: Form(
-                  key: _formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+              centerTitle: true,
+              backgroundColor: Colors.black,
+              elevation: 0,
+              toolbarHeight: isPortrait ? 88 : 76,
+              actions: [
+                // 새 버전 확인 버튼. 새 버전이 있으면 아이콘 오른쪽 위에 점이 찍힌다.
+                IconButton(
+                  iconSize: isPortrait ? 36 : 34,
+                  icon: Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      // 1) 서버 연결 상태 알림 바 (콤팩트화)
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: statusColor.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: statusColor.withValues(alpha: 0.2)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              _connectionStatus == 'SUCCESS' ? Icons.check_circle : Icons.error,
-                              color: statusColor,
-                              size: 18,
+                      Icon(
+                        Icons.system_update,
+                        color: _gold,
+                        size: isPortrait ? 36 : 34,
+                      ),
+                      if (updateCheck?.hasUpdate == true)
+                        Positioned(
+                          right: -2,
+                          top: -2,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: const BoxDecoration(
+                              color: Colors.redAccent,
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _statusMessage,
-                                style: TextStyle(color: statusColor, fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                    ],
+                  ),
+                  tooltip: updateCheck?.hasUpdate == true
+                      ? '새 버전 ${updateCheck!.latestVersion} 있음'
+                      : '업데이트 확인',
+                  onPressed: onOpenUpdateDialog,
+                ),
+                const SizedBox(width: 8),
+                // 수동 화면 시계방향 회전 버튼
+                IconButton(
+                  iconSize: isPortrait ? 36 : 34,
+                  icon: Icon(
+                    Icons.rotate_right,
+                    color: _gold,
+                    size: isPortrait ? 36 : 34,
+                  ),
+                  tooltip: '화면 회전',
+                  onPressed: onRotate,
+                ),
+                SizedBox(width: isPortrait ? 24 : 28),
+              ],
+            ),
+            body: Stack(
+              fit: StackFit.expand,
+              children: [
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(40, 12, 40, 48),
+                            child: Container(
+                              key: const ValueKey('settings_card'),
+                              constraints: BoxConstraints(
+                                maxWidth: isPortrait ? 940 : 1580,
                               ),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.refresh, size: 18),
-                              onPressed: _testConnection,
-                              color: statusColor,
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints(),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      _buildLinkSection(),
-                      const SizedBox(height: 14),
-
-                      // 2) 통합 서버 주소 및 장비 코드 분기형 배치 (가로 모드 2열, 세로 모드 1열)
-                      if (isFormHorizontal)
-                        Row(
-                          children: [
-                            Expanded(child: _buildServerField()),
-                            const SizedBox(width: 12),
-                            Expanded(child: _buildCodeField()),
-                          ],
-                        )
-                      else
-                        Column(
-                          children: [
-                            _buildServerField(),
-                            const SizedBox(height: 12),
-                            _buildCodeField(),
-                          ],
-                        ),
-                      const SizedBox(height: 10),
-                      // 장비 인증 키 (선택). 비워 두면 지금과 동일하게 동작한다.
-                      _buildDeviceTokenField(),
-                      const SizedBox(height: 10),
-                      const Divider(color: Colors.white12, height: 1),
-                      const SizedBox(height: 10),
-                      
-                      // 3) 기기 고유 네트워크 식별 정보 콤팩트 테이블 영역 (기존의 무거운 TextFormField 3개를 완전 제거하여 압축)
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '기기 식별 정보 (수정 불가)',
-                          style: TextStyle(color: Color(0xFFC0A060), fontWeight: FontWeight.bold, fontSize: 13),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.02),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-                        ),
-                        child: Column(
-                          children: [
-                            _buildInfoRow("로컬 IP 주소", _ipController.text),
-                            _buildInfoRow("공인 IP 주소", _publicIpController.text),
-                            _buildInfoRow("MAC 주소", _macController.text, trailing: _macStatus()),
-                            _buildInfoRow("앱 버전", _versionText(), trailing: _versionStatus()),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      const Divider(color: Colors.white12, height: 1),
-                      const SizedBox(height: 10),
-
-                      // 4) 화면 비율(해상도) 프리셋 선택 영역
-                      _buildAspectSection(),
-                      const SizedBox(height: 10),
-                      _buildFontSection(),
-                      if (WindowModeService.isSupported) ...[
-                        const SizedBox(height: 6),
-                        _buildWindowModeSection(),
-                      ],
-                      const SizedBox(height: 20),
-
-                      // 5) 버튼 제어 영역
-                      Row(
-                        children: [
-                          Expanded(child: _buildUpdateActionButton()),
-                          const SizedBox(width: 10),
-                          if (widget.onCancel != null) ...[
-                            Expanded(
-                              child: OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: Colors.white70,
-                                  side: const BorderSide(color: Colors.white24),
-                                  minimumSize: const Size(0, 44),
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 36,
+                                vertical: isPortrait ? 32 : 28,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border.all(
+                                  color: _gold.withValues(alpha: 0.25),
+                                  width: 1.5,
                                 ),
-                                onPressed: widget.onCancel,
-                                child: const FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text('취소', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                borderRadius: BorderRadius.circular(18),
+                                color: Colors.white.withValues(alpha: 0.015),
+                              ),
+                              child: Form(
+                                key: formKey,
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    _buildStatusBar(statusColor, isPortrait: isPortrait),
+                                    SizedBox(height: isPortrait ? 14 : 12),
+                                    _buildLinkSection(isPortrait: isPortrait),
+                                    const SizedBox(height: 24),
+                                    if (isPortrait)
+                                      _buildPortraitFormBody()
+                                    else
+                                      _buildLandscapeFormBody(),
+                                    const SizedBox(height: 28),
+                                    const Divider(color: Colors.white12, height: 1),
+                                    const SizedBox(height: 24),
+                                    _buildActionButtons(isPortrait: isPortrait),
+                                  ],
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                          ],
-                          Expanded(
-                            flex: widget.onCancel != null ? 1 : 2,
-                            child: ElevatedButton(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFC0A060),
-                                foregroundColor: Colors.black,
-                                minimumSize: const Size(double.infinity, 44),
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
-                              onPressed: () async {
-                                if (_formKey.currentState!.validate()) {
-                                  // 장비 인증 키는 onSave 시그니처를 바꾸지 않고 여기서 직접
-                                  // 저장한다 — ApiService·SignalR 이 DeviceAuth 에서 읽는다.
-                                  await DeviceAuth.save(_deviceTokenController.text);
-                                  widget.onSave(
-                                    _serverController.text.trim(), 
-                                    _codeController.text.trim(), 
-                                    _ipController.text.trim(), 
-                                    _macController.text.trim(), 
-                                    _publicIpController.text.trim(),
-                                    _screenRotationTurns, 
-                                  );
-                                }
-                              },
-                              child: const FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text('저장 및 실행', maxLines: 1, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                               ),
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-                  ),
-                );
-              },
-            ),
-            
-            // 우하단 레이어: 디버그 모니터링 텍스트 오버레이 박스
-            Positioned(
-              bottom: 8,
-              right: 8,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                color: Colors.black54,
-                child: AnimatedBuilder(
-                  animation: Listenable.merge([_codeController, _ipController]),
-                  builder: (context, _) {
-                    return Text(
-                      'DEBUG: settings_screen.dart | Code: ${_codeController.text} | IP: ${_ipController.text}',
-                      style: const TextStyle(color: Colors.yellow, fontSize: 9, fontWeight: FontWeight.bold),
                     );
-                  }
+                  },
                 ),
-              ),
+
+                // 우하단 레이어: 디버그 모니터링 텍스트 오버레이 박스
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: 12,
+                  child: Align(
+                    alignment: Alignment.bottomRight,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      color: Colors.black54,
+                      child: AnimatedBuilder(
+                        animation: Listenable.merge([codeController, ipController]),
+                        builder: (context, _) {
+                          return Text(
+                            'DEBUG: settings_screen.dart | Code: ${codeController.text} | IP: ${ipController.text}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.yellow,
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
