@@ -61,7 +61,7 @@ public sealed class CommTreeFooterLayoutTests
             @"IconCssClass=""jsini-icon-(plus|refresh|unfold|fold|child-unfold|filter|filter-off|excel)""",
             footer);
 
-        // 단추 폭(32·28·25px) 단계와 그림 색은 commgrd__gbtn 이 받는다.
+        // 단추 폭(32·28·25·21px) 단계와 그림 색은 commgrd__gbtn 이 받는다.
         Assert.Equal(
             Regex.Matches(footer, "<GridIcon ").Count,
             footer.Split('\n').Count(l => l.Contains("CssClass=", StringComparison.Ordinal) && l.Contains("commgrd__gbtn", StringComparison.Ordinal)));

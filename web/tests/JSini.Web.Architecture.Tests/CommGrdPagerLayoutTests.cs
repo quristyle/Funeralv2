@@ -181,6 +181,54 @@ public sealed class CommGrdPagerLayoutTests
     }
 
     /// <summary>
+    /// 띠 단추는 좁아질수록 폭만 줄고(32 → 28 → 25px), 단추가 여덟 이상인 띠만 한 단 더 줄인다(21px).
+    /// 그림은 17px 에 배율을 걸지 않으므로 단추가 그보다 좁아지면 그림이 잘린다 — 바닥은 그림 + 좌우 1px 이다.
+    /// 단추가 적은 표는 그 단계의 영향을 받지 않아야 하고, 가장 좁은 단추는 높이를 줄이지 않는다(누를 자리).
+    /// </summary>
+    [Fact]
+    public void 띠_단추는_좁아질수록_폭만_줄고_단추가_많은_띠만_그림_폭_가까이까지_줄인다()
+    {
+        var css = RazorSource.Read(AppCssPath());
+        var stages = Stages(css, "commgrd-foot");
+
+        const string plain = @"\.commgrd__foot \.commgrd__footer \.dxbl-btn\s*\{(?<body>[^}]*)\}";
+        const string many = @"\.commgrd__foot \.commgrd__footer:has\(> button:nth-of-type\((?<n>\d+)\)\) \.dxbl-btn\s*\{(?<body>[^}]*)\}";
+
+        static double? Px(string body, string prop)
+        {
+            var m = Regex.Match(body, @"(?<![-\w])" + prop + @"\s*:\s*(?<v>[\d.]+)(?<u>rem|px)\s*;");
+            return m.Success ? double.Parse(m.Groups["v"].Value) * (m.Groups["u"].Value == "rem" ? 16 : 1) : null;
+        }
+
+        var plainWidths = stages
+            .Select(s => Regex.Match(s.Body, plain))
+            .Where(m => m.Success)
+            .Select(m => Px(m.Groups["body"].Value, "width"))
+            .OfType<double>()
+            .ToList();
+        Assert.True(plainWidths.Count >= 2, "아래 띠 단추 폭을 줄이는 단계가 둘 이상이어야 합니다.");
+        Assert.Equal(plainWidths.OrderByDescending(w => w), plainWidths);
+
+        var manyRules = stages
+            .Select(s => Regex.Match(s.Body, many))
+            .Where(m => m.Success)
+            .ToList();
+        Assert.NotEmpty(manyRules);
+
+        var manyWidths = manyRules.Select(m => Px(m.Groups["body"].Value, "width")).OfType<double>().ToList();
+        Assert.Equal(manyWidths.OrderByDescending(w => w), manyWidths);
+        Assert.True(manyWidths[^1] < plainWidths[^1], "단추가 많은 띠의 가장 좁은 단추가 보통 띠보다 좁아야 합니다.");
+        Assert.True(manyWidths[^1] >= 17 + 2, "단추가 그림(17px) + 좌우 1px 보다 좁으면 그림이 잘립니다.");
+
+        // 세는 수가 적으면 단추 네댓 개짜리 표까지 좁아진다.
+        Assert.All(manyRules, m => Assert.True(int.Parse(m.Groups["n"].Value) >= 8, "단추가 여덟 이상인 띠만 더 좁혀야 합니다."));
+
+        // 가장 좁은 단추는 높이를 기본(2rem)보다 줄이지 않는다.
+        var lastHeight = Px(manyRules[^1].Groups["body"].Value, "height");
+        Assert.True(lastHeight is null || lastHeight >= 32, "가장 좁은 단추의 높이를 줄이면 누를 자리가 너무 작아집니다.");
+    }
+
+    /// <summary>
     /// 페이저 줄이 비울 자리는 띠의 **실제 폭**이다. CommGrd 가 띠를 통(.commgrd__foot)으로 감싸 grid-footer.js 에 맡기고,
     /// 그 모듈이 뿌리에 --commgrd-footer-pad 를 적는다 — 셋 중 하나만 어긋나도 좁은 표에서 페이저가 띠 밑으로 들어간다.
     /// </summary>
