@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using JSini.Web.Components.Data;
 using JSini.Web.Http;
 using JSini.Web.Funeral.Api;
 
@@ -8,6 +9,17 @@ public partial class RoomList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
     [Inject] private CommonCodeClient Codes { get; set; } = default!;
+    [Inject] private DeviceStatusRelay Status { get; set; } = default!;
+
+    private static readonly Dictionary<string, string> DeviceTypeNames = new(StringComparer.Ordinal)
+    {
+        ["FUNERAL_PORTRAIT"] = "영정사진",
+        ["MULTIMEDIA"] = "멀티미디어",
+        ["ROOM_GUIDE"] = "층별 안내",
+        ["ENTRANCE_GUIDE"] = "입구 안내",
+        ["KIOSK"] = "키오스크",
+        ["DID"] = "DID",
+    };
 
     private string? _buildingId;
     private string? _floorId;
@@ -17,10 +29,48 @@ public partial class RoomList
     private IReadOnlyList<Floor> _floors = [];
     private IReadOnlyList<CommonCode> _roomTypes = [];
 
+    private Room? _selected;
+    private IReadOnlyList<Device> _devices = [];
+    private IDisposable? _statusWatch;
+
     /// <summary>코드값 → 이름. 표가 쓴다.</summary>
     private Func<string?, string> _roomTypeLabel = v => v ?? string.Empty;
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    private int OnlineDeviceCount => _devices.Count(IsOnline);
+
+    private int OfflineDeviceCount => _devices.Count - OnlineDeviceCount;
+
+    private string SelectedRoomHint
+    {
+        get
+        {
+            if (_selected is null)
+            {
+                return string.Empty;
+            }
+
+            var parts = new List<string>(2);
+
+            if (!string.IsNullOrWhiteSpace(_selected.FloorName))
+            {
+                parts.Add(_selected.FloorName);
+            }
+
+            var typeLabel = _roomTypeLabel(_selected.RoomType);
+            if (!string.IsNullOrWhiteSpace(typeLabel))
+            {
+                parts.Add(typeLabel);
+            }
+
+            return string.Join(" · ", parts);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _statusWatch = Status.Subscribe(OnStatusChanged);
+        await ReloadAsync();
+    }
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
@@ -40,8 +90,105 @@ public partial class RoomList
         // 옮기개(LabelerAsync)는 같은 목록을 다시 받으므로 따로 부르지 않는다. 나란히 부르면 두 번 받는다.
         _roomTypeLabel = CommonCodeClient.Labeler(_roomTypes);
 
+        // 고른 호실이 목록에 남아 있으면 새 줄로 갈아 끼우고, 사라졌으면 첫 호실로 옮긴다.
+        if (_selected is not null)
+        {
+            _selected = _rooms.FirstOrDefault(r =>
+                string.Equals(r.Id, _selected.Id, StringComparison.Ordinal));
+        }
+
+        _selected ??= _rooms.FirstOrDefault();
+
+        if (_selected is not null)
+        {
+            await LoadDevicesForSelectedAsync();
+        }
+        else
+        {
+            _devices = [];
+        }
+
         return _rooms.Count;
     }, "조건에 맞는 호실이 없습니다.", "호실 목록을 읽지 못했습니다");
+
+    private async Task OnRoomSelectedAsync(Room? room)
+    {
+        if (room is not null && string.Equals(room.Id, _selected?.Id, StringComparison.Ordinal))
+        {
+            _selected = room;
+            return;
+        }
+
+        _selected = room;
+        _devices = [];
+
+        if (room is not null)
+        {
+            await ReloadDevicesAsync();
+        }
+    }
+
+    private Task ReloadDevicesAsync()
+    {
+        if (_selected is null)
+        {
+            _devices = [];
+            return Task.CompletedTask;
+        }
+
+        return LoadAsync(async () =>
+        {
+            await LoadDevicesForSelectedAsync();
+            return _devices.Count;
+        }, string.Empty, "연결된 장비 목록을 읽지 못했습니다");
+    }
+
+    private async Task LoadDevicesForSelectedAsync()
+    {
+        if (_selected is not { } room)
+        {
+            _devices = [];
+            return;
+        }
+
+        var targetId = room.Id;
+        var list = await Api.GetDevicesAsync(roomId: targetId);
+
+        // 읽는 사이 다른 호실을 골랐으면 늦게 온 응답을 버린다.
+        if (!string.Equals(_selected?.Id, targetId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _devices = list;
+    }
+
+    /// <summary>장비가 붙거나 떨어졌다. 허브 스레드에서 불린다 — <c>InvokeAsync</c> 로 회로에 넘긴다.</summary>
+    private void OnStatusChanged(string deviceCode, string status)
+    {
+        var device = _devices.FirstOrDefault(d =>
+            string.Equals(d.Code, deviceCode, StringComparison.OrdinalIgnoreCase));
+
+        if (device is null)
+        {
+            return;
+        }
+
+        device.Status = status;
+
+        if (string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase))
+        {
+            device.LastSeenAt = AppTime.UtcNow;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private static bool IsOnline(Device d) =>
+        string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
+
+    private static string DeviceTypeName(string? code) =>
+        code is not null && DeviceTypeNames.TryGetValue(code, out var name) ? name : code ?? string.Empty;
 
     /// <summary>고른 건물의 층만. 건물을 안 골랐으면 전부.</summary>
     private IReadOnlyList<Floor> FloorsOf(string? buildingId) =>
@@ -74,4 +221,6 @@ public partial class RoomList
     }
 
     private Task DeleteAsync(Room r) => Api.DeleteRoomAsync(r.Id);
+
+    public void Dispose() => _statusWatch?.Dispose();
 }
