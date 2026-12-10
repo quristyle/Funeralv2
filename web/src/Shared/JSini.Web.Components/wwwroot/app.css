@@ -2532,11 +2532,11 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   color: var(--grid-icon-fg);
 }
 
-/* 그림은 17×16 정수 격자의 1px 선이라 배율을 걸면 흐려진다. 글자 크기 단계와 상관없이 1:1 로만 세운다. */
+/* 그림은 14×13 정수 격자의 1px 선이라 배율을 걸면 흐려진다. 글자 크기 단계와 상관없이 1:1 로만 세운다. */
 .commgrd__gicon > svg {
   display: block;
-  width: 17px;
-  height: 16px;
+  width: 14px;
+  height: 13px;
 }
 
 /* 단추 폭(32·28·25·21px) 안에 그림이 가운데 서게 한다 — 좌우 여백을 두면 가장 좁은 단계에서 그림이 눌린다. */
@@ -2565,8 +2565,8 @@ button.jsini-crumbs__item:hover { opacity: 1; }
 
 /* 화면이 넘기는 확장 단추(IconCssClass 마스크)도 같은 줄·같은 높이에 서게 그림 칸을 맞춘다. */
 .commgrd__footer .dxbl-btn:not(.commgrd__gbtn) > [class*='jsini-icon-'] {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 /* 줄무늬. 짝수 줄에 옅은 바탕을 두되 고정색 대신 글자색을 섞어 만든다(테마마다 밝기가 달라도 한 톤 차이가 난다). 반투명이어야 한다(불투명하면 줄무늬가 선택색을 덮는다). 선택 규칙보다 약한 자릿수로 두어 고른 줄에서는 선택색이 이긴다. */
@@ -8129,7 +8129,7 @@ body {
     padding: 0 0.2rem 0 0;
   }
 
-  /* 단추가 여덟 이상이면 그림 폭(17px, 배율을 걸지 않는다)에 좌우 2px 만 남긴다 — 25px 로는 320px 화면에서
+  /* 단추가 여덟 이상이면 그림 폭(14px, 배율을 걸지 않는다)에 좌우 여유를 남겨 21px 로 줄인다 — 25px 로는 320px 화면에서
      칸별 검색을 건 메뉴 관리(단추 아홉)가 페이저와 24px 겹쳤다. 폭을 잃은 만큼 높이를 띠(3rem) 안에서 늘려
      누르는 자리의 넓이를 25×32 와 비슷하게 지킨다. px 인 것은 그림이 px 라서다. */
   .commgrd__foot .commgrd__footer:has(> button:nth-of-type(8)) .dxbl-btn {

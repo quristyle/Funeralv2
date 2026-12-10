@@ -17,8 +17,8 @@ public sealed class GridIconTests
     private static readonly string[] TreeIcons = ["expand-all", "collapse-all", "expand-children"];
 
     // 그림 격자. app.css 가 이 크기 그대로(1:1) 세워야 1px 선이 흐려지지 않는다.
-    private const int GridW = 17;
-    private const int GridH = 16;
+    private const int GridW = 14;
+    private const int GridH = 13;
 
     private static DirectoryInfo WebRoot()
     {

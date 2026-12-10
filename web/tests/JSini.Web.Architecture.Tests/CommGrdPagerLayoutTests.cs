@@ -182,7 +182,7 @@ public sealed class CommGrdPagerLayoutTests
 
     /// <summary>
     /// 띠 단추는 좁아질수록 폭만 줄고(32 → 28 → 25px), 단추가 여덟 이상인 띠만 한 단 더 줄인다(21px).
-    /// 그림은 17px 에 배율을 걸지 않으므로 단추가 그보다 좁아지면 그림이 잘린다 — 바닥은 그림 + 좌우 1px 이다.
+    /// 그림은 14px 에 배율을 걸지 않으므로 단추가 그보다 좁아지면 그림이 잘린다 — 바닥은 그림 + 좌우 1px 이다.
     /// 단추가 적은 표는 그 단계의 영향을 받지 않아야 하고, 가장 좁은 단추는 높이를 줄이지 않는다(누를 자리).
     /// </summary>
     [Fact]
@@ -218,7 +218,7 @@ public sealed class CommGrdPagerLayoutTests
         var manyWidths = manyRules.Select(m => Px(m.Groups["body"].Value, "width")).OfType<double>().ToList();
         Assert.Equal(manyWidths.OrderByDescending(w => w), manyWidths);
         Assert.True(manyWidths[^1] < plainWidths[^1], "단추가 많은 띠의 가장 좁은 단추가 보통 띠보다 좁아야 합니다.");
-        Assert.True(manyWidths[^1] >= 17 + 2, "단추가 그림(17px) + 좌우 1px 보다 좁으면 그림이 잘립니다.");
+        Assert.True(manyWidths[^1] >= 14 + 2, "단추가 그림(14px) + 좌우 1px 보다 좁으면 그림이 잘립니다.");
 
         // 세는 수가 적으면 단추 네댓 개짜리 표까지 좁아진다.
         Assert.All(manyRules, m => Assert.True(int.Parse(m.Groups["n"].Value) >= 8, "단추가 여덟 이상인 띠만 더 좁혀야 합니다."));
