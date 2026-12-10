@@ -135,6 +135,13 @@
             </PermissionView>
             <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@RevertAttributeAsync" />
         }
+        else if (_tab == TabEdit)
+        {
+            <PermissionView Action="MenuAction.Update">
+                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveEditAsync" />
+            </PermissionView>
+            <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@RevertEditAsync" />
+        }
     </Actions>
 
     <ChildContent>
@@ -172,8 +179,25 @@
             <div class="fn-devtabs__body">
                 @* 장식과 문구는 저장 경로가 달라 각자 저장 단추를 든다. 한 단추로 셋을 보내면 실패했을 때 무엇이 저장됐는지 알 수 없다. *@
                 <DeviceConfigEditor DeviceId="@_selected.Id" />
-                <DeviceRibbonEditor DeviceId="@_selected.Id" />
-                <DeviceOverlayEditor DeviceId="@_selected.Id" />
+                <DeviceRibbonEditor DeviceId="@_selected.Id"
+                                    SyncVersion="@_legacySyncVersion"
+                                    OnSaved="@OnLegacyDecorationSaved" />
+                <DeviceOverlayEditor DeviceId="@_selected.Id"
+                                     SyncVersion="@_legacySyncVersion"
+                                     OnSaved="@OnLegacyDecorationSaved" />
+            </div>
+        </DxTabPage>
+
+        <DxTabPage Text="@(_isEditDirty ? "편집 *" : "편집")">
+            <div class="fn-devtabs__body fn-devtabs__body--editor">
+                <DeviceScreenEditor @ref="_screenEditor"
+                                    Device="@_selected"
+                                    Attribute="@_attribute"
+                                    Backgrounds="@_backgrounds"
+                                    Videos="@_videoSources"
+                                    SyncVersion="@_editorSyncVersion"
+                                    OnDirtyChanged="@OnEditDirtyChanged"
+                                    OnSaved="@OnEditSaved" />
             </div>
         </DxTabPage>
     </DxTabs>

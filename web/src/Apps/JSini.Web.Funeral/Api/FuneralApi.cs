@@ -143,6 +143,18 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task<DeceasedDetail?> GetDeceasedDetailAsync(string id, CancellationToken ct = default)
         => gateway.GetOneAsync<DeceasedDetail>($"funeral/building/deceased/{id}/detail", ct);
 
+    /// <summary>장비 코드에 배정된 빈소의 고인 상세 정보. 플레이어 화면과 같은 경로를 읽어 실제 화면을 그대로 그린다.</summary>
+    public Task<DeceasedDetail?> GetDeceasedByDeviceCodeAsync(string deviceCode, CancellationToken ct = default)
+        => gateway.GetOneAsync<DeceasedDetail>($"funeral/building/deceased/deviceCode/{Uri.EscapeDataString(deviceCode)}", ct);
+
+    /// <summary>입구 안내판용 호실·고인 목록. 플레이어와 같은 경로다.</summary>
+    public Task<IReadOnlyList<EntranceGuideRoom>> GetEntranceGuideRoomsByDeviceCodeAsync(string deviceCode, CancellationToken ct = default)
+        => gateway.GetListAsync<EntranceGuideRoom>($"funeral/building/deceased/guide/deviceCode/{Uri.EscapeDataString(deviceCode)}", ct);
+
+    /// <summary>키오스크용 건물 전체 호실·사진 응답. 플레이어와 같은 경로다.</summary>
+    public Task<KioskGuideResponse?> GetKioskRoomsByDeviceCodeAsync(string deviceCode, CancellationToken ct = default)
+        => gateway.GetOneAsync<KioskGuideResponse>($"funeral/building/deceased/kiosk/deviceCode/{Uri.EscapeDataString(deviceCode)}", ct);
+
     /// <summary>고인 상세 저장. id 가 비어 있으면 신규 등록이다.</summary>
     public Task<DeceasedDetail?> SaveDeceasedDetailAsync(string? id, DeceasedDetail data, CancellationToken ct = default)
         => gateway.PutAsync<DeceasedDetail>(

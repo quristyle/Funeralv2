@@ -1113,3 +1113,1320 @@
   gap: 0.5rem 1.5rem;
   margin-top: 0.5rem;
 }
+
+/* ── 장비 화면 편집기 (`fn-scred`) ── 실제 플레이어(1920×1080 · 1080×1920)와 같은 비율·구성을 그대로 보여 주며 장식·문구를 배치한다. */
+
+.fn-devtabs__body--editor {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0 0;
+  overflow: hidden;
+}
+
+@media (width < 992px) {
+  .fn-devtabs__body--editor {
+    height: auto;
+    overflow: visible;
+  }
+}
+
+.fn-scred {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+  outline: none;
+}
+
+.fn-scred__bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.75rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface);
+}
+
+.fn-scred__bar-info,
+.fn-scred__bar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fn-scred__counts {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-scred__counts b {
+  color: var(--jsini-text);
+}
+
+.fn-scred__chip {
+  padding: 0.18rem 0.5rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.fn-scred__chip:hover:not(:disabled) {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-text);
+}
+
+.fn-scred__chip.is-on {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 14%, transparent);
+  color: var(--jsini-accent);
+  font-weight: 600;
+}
+
+.fn-scred__workspace {
+  flex: 1 1 0;
+  min-height: 360px;
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr) 216px;
+  gap: 0.55rem;
+  overflow: hidden;
+}
+
+@media (width < 1380px) {
+  .fn-scred__workspace {
+    grid-template-columns: 164px minmax(0, 1fr);
+    grid-template-rows: minmax(280px, 1fr) auto;
+    overflow-y: auto;
+  }
+
+  .fn-scred__inspector {
+    grid-column: 1 / -1;
+    max-height: 260px;
+  }
+}
+
+@media (width < 992px) {
+  .fn-scred__workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(300px, 52vh) auto;
+    overflow: visible;
+  }
+
+  .fn-scred__palette {
+    max-height: 240px;
+  }
+
+  .fn-scred__inspector {
+    grid-column: auto;
+    max-height: none;
+  }
+}
+
+/* ── 왼쪽 팔레트 ── */
+
+.fn-scred__palette,
+.fn-scred__inspector {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface);
+  overflow: hidden;
+}
+
+.fn-scred__ptabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--jsini-border);
+}
+
+.fn-scred__ptab {
+  padding: 0.42rem 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fn-scred__ptab + .fn-scred__ptab {
+  border-left: 1px solid var(--jsini-border);
+}
+
+.fn-scred__ptab.is-on {
+  background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
+  color: var(--jsini-accent);
+}
+
+.fn-scred__pbody {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0.45rem;
+  gap: 0.5rem;
+}
+
+.fn-scred__search {
+  flex: none;
+}
+
+.fn-scred__deco-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.fn-scred__deco-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.22rem;
+  padding: 0.3rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  cursor: grab;
+  user-select: none;
+  transition: border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.fn-scred__deco-card:hover {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 7%, transparent);
+}
+
+.fn-scred__deco-card:active {
+  cursor: grabbing;
+}
+
+.fn-scred__checker {
+  background-image:
+    linear-gradient(45deg, rgb(128 128 128 / 22%) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(128 128 128 / 22%) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(128 128 128 / 22%) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(128 128 128 / 22%) 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+  background-color: #f3f4f6;
+}
+
+.fn-scred__deco-thumb {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+.fn-scred__deco-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.fn-scred__deco-add {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 0;
+  border-top-left-radius: 0.25rem;
+  background: var(--jsini-accent);
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fn-scred__deco-name {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-scred__empty {
+  grid-column: 1 / -1;
+  margin: 0.75rem 0;
+  text-align: center;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-scred__text-add {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fn-scred__fullbtn {
+  width: 100%;
+}
+
+.fn-scred__layers {
+  margin-top: 0.25rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--jsini-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.fn-scred__layers-title {
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 700;
+  color: var(--jsini-text-muted);
+}
+
+.fn-scred__layer {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 0.3rem;
+  cursor: pointer;
+  font-size: var(--jsini-fs-2xs);
+}
+
+.fn-scred__layer:hover {
+  background: color-mix(in srgb, var(--jsini-accent) 8%, transparent);
+}
+
+.fn-scred__layer.is-selected {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 14%, transparent);
+  font-weight: 600;
+}
+
+.fn-scred__layer-thumb {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 0.2rem;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__layer-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fn-scred__layer-tag {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, #f59e0b 25%, transparent);
+  color: #b45309;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__layer-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-scred__layer-acts {
+  flex: none;
+  display: inline-flex;
+  gap: 0.12rem;
+}
+
+.fn-scred__layer-acts button {
+  padding: 0 0.24rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.2rem;
+  background: var(--jsini-surface);
+  color: var(--jsini-text-muted);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.fn-scred__layer-acts button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.fn-scred__layer-acts button.is-del {
+  color: #c62828;
+}
+
+/* ── 가운데 실제 화면 캔버스 ── */
+
+.fn-scred__stage-wrap {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: 0.35rem;
+}
+
+.fn-scred__viewport {
+  flex: 1 1 0;
+  min-height: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: radial-gradient(circle at 50% 45%, rgb(30 41 59 / 14%), rgb(15 23 42 / 26%));
+  overflow: hidden;
+}
+
+.fn-scred__frame {
+  position: relative;
+  flex: none;
+  border-radius: 0.35rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 42%), 0 0 0 3px #374151;
+  background: #000;
+  overflow: hidden;
+}
+
+.fn-scred__stage {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  background: #000;
+  color: #fff;
+  font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  user-select: none;
+  overflow: hidden;
+  --fn-scred-inv-scale: 2;
+}
+
+.fn-scred__pad {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  background: #000;
+}
+
+.fn-scred__canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+.fn-scred__layer-fill {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fn-scred__layer-video {
+  z-index: 1;
+}
+
+.fn-scred__layer-video video,
+.fn-scred__layer-video img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+}
+
+.fn-scred__layer-bg {
+  z-index: 2;
+}
+
+.fn-scred__layer-bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+}
+
+/* ── 영정사진 화면 (portrait_view.dart 1920×1080 · 1080×1920 정밀 재현) ── */
+
+.fn-scred__portrait-photo {
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__portrait-photo img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.fn-scred__photo-placeholder {
+  width: 44%;
+  height: 68%;
+  border: 3px dashed rgb(255 255 255 / 22%);
+  border-radius: 16px;
+  background: rgb(255 255 255 / 5%);
+  color: rgb(255 255 255 / 45%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  font-size: 32px;
+}
+
+.fn-scred__photo-placeholder .jsini-icon-user {
+  width: 120px;
+  height: 120px;
+}
+
+.fn-scred__portrait-ui {
+  position: absolute;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  display: flex;
+  box-sizing: border-box;
+}
+
+.fn-scred__portrait-ui.is-horizontal {
+  flex-direction: row;
+  align-items: center;
+  padding: 40px 60px;
+  gap: 60px;
+}
+
+.fn-scred__portrait-ui.is-vertical {
+  flex-direction: column;
+  align-items: center;
+  padding: 60px 40px;
+}
+
+.fn-scred__portrait-spacer-h {
+  flex: 1 1 0;
+}
+
+.fn-scred__portrait-vgap {
+  flex: none;
+  height: 100px;
+}
+
+.fn-scred__portrait-spacer-v {
+  flex: 2 1 0;
+}
+
+.fn-scred__portrait-info {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 24px;
+  min-width: 0;
+}
+
+.fn-scred__portrait-ui.is-vertical .fn-scred__portrait-info {
+  flex: 3 1 0;
+  align-items: center;
+  text-align: center;
+}
+
+.fn-scred__portrait-name {
+  color: #fff;
+  font-size: 80px;
+  font-weight: 700;
+  letter-spacing: 5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.fn-scred__portrait-ui.is-vertical .fn-scred__portrait-name {
+  font-size: 60px;
+  letter-spacing: 4px;
+}
+
+.fn-scred__portrait-mourner {
+  display: inline-block;
+  padding: 24px 48px;
+  border-radius: 16px;
+  border: 1px solid rgb(255 255 255 / 12%);
+  background: rgb(255 255 255 / 4%);
+  color: rgb(255 255 255 / 72%);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.fn-scred__portrait-ui.is-vertical .fn-scred__portrait-mourner {
+  font-size: 28px;
+}
+
+/* ── 호실 안내 화면 (room_guide_view.dart) ── */
+
+.fn-scred__roomguide {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  padding: 40px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+}
+
+.fn-scred__roomguide-empty {
+  margin: auto;
+  color: rgb(255 255 255 / 65%);
+  font-size: 32px;
+}
+
+.fn-scred__rg-pill {
+  padding: 12px 40px;
+  border-radius: 50px;
+  background: rgb(192 160 96 / 80%);
+  color: #000;
+  font-size: 36px;
+  font-weight: 900;
+}
+
+.fn-scred__rg-body {
+  flex: 1 1 0;
+  width: 100%;
+  display: flex;
+  gap: 40px;
+  min-height: 0;
+}
+
+.fn-scred__roomguide.is-vertical .fn-scred__rg-body {
+  flex-direction: column;
+  align-items: center;
+}
+
+.fn-scred__rg-photo {
+  flex: 4 1 0;
+  border: 4px solid #c0a060;
+  box-shadow: 0 0 20px rgb(0 0 0 / 85%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.fn-scred__rg-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.fn-scred__rg-detail {
+  flex: 6 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fn-scred__rg-name {
+  font-size: 54px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.fn-scred__rg-sub {
+  font-size: 24px;
+  color: rgb(255 255 255 / 72%);
+}
+
+.fn-scred__rg-divider {
+  height: 2px;
+  margin: 12px 0;
+  background: rgb(255 255 255 / 24%);
+}
+
+.fn-scred__rg-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  font-size: 26px;
+  line-height: 1.4;
+}
+
+.fn-scred__rg-label {
+  flex: none;
+  width: 100px;
+  padding: 4px 8px;
+  border: 1px solid #c0a060;
+  color: #c0a060;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.fn-scred__rg-val {
+  flex: 1 1 0;
+  white-space: pre-line;
+  color: #fff;
+}
+
+/* ── 입구 안내 · 키오스크 화면 (entrance_guide_view.dart · kiosk_view.dart) ── */
+
+.fn-scred__entrance,
+.fn-scred__kiosk {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.fn-scred__entrance {
+  padding: 24px;
+  gap: 24px;
+}
+
+.fn-scred__ent-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fn-scred__ent-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 1.5px;
+}
+
+.fn-scred__ent-bar {
+  width: 6px;
+  height: 32px;
+  border-radius: 3px;
+  background: #c5a880;
+}
+
+.fn-scred__ent-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 18px;
+  color: rgb(255 255 255 / 72%);
+}
+
+.fn-scred__ent-clock strong {
+  color: #c5a880;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-scred__ent-grid {
+  flex: 1 1 0;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.fn-scred__ent-grid.is-landscape {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.fn-scred__ent-grid.is-portrait {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.fn-scred__ent-card {
+  border-radius: 16px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  background: rgb(31 41 55 / 72%);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 240px;
+}
+
+.fn-scred__ent-card.is-used {
+  border-color: rgb(197 168 128 / 45%);
+}
+
+.fn-scred__ent-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  background: #111827;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.fn-scred__ent-card.is-used .fn-scred__ent-card-head {
+  background: #1e2530;
+}
+
+.fn-scred__ent-tag {
+  font-size: 13px;
+  color: rgb(255 255 255 / 42%);
+}
+
+.fn-scred__ent-tag.is-used {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid #c5a880;
+  background: rgb(197 168 128 / 20%);
+  color: #c5a880;
+}
+
+.fn-scred__ent-card-body {
+  flex: 1 1 0;
+  padding: 16px;
+  display: flex;
+  gap: 14px;
+}
+
+.fn-scred__ent-photo {
+  flex: none;
+  width: 80px;
+  height: 105px;
+  border-radius: 8px;
+  border: 1.5px solid #c5a880;
+  background: rgb(0 0 0 / 35%);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__ent-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fn-scred__ent-info {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.fn-scred__ent-name {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.fn-scred__ent-name small {
+  font-size: 14px;
+  color: rgb(255 255 255 / 72%);
+  font-weight: 400;
+}
+
+.fn-scred__ent-mourners {
+  font-size: 14px;
+  color: rgb(255 255 255 / 75%);
+  white-space: pre-line;
+  line-height: 1.4;
+}
+
+.fn-scred__ent-date {
+  margin-top: auto;
+  font-size: 13px;
+}
+
+.fn-scred__ent-date em {
+  font-style: normal;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgb(0 0 0 / 45%);
+  color: #c5a880;
+  margin-right: 6px;
+}
+
+.fn-scred__ent-empty {
+  margin: auto;
+  font-size: 16px;
+  color: rgb(255 255 255 / 35%);
+}
+
+.fn-scred__kiosk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 40px;
+  background: rgb(0 0 0 / 62%);
+  border-bottom: 1.5px solid #c5a880;
+}
+
+.fn-scred__kiosk-title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.fn-scred__kiosk-sub {
+  font-size: 13px;
+  color: rgb(255 255 255 / 62%);
+}
+
+.fn-scred__kiosk-tabs {
+  display: flex;
+  gap: 18px;
+}
+
+.fn-scred__kiosk-tabs span {
+  padding: 12px 30px;
+  border-radius: 30px;
+  border: 1.5px solid rgb(255 255 255 / 24%);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.fn-scred__kiosk-tabs span.is-on {
+  border-color: #c5a880;
+  background: #c5a880;
+  color: #000;
+}
+
+.fn-scred__kiosk-main {
+  flex: 1 1 0;
+  display: flex;
+  gap: 24px;
+  padding: 24px;
+}
+
+.fn-scred__kiosk-main.is-portrait {
+  flex-direction: column;
+}
+
+.fn-scred__kiosk-floors {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 210px;
+  padding: 16px;
+  background: rgb(0 0 0 / 42%);
+  border-right: 1px solid rgb(255 255 255 / 12%);
+}
+
+.fn-scred__kiosk-main.is-portrait .fn-scred__kiosk-floors {
+  width: auto;
+  flex-direction: row;
+  align-items: center;
+  border-right: 0;
+  border-bottom: 1px solid rgb(255 255 255 / 12%);
+}
+
+.fn-scred__kiosk-flabel {
+  color: #c5a880;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.fn-scred__kiosk-fbtn {
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: 1.5px solid rgb(255 255 255 / 12%);
+  text-align: center;
+  font-size: 17px;
+  font-weight: 700;
+  color: rgb(255 255 255 / 72%);
+}
+
+.fn-scred__kiosk-fbtn.is-on {
+  border-color: #c5a880;
+  background: rgb(197 168 128 / 22%);
+  color: #c5a880;
+}
+
+/* ── 멀티미디어 · DID 화면 ── */
+
+.fn-scred__multimedia {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__multimedia img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* ── 편집 가능 장식 · 문구 아이템 ── */
+
+.fn-scred__item {
+  position: absolute;
+  box-sizing: border-box;
+  cursor: grab;
+  touch-action: none;
+}
+
+.fn-scred__item.is-dragging {
+  cursor: grabbing;
+}
+
+.fn-scred__canvas.is-preview-only .fn-scred__item {
+  cursor: default;
+  outline: none;
+}
+
+.fn-scred__canvas:not(.is-preview-only) .fn-scred__item {
+  outline: calc(1.5px * var(--fn-scred-inv-scale)) dashed rgb(255 255 255 / 35%);
+}
+
+.fn-scred__canvas:not(.is-preview-only) .fn-scred__item:hover {
+  outline: calc(2px * var(--fn-scred-inv-scale)) solid rgb(59 130 246 / 85%);
+}
+
+.fn-scred__canvas:not(.is-preview-only) .fn-scred__item.is-selected {
+  z-index: 300 !important;
+  outline: calc(2.5px * var(--fn-scred-inv-scale)) solid #3b82f6;
+}
+
+.fn-scred__canvas:not(.is-preview-only) .fn-scred__item--overlay.is-selected {
+  outline-color: #facc15;
+}
+
+.fn-scred__item-inner {
+  width: 100%;
+  height: 100%;
+  transform: rotate(var(--fn-item-rot, 0deg));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-scred__item--ribbon .fn-scred__item-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  display: block;
+  pointer-events: none;
+}
+
+.fn-scred__item-missing {
+  font-size: calc(11px * var(--fn-scred-inv-scale));
+  color: rgb(255 255 255 / 70%);
+}
+
+.fn-scred__overlay-inner {
+  justify-content: inherit;
+  padding: 0 4px;
+  box-sizing: border-box;
+  overflow: hidden;
+  line-height: 1.2;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.fn-scred__del {
+  position: absolute;
+  top: calc(-10px * var(--fn-scred-inv-scale));
+  right: calc(-10px * var(--fn-scred-inv-scale));
+  width: calc(20px * var(--fn-scred-inv-scale));
+  height: calc(20px * var(--fn-scred-inv-scale));
+  border: 0;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #fff;
+  font-size: calc(13px * var(--fn-scred-inv-scale));
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 10;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.fn-scred__handle {
+  position: absolute;
+  width: calc(11px * var(--fn-scred-inv-scale));
+  height: calc(11px * var(--fn-scred-inv-scale));
+  background: #fff;
+  border: calc(2px * var(--fn-scred-inv-scale)) solid #2563eb;
+  border-radius: calc(2px * var(--fn-scred-inv-scale));
+  box-sizing: border-box;
+  z-index: 9;
+}
+
+.fn-scred__item--overlay .fn-scred__handle {
+  border-color: #eab308;
+}
+
+.fn-scred__handle--nw { top: calc(-5.5px * var(--fn-scred-inv-scale)); left: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nwse-resize; }
+.fn-scred__handle--ne { top: calc(-5.5px * var(--fn-scred-inv-scale)); right: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nesw-resize; }
+.fn-scred__handle--sw { bottom: calc(-5.5px * var(--fn-scred-inv-scale)); left: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nesw-resize; }
+.fn-scred__handle--se { bottom: calc(-5.5px * var(--fn-scred-inv-scale)); right: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nwse-resize; }
+
+/* ── 격자 · 중앙 맞춤선 · 드롭 힌트 · 실시간 HUD ── */
+
+.fn-scred__grid {
+  position: absolute;
+  inset: 0;
+  z-index: 340;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 9%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 9%) 1px, transparent 1px);
+  background-size: 10% 10%;
+}
+
+.fn-scred__guide {
+  position: absolute;
+  z-index: 350;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.08s ease;
+}
+
+.fn-scred__guide.is-visible {
+  opacity: 1;
+}
+
+.fn-scred__guide--x {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: calc(1.5px * var(--fn-scred-inv-scale));
+  background: #38bdf8;
+}
+
+.fn-scred__guide--y {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: calc(1.5px * var(--fn-scred-inv-scale));
+  background: #38bdf8;
+}
+
+.fn-scred__drop-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 360;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(37 99 235 / 18%);
+  border: calc(3px * var(--fn-scred-inv-scale)) dashed #60a5fa;
+  color: #fff;
+  font-size: calc(15px * var(--fn-scred-inv-scale));
+  font-weight: 700;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.fn-scred__canvas.is-drop-ready .fn-scred__drop-hint {
+  opacity: 0.7;
+}
+
+.fn-scred__canvas.is-drop-over .fn-scred__drop-hint {
+  opacity: 1;
+}
+
+.fn-scred__hud {
+  position: absolute;
+  left: 50%;
+  bottom: 0.5rem;
+  transform: translateX(-50%);
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 86%);
+  color: #f8fafc;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s ease;
+  z-index: 20;
+}
+
+.fn-scred__hud.is-visible {
+  opacity: 1;
+}
+
+.fn-scred__hint {
+  flex: none;
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  text-align: center;
+}
+
+/* ── 오른쪽 속성 편집기 ── */
+
+.fn-scred__insp-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--jsini-border);
+  font-size: var(--jsini-fs-xs);
+}
+
+.fn-scred__insp-acts {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.fn-scred__mini-btn {
+  padding: 0.15rem 0.42rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-2xs);
+  cursor: pointer;
+}
+
+.fn-scred__mini-btn:hover {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+}
+
+.fn-scred__mini-btn.is-del {
+  border-color: color-mix(in srgb, #dc2626 45%, var(--jsini-border));
+  color: #dc2626;
+}
+
+.fn-scred__insp-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.55rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.fn-scred__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.fn-scred__field > label {
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.fn-scred__field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.fn-scred__align-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.2rem;
+}
+
+.fn-scred__align-grid button {
+  padding: 0.22rem 0;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.fn-scred__align-grid button:hover:not(:disabled) {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
+  color: var(--jsini-accent);
+}
+
+.fn-scred__color {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fn-scred__color input[type='color'] {
+  width: 28px;
+  height: 26px;
+  padding: 1px;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fn-scred__color span {
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  font-family: monospace;
+}
+
+.fn-scred__summary {
+  padding: 0.45rem 0.5rem;
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--jsini-text-muted) 8%, transparent);
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-scred__insp-empty {
+  padding: 0.75rem 0.65rem;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+  line-height: 1.55;
+}
+
+.fn-scred__insp-empty p {
+  margin: 0 0 0.55rem;
+}
+
+.fn-scred__insp-empty ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+}

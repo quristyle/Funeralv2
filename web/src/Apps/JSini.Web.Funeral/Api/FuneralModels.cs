@@ -173,6 +173,7 @@ public sealed class DeceasedMourner
     public string? Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Relation { get; set; } = string.Empty;
+    public string? RelationName { get; set; }
     public string Contact { get; set; } = string.Empty;
     public string? Email { get; set; }
     public string? Address { get; set; }
@@ -247,6 +248,7 @@ public sealed class DeceasedDetail
     public string? MemorialEditedPhotoUrl { get; set; }
     public string? MemorialEditedPhotoFileId { get; set; }
     public string? FamilyPhotoGroupId { get; set; }
+    public List<string> FamilyPhotos { get; set; } = [];
     public string? ChiefMourner { get; set; }
 
     public List<DeceasedMourner> Mourners { get; set; } = [];
@@ -352,7 +354,8 @@ public sealed class DeviceTextOverlay
     public string Id { get; set; } = string.Empty;
     public string DeviceId { get; set; } = string.Empty;
     public string TextContent { get; set; } = string.Empty;
-    public int FontSize { get; set; } = 24;
+    /// <summary>글자 크기 (화면 대비 %, 소수점 3자리)</summary>
+    public double FontSize { get; set; } = 3;
     public string FontColor { get; set; } = "#ffffff";
     public string BackgroundColor { get; set; } = "transparent";
     /// <summary>left · center · right</summary>
@@ -365,6 +368,24 @@ public sealed class DeviceTextOverlay
     public double Height { get; set; }
     public int SortOrder { get; set; }
     public string? Remark { get; set; }
+}
+
+/// <summary>입구 안내·키오스크 화면용 호실 및 고인 요약 한 건</summary>
+public sealed class EntranceGuideRoom
+{
+    public string RoomId { get; set; } = string.Empty;
+    public string RoomName { get; set; } = string.Empty;
+    public string FloorName { get; set; } = string.Empty;
+    public int SortOrder { get; set; }
+    public DeceasedDetail? DeceasedDetail { get; set; }
+}
+
+/// <summary>키오스크 화면용 건물 전체 호실 및 사진 응답</summary>
+public sealed class KioskGuideResponse
+{
+    public List<EntranceGuideRoom> Rooms { get; set; } = [];
+    public List<string> BuildingPhotos { get; set; } = [];
+    public List<string> ParkingPhotos { get; set; } = [];
 }
 
 // ── 빈소 현황 ────────────────────────────────────────────────────

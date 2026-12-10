@@ -80,12 +80,17 @@ public partial class DeviceList
     // 탭 차례. 머리줄의 저장·되돌리기가 이 값으로 갈린다.
     private const int TabInfo = 0;
     private const int TabDisplay = 1;
+    private const int TabEdit = 3;
 
     private CommGrd<Device>? _grid;
     private ConfirmDialog? _confirm;
+    private DeviceScreenEditor? _screenEditor;
 
     private bool _creating;
     private int _tab = TabInfo;
+    private bool _isEditDirty;
+    private int _editorSyncVersion;
+    private int _legacySyncVersion;
 
     /// <summary>휴대폰 폭(≤767px)인가. <c>DxLayoutBreakpoint</c> 가 채운다 — 모바일에서 코드·기기명·종류 세 칸만 남기고 폭을 맞춘다.</summary>
     private bool _isPhone;
@@ -106,6 +111,7 @@ public partial class DeviceList
     private string? _attributeSnapshot;
 
     private IReadOnlyList<MediaPick> _videos = [];
+    private IReadOnlyList<MediaSource> _videoSources = [];
     private IReadOnlyList<MediaPick> _audios = [];
     private IReadOnlyList<MediaSource> _backgrounds = [];
 
@@ -161,7 +167,7 @@ public partial class DeviceList
         _attribute is not null && _attributeSnapshot is not null
         && !string.Equals(JsonSerializer.Serialize(_attribute), _attributeSnapshot, StringComparison.Ordinal);
 
-    private bool IsDirty => IsInfoDirty || IsAttributeDirty;
+    private bool IsDirty => IsInfoDirty || IsAttributeDirty || _isEditDirty;
 
     private Task ReloadAsync() => LoadListAsync(keepPanel: false);
 
@@ -244,6 +250,7 @@ public partial class DeviceList
 
                 await Task.WhenAll(videos, audios, backgrounds);
 
+                _videoSources = videos.Result;
                 _videos = [.. videos.Result.Select(MediaPick.From)];
                 _audios = [.. audios.Result.Select(MediaPick.From)];
                 _backgrounds = backgrounds.Result;
@@ -289,6 +296,7 @@ public partial class DeviceList
         _formOriginal = null;
         _attribute = null;
         _attributeSnapshot = null;
+        _isEditDirty = false;
     }
 
     /// <summary>고치던 것이 있으면 버릴지 묻는다. 탭을 옮길 때는 묻지 않는다 — 값은 이 화면이 들고 있어 탭을 오가도 남는다.</summary>
@@ -299,9 +307,11 @@ public partial class DeviceList
             return true;
         }
 
-        var where = IsInfoDirty && IsAttributeDirty ? "기기 정보·화면 표시"
-            : IsInfoDirty ? "기기 정보"
-            : "화면 표시";
+        var parts = new List<string>(3);
+        if (IsInfoDirty) parts.Add("기기 정보");
+        if (IsAttributeDirty) parts.Add("화면 표시");
+        if (_isEditDirty) parts.Add("편집");
+        var where = string.Join("·", parts);
 
         var ok = await _confirm.AskAsync(
             $"「{_selected?.Name}」 의 {where} 에 저장하지 않은 변경이 있습니다.\n옮기면 고친 것이 사라집니다.",
@@ -454,6 +464,18 @@ public partial class DeviceList
             await RevertAttributeAsync();
         }
     }
+
+    // ── 화면 편집(장식·문구 배치) ──────────────────────────
+
+    private void OnEditDirtyChanged(bool dirty) => _isEditDirty = dirty;
+
+    private Task SaveEditAsync() => _screenEditor?.SaveAsync() ?? Task.CompletedTask;
+
+    private Task RevertEditAsync() => _screenEditor?.RevertAsync() ?? Task.CompletedTask;
+
+    private void OnEditSaved() => _legacySyncVersion++;
+
+    private void OnLegacyDecorationSaved() => _editorSyncVersion++;
 
     // ── 자료를 고르면 켜고, 지우면 끈다 ─────────────────────
     // 「켬」 스위치와 「무엇을」이 따로 놀면 켜 둔 채 빈 화면이 나온다.

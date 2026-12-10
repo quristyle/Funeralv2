@@ -11,19 +11,28 @@ public partial class DeviceRibbonEditor
     /// <summary>어느 기기의 장식인가. 바뀌면 다시 읽는다.</summary>
     [Parameter, EditorRequired] public string DeviceId { get; set; } = string.Empty;
 
+    /// <summary>편집 탭 등 다른 곳에서 저장했을 때 다시 읽기 위한 세대 번호.</summary>
+    [Parameter] public int SyncVersion { get; set; }
+
+    /// <summary>저장이 끝났을 때 부모 화면에 알려 다른 탭을 맞춘다.</summary>
+    [Parameter] public EventCallback OnSaved { get; set; }
+
     private string? _loadedFor;
+    private int _loadedSyncVersion;
 
     private List<DeviceRibbon> _ribbons = [];
     private IReadOnlyList<MediaSource> _images = [];
 
     protected override async Task OnParametersSetAsync()
     {
-        if (string.Equals(_loadedFor, DeviceId, StringComparison.Ordinal))
+        if (string.Equals(_loadedFor, DeviceId, StringComparison.Ordinal)
+            && _loadedSyncVersion == SyncVersion)
         {
             return;
         }
 
         _loadedFor = DeviceId;
+        _loadedSyncVersion = SyncVersion;
         await ReloadAsync();
     }
 
@@ -89,6 +98,7 @@ public partial class DeviceRibbonEditor
                 "저장했습니다.", "장식을 저장하지 못했습니다"))
         {
             await ReloadAsync();
+            await OnSaved.InvokeAsync();
         }
     }
 }

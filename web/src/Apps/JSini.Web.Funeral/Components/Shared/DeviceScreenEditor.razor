@@ -1,0 +1,858 @@
+@* [장비 화면 편집기] — 실제 플레이어 화면(1920×1080 가로 · 1080×1920 세로)과 같은 구성을 그대로 보여 주며
+장식(리본)과 문구(텍스트 오버레이)를 삽입·이동·크기 조절·회전·삭제한다. *@
+
+@inherits DataPage
+@using System.Globalization
+
+<div class="fn-scred" @ref="_rootRef" tabindex="0">
+    @* 상단 도구 막대 *@
+    <div class="fn-scred__bar">
+        <div class="fn-scred__bar-info">
+            <span class="jsini-badge">@(IsPortrait ? "세로 1080×1920" : "가로 1920×1080")</span>
+            @if (_liveDeceased is not null)
+            {
+                <span class="jsini-badge jsini-badge--on">배정 고인 · 故 @_liveDeceased.Name</span>
+            }
+            else if (_liveGuideRooms.Count > 0)
+            {
+                <span class="jsini-badge jsini-badge--on">연동 호실 @_liveGuideRooms.Count</span>
+            }
+            else if (IsShowingSample)
+            {
+                <span class="jsini-badge">견본 표시 중</span>
+            }
+            <span class="fn-scred__counts">장식 <b>@_ribbons.Count</b> · 문구 <b>@_overlays.Count</b></span>
+        </div>
+
+        <div class="fn-scred__bar-tools">
+            <button type="button"
+                    class="fn-scred__chip @(_showGrid ? "is-on" : string.Empty)"
+                    title="배치 보조선 표시"
+                    @onclick="@(() => _showGrid = !_showGrid)">
+                격자
+            </button>
+            <button type="button"
+                    class="fn-scred__chip @(_previewOnly ? "is-on" : string.Empty)"
+                    title="편집 테두리와 손잡이를 감추고 실제 표출 화면만 본다"
+                    @onclick="TogglePreviewOnly">
+                실제 화면만
+            </button>
+            @if (_liveDeceased is null && _liveGuideRooms.Count == 0)
+            {
+                <button type="button"
+                        class="fn-scred__chip @(_useSampleWhenEmpty ? "is-on" : string.Empty)"
+                        title="배정된 고인이 없을 때 견본 내용으로 위치를 맞춘다"
+                        @onclick="@(() => _useSampleWhenEmpty = !_useSampleWhenEmpty)">
+                    견본 내용
+                </button>
+            }
+        </div>
+    </div>
+
+    @* 본문 3단(팔레트 · 실제 화면 캔버스 · 선택 항목 속성) *@
+    <div class="fn-scred__workspace">
+        @* ① 왼쪽 팔레트: 장식 이미지 & 문구 삽입 · 배치 목록 *@
+        <aside class="fn-scred__palette">
+            <div class="fn-scred__ptabs" role="tablist">
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_paletteTab == "image")"
+                        class="fn-scred__ptab @(_paletteTab == "image" ? "is-on" : string.Empty)"
+                        @onclick="@(() => _paletteTab = "image")">
+                    장식 (@_decorations.Count)
+                </button>
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(_paletteTab == "text")"
+                        class="fn-scred__ptab @(_paletteTab == "text" ? "is-on" : string.Empty)"
+                        @onclick="@(() => _paletteTab = "text")">
+                    문구 (@_overlays.Count)
+                </button>
+            </div>
+
+            @if (_paletteTab == "image")
+            {
+                <div class="fn-scred__pbody">
+                    <div class="fn-scred__search">
+                        <DxTextBox @bind-Text="_decorationFilter"
+                                   BindValueMode="BindValueMode.OnInput"
+                                   NullText="장식 검색…"
+                                   ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    </div>
+
+                    <div class="fn-scred__deco-grid">
+                        @if (_decorations.Count == 0)
+                        {
+                            <p class="fn-scred__empty">
+                                등록된 장식이 없습니다. [장식 관리]에서 먼저 등록하세요.
+                            </p>
+                        }
+                        else
+                        {
+                            @foreach (var dec in FilteredDecorations)
+                            {
+                                var thumbUrl = DecorationThumbUrl(dec);
+                                <div class="fn-scred__deco-card"
+                                     draggable="@(CanEdit ? "true" : "false")"
+                                     data-scred-source-id="@dec.Id"
+                                     title="@dec.Name (끌어다 놓기 또는 + 눌러 삽입)"
+                                     @ondblclick="@(() => InsertDecorationAtCenterAsync(dec))">
+                                    <div class="fn-scred__checker fn-scred__deco-thumb">
+                                        @if (!string.IsNullOrEmpty(thumbUrl))
+                                        {
+                                            <img src="@thumbUrl" alt="@dec.Name" draggable="false" loading="lazy" />
+                                        }
+                                        @if (CanEdit)
+                                        {
+                                            <button type="button"
+                                                    class="fn-scred__deco-add"
+                                                    title="화면에 삽입"
+                                                    aria-label="@dec.Name 삽입"
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="@(() => InsertDecorationAtCenterAsync(dec))">
+                                                +
+                                            </button>
+                                        }
+                                    </div>
+                                    <span class="fn-scred__deco-name">@(string.IsNullOrWhiteSpace(dec.ShortName) ? dec.Name : dec.ShortName)</span>
+                                </div>
+                            }
+                        }
+                    </div>
+
+                    @if (_ribbons.Count > 0)
+                    {
+                        <div class="fn-scred__layers">
+                            <div class="fn-scred__layers-title">배치된 장식 (@_ribbons.Count)</div>
+                            @for (var i = 0; i < _ribbons.Count; i++)
+                            {
+                                var r = _ribbons[i];
+                                var isSel = _selectedType == "ribbon" && string.Equals(_selectedId, r.Id, StringComparison.Ordinal);
+                                var rUrl = RibbonImageUrl(r);
+                                <div class="fn-scred__layer @(isSel ? "is-selected" : string.Empty)"
+                                     @onclick="@(() => SelectItem("ribbon", r.Id))">
+                                    <span class="fn-scred__checker fn-scred__layer-thumb">
+                                        @if (!string.IsNullOrEmpty(rUrl))
+                                        {
+                                            <img src="@rUrl" alt="" draggable="false" />
+                                        }
+                                    </span>
+                                    <span class="fn-scred__layer-name">@(string.IsNullOrWhiteSpace(r.MediaSourceName) ? "장식" : r.MediaSourceName)</span>
+                                    @if (CanEdit)
+                                    {
+                                        <span class="fn-scred__layer-acts" @onclick:stopPropagation="true">
+                                            <button type="button" title="뒤로" disabled="@(i == 0)"
+                                                    @onclick="@(() => MoveRibbonOrderAsync(r, -1))">↓</button>
+                                            <button type="button" title="앞으로" disabled="@(i == _ribbons.Count - 1)"
+                                                    @onclick="@(() => MoveRibbonOrderAsync(r, 1))">↑</button>
+                                            <button type="button" class="is-del" title="제거"
+                                                    @onclick="@(() => RemoveRibbonAsync(r))">×</button>
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="fn-scred__pbody fn-scred__pbody--text">
+                    @if (CanEdit)
+                    {
+                        <div class="fn-scred__text-add">
+                            <DxMemo @bind-Text="_newTextContent" Rows="3" NullText="화면에 표시할 문구를 입력하세요." />
+                            <DxButton Text="문구 삽입" RenderStyle="ButtonRenderStyle.Primary"
+                                      CssClass="fn-scred__fullbtn" Click="@AddTextOverlayAsync" />
+                        </div>
+                    }
+
+                    @if (_overlays.Count > 0)
+                    {
+                        <div class="fn-scred__layers">
+                            <div class="fn-scred__layers-title">배치된 문구 (@_overlays.Count)</div>
+                            @for (var i = 0; i < _overlays.Count; i++)
+                            {
+                                var o = _overlays[i];
+                                var isSel = _selectedType == "overlay" && string.Equals(_selectedId, o.Id, StringComparison.Ordinal);
+                                <div class="fn-scred__layer @(isSel ? "is-selected" : string.Empty)"
+                                     @onclick="@(() => SelectItem("overlay", o.Id))">
+                                    <span class="fn-scred__layer-tag">T</span>
+                                    <span class="fn-scred__layer-name">@o.TextContent</span>
+                                    @if (CanEdit)
+                                    {
+                                        <span class="fn-scred__layer-acts" @onclick:stopPropagation="true">
+                                            <button type="button" title="뒤로" disabled="@(i == 0)"
+                                                    @onclick="@(() => MoveOverlayOrderAsync(o, -1))">↓</button>
+                                            <button type="button" title="앞으로" disabled="@(i == _overlays.Count - 1)"
+                                                    @onclick="@(() => MoveOverlayOrderAsync(o, 1))">↑</button>
+                                            <button type="button" class="is-del" title="제거"
+                                                    @onclick="@(() => RemoveOverlayAsync(o))">×</button>
+                                        </span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="fn-scred__empty">배치된 문구가 없습니다.</p>
+                    }
+                </div>
+            }
+        </aside>
+
+        @* ② 가운데 실제 화면 미리보기 & 편집 캔버스 *@
+        <section class="fn-scred__stage-wrap">
+            <div class="fn-scred__viewport">
+                <div class="fn-scred__frame">
+                    <div class="fn-scred__stage @(IsPortrait ? "is-portrait" : "is-landscape")"
+                         data-design-w="@DesignWidth"
+                         data-design-h="@DesignHeight">
+
+                        @* PlayerShell 의 화면 전체 여백(displayPadding %)을 동일하게 적용 *@
+                        <div class="fn-scred__pad" style="@DisplayPaddingStyle()">
+                            <div class="fn-scred__canvas @(_previewOnly ? "is-preview-only" : string.Empty)"
+                                 data-editable="@(CanEdit ? "true" : "false")"
+                                 @onclick="ClearSelection">
+
+                                @* [PlayerShell 레이어 1] 배경 영상 (썸네일/포스터 + 무음 루프) *@
+                                @{
+                                    var videoUrl = ActiveVideoStreamUrl();
+                                    var videoPoster = ActiveVideoPosterUrl();
+                                }
+                                @if (!string.IsNullOrEmpty(videoUrl) || !string.IsNullOrEmpty(videoPoster))
+                                {
+                                    <div class="fn-scred__layer-fill fn-scred__layer-video" style="@VideoLayerStyle()">
+                                        @if (!string.IsNullOrEmpty(videoUrl))
+                                        {
+                                            <video src="@videoUrl" poster="@videoPoster" autoplay loop muted playsinline></video>
+                                        }
+                                        else if (!string.IsNullOrEmpty(videoPoster))
+                                        {
+                                            <img src="@videoPoster" alt="" draggable="false" />
+                                        }
+                                    </div>
+                                }
+
+                                @* [장비 유형별 실제 플레이어 화면 본문] *@
+                                @switch (Device.DeviceType)
+                                {
+                                    case "FUNERAL_PORTRAIT":
+                                        @PortraitScreen()
+                                        break;
+                                    case "ROOM_GUIDE":
+                                        @RoomGuideScreen()
+                                        break;
+                                    case "ENTRANCE_GUIDE":
+                                        @EntranceGuideScreen()
+                                        break;
+                                    case "KIOSK":
+                                        @KioskScreen()
+                                        break;
+                                    default:
+                                        @MultimediaScreen()
+                                        break;
+                                }
+
+                                @* [편집 가능 레이어: 장식(리본)] *@
+                                @foreach (var ribbon in _ribbons)
+                                {
+                                    var isSel = !_previewOnly && _selectedType == "ribbon" && string.Equals(_selectedId, ribbon.Id, StringComparison.Ordinal);
+                                    var imgUrl = RibbonImageUrl(ribbon);
+                                    <div class="fn-scred__item fn-scred__item--ribbon @(isSel ? "is-selected" : string.Empty)"
+                                         data-scred-item="true"
+                                         data-scred-type="ribbon"
+                                         data-scred-id="@ribbon.Id"
+                                         data-left="@ribbon.PositionLeft.ToString(CultureInfo.InvariantCulture)"
+                                         data-top="@ribbon.PositionTop.ToString(CultureInfo.InvariantCulture)"
+                                         data-width="@ribbon.Width.ToString(CultureInfo.InvariantCulture)"
+                                         data-height="@ribbon.Height.ToString(CultureInfo.InvariantCulture)"
+                                         style="@RibbonItemStyle(ribbon)"
+                                         @onclick:stopPropagation="true"
+                                         @onclick="@(() => { if (!_previewOnly) SelectItem("ribbon", ribbon.Id); })">
+                                        <div class="fn-scred__item-inner">
+                                            @if (!string.IsNullOrEmpty(imgUrl))
+                                            {
+                                                <img src="@imgUrl" alt="@ribbon.MediaSourceName" draggable="false" />
+                                            }
+                                            else
+                                            {
+                                                <span class="fn-scred__item-missing">이미지 없음</span>
+                                            }
+                                        </div>
+
+                                        @if (isSel && CanEdit)
+                                        {
+                                            <button type="button" class="fn-scred__del" data-scred-action="delete"
+                                                    title="제거" aria-label="장식 제거"
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="@(() => RemoveRibbonAsync(ribbon))">×</button>
+                                            <span class="fn-scred__handle fn-scred__handle--nw" data-scred-handle="nw"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--ne" data-scred-handle="ne"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--sw" data-scred-handle="sw"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--se" data-scred-handle="se"></span>
+                                        }
+                                    </div>
+                                }
+
+                                @* [편집 가능 레이어: 문구(텍스트 오버레이)] *@
+                                @foreach (var overlay in _overlays)
+                                {
+                                    var isSel = !_previewOnly && _selectedType == "overlay" && string.Equals(_selectedId, overlay.Id, StringComparison.Ordinal);
+                                    <div class="fn-scred__item fn-scred__item--overlay @(isSel ? "is-selected" : string.Empty)"
+                                         data-scred-item="true"
+                                         data-scred-type="overlay"
+                                         data-scred-id="@overlay.Id"
+                                         data-left="@overlay.PositionLeft.ToString(CultureInfo.InvariantCulture)"
+                                         data-top="@overlay.PositionTop.ToString(CultureInfo.InvariantCulture)"
+                                         data-width="@overlay.Width.ToString(CultureInfo.InvariantCulture)"
+                                         data-height="@overlay.Height.ToString(CultureInfo.InvariantCulture)"
+                                         style="@OverlayItemStyle(overlay)"
+                                         @onclick:stopPropagation="true"
+                                         @onclick="@(() => { if (!_previewOnly) SelectItem("overlay", overlay.Id); })">
+                                        <div class="fn-scred__item-inner fn-scred__overlay-inner">
+                                            <span>@overlay.TextContent</span>
+                                        </div>
+
+                                        @if (isSel && CanEdit)
+                                        {
+                                            <button type="button" class="fn-scred__del" data-scred-action="delete"
+                                                    title="제거" aria-label="문구 제거"
+                                                    @onclick:stopPropagation="true"
+                                                    @onclick="@(() => RemoveOverlayAsync(overlay))">×</button>
+                                            <span class="fn-scred__handle fn-scred__handle--nw" data-scred-handle="nw"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--ne" data-scred-handle="ne"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--sw" data-scred-handle="sw"></span>
+                                            <span class="fn-scred__handle fn-scred__handle--se" data-scred-handle="se"></span>
+                                        }
+                                    </div>
+                                }
+
+                                @* 격자 및 중앙 맞춤 보조선 (편집 모드에서만 노출) *@
+                                @if (_showGrid && !_previewOnly)
+                                {
+                                    <div class="fn-scred__grid" aria-hidden="true"></div>
+                                }
+                                <div class="fn-scred__guide fn-scred__guide--x" aria-hidden="true"></div>
+                                <div class="fn-scred__guide fn-scred__guide--y" aria-hidden="true"></div>
+                                <div class="fn-scred__drop-hint" aria-hidden="true">여기에 놓아 장식 삽입</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* 드래그 중 실시간 좌표·크기 표시 *@
+                    <div class="fn-scred__hud" aria-hidden="true"></div>
+                </div>
+            </div>
+
+            <div class="fn-scred__hint">
+                장식을 왼쪽에서 끌어다 놓거나 <b>+</b> 버튼으로 삽입하세요. 선택한 항목은 드래그·모서리 조절·방향키(Shift=2%)·Delete 로 편집할 수 있습니다.
+            </div>
+        </section>
+
+        @* ③ 오른쪽 속성 편집 패널 *@
+        <aside class="fn-scred__inspector">
+            @if (SelectedRibbon is { } sr)
+            {
+                var srRot = ParseRotation(sr.Remark);
+                <div class="fn-scred__insp-head">
+                    <strong>장식 속성</strong>
+                    @if (CanEdit)
+                    {
+                        <div class="fn-scred__insp-acts">
+                            <button type="button" class="fn-scred__mini-btn" title="복제" @onclick="DuplicateSelectedAsync">복제</button>
+                            <button type="button" class="fn-scred__mini-btn is-del" title="제거" @onclick="@(() => RemoveRibbonAsync(sr))">제거</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="fn-scred__insp-body">
+                    <div class="fn-scred__field">
+                        <label>장식 이미지</label>
+                        <DxComboBox Data="@_decorations"
+                                    TextFieldName="@nameof(MediaSource.Name)"
+                                    ValueFieldName="@nameof(MediaSource.Id)"
+                                    Value="@sr.MediaSourceId"
+                                    ValueChanged="@((string? v) => SwapRibbonMediaAsync(sr, v))"
+                                    Enabled="@CanEdit" />
+                    </div>
+
+                    <div class="fn-scred__field">
+                        <label>빠른 위치 정렬</label>
+                        <div class="fn-scred__align-grid">
+                            @foreach (var p in AlignPresets)
+                            {
+                                <button type="button" title="@p.Label" disabled="@(!CanEdit)"
+                                        @onclick="@(() => ApplyAlignPresetAsync(p.Key))">@p.Symbol</button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>왼쪽 (%)</label>
+                            <DxSpinEdit Value="@sr.PositionLeft"
+                                        ValueChanged="@((double v) => SetRibbonNumberAsync(sr, "left", v))"
+                                        MinValue="0" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>위 (%)</label>
+                            <DxSpinEdit Value="@sr.PositionTop"
+                                        ValueChanged="@((double v) => SetRibbonNumberAsync(sr, "top", v))"
+                                        MinValue="0" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>너비 (%)</label>
+                            <DxSpinEdit Value="@sr.Width"
+                                        ValueChanged="@((double v) => SetRibbonNumberAsync(sr, "width", v))"
+                                        MinValue="1" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>높이 (%)</label>
+                            <DxSpinEdit Value="@sr.Height"
+                                        ValueChanged="@((double v) => SetRibbonNumberAsync(sr, "height", v))"
+                                        MinValue="1" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field">
+                        <label>회전 각도</label>
+                        <DxComboBox Data="@RotationOptions"
+                                    TextFieldName="@nameof(RotationOption.Name)"
+                                    ValueFieldName="@nameof(RotationOption.Degrees)"
+                                    Value="@srRot"
+                                    ValueChanged="@((int v) => SetRibbonRotationAsync(sr, v))"
+                                    Enabled="@CanEdit" />
+                    </div>
+
+                    <div class="fn-scred__summary">
+                        <div>좌표: @sr.PositionLeft.ToString("0.###", CultureInfo.InvariantCulture)% , @sr.PositionTop.ToString("0.###", CultureInfo.InvariantCulture)%</div>
+                        <div>크기: @sr.Width.ToString("0.###", CultureInfo.InvariantCulture)% × @sr.Height.ToString("0.###", CultureInfo.InvariantCulture)%</div>
+                        <div>순서: @(sr.SortOrder + 1) · 회전: @(srRot)°</div>
+                    </div>
+                </div>
+            }
+            else if (SelectedOverlay is { } so)
+            {
+                var soRot = ParseRotation(so.Remark);
+                var isBgTransparent = string.Equals(so.BackgroundColor, "transparent", StringComparison.OrdinalIgnoreCase);
+                <div class="fn-scred__insp-head">
+                    <strong>문구 속성</strong>
+                    @if (CanEdit)
+                    {
+                        <div class="fn-scred__insp-acts">
+                            <button type="button" class="fn-scred__mini-btn" title="복제" @onclick="DuplicateSelectedAsync">복제</button>
+                            <button type="button" class="fn-scred__mini-btn is-del" title="제거" @onclick="@(() => RemoveOverlayAsync(so))">제거</button>
+                        </div>
+                    }
+                </div>
+
+                <div class="fn-scred__insp-body">
+                    <div class="fn-scred__field">
+                        <label>문구 내용</label>
+                        <DxMemo Text="@so.TextContent"
+                                TextChanged="@((string v) => SetOverlayStringAsync(so, "text", v))"
+                                BindValueMode="BindValueMode.OnInput"
+                                Rows="2"
+                                Enabled="@CanEdit" />
+                    </div>
+
+                    <div class="fn-scred__field">
+                        <label>빠른 위치 정렬</label>
+                        <div class="fn-scred__align-grid">
+                            @foreach (var p in AlignPresets)
+                            {
+                                <button type="button" title="@p.Label" disabled="@(!CanEdit)"
+                                        @onclick="@(() => ApplyAlignPresetAsync(p.Key))">@p.Symbol</button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>왼쪽 (%)</label>
+                            <DxSpinEdit Value="@so.PositionLeft"
+                                        ValueChanged="@((double v) => SetOverlayNumberAsync(so, "left", v))"
+                                        MinValue="0" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>위 (%)</label>
+                            <DxSpinEdit Value="@so.PositionTop"
+                                        ValueChanged="@((double v) => SetOverlayNumberAsync(so, "top", v))"
+                                        MinValue="0" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>너비 (%)</label>
+                            <DxSpinEdit Value="@so.Width"
+                                        ValueChanged="@((double v) => SetOverlayNumberAsync(so, "width", v))"
+                                        MinValue="1" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>높이 (%)</label>
+                            <DxSpinEdit Value="@so.Height"
+                                        ValueChanged="@((double v) => SetOverlayNumberAsync(so, "height", v))"
+                                        MinValue="1" MaxValue="100" Increment="0.5" Enabled="@CanEdit" />
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field">
+                        <label>글자 크기 (%)</label>
+                        <DxSpinEdit Value="@so.FontSize"
+                                    ValueChanged="@((double v) => SetOverlayNumberAsync(so, "fontSize", v))"
+                                    MinValue="0.5" MaxValue="50" Increment="0.5" Enabled="@CanEdit" />
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>글자 색</label>
+                            <div class="fn-scred__color">
+                                <input type="color"
+                                       value="@(so.FontColor.StartsWith('#') ? so.FontColor : "#ffffff")"
+                                       disabled="@(!CanEdit)"
+                                       @onchange="@((ChangeEventArgs e) => SetOverlayStringAsync(so, "fontColor", e.Value?.ToString()))" />
+                                <span>@so.FontColor</span>
+                            </div>
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>배경 색</label>
+                            <div class="fn-scred__color">
+                                <input type="color"
+                                       value="@(isBgTransparent ? "#000000" : so.BackgroundColor)"
+                                       disabled="@(!CanEdit)"
+                                       @onchange="@((ChangeEventArgs e) => SetOverlayStringAsync(so, "bgColor", e.Value?.ToString()))" />
+                                <button type="button"
+                                        class="fn-scred__chip @(isBgTransparent ? "is-on" : string.Empty)"
+                                        disabled="@(!CanEdit)"
+                                        @onclick="@(() => SetOverlayStringAsync(so, "bgColor", "transparent"))">
+                                    투명
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field-row">
+                        <div class="fn-scred__field">
+                            <label>정렬</label>
+                            <DxComboBox Data="@TextAlignOptions" TextFieldName="Name" ValueFieldName="Code"
+                                        Value="@so.TextAlign"
+                                        ValueChanged="@((string? v) => SetOverlayStringAsync(so, "align", v))"
+                                        Enabled="@CanEdit" />
+                        </div>
+                        <div class="fn-scred__field">
+                            <label>굵기</label>
+                            <DxComboBox Data="@FontWeightOptions" TextFieldName="Name" ValueFieldName="Code"
+                                        Value="@so.FontWeight"
+                                        ValueChanged="@((string? v) => SetOverlayStringAsync(so, "weight", v))"
+                                        Enabled="@CanEdit" />
+                        </div>
+                    </div>
+
+                    <div class="fn-scred__field">
+                        <label>회전 각도</label>
+                        <DxComboBox Data="@RotationOptions"
+                                    TextFieldName="@nameof(RotationOption.Name)"
+                                    ValueFieldName="@nameof(RotationOption.Degrees)"
+                                    Value="@soRot"
+                                    ValueChanged="@((int v) => SetOverlayRotationAsync(so, v))"
+                                    Enabled="@CanEdit" />
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="fn-scred__insp-head">
+                    <strong>속성</strong>
+                </div>
+                <div class="fn-scred__insp-empty">
+                    <p>화면에서 장식이나 문구를 선택하면 위치·크기·회전을 정밀하게 조절할 수 있습니다.</p>
+                    <ul>
+                        <li>왼쪽 목록에서 장식을 끌어다 놓거나 <b>+</b> 로 삽입</li>
+                        <li>모서리 핸들을 끌어 크기 조절</li>
+                        <li>방향키 0.5% · Shift+방향키 2% 이동</li>
+                        <li>저장 후 플레이어에 즉시 반영</li>
+                    </ul>
+                </div>
+            }
+        </aside>
+    </div>
+</div>
+
+@code {
+    /// <summary>영정사진(FUNERAL_PORTRAIT) 실제 화면 본문 — Flutter PortraitContent 와 동일한 레이어 구성.</summary>
+    private RenderFragment PortraitScreen() => __builder =>
+    {
+        var bgUrl = BackgroundImageUrl();
+        var dec = EffectiveDeceased;
+        var photoUrl = DeceasedPhotoUrl(dec);
+        var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
+        var showName = Attribute?.IsDeceasedNameVisible ?? true;
+        var showFamily = Attribute?.IsFamilyContactVisible ?? false;
+
+        @* [레이어 0] 배경 스킨 이미지 *@
+        @if (!string.IsNullOrEmpty(bgUrl))
+        {
+            <div class="fn-scred__layer-fill fn-scred__layer-bg" style="@BackgroundImageStyle()">
+                <img src="@bgUrl" alt="" draggable="false" />
+            </div>
+        }
+
+        @* [레이어 1] 영정사진 *@
+        @if (showPhoto)
+        {
+            <div class="fn-scred__layer-fill fn-scred__portrait-photo" style="@MemorialPaddingStyle()">
+                @if (!string.IsNullOrEmpty(photoUrl))
+                {
+                    <img src="@photoUrl" alt="" style="@MemorialImageStyle()" draggable="false" />
+                }
+                else
+                {
+                    <div class="fn-scred__photo-placeholder" style="@MemorialImageStyle()">
+                        <span class="jsini-icon-user" aria-hidden="true"></span>
+                        <span>영정사진 영역</span>
+                    </div>
+                }
+            </div>
+        }
+
+        @* [레이어 3] 고인 성함 및 상주 명단 *@
+        @if (dec is not null && (showName || (showFamily && !string.IsNullOrWhiteSpace(dec.ChiefMourner))))
+        {
+            <div class="fn-scred__portrait-ui @(IsPortrait ? "is-vertical" : "is-horizontal")">
+                @if (IsPortrait)
+                {
+                    <div class="fn-scred__portrait-vgap"></div>
+                    <div class="fn-scred__portrait-spacer-v"></div>
+                }
+                else
+                {
+                    <div class="fn-scred__portrait-spacer-h"></div>
+                }
+                <div class="fn-scred__portrait-info">
+                    @if (showName)
+                    {
+                        <div class="fn-scred__portrait-name">故 @dec.Name 魂靈</div>
+                    }
+                    @if (showFamily && !string.IsNullOrWhiteSpace(dec.ChiefMourner))
+                    {
+                        <div class="fn-scred__portrait-mourner">상주 : @dec.ChiefMourner</div>
+                    }
+                </div>
+            </div>
+        }
+    };
+
+    /// <summary>호실·층별 안내(ROOM_GUIDE) 실제 화면 본문 — Flutter RoomGuideContent 와 동일한 구성.</summary>
+    private RenderFragment RoomGuideScreen() => __builder =>
+    {
+        var dec = EffectiveDeceased;
+        var photoUrl = DeceasedPhotoUrl(dec);
+        var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
+
+        <div class="fn-scred__roomguide @(IsPortrait ? "is-vertical" : "is-horizontal")">
+            @if (dec is null)
+            {
+                <div class="fn-scred__roomguide-empty">빈소 준비 중입니다.</div>
+            }
+            else
+            {
+                <div class="fn-scred__rg-pill">@(string.IsNullOrWhiteSpace(Device.RoomName) ? Device.Name : Device.RoomName)</div>
+                <div class="fn-scred__rg-body">
+                    @if (showPhoto)
+                    {
+                        <div class="fn-scred__rg-photo">
+                            @if (!string.IsNullOrEmpty(photoUrl))
+                            {
+                                <img src="@photoUrl" alt="" draggable="false" />
+                            }
+                            else
+                            {
+                                <span class="jsini-icon-user" aria-hidden="true"></span>
+                            }
+                        </div>
+                    }
+                    <div class="fn-scred__rg-detail">
+                        <div class="fn-scred__rg-name">故 @dec.Name 님</div>
+                        <div class="fn-scred__rg-sub">
+                            @GenderLabel(dec.Gender) / 향년 @(dec.Age)세@((!string.IsNullOrWhiteSpace(dec.Religion) && dec.Religion != "NONE") ? $" / {dec.Religion}" : string.Empty)
+                        </div>
+                        <div class="fn-scred__rg-divider"></div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">상 주</span>
+                            <span class="fn-scred__rg-val">@FormatMourners(dec)</span>
+                        </div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">발 인</span>
+                            <span class="fn-scred__rg-val">@FormatKoreanDate(dec.FuneralDate)</span>
+                        </div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">장 지</span>
+                            <span class="fn-scred__rg-val">@(string.IsNullOrWhiteSpace(dec.BurialPlot) ? FormatKoreanDate(dec.BurialDate) : dec.BurialPlot)</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>입구 종합 안내(ENTRANCE_GUIDE) 실제 화면 본문 — Flutter EntranceGuideContent 와 동일한 구성.</summary>
+    private RenderFragment EntranceGuideScreen() => __builder =>
+    {
+        var rooms = EffectiveGuideRooms;
+        <div class="fn-scred__entrance">
+            <div class="fn-scred__ent-head">
+                <div class="fn-scred__ent-title">
+                    <span class="fn-scred__ent-bar"></span>
+                    <span>@EntranceLocationTitle() 안내</span>
+                </div>
+                <div class="fn-scred__ent-clock">
+                    <span>@CurrentClockDate()</span>
+                    <strong>@CurrentClockTime()</strong>
+                </div>
+            </div>
+
+            @if (rooms.Count == 0)
+            {
+                <div class="fn-scred__roomguide-empty">안내할 호실 정보가 없습니다.</div>
+            }
+            else
+            {
+                <div class="fn-scred__ent-grid @(IsPortrait ? "is-portrait" : "is-landscape")">
+                    @foreach (var room in rooms.Take(IsPortrait ? 6 : 8))
+                    {
+                        var dec = room.DeceasedDetail;
+                        var occupied = dec is not null;
+                        var pUrl = DeceasedPhotoUrl(dec);
+                        <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
+                            <div class="fn-scred__ent-card-head">
+                                <span>@room.RoomName</span>
+                                <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "빈 소")</span>
+                            </div>
+                            <div class="fn-scred__ent-card-body">
+                                @if (occupied && dec is not null)
+                                {
+                                    <div class="fn-scred__ent-photo">
+                                        @if (!string.IsNullOrEmpty(pUrl))
+                                        {
+                                            <img src="@pUrl" alt="" draggable="false" />
+                                        }
+                                        else
+                                        {
+                                            <span class="jsini-icon-user" aria-hidden="true"></span>
+                                        }
+                                    </div>
+                                    <div class="fn-scred__ent-info">
+                                        <div class="fn-scred__ent-name">
+                                            故 @dec.Name <small>(@(dec.Age)세/@GenderLabel(dec.Gender))</small>
+                                        </div>
+                                        <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
+                                        @if (dec.FuneralDate is not null)
+                                        {
+                                            <div class="fn-scred__ent-date"><em>발인</em> @FormatKoreanDate(dec.FuneralDate)</div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fn-scred__ent-empty">사용 가능한 장례가 없습니다.</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>종합 안내 키오스크(KIOSK) 실제 화면 본문 — Flutter KioskContent 와 동일한 구성.</summary>
+    private RenderFragment KioskScreen() => __builder =>
+    {
+        var rooms = EffectiveGuideRooms;
+        var floors = rooms
+            .Select(r => r.FloorName)
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Distinct()
+            .OrderBy(f => f)
+            .Prepend("전체")
+            .ToList();
+
+        <div class="fn-scred__kiosk">
+            <div class="fn-scred__kiosk-head">
+                <div>
+                    <div class="fn-scred__kiosk-title">@(string.IsNullOrWhiteSpace(Device.BuildingShortName) ? Device.Name : Device.BuildingShortName)</div>
+                    <div class="fn-scred__kiosk-sub">종합 안내 키오스크</div>
+                </div>
+                <div class="fn-scred__kiosk-tabs">
+                    <span class="is-on">호실안내(검색)</span>
+                    <span>주차안내</span>
+                </div>
+            </div>
+            <div class="fn-scred__kiosk-main @(IsPortrait ? "is-portrait" : "is-landscape")">
+                <div class="fn-scred__kiosk-floors">
+                    <span class="fn-scred__kiosk-flabel">층별 안내</span>
+                    @foreach (var fl in floors.Take(6))
+                    {
+                        <span class="fn-scred__kiosk-fbtn @(fl == "전체" ? "is-on" : string.Empty)">@fl</span>
+                    }
+                </div>
+                <div class="fn-scred__ent-grid @(IsPortrait ? "is-portrait" : "is-landscape")">
+                    @foreach (var room in rooms.Take(6))
+                    {
+                        var dec = room.DeceasedDetail;
+                        var occupied = dec is not null;
+                        <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
+                            <div class="fn-scred__ent-card-head">
+                                <span>@room.RoomName</span>
+                                <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "준비 중")</span>
+                            </div>
+                            <div class="fn-scred__ent-card-body">
+                                @if (occupied && dec is not null)
+                                {
+                                    <div class="fn-scred__ent-info">
+                                        <div class="fn-scred__ent-name">故 @dec.Name</div>
+                                        <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fn-scred__ent-empty">준비 중</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    /// <summary>멀티미디어·DID 실제 화면 본문 — 배경 이미지 + 추모 사진 슬라이드.</summary>
+    private RenderFragment MultimediaScreen() => __builder =>
+    {
+        var bgUrl = BackgroundImageUrl();
+        var photoUrl = MultimediaPhotoUrl();
+
+        @if (!string.IsNullOrEmpty(bgUrl))
+        {
+            <div class="fn-scred__layer-fill fn-scred__layer-bg" style="@BackgroundImageStyle()">
+                <img src="@bgUrl" alt="" draggable="false" />
+            </div>
+        }
+
+        <div class="fn-scred__multimedia">
+            @if (!string.IsNullOrEmpty(photoUrl))
+            {
+                <img src="@photoUrl" alt="" draggable="false" />
+            }
+            else if (ActiveVideo() is null && string.IsNullOrEmpty(bgUrl))
+            {
+                <div class="fn-scred__roomguide-empty">추모 사진이 없습니다.</div>
+            }
+        </div>
+    };
+}

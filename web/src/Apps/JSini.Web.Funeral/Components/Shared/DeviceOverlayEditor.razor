@@ -30,9 +30,9 @@ else
                                TextChanged="@((string v) => overlay.TextContent = v)" />
                 </DeviceField>
 
-                <DeviceField Label="글자 크기">
-                    <DxSpinEdit Value="@overlay.FontSize" ValueChanged="@((int v) => overlay.FontSize = v)"
-                                MinValue="8" MaxValue="200" />
+                <DeviceField Label="글자 크기 (%)">
+                    <DxSpinEdit Value="@overlay.FontSize" ValueChanged="@((double v) => overlay.FontSize = v)"
+                                MinValue="0.5" MaxValue="50" Increment="0.5" />
                 </DeviceField>
 
                 <DeviceField Label="글자 색">
