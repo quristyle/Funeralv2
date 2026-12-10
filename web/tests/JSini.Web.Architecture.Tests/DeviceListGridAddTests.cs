@@ -1,11 +1,12 @@
 using System.Text.RegularExpressions;
+using JSini.Web.Components.Data;
 using Xunit;
 
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
 /// /funeral/building/device 화면에서 조회영역(BuildingFilter)의 「기기 등록」 버튼을 없애고
-/// 공통그리드(CommGrd) 하단 아래 띠의 추가(＋) 아이콘으로 대체했는지 검증한다.
+/// 공통그리드(CommGrd) 하단 아래 띠의 추가 아이콘(<see cref="GridIcon"/> <c>add</c>)으로 대체했는지 검증한다.
 /// </summary>
 public sealed class DeviceListGridAddTests
 {
@@ -56,8 +57,13 @@ public sealed class DeviceListGridAddTests
         var ctx = ctxMatch.Groups[1].Value;
         Assert.Contains("Action=\"MenuAction.Create\"", ctx);
         Assert.Matches(
-            @"<CommMenuItem\b[^>]*Text=""기기 등록""[^>]*IconCssClass=""jsini-icon-plus""[^>]*Click=""@OpenNew""",
+            @"<CommMenuItem\b[^>]*Text=""기기 등록""[^>]*IconCssClass=""jsini-icon-plus""[^>]*GridIcon=""add""[^>]*Click=""@OpenNew""",
             ctx);
+
+        // 기기 등록이 참조하는 add 아이콘이 실제 공통그리드 어셈블리 SVG 로 실려 있어야 한다.
+        var svg = GridIcon.Markup("add");
+        Assert.False(svg is null, "ico_grid_add.svg 가 어셈블리에 실리지 않았습니다.");
+        Assert.StartsWith("<svg", svg);
     }
 
     [Fact]
@@ -70,6 +76,9 @@ public sealed class DeviceListGridAddTests
 
         var footer = footerMatch.Groups[1].Value;
         Assert.Contains("@foreach (var mine in _screenItems)", footer);
+        Assert.Contains("mine.GridIcon", footer);
+        Assert.Contains("CssClass=\"commgrd__gbtn\"", footer);
+        Assert.Contains("<GridIcon Name=\"@gridIcon\" />", footer);
         Assert.Contains("IconCssClass=\"@mine.IconCssClass\"", footer);
         Assert.Contains("Click=\"@mine.Click\"", footer);
     }

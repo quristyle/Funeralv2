@@ -11,8 +11,12 @@ public sealed class CommMenuItem : ComponentBase, IDisposable
     /// <summary>창에 보일 글자.</summary>
     [Parameter, EditorRequired] public string Text { get; set; } = "";
 
-    /// <summary>글자 앞 아이콘(<c>jsini-icon-*</c>). 비워도 된다.</summary>
+    /// <summary>글자 앞 아이콘(<c>jsini-icon-*</c>). 오른쪽 클릭 창과 아래 띠(GridIcon 을 주지 않았을 때)에 쓴다. 비워도 된다.</summary>
     [Parameter] public string? IconCssClass { get; set; }
+
+    /// <summary>아래 띠 단추에 인라인 SVG(<see cref="Data.GridIcon"/>)로 그릴 그림 이름(예: <c>add</c>).
+    /// 지정하면 아래 띠는 마스크 대신 공통그리드 아이콘을 쓰고, 오른쪽 클릭 창은 <see cref="IconCssClass"/> 를 그대로 쓴다.</summary>
+    [Parameter] public string? GridIcon { get; set; }
 
     /// <summary>누를 수 있는가. 끄면 회색으로 남는다 — 없애지 않는다. 조건이 맞아 못 누르는 것과 그런 동작이 없는 것은 다르다.</summary>
     [Parameter] public bool Enabled { get; set; } = true;

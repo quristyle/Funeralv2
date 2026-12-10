@@ -251,7 +251,7 @@
 
             @if (ShowFooterActions)
             {
-                @* 다섯 기본 단추는 강조색이 든 인라인 SVG(GridIcon)로 그린다. 화면이 넘기는 단추는 IconCssClass 마스크 그대로다. *@
+                @* 다섯 기본 단추는 강조색이 든 인라인 SVG(GridIcon)로 그린다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
                 @if (OnSave.HasDelegate)
                 {
                     <PermissionView Action="MenuAction.Create">
@@ -264,12 +264,23 @@
 
                 @foreach (var mine in _screenItems)
                 {
-                    <DxButton IconCssClass="@mine.IconCssClass"
-                              Text="@(string.IsNullOrEmpty(mine.IconCssClass) ? mine.Text : null)"
-                              Title="@mine.Text"
-                              RenderStyle="ButtonRenderStyle.Link"
-                              Enabled="@mine.Enabled"
-                              Click="@mine.Click" />
+                    @if (mine.GridIcon is { Length: > 0 } gridIcon && GridIcon.Markup(gridIcon) is not null)
+                    {
+                        <DxButton Title="@mine.Text"
+                                  RenderStyle="ButtonRenderStyle.Link"
+                                  CssClass="commgrd__gbtn"
+                                  Enabled="@mine.Enabled"
+                                  Click="@mine.Click"><GridIcon Name="@gridIcon" /></DxButton>
+                    }
+                    else
+                    {
+                        <DxButton IconCssClass="@mine.IconCssClass"
+                                  Text="@(string.IsNullOrEmpty(mine.IconCssClass) ? mine.Text : null)"
+                                  Title="@mine.Text"
+                                  RenderStyle="ButtonRenderStyle.Link"
+                                  Enabled="@mine.Enabled"
+                                  Click="@mine.Click" />
+                    }
                 }
 
                 @if (Reload.HasDelegate)

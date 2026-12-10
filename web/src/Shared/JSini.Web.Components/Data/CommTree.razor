@@ -192,12 +192,23 @@
 
                 @foreach (var mine in _screenItems)
                 {
-                    <DxButton IconCssClass="@mine.IconCssClass"
-                              Text="@(string.IsNullOrEmpty(mine.IconCssClass) ? mine.Text : null)"
-                              Title="@mine.Text"
-                              RenderStyle="ButtonRenderStyle.Link"
-                              Enabled="@mine.Enabled"
-                              Click="@mine.Click" />
+                    @if (mine.GridIcon is { Length: > 0 } gridIcon && GridIcon.Markup(gridIcon) is not null)
+                    {
+                        <DxButton Title="@mine.Text"
+                                  RenderStyle="ButtonRenderStyle.Link"
+                                  CssClass="commgrd__gbtn"
+                                  Enabled="@mine.Enabled"
+                                  Click="@mine.Click"><GridIcon Name="@gridIcon" /></DxButton>
+                    }
+                    else
+                    {
+                        <DxButton IconCssClass="@mine.IconCssClass"
+                                  Text="@(string.IsNullOrEmpty(mine.IconCssClass) ? mine.Text : null)"
+                                  Title="@mine.Text"
+                                  RenderStyle="ButtonRenderStyle.Link"
+                                  Enabled="@mine.Enabled"
+                                  Click="@mine.Click" />
+                    }
                 }
 
                 @if (Reload.HasDelegate)
