@@ -91,18 +91,24 @@ public sealed class DecorationListTests
 
         using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
         var items = doc.RootElement.EnumerateArray().ToList();
-        Assert.True(items.Count >= 10, $"기본 영정 장식 항목이 10종 이상이어야 합니다(현재 {items.Count}종).");
+        Assert.True(items.Count >= 70, $"기본 영정 장식 항목이 70종 이상이어야 합니다(현재 {items.Count}종).");
 
         byte[] pngSig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+        var seenFileIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var seenMediaIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var item in items)
         {
             var fileName = item.GetProperty("file").GetString();
             var expectedSize = item.GetProperty("size").GetInt64();
             var fileId = item.GetProperty("fileId").GetString();
+            var mediaSourceId = item.GetProperty("mediaSourceId").GetString();
 
             Assert.False(string.IsNullOrWhiteSpace(fileName));
             Assert.True(Guid.TryParse(fileId, out _), $"유효한 GUID 가 아닙니다: {fileId}");
+            Assert.False(string.IsNullOrWhiteSpace(mediaSourceId));
+            Assert.True(seenFileIds.Add(fileId!), $"중복된 fileId 입니다: {fileId}");
+            Assert.True(seenMediaIds.Add(mediaSourceId!), $"중복된 mediaSourceId 입니다: {mediaSourceId}");
 
             var fullPath = Path.Combine(seedDir, fileName!);
             Assert.True(File.Exists(fullPath), $"동봉 장식 PNG 파일이 없습니다: {fileName}");
