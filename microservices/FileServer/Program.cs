@@ -137,11 +137,19 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<FileDbContext>();
         // 데이터베이스가 존재하고 마이그레이션이 적용되지 않은 경우 자동 적용함
         context.Database.Migrate();
-        await DecorationAssetSeeder.SeedAsync(services);
     }
     catch (Exception ex)
     {
         Log.Error(ex, "데이터베이스 초기화(Migrate) 중 오류 발생");
+    }
+
+    try
+    {
+        await DecorationAssetSeeder.SeedAsync(services);
+    }
+    catch (Exception ex)
+    {
+        Log.Error(ex, "기본 영정 장식 이미지 시드 반영 중 오류 발생");
     }
 }
 

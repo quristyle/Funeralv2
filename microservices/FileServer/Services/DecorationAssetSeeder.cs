@@ -28,6 +28,24 @@ public static class DecorationAssetSeeder
         string File,
         long Size);
 
+    /// <summary>이미지에 동봉된 기본 장식 파일 경로를 반환한다. 경로 조작을 막기 위해 파일명만 허용한다.</summary>
+    public static string? TryResolveBundledPath(string? originalName)
+    {
+        if (string.IsNullOrWhiteSpace(originalName))
+        {
+            return null;
+        }
+
+        var safeName = Path.GetFileName(originalName);
+        if (!string.Equals(safeName, originalName, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        var candidate = Path.Combine(AppContext.BaseDirectory, "SeedAssets", "decorations", safeName);
+        return File.Exists(candidate) ? candidate : null;
+    }
+
     public static async Task SeedAsync(IServiceProvider services)
     {
         var seedDir = Path.Combine(AppContext.BaseDirectory, "SeedAssets", "decorations");

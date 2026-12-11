@@ -1128,7 +1128,12 @@ private async Task NotifyStatusAsync(
 
         if (!File.Exists(physicalPath))
         {
-            throw new FileNotFoundException("서버 물리 스토리지에 파일이 존재하지 않습니다.");
+            var bundledPath = DecorationAssetSeeder.TryResolveBundledPath(metadata.OriginalName);
+            if (bundledPath is null)
+            {
+                throw new FileNotFoundException("서버 물리 스토리지에 파일이 존재하지 않습니다.");
+            }
+            physicalPath = bundledPath;
         }
 
         var stream = new FileStream(physicalPath, FileMode.Open, FileAccess.Read);
@@ -1200,7 +1205,12 @@ private async Task NotifyStatusAsync(
         var originalPath = Path.Combine(_localPathRoot, metadata.Path.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(originalPath))
         {
-            throw new FileNotFoundException("서버 물리 스토리지에 원본 파일이 존재하지 않습니다.");
+            var bundledPath = DecorationAssetSeeder.TryResolveBundledPath(metadata.OriginalName);
+            if (bundledPath is null)
+            {
+                throw new FileNotFoundException("서버 물리 스토리지에 원본 파일이 존재하지 않습니다.");
+            }
+            originalPath = bundledPath;
         }
 
         var info = await IdentifyBoundedAsync(originalPath);
