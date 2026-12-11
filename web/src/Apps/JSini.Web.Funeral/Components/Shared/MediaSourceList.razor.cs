@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
+using JSini.Web.Http;
 
 namespace JSini.Web.Funeral.Components.Shared;
 
@@ -12,6 +13,9 @@ public partial class MediaSourceList
 
     /// <summary>이 화면이 다루는 자료 종류. 서버가 이 값으로 걸러 준다.</summary>
     [Parameter, EditorRequired] public string SourceType { get; set; } = string.Empty;
+
+    /// <summary>FileServer 업로드 업무 구분. 장례식장 표출 파일은 funeralv2 아래에 두어 플레이어가 익명으로 읽는다.</summary>
+    [Parameter] public string UploadBizType { get; set; } = "funeralv2";
 
     /// <summary>편집 창과 엑셀 파일에 쓸 이름.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
@@ -54,6 +58,16 @@ public partial class MediaSourceList
     private string? _uploadName;
     private bool _uploading;
 
+    // ── 팝업 편집(신규 등록 · 이미지 교체) ────────────────
+    private PickedFile? _editPicked;
+    private bool _editIsNew;
+
+    private bool IsDecorationType =>
+        string.Equals(SourceType, "IMAGE", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsImageType =>
+        IsDecorationType || string.Equals(SourceType, "BACKGROUND", StringComparison.OrdinalIgnoreCase);
+
     private IReadOnlyList<MediaSource> Shown
     {
         get
@@ -88,11 +102,58 @@ public partial class MediaSourceList
         return ReloadAsync();
     }
 
-    /// <summary>자료 정보를 저장한다(이름·정렬). 종류를 다시 실어 보내야 서버가 빈 값으로 덮어쓰지 않는다.</summary>
-    private Task SaveAsync((MediaSource Item, bool IsNew) e)
+    private void OnEditOpen(MediaSource item, bool isNew)
     {
-        e.Item.SourceType = SourceType;
-        return Api.UpdateMediaSourceAsync(e.Item.Id, e.Item);
+        _editIsNew = isNew;
+        _editPicked = null;
+        if (isNew)
+        {
+            item.SourceType = SourceType;
+            item.SortOrder ??= 0;
+        }
+    }
+
+    private void OnEditPicked(IReadOnlyList<PickedFile> files, MediaSource model)
+    {
+        _editPicked = files.Count > 0 ? files[0] : null;
+        if (_editPicked is not null && string.IsNullOrWhiteSpace(model.Name))
+        {
+            model.Name = Path.GetFileNameWithoutExtension(_editPicked.Name);
+        }
+    }
+
+    /// <summary>자료 정보를 저장한다. 팝업에서 새 파일을 골랐으면 먼저 FileServer 에 올린 뒤 메타데이터를 등록·수정한다.</summary>
+    private async Task SaveAsync((MediaSource Item, bool IsNew) e)
+    {
+        var item = e.Item;
+        item.SourceType = SourceType;
+
+        if (string.IsNullOrWhiteSpace(item.Name))
+        {
+            throw new ApiException("이름을 입력해 주십시오.");
+        }
+
+        if (_editPicked is not null)
+        {
+            var uploaded = await UploadFileOrThrowAsync(_editPicked);
+            ApplyUploadedFile(item, uploaded, _editPicked.Size);
+        }
+
+        if (e.IsNew)
+        {
+            if (string.IsNullOrWhiteSpace(item.Url))
+            {
+                throw new ApiException("파일을 선택해 주십시오.");
+            }
+
+            await Api.CreateMediaSourceAsync(item);
+        }
+        else
+        {
+            await Api.UpdateMediaSourceAsync(item.Id, item);
+        }
+
+        _editPicked = null;
     }
 
     private Task DeleteAsync(MediaSource m) => Api.DeleteMediaSourceAsync(m.Id);
@@ -132,8 +193,7 @@ public partial class MediaSourceList
             // ① 파일을 FileServer 로. 실패하면 여기서 끝난다 — 자료를 만들지 않는다.
             var sent = await RunAsync(async () =>
             {
-                await using var stream = _picked.OpenRead();
-                uploaded = await Files.UploadAsync(stream, _picked.Name, _picked.ContentType);
+                uploaded = await UploadFileOrThrowAsync(_picked);
             }, string.Empty, "파일을 올리지 못했습니다");
 
             if (!sent || uploaded is null)
@@ -143,17 +203,15 @@ public partial class MediaSourceList
 
             // ② 자료로 매단다. 여기서 실패하면 파일은 이미 올라가 있으니 그 사실을 알린다.
             // 「등록 실패」만 보이면 같은 파일을 다시 올려 주인 없는 파일이 쌓인다.
+            var created = new MediaSource
+            {
+                Name = _uploadName!.Trim(),
+                SourceType = SourceType,
+            };
+            ApplyUploadedFile(created, uploaded, _picked.Size);
+
             var linked = await RunAsync(
-                () => Api.CreateMediaSourceAsync(new MediaSource
-                {
-                    Name = _uploadName!.Trim(),
-                    SourceType = SourceType,
-                    Url = uploaded.BestUrl ?? string.Empty,
-                    OriginalFileId = uploaded.FileId ?? uploaded.Id,
-                    ThumbnailUrl = uploaded.ThumbnailUrl,
-                    ThumbnailFileId = uploaded.ThumbnailFileId,
-                    FileSize = uploaded.FileSize ?? _picked.Size,
-                }),
+                () => Api.CreateMediaSourceAsync(created),
                 string.Empty,
                 "파일은 올라갔지만 목록에 매달지 못했습니다");
 
@@ -172,12 +230,75 @@ public partial class MediaSourceList
             // **다시 읽는 것이 먼저다.** ReloadAsync 가 시작할 때 안내 줄을
             // 비우므로, 성공 문구를 먼저 적으면 그 자리에서 지워진다.
             await ReloadAsync();
-            Say($"{Title} 을(를) 올렸습니다. 변환은 잠시 뒤 끝납니다.");
+            Say(Retries.Count > 0
+                ? $"{Title} 을(를) 올렸습니다. 변환은 잠시 뒤 끝납니다."
+                : $"{Title} 을(를) 올렸습니다.");
         }
         finally
         {
             _uploading = false;
         }
+    }
+
+    private async Task<UploadedFile> UploadFileOrThrowAsync(PickedFile picked)
+    {
+        try
+        {
+            await using var stream = picked.OpenRead();
+            var uploaded = await Files.UploadAsync(stream, picked.Name, picked.ContentType, UploadBizType);
+            if (uploaded is null || string.IsNullOrWhiteSpace(uploaded.BestUrl))
+            {
+                throw new ApiException("파일 업로드 응답에 파일 주소가 없습니다.");
+            }
+
+            return uploaded;
+        }
+        catch (ApiException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException)
+        {
+            throw new ApiException(ex.Message, innerException: ex);
+        }
+    }
+
+    private void ApplyUploadedFile(MediaSource target, UploadedFile uploaded, long fallbackSize)
+    {
+        var fileId = uploaded.FileId ?? uploaded.Id;
+        target.Url = uploaded.BestUrl ?? string.Empty;
+        target.OriginalFileId = fileId;
+        target.FileSize = uploaded.FileSize ?? fallbackSize;
+
+        if (!string.IsNullOrWhiteSpace(uploaded.ThumbnailUrl))
+        {
+            target.ThumbnailUrl = uploaded.ThumbnailUrl;
+            target.ThumbnailFileId = uploaded.ThumbnailFileId;
+        }
+        else if (IsImageType)
+        {
+            // 이미지 업로드는 별도 트랜스코딩 썸네일을 만들지 않으므로 FileServer 썸네일 경로를 직접 연결한다.
+            target.ThumbnailUrl = !string.IsNullOrWhiteSpace(fileId)
+                ? $"/api/file/thumbnail/{fileId}"
+                : uploaded.BestUrl;
+            target.ThumbnailFileId = fileId;
+        }
+    }
+
+    private string? ThumbUrl(MediaSource m)
+    {
+        if (!string.IsNullOrWhiteSpace(m.ThumbnailUrl))
+        {
+            return FileDownload.RelayUrl(m.ThumbnailUrl);
+        }
+
+        // 이미지(장식·배경)는 별도 썸네일이 없어도 원본 자체가 그림이다.
+        if (IsImageType && !string.IsNullOrWhiteSpace(m.Url))
+        {
+            return FileDownload.RelayUrl(m.Url);
+        }
+
+        return null;
     }
 
     // ── 재생 · 변환 상태 ────────────────────────────────────

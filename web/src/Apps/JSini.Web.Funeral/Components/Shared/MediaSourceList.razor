@@ -42,12 +42,13 @@
              EditFormTitle="@Title"
              ExportName="@Title"
              PageSize="20"
+             OnEditOpen="@OnEditOpen"
              OnSave="@SaveAsync"
              OnDelete="@DeleteAsync"
              Reload="@ReloadAsync">
         @* 재생·보기는 변환본을 먼저 본다(HasWebm). 재처리는 단추 수만큼 생긴다. *@
         <RowActions Context="m">
-            <DxButton Text="재생" RenderStyle="ButtonRenderStyle.Secondary"
+            <DxButton Text="@(IsImageType ? "보기" : "재생")" RenderStyle="ButtonRenderStyle.Secondary"
                       Click="@(() => Preview(m))" />
             @foreach (var (kind, label) in Retries)
             {
@@ -64,10 +65,11 @@
                     <CellDisplayTemplate Context="cell">
                         @{
                             var m = (MediaSource)cell.DataItem;
+                            var thumb = ThumbUrl(m);
                         }
-                        @if (m.ThumbnailUrl is { Length: > 0 } thumb)
+                        @if (!string.IsNullOrWhiteSpace(thumb))
                         {
-                            <img class="fn-thumb" src="@FileDownload.RelayUrl(thumb)" alt="" loading="lazy" />
+                            <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@thumb" alt="" loading="lazy" />
                         }
                         else
                         {
@@ -127,8 +129,25 @@
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="파일" ColSpanMd="12">
-                    @* 파일 자체는 바꿀 수 없다. 무엇이 매달려 있는지만 보여 준다. *@
-                    <DxTextBox Text="@m.Url" ReadOnly="true" />
+                    @if (_editIsNew || IsImageType)
+                    {
+                        <div class="fn-upload">
+                            @if (IsImageType && ThumbUrl(m) is { Length: > 0 } editThumb)
+                            {
+                                <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@editThumb" alt="@m.Name" />
+                            }
+                            <FilePicker MaxFiles="1"
+                                        MaxBytes="@MaxBytes"
+                                        Accept="@Accept"
+                                        ShowHint="false"
+                                        SelectTitle="@(_editIsNew ? "파일 고르기" : "이미지 교체")"
+                                        FilesChanged="@(files => OnEditPicked(files, m))" />
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(m.Url))
+                    {
+                        <DxTextBox Text="@m.Url" ReadOnly="true" />
+                    }
                 </DxFormLayoutItem>
             </DxFormLayout>
         </EditFormTemplate>
@@ -154,7 +173,7 @@
             }
             else
             {
-                <img class="fn-preview__player" src="@url" alt="@_preview.Name" />
+                <img class="fn-preview__player @(IsDecorationType ? "fn-preview__player--deco" : null)" src="@url" alt="@_preview.Name" />
             }
 
             <div class="jsini-hint">@_preview.Url</div>

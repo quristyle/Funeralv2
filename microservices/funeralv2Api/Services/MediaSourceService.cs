@@ -27,6 +27,20 @@ public class MediaSourceService : IMediaSourceService
         _httpClientFactory = httpClientFactory;
     }
 
+    /// <summary>장식 소스의 정본 유형은 IMAGE 다. 잘못 들어온 DECORATION 값도 IMAGE 로 통일한다.</summary>
+    private static string NormalizeSourceType(string? type)
+    {
+        if (string.IsNullOrWhiteSpace(type))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = type.Trim();
+        return string.Equals(trimmed, "DECORATION", StringComparison.OrdinalIgnoreCase)
+            ? "IMAGE"
+            : trimmed;
+    }
+
     /// <inheritdoc />
     public async Task<List<MediaSourceDto>> GetMediaSourcesAsync(string? type)
     {
@@ -36,7 +50,10 @@ public class MediaSourceService : IMediaSourceService
 
         if (!string.IsNullOrEmpty(type))
         {
-            query = query.Where(x => x.SourceType == type);
+            var normalized = NormalizeSourceType(type);
+            query = string.Equals(normalized, "IMAGE", StringComparison.OrdinalIgnoreCase)
+                ? query.Where(x => x.SourceType == "IMAGE" || x.SourceType == "DECORATION")
+                : query.Where(x => x.SourceType == normalized);
         }
 
         var list = await query
@@ -49,7 +66,7 @@ public class MediaSourceService : IMediaSourceService
             Id = x.Id,
             Name = x.Name,
             ShortName = x.ShortName,
-            SourceType = x.SourceType,
+            SourceType = NormalizeSourceType(x.SourceType),
             Url = x.Url,
             ThumbnailUrl = x.ThumbnailUrl,
             ThumbnailFileId = x.ThumbnailFileId,
@@ -92,7 +109,7 @@ public class MediaSourceService : IMediaSourceService
             Id = source.Id,
             Name = source.Name,
             ShortName = source.ShortName,
-            SourceType = source.SourceType,
+            SourceType = NormalizeSourceType(source.SourceType),
             Url = source.Url,
             ThumbnailUrl = source.ThumbnailUrl,
             ThumbnailFileId = source.ThumbnailFileId,
@@ -133,11 +150,19 @@ public class MediaSourceService : IMediaSourceService
             }
         }
 
+        var normalizedType = NormalizeSourceType(dto.SourceType);
+        if (string.IsNullOrEmpty(normalizedType))
+        {
+            normalizedType = "VIDEO";
+        }
+
+        var requiresTranscode = normalizedType == "VIDEO" || normalizedType == "AUDIO";
+
         var source = new MediaSource
         {
             Name = dto.Name,
             ShortName = dto.ShortName,
-            SourceType = dto.SourceType,
+            SourceType = normalizedType,
             Url = dto.Url,
             ThumbnailUrl = dto.ThumbnailUrl,
             ThumbnailFileId = dto.ThumbnailFileId,
@@ -148,7 +173,7 @@ public class MediaSourceService : IMediaSourceService
             AacUrl = dto.AacUrl,
             AacFileId = dto.AacFileId,
             OriginalFileId = parsedOriginalFileId ?? dto.OriginalFileId,
-            Status = dto.Status ?? "PROCESSING",
+            Status = requiresTranscode ? (dto.Status ?? "PROCESSING") : "COMPLETED",
             ErrorMessage = dto.ErrorMessage,
             ConversionStartedAt = dto.ConversionStartedAt,
             ConversionCompletedAt = dto.ConversionCompletedAt,
@@ -168,7 +193,7 @@ public class MediaSourceService : IMediaSourceService
         await _context.SaveChangesAsync();
 
         // 비디오 혹은 오디오 소스인 경우 업로드된 파일 ID를 추출하여 FileServer에 트랜스코딩 작업 트리거
-        if ((dto.SourceType == "VIDEO" || dto.SourceType == "AUDIO") && parsedOriginalFileId.HasValue)
+        if (requiresTranscode && parsedOriginalFileId.HasValue)
         {
             var fileId = parsedOriginalFileId.Value;
             _ = Task.Run(async () =>
@@ -180,9 +205,9 @@ public class MediaSourceService : IMediaSourceService
                     
                     // 비디오 소스인 경우 썸네일은 이미 업로드 시점에 생성되었으므로 WebM 변환만 트리거
                     // 오디오 소스인 경우 앨범아트는 이미 업로드 시점에 생성되었으므로 오디오 단독 인코딩만 트리거
-                    var triggerUrl = dto.SourceType == "VIDEO"
+                    var triggerUrl = normalizedType == "VIDEO"
                         ? $"{fileServerUrl.TrimEnd('/')}/transcode/webm/{fileId}"
-                        : dto.SourceType == "AUDIO"
+                        : normalizedType == "AUDIO"
                             ? $"{fileServerUrl.TrimEnd('/')}/transcode/audio-only/{fileId}"
                             : $"{fileServerUrl.TrimEnd('/')}/transcode/{fileId}";
                         
@@ -521,6 +546,7 @@ public class MediaSourceService : IMediaSourceService
         source.ShortName = dto.ShortName;
         source.SortOrder = dto.SortOrder;
         source.Remark = dto.Remark;
+        source.SourceType = NormalizeSourceType(source.SourceType);
 
         // 이미지 교체 시: Url/ThumbnailUrl/ThumbnailFileId/OriginalFileId 업데이트
         if (!string.IsNullOrEmpty(dto.Url))
@@ -540,7 +566,7 @@ public class MediaSourceService : IMediaSourceService
         {
             source.OriginalFileId = dto.OriginalFileId.Value;
             // 이미지 교체 시 파일 연결이 변경되었으므로 상태 초기화
-            if (source.SourceType == "IMAGE")
+            if (source.SourceType is "IMAGE" or "BACKGROUND")
             {
                 source.Status = "COMPLETED";
             }
