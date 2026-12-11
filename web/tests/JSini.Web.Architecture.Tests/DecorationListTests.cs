@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Xunit;
 
 namespace JSini.Web.Architecture.Tests;
@@ -78,5 +79,44 @@ public sealed class DecorationListTests
 
         Assert.Contains("NormalizeSourceType", serviceCs);
         Assert.Contains("x.SourceType == \"IMAGE\" || x.SourceType == \"DECORATION\"", serviceCs);
+    }
+
+    [Fact]
+    public void 기본_영정_장식_투명배경_PNG와_FileServer_시더가_정합하다()
+    {
+        var fileServerDir = Path.Combine(RepoRoot(), "microservices", "FileServer");
+        var seedDir = Path.Combine(fileServerDir, "SeedAssets", "decorations");
+        var manifestPath = Path.Combine(seedDir, "manifest.json");
+        Assert.True(File.Exists(manifestPath), "SeedAssets/decorations/manifest.json 이 없습니다.");
+
+        using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+        var items = doc.RootElement.EnumerateArray().ToList();
+        Assert.True(items.Count >= 10, $"기본 영정 장식 항목이 10종 이상이어야 합니다(현재 {items.Count}종).");
+
+        byte[] pngSig = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+        foreach (var item in items)
+        {
+            var fileName = item.GetProperty("file").GetString();
+            var expectedSize = item.GetProperty("size").GetInt64();
+            var fileId = item.GetProperty("fileId").GetString();
+
+            Assert.False(string.IsNullOrWhiteSpace(fileName));
+            Assert.True(Guid.TryParse(fileId, out _), $"유효한 GUID 가 아닙니다: {fileId}");
+
+            var fullPath = Path.Combine(seedDir, fileName!);
+            Assert.True(File.Exists(fullPath), $"동봉 장식 PNG 파일이 없습니다: {fileName}");
+
+            var bytes = File.ReadAllBytes(fullPath);
+            Assert.Equal(expectedSize, bytes.LongLength);
+            Assert.True(bytes.Length > 26 && bytes.AsSpan(0, 8).SequenceEqual(pngSig), $"PNG 시그니처 불일치: {fileName}");
+            // PNG IHDR(바이트 오프셋 25)의 ColorType 이 6(RGBA, 알파 채널 포함)이어야 투명 배경이다.
+            Assert.Equal(6, bytes[25]);
+        }
+
+        var csproj = File.ReadAllText(Path.Combine(fileServerDir, "FileServer.csproj"));
+        var programCs = File.ReadAllText(Path.Combine(fileServerDir, "Program.cs"));
+        Assert.Contains("SeedAssets", csproj);
+        Assert.Contains("DecorationAssetSeeder.SeedAsync", programCs);
     }
 }

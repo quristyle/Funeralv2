@@ -137,6 +137,7 @@ using (var scope = app.Services.CreateScope())
         var context = services.GetRequiredService<FileDbContext>();
         // 데이터베이스가 존재하고 마이그레이션이 적용되지 않은 경우 자동 적용함
         context.Database.Migrate();
+        await DecorationAssetSeeder.SeedAsync(services);
     }
     catch (Exception ex)
     {
