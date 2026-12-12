@@ -102,8 +102,8 @@ public sealed class FuneralApi(GatewayClient gateway)
 
     // ── 미디어 소스 (영상 · 음원 · 이미지 · 배경) ────────────────
 
-    public Task<IReadOnlyList<MediaSource>> GetMediaSourcesAsync(string? type = null, CancellationToken ct = default)
-        => gateway.GetListAsync<MediaSource>("funeral/building/source/list" + Query(("type", type)), ct);
+    public Task<IReadOnlyList<MediaSource>> GetMediaSourcesAsync(string? type = null, string? tagId = null, CancellationToken ct = default)
+        => gateway.GetListAsync<MediaSource>("funeral/building/source/list" + Query(("type", type), ("tagId", tagId)), ct);
 
     public Task CreateMediaSourceAsync(MediaSource data, CancellationToken ct = default)
         => gateway.PostAsync("funeral/building/source", data, ct);
@@ -113,6 +113,21 @@ public sealed class FuneralApi(GatewayClient gateway)
 
     public Task DeleteMediaSourceAsync(string id, CancellationToken ct = default)
         => gateway.DeleteAsync($"funeral/building/source/{id}", ct);
+
+    public Task<IReadOnlyList<MediaSourceTag>> GetMediaSourceTagsAsync(string? type = null, CancellationToken ct = default)
+        => gateway.GetListAsync<MediaSourceTag>("funeral/building/source/tags" + Query(("type", type)), ct);
+
+    public Task<MediaSourceTag?> CreateMediaSourceTagAsync(MediaSourceTag data, CancellationToken ct = default)
+        => gateway.PostAsync<MediaSourceTag>("funeral/building/source/tags", data, ct);
+
+    public Task<MediaSourceTag?> UpdateMediaSourceTagAsync(string tagId, MediaSourceTag data, CancellationToken ct = default)
+        => gateway.PutAsync<MediaSourceTag>($"funeral/building/source/tags/{tagId}", data, ct);
+
+    public Task DeleteMediaSourceTagAsync(string tagId, CancellationToken ct = default)
+        => gateway.DeleteAsync($"funeral/building/source/tags/{tagId}", ct);
+
+    public Task<MediaSource?> UpdateMediaSourceTagsAsync(string id, IReadOnlyList<string> tagNames, CancellationToken ct = default)
+        => gateway.PutAsync<MediaSource>($"funeral/building/source/{id}/tags", new { tagNames }, ct);
 
     public Task RetryThumbnailAsync(string id, CancellationToken ct = default)
         => gateway.PostAsync($"funeral/building/source/{id}/retry/thumbnail", null, ct);

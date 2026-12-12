@@ -41,69 +41,9 @@ public class MediaSourceService : IMediaSourceService
             : trimmed;
     }
 
-    /// <inheritdoc />
-    public async Task<List<MediaSourceDto>> GetMediaSourcesAsync(string? type)
+    private static MediaSourceDto MapToDto(MediaSource source, List<MediaSourceTagDto>? tags = null)
     {
-        _logger.LogInformation("Retrieving media sources list for type: {Type}", type);
-        var query = _context.Set<MediaSource>()
-            .Where(x => !x.IsDeleted);
-
-        if (!string.IsNullOrEmpty(type))
-        {
-            var normalized = NormalizeSourceType(type);
-            query = string.Equals(normalized, "IMAGE", StringComparison.OrdinalIgnoreCase)
-                ? query.Where(x => x.SourceType == "IMAGE" || x.SourceType == "DECORATION")
-                : query.Where(x => x.SourceType == normalized);
-        }
-
-        var list = await query
-            .OrderBy(x => x.SortOrder)
-            .ThenBy(x => x.Name)
-            .ToListAsync();
-
-        return list.Select(x => new MediaSourceDto
-        {
-            Id = x.Id,
-            Name = x.Name,
-            ShortName = x.ShortName,
-            SourceType = NormalizeSourceType(x.SourceType),
-            Url = x.Url,
-            ThumbnailUrl = x.ThumbnailUrl,
-            ThumbnailFileId = x.ThumbnailFileId,
-            WebmUrl = x.WebmUrl,
-            WebmFileId = x.WebmFileId,
-            OggUrl = x.OggUrl,
-            OggFileId = x.OggFileId,
-            AacUrl = x.AacUrl,
-            AacFileId = x.AacFileId,
-            OriginalFileId = x.OriginalFileId,
-            Status = x.Status,
-            ErrorMessage = x.ErrorMessage,
-            ConversionStartedAt = x.ConversionStartedAt,
-            ConversionCompletedAt = x.ConversionCompletedAt,
-            ConversionCommand = x.ConversionCommand,
-            HasWebm = x.HasWebm,
-            HasThumbnail = x.HasThumbnail,
-            HasOgg = x.HasOgg,
-            HasAac = x.HasAac,
-            FileSize = x.FileSize,
-            SortOrder = x.SortOrder,
-            Remark = x.Remark
-        }).ToList();
-    }
-
-    /// <inheritdoc />
-    public async Task<MediaSourceDto?> GetMediaSourceByIdAsync(string id)
-    {
-        _logger.LogInformation("Retrieving media source for ID: {Id}", id);
-        var source = await _context.Set<MediaSource>()
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
-
-        if (source == null)
-        {
-            return null;
-        }
-
+        var tagList = tags ?? new List<MediaSourceTagDto>();
         return new MediaSourceDto
         {
             Id = source.Id,
@@ -131,8 +71,221 @@ public class MediaSourceService : IMediaSourceService
             HasAac = source.HasAac,
             FileSize = source.FileSize,
             SortOrder = source.SortOrder,
-            Remark = source.Remark
+            Remark = source.Remark,
+            Tags = tagList,
+            TagIds = tagList.Select(t => t.Id).ToList()
         };
+    }
+
+    private async Task<Dictionary<string, List<MediaSourceTagDto>>> LoadTagsBySourceIdsAsync(IEnumerable<string> sourceIds)
+    {
+        var ids = sourceIds.Distinct().ToList();
+        if (ids.Count == 0)
+        {
+            return new Dictionary<string, List<MediaSourceTagDto>>();
+        }
+
+        var rows = await _context.MediaSourceTagMaps
+            .AsNoTracking()
+            .Where(m => ids.Contains(m.MediaSourceId) && m.Tag != null && !m.Tag.IsDeleted)
+            .Select(m => new
+            {
+                m.MediaSourceId,
+                Tag = new MediaSourceTagDto
+                {
+                    Id = m.Tag!.Id,
+                    Name = m.Tag.Name,
+                    SourceType = m.Tag.SourceType,
+                    Color = m.Tag.Color,
+                    SortOrder = m.Tag.SortOrder,
+                    Remark = m.Tag.Remark
+                }
+            })
+            .ToListAsync();
+
+        return rows
+            .GroupBy(r => r.MediaSourceId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(x => x.Tag)
+                      .OrderBy(t => t.SortOrder)
+                      .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+                      .ToList());
+    }
+
+    private async Task SyncTagsForSourceAsync(
+        string mediaSourceId,
+        string sourceType,
+        List<string>? tagIds,
+        List<string>? tagNames,
+        string actor)
+    {
+        var normalizedType = NormalizeSourceType(sourceType);
+        if (string.IsNullOrEmpty(normalizedType))
+        {
+            normalizedType = "IMAGE";
+        }
+
+        var resolvedTagIds = new HashSet<string>(StringComparer.Ordinal);
+
+        if (tagIds is { Count: > 0 })
+        {
+            var wantedIds = tagIds
+                .Where(id => !string.IsNullOrWhiteSpace(id))
+                .Select(id => id.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            if (wantedIds.Count > 0)
+            {
+                var validIds = await _context.MediaSourceTags
+                    .AsNoTracking()
+                    .Where(t => !t.IsDeleted && wantedIds.Contains(t.Id))
+                    .Select(t => t.Id)
+                    .ToListAsync();
+
+                foreach (var validId in validIds)
+                {
+                    resolvedTagIds.Add(validId);
+                }
+            }
+        }
+
+        if (tagNames is { Count: > 0 })
+        {
+            var cleanedNames = tagNames
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n.Trim())
+                .Select(n => n.Length > 50 ? n[..50] : n)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (cleanedNames.Count > 0)
+            {
+                var allTypeTags = await _context.MediaSourceTags
+                    .Where(t => t.SourceType == normalizedType)
+                    .ToListAsync();
+
+                var nextSortOrder = allTypeTags
+                    .Where(t => !t.IsDeleted)
+                    .Select(t => t.SortOrder)
+                    .DefaultIfEmpty(0)
+                    .Max();
+
+                foreach (var name in cleanedNames)
+                {
+                    var match = allTypeTags.FirstOrDefault(t =>
+                        string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+
+                    if (match is null)
+                    {
+                        nextSortOrder += 10;
+                        match = new MediaSourceTag
+                        {
+                            Name = name,
+                            SourceType = normalizedType,
+                            SortOrder = nextSortOrder,
+                            CreatedAt = DateTime.UtcNow,
+                            CreatedBy = actor,
+                            IsDeleted = false
+                        };
+                        _context.MediaSourceTags.Add(match);
+                        allTypeTags.Add(match);
+                    }
+                    else if (match.IsDeleted)
+                    {
+                        match.IsDeleted = false;
+                        match.Name = name;
+                        match.UpdatedAt = DateTime.UtcNow;
+                        match.UpdatedBy = actor;
+                    }
+
+                    resolvedTagIds.Add(match.Id);
+                }
+
+                await _context.SaveChangesAsync();
+            }
+        }
+
+        var existingMaps = await _context.MediaSourceTagMaps
+            .Where(m => m.MediaSourceId == mediaSourceId)
+            .ToListAsync();
+
+        var toRemove = existingMaps
+            .Where(m => !resolvedTagIds.Contains(m.TagId))
+            .ToList();
+
+        if (toRemove.Count > 0)
+        {
+            _context.MediaSourceTagMaps.RemoveRange(toRemove);
+        }
+
+        var existingTagIds = existingMaps
+            .Select(m => m.TagId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var tagId in resolvedTagIds.Where(id => !existingTagIds.Contains(id)))
+        {
+            _context.MediaSourceTagMaps.Add(new MediaSourceTagMap
+            {
+                MediaSourceId = mediaSourceId,
+                TagId = tagId,
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = actor
+            });
+        }
+
+        await _context.SaveChangesAsync();
+    }
+
+    /// <inheritdoc />
+    public async Task<List<MediaSourceDto>> GetMediaSourcesAsync(string? type, string? tagId = null)
+    {
+        _logger.LogInformation("Retrieving media sources list for type: {Type}, tagId: {TagId}", type, tagId);
+        var query = _context.Set<MediaSource>()
+            .Where(x => !x.IsDeleted);
+
+        if (!string.IsNullOrEmpty(type))
+        {
+            var normalized = NormalizeSourceType(type);
+            query = string.Equals(normalized, "IMAGE", StringComparison.OrdinalIgnoreCase)
+                ? query.Where(x => x.SourceType == "IMAGE" || x.SourceType == "DECORATION")
+                : query.Where(x => x.SourceType == normalized);
+        }
+
+        if (!string.IsNullOrWhiteSpace(tagId))
+        {
+            var trimmedTagId = tagId.Trim();
+            query = query.Where(x => _context.MediaSourceTagMaps
+                .Any(m => m.MediaSourceId == x.Id && m.TagId == trimmedTagId && m.Tag != null && !m.Tag.IsDeleted));
+        }
+
+        var list = await query
+            .OrderBy(x => x.SortOrder)
+            .ThenBy(x => x.Name)
+            .ToListAsync();
+
+        var tagsBySource = await LoadTagsBySourceIdsAsync(list.Select(x => x.Id));
+
+        return list.Select(x => MapToDto(
+            x,
+            tagsBySource.TryGetValue(x.Id, out var tags) ? tags : null)).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaSourceDto?> GetMediaSourceByIdAsync(string id)
+    {
+        _logger.LogInformation("Retrieving media source for ID: {Id}", id);
+        var source = await _context.Set<MediaSource>()
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+        if (source == null)
+        {
+            return null;
+        }
+
+        var tagsBySource = await LoadTagsBySourceIdsAsync([source.Id]);
+        return MapToDto(source, tagsBySource.TryGetValue(source.Id, out var tags) ? tags : null);
     }
 
     /// <inheritdoc />
@@ -192,6 +345,11 @@ public class MediaSourceService : IMediaSourceService
         _context.Set<MediaSource>().Add(source);
         await _context.SaveChangesAsync();
 
+        if (dto.TagIds is not null || dto.TagNames is not null)
+        {
+            await SyncTagsForSourceAsync(source.Id, source.SourceType, dto.TagIds, dto.TagNames, "System");
+        }
+
         // 비디오 혹은 오디오 소스인 경우 업로드된 파일 ID를 추출하여 FileServer에 트랜스코딩 작업 트리거
         if (requiresTranscode && parsedOriginalFileId.HasValue)
         {
@@ -223,35 +381,8 @@ public class MediaSourceService : IMediaSourceService
             });
         }
 
-        return new MediaSourceDto
-        {
-            Id = source.Id,
-            Name = source.Name,
-            ShortName = source.ShortName,
-            SourceType = source.SourceType,
-            Url = source.Url,
-            ThumbnailUrl = source.ThumbnailUrl,
-            ThumbnailFileId = source.ThumbnailFileId,
-            WebmUrl = source.WebmUrl,
-            WebmFileId = source.WebmFileId,
-            OggUrl = source.OggUrl,
-            OggFileId = source.OggFileId,
-            AacUrl = source.AacUrl,
-            AacFileId = source.AacFileId,
-            OriginalFileId = source.OriginalFileId,
-            Status = source.Status,
-            ErrorMessage = source.ErrorMessage,
-            ConversionStartedAt = source.ConversionStartedAt,
-            ConversionCompletedAt = source.ConversionCompletedAt,
-            ConversionCommand = source.ConversionCommand,
-            HasWebm = source.HasWebm,
-            HasThumbnail = source.HasThumbnail,
-            HasOgg = source.HasOgg,
-            HasAac = source.HasAac,
-            FileSize = source.FileSize,
-            SortOrder = source.SortOrder,
-            Remark = source.Remark
-        };
+        var createdTags = await LoadTagsBySourceIdsAsync([source.Id]);
+        return MapToDto(source, createdTags.TryGetValue(source.Id, out var cTags) ? cTags : null);
     }
 
     /// <inheritdoc />
@@ -577,34 +708,229 @@ public class MediaSourceService : IMediaSourceService
 
         await _context.SaveChangesAsync();
 
-        return new MediaSourceDto
+        if (dto.TagIds is not null || dto.TagNames is not null)
         {
-            Id = source.Id,
-            Name = source.Name,
-            ShortName = source.ShortName,
-            SourceType = source.SourceType,
-            Url = source.Url,
-            ThumbnailUrl = source.ThumbnailUrl,
-            ThumbnailFileId = source.ThumbnailFileId,
-            WebmUrl = source.WebmUrl,
-            WebmFileId = source.WebmFileId,
-            OggUrl = source.OggUrl,
-            OggFileId = source.OggFileId,
-            AacUrl = source.AacUrl,
-            AacFileId = source.AacFileId,
-            OriginalFileId = source.OriginalFileId,
-            Status = source.Status,
-            ErrorMessage = source.ErrorMessage,
-            ConversionStartedAt = source.ConversionStartedAt,
-            ConversionCompletedAt = source.ConversionCompletedAt,
-            ConversionCommand = source.ConversionCommand,
-            HasWebm = source.HasWebm,
-            HasThumbnail = source.HasThumbnail,
-            HasOgg = source.HasOgg,
-            HasAac = source.HasAac,
-            FileSize = source.FileSize,
-            SortOrder = source.SortOrder,
-            Remark = source.Remark
+            await SyncTagsForSourceAsync(source.Id, source.SourceType, dto.TagIds, dto.TagNames, "System");
+        }
+
+        var updatedTags = await LoadTagsBySourceIdsAsync([source.Id]);
+        return MapToDto(source, updatedTags.TryGetValue(source.Id, out var uTags) ? uTags : null);
+    }
+
+    /// <inheritdoc />
+    public async Task<List<MediaSourceTagDto>> GetTagsAsync(string? type)
+    {
+        var normalizedType = NormalizeSourceType(type);
+        if (string.IsNullOrEmpty(normalizedType))
+        {
+            normalizedType = "IMAGE";
+        }
+
+        var tags = await _context.MediaSourceTags
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted && t.SourceType == normalizedType)
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Name)
+            .ToListAsync();
+
+        var tagIds = tags.Select(t => t.Id).ToList();
+        var counts = tagIds.Count == 0
+            ? new Dictionary<string, int>()
+            : await _context.MediaSourceTagMaps
+                .AsNoTracking()
+                .Where(m => tagIds.Contains(m.TagId) && m.MediaSource != null && !m.MediaSource.IsDeleted)
+                .GroupBy(m => m.TagId)
+                .Select(g => new { TagId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.TagId, x => x.Count);
+
+        return tags.Select(t => new MediaSourceTagDto
+        {
+            Id = t.Id,
+            Name = t.Name,
+            SourceType = t.SourceType,
+            Color = t.Color,
+            SortOrder = t.SortOrder,
+            Remark = t.Remark,
+            UsageCount = counts.TryGetValue(t.Id, out var c) ? c : 0
+        }).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaSourceTagDto> CreateTagAsync(MediaSourceTagUpsertDto dto, string? userId = null)
+    {
+        var name = dto.Name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("태그 이름을 입력해 주십시오.");
+        }
+        if (name.Length > 50)
+        {
+            throw new ArgumentException("태그 이름은 50자 이하로 입력해 주십시오.");
+        }
+
+        var normalizedType = NormalizeSourceType(dto.SourceType);
+        if (string.IsNullOrEmpty(normalizedType))
+        {
+            normalizedType = "IMAGE";
+        }
+
+        var actor = string.IsNullOrWhiteSpace(userId) ? "System" : userId;
+        var existingAll = await _context.MediaSourceTags
+            .Where(t => t.SourceType == normalizedType)
+            .ToListAsync();
+
+        var duplicate = existingAll.FirstOrDefault(t =>
+            string.Equals(t.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        MediaSourceTag entity;
+        if (duplicate is not null)
+        {
+            if (!duplicate.IsDeleted)
+            {
+                throw new InvalidOperationException($"이미 등록된 태그입니다: {name}");
+            }
+
+            duplicate.IsDeleted = false;
+            duplicate.Name = name;
+            duplicate.Color = string.IsNullOrWhiteSpace(dto.Color) ? null : dto.Color.Trim();
+            duplicate.SortOrder = dto.SortOrder;
+            duplicate.Remark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim();
+            duplicate.UpdatedAt = DateTime.UtcNow;
+            duplicate.UpdatedBy = actor;
+            entity = duplicate;
+        }
+        else
+        {
+            entity = new MediaSourceTag
+            {
+                Name = name,
+                SourceType = normalizedType,
+                Color = string.IsNullOrWhiteSpace(dto.Color) ? null : dto.Color.Trim(),
+                SortOrder = dto.SortOrder,
+                Remark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim(),
+                CreatedAt = DateTime.UtcNow,
+                CreatedBy = actor,
+                IsDeleted = false
+            };
+            _context.MediaSourceTags.Add(entity);
+        }
+
+        await _context.SaveChangesAsync();
+
+        return new MediaSourceTagDto
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            SourceType = entity.SourceType,
+            Color = entity.Color,
+            SortOrder = entity.SortOrder,
+            Remark = entity.Remark,
+            UsageCount = 0
         };
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaSourceTagDto?> UpdateTagAsync(string tagId, MediaSourceTagUpsertDto dto, string? userId = null)
+    {
+        var entity = await _context.MediaSourceTags
+            .FirstOrDefaultAsync(t => t.Id == tagId && !t.IsDeleted);
+
+        if (entity is null)
+        {
+            return null;
+        }
+
+        var name = dto.Name?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("태그 이름을 입력해 주십시오.");
+        }
+        if (name.Length > 50)
+        {
+            throw new ArgumentException("태그 이름은 50자 이하로 입력해 주십시오.");
+        }
+
+        var siblings = await _context.MediaSourceTags
+            .AsNoTracking()
+            .Where(t => !t.IsDeleted && t.SourceType == entity.SourceType && t.Id != entity.Id)
+            .Select(t => t.Name)
+            .ToListAsync();
+
+        if (siblings.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new InvalidOperationException($"이미 등록된 태그입니다: {name}");
+        }
+
+        var actor = string.IsNullOrWhiteSpace(userId) ? "System" : userId;
+        entity.Name = name;
+        entity.Color = string.IsNullOrWhiteSpace(dto.Color) ? null : dto.Color.Trim();
+        entity.SortOrder = dto.SortOrder;
+        entity.Remark = string.IsNullOrWhiteSpace(dto.Remark) ? null : dto.Remark.Trim();
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedBy = actor;
+
+        await _context.SaveChangesAsync();
+
+        var usageCount = await _context.MediaSourceTagMaps
+            .AsNoTracking()
+            .CountAsync(m => m.TagId == entity.Id && m.MediaSource != null && !m.MediaSource.IsDeleted);
+
+        return new MediaSourceTagDto
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            SourceType = entity.SourceType,
+            Color = entity.Color,
+            SortOrder = entity.SortOrder,
+            Remark = entity.Remark,
+            UsageCount = usageCount
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteTagAsync(string tagId, string? userId = null)
+    {
+        var entity = await _context.MediaSourceTags
+            .FirstOrDefaultAsync(t => t.Id == tagId && !t.IsDeleted);
+
+        if (entity is null)
+        {
+            return false;
+        }
+
+        var maps = await _context.MediaSourceTagMaps
+            .Where(m => m.TagId == tagId)
+            .ToListAsync();
+
+        if (maps.Count > 0)
+        {
+            _context.MediaSourceTagMaps.RemoveRange(maps);
+        }
+
+        var actor = string.IsNullOrWhiteSpace(userId) ? "System" : userId;
+        entity.IsDeleted = true;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedBy = actor;
+
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    /// <inheritdoc />
+    public async Task<MediaSourceDto?> UpdateMediaSourceTagsAsync(string id, MediaSourceTagsUpdateDto dto, string? userId = null)
+    {
+        var source = await _context.Set<MediaSource>()
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+        if (source is null)
+        {
+            return null;
+        }
+
+        var actor = string.IsNullOrWhiteSpace(userId) ? "System" : userId;
+        await SyncTagsForSourceAsync(source.Id, source.SourceType, dto.TagIds, dto.TagNames, actor);
+
+        var updatedTags = await LoadTagsBySourceIdsAsync([source.Id]);
+        return MapToDto(source, updatedTags.TryGetValue(source.Id, out var uTags) ? uTags : null);
     }
 }

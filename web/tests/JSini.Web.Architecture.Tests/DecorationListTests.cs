@@ -125,4 +125,59 @@ public sealed class DecorationListTests
         Assert.Contains("SeedAssets", csproj);
         Assert.Contains("DecorationAssetSeeder.SeedAsync", programCs);
     }
+
+    [Fact]
+    public void 장식관리_화면은_다중_태그_분류와_태그_관리_팝업을_지원한다()
+    {
+        var decorationRazor = File.ReadAllText(DecorationRazorPath);
+        var mediaRazor = File.ReadAllText(MediaSourceRazorPath);
+        var mediaCs = File.ReadAllText(MediaSourceCsPath);
+        var screenEditorRazor = File.ReadAllText(Path.Combine(
+            RepoRoot(), "web", "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceScreenEditor.razor"));
+        var screenEditorCs = File.ReadAllText(DeviceScreenEditorCsPath);
+
+        Assert.Contains("EnableTags=\"true\"", decorationRazor);
+
+        Assert.Contains("fn-tagbar", mediaRazor);
+        Assert.Contains("fn-tag-badge", mediaRazor);
+        Assert.Contains("@bind-Values=\"m.EditTagNames\"", mediaRazor);
+        Assert.Contains("AllowCustomTags=\"true\"", mediaRazor);
+        Assert.Contains("OpenTagManager", mediaRazor);
+
+        Assert.Contains("GetMediaSourceTagsAsync", mediaCs);
+        Assert.Contains("CreateMediaSourceTagAsync", mediaCs);
+        Assert.Contains("UpdateMediaSourceTagAsync", mediaCs);
+        Assert.Contains("DeleteMediaSourceTagAsync", mediaCs);
+
+        Assert.Contains("fn-scred__tagbar", screenEditorRazor);
+        Assert.Contains("DecorationPaletteTags", screenEditorCs);
+    }
+
+    [Fact]
+    public void 백엔드_장식_다중_태그_엔티티와_API_엔드포인트가_정합하다()
+    {
+        var apiDir = Path.Combine(RepoRoot(), "microservices", "funeralv2Api");
+        var tagEntity = File.ReadAllText(Path.Combine(apiDir, "Entities", "MediaSourceTag.cs"));
+        var mapEntity = File.ReadAllText(Path.Combine(apiDir, "Entities", "MediaSourceTagMap.cs"));
+        var serviceCs = File.ReadAllText(MediaSourceServicePath);
+        var endpointsCs = File.ReadAllText(Path.Combine(apiDir, "Endpoints", "MediaSourceEndpoints.cs"));
+        var seedSql = File.ReadAllText(Path.Combine(RepoRoot(), "deploy", "sql", "decoration-tags-2026-12-12.sql"));
+
+        Assert.Contains("media_source_tags", tagEntity);
+        Assert.Contains("media_source_tag_maps", mapEntity);
+        Assert.Contains("SyncTagsForSourceAsync", serviceCs);
+        Assert.Contains("GetTagsAsync", serviceCs);
+        Assert.Contains("CreateTagAsync", serviceCs);
+        Assert.Contains("UpdateTagAsync", serviceCs);
+        Assert.Contains("DeleteTagAsync", serviceCs);
+
+        Assert.Contains("MapGet(\"/tags\"", endpointsCs);
+        Assert.Contains("MapPost(\"/tags\"", endpointsCs);
+        Assert.Contains("MapPut(\"/tags/{tagId}\"", endpointsCs);
+        Assert.Contains("MapDelete(\"/tags/{tagId}\"", endpointsCs);
+        Assert.Contains("MapPut(\"/{id}/tags\"", endpointsCs);
+
+        Assert.Contains("IF NOT EXISTS", seedSql);
+        Assert.Contains("ON CONFLICT", seedSql);
+    }
 }

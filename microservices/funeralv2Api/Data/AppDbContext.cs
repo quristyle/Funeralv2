@@ -98,6 +98,16 @@ public class AppDbContext : DbContext
     /// </summary>
     public DbSet<BuildingMusic> BuildingMusics { get; set; } = null!;
 
+    /// <summary>
+    /// 미디어 소스(장식 등) 태그 DbSet
+    /// </summary>
+    public DbSet<MediaSourceTag> MediaSourceTags { get; set; } = null!;
+
+    /// <summary>
+    /// 미디어 소스-태그 다대다 연결 DbSet
+    /// </summary>
+    public DbSet<MediaSourceTagMap> MediaSourceTagMaps { get; set; } = null!;
+
 
 
     /// <summary>모델 생성 시 규칙 정의 (Fluent API)</summary>
@@ -135,6 +145,20 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<BuildingMusic>()
             .HasIndex(m => new { m.BuildingId, m.MediaSourceId })
             .IsUnique();
+
+        // 같은 유형 안에서 활성 태그 이름은 유일하다.
+        modelBuilder.Entity<MediaSourceTag>()
+            .HasIndex(t => new { t.SourceType, t.Name })
+            .IsUnique()
+            .HasFilter("is_deleted = false");
+
+        // 같은 장식에 같은 태그를 중복 연결하지 않는다.
+        modelBuilder.Entity<MediaSourceTagMap>()
+            .HasIndex(m => new { m.MediaSourceId, m.TagId })
+            .IsUnique();
+
+        modelBuilder.Entity<MediaSourceTagMap>()
+            .HasIndex(m => m.TagId);
 
         modelBuilder.ApplyXmlComments();
     }

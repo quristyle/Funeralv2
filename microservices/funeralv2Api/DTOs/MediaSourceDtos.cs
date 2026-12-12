@@ -33,6 +33,46 @@ public class MediaSourceDto
     public long? FileSize { get; set; }
     public int SortOrder { get; set; }
     public string? Remark { get; set; }
+    public List<MediaSourceTagDto> Tags { get; set; } = new();
+    public List<string> TagIds { get; set; } = new();
+}
+
+/// <summary>
+/// 미디어 소스 태그 응답 DTO
+/// </summary>
+public class MediaSourceTagDto
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string SourceType { get; set; } = "IMAGE";
+    public string? Color { get; set; }
+    public int SortOrder { get; set; }
+    public string? Remark { get; set; }
+    public int UsageCount { get; set; }
+}
+
+/// <summary>
+/// 미디어 소스 태그 생성·수정 DTO
+/// </summary>
+public class MediaSourceTagUpsertDto
+{
+    [Required(ErrorMessage = "태그 이름은 필수입니다.")]
+    [MaxLength(50, ErrorMessage = "태그 이름은 50자 이하로 입력해 주십시오.")]
+    public string Name { get; set; } = string.Empty;
+
+    public string SourceType { get; set; } = "IMAGE";
+    public string? Color { get; set; }
+    public int SortOrder { get; set; }
+    public string? Remark { get; set; }
+}
+
+/// <summary>
+/// 미디어 소스 개별 태그 일괄 갱신 DTO
+/// </summary>
+public class MediaSourceTagsUpdateDto
+{
+    public List<string>? TagIds { get; set; }
+    public List<string>? TagNames { get; set; }
 }
 
 /// <summary>
@@ -73,6 +113,8 @@ public class MediaSourceCreateDto
     public long? FileSize { get; set; }
     public int SortOrder { get; set; }
     public string? Remark { get; set; }
+    public List<string>? TagIds { get; set; }
+    public List<string>? TagNames { get; set; }
 }
 
 /// <summary>
@@ -114,4 +156,8 @@ public class MediaSourceUpdateDto
     public string? ThumbnailUrl { get; set; }
     public Guid? ThumbnailFileId { get; set; }
     public Guid? OriginalFileId { get; set; }
+
+    // 태그 변경용 (둘 다 null 이면 기존 태그를 유지한다)
+    public List<string>? TagIds { get; set; }
+    public List<string>? TagNames { get; set; }
 }

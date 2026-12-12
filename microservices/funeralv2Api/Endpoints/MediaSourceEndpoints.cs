@@ -15,12 +15,77 @@ public static class MediaSourceEndpoints
     {
         var group = app.MapGroup("/building/source").AddApiResponseWrapper();
 
-        // 미디어 소스 목록 조회 (유형 필터 적용)
-        group.MapGet("/list", async ([FromQuery] string? type, [FromServices] IMediaSourceService service) =>
+        // 미디어 소스 목록 조회 (유형·태그 필터 적용)
+        group.MapGet("/list", async ([FromQuery] string? type, [FromQuery] string? tagId, [FromServices] IMediaSourceService service) =>
         {
-            return await service.GetMediaSourcesAsync(type);
+            return await service.GetMediaSourcesAsync(type, tagId);
         })
         .WithName("GetMediaSources");
+
+        // 미디어 소스 태그 목록 조회
+        group.MapGet("/tags", async ([FromQuery] string? type, [FromServices] IMediaSourceService service) =>
+        {
+            return await service.GetTagsAsync(type);
+        })
+        .WithName("GetMediaSourceTags");
+
+        // 미디어 소스 태그 생성
+        group.MapPost("/tags", async ([FromBody] MediaSourceTagUpsertDto dto, UserContext? user, [FromServices] IMediaSourceService service) =>
+        {
+            try
+            {
+                var created = await service.CreateTagAsync(dto, user?.UserId);
+                return Results.Ok(created);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                return Results.BadRequest(ApiResponse<MediaSourceTagDto>.Fail(ex.Message));
+            }
+        })
+        .WithName("CreateMediaSourceTag");
+
+        // 미디어 소스 태그 수정
+        group.MapPut("/tags/{tagId}", async (string tagId, [FromBody] MediaSourceTagUpsertDto dto, UserContext? user, [FromServices] IMediaSourceService service) =>
+        {
+            try
+            {
+                var updated = await service.UpdateTagAsync(tagId, dto, user?.UserId);
+                if (updated == null)
+                {
+                    return Results.NotFound(ApiResponse<MediaSourceTagDto>.Fail("수정할 태그를 찾을 수 없습니다."));
+                }
+                return Results.Ok(updated);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                return Results.BadRequest(ApiResponse<MediaSourceTagDto>.Fail(ex.Message));
+            }
+        })
+        .WithName("UpdateMediaSourceTag");
+
+        // 미디어 소스 태그 삭제
+        group.MapDelete("/tags/{tagId}", async (string tagId, UserContext? user, [FromServices] IMediaSourceService service) =>
+        {
+            var deleted = await service.DeleteTagAsync(tagId, user?.UserId);
+            if (!deleted)
+            {
+                return Results.NotFound(ApiResponse<bool>.Fail("삭제할 태그를 찾을 수 없습니다."));
+            }
+            return Results.Ok(true);
+        })
+        .WithName("DeleteMediaSourceTag");
+
+        // 미디어 소스 개별 태그 일괄 갱신
+        group.MapPut("/{id}/tags", async (string id, [FromBody] MediaSourceTagsUpdateDto dto, UserContext? user, [FromServices] IMediaSourceService service) =>
+        {
+            var result = await service.UpdateMediaSourceTagsAsync(id, dto, user?.UserId);
+            if (result == null)
+            {
+                return Results.NotFound(ApiResponse<MediaSourceDto>.Fail("미디어 소스를 찾을 수 없습니다."));
+            }
+            return Results.Ok(result);
+        })
+        .WithName("UpdateMediaSourceTags");
 
         // 미디어 소스 상세 조회
         group.MapGet("/{id}", async (string id, [FromServices] IMediaSourceService service) =>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace JSini.Web.Funeral.Api;
 
 // 장례식장 DTO. 백엔드가 camelCase JSON 을 주고 GatewayClient 가 대소문자를 가리지 않아 속성은 PascalCase 다.
@@ -147,6 +149,42 @@ public sealed class MediaSource
 
     public DateTime? ConversionStartedAt { get; set; }
     public DateTime? ConversionCompletedAt { get; set; }
+
+    /// <summary>연결된 태그 목록 (장식 등 다중 태그 분류)</summary>
+    public List<MediaSourceTag> Tags { get; set; } = [];
+
+    /// <summary>저장 시 서버에 넘길 태그 이름 목록. null 이면 서버가 기존 태그를 유지한다.</summary>
+    public List<string>? TagNames { get; set; }
+
+    /// <summary>편집 폼의 <c>DxTagBox</c> 다중 태그 바인딩용.</summary>
+    [JsonIgnore]
+    public IEnumerable<string> EditTagNames
+    {
+        get => TagNames ?? [];
+        set => TagNames = value?
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Select(v => v.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList() ?? [];
+    }
+
+    /// <summary>그리드 정렬·필터·엑셀 내보내기용 태그 문자열.</summary>
+    [JsonIgnore]
+    public string TagsText => Tags.Count == 0
+        ? string.Empty
+        : string.Join(", ", Tags.Select(t => t.Name));
+}
+
+/// <summary>미디어 소스(장식 등)를 분류하는 태그 한 건</summary>
+public sealed class MediaSourceTag
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string SourceType { get; set; } = "IMAGE";
+    public string? Color { get; set; }
+    public int SortOrder { get; set; }
+    public string? Remark { get; set; }
+    public int UsageCount { get; set; }
 }
 
 /// <summary>고인 (목록용)</summary>

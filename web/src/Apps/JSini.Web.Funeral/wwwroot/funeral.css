@@ -2472,3 +2472,306 @@
   flex-direction: column;
   gap: 0.28rem;
 }
+
+/* ── 장식 태그 분류 바 · 배지 · 태그 관리 팝업 ────────────── */
+
+.fn-tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.65rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface);
+}
+
+.fn-tagbar__chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fn-tagbar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+}
+
+.fn-tag-chip {
+  --fn-tag-color: var(--jsini-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.24rem 0.58rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  background: var(--jsini-surface-raised, var(--jsini-surface));
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.fn-tag-chip:hover {
+  border-color: var(--fn-tag-color);
+  background: color-mix(in srgb, var(--fn-tag-color) 10%, transparent);
+}
+
+.fn-tag-chip.is-active {
+  border-color: var(--fn-tag-color);
+  background: var(--fn-tag-color);
+  color: #fff;
+}
+
+.fn-tag-chip__dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 50%;
+  background: var(--fn-tag-color);
+  flex: 0 0 auto;
+}
+
+.fn-tag-chip.is-active .fn-tag-chip__dot {
+  background: rgb(255 255 255 / 90%);
+}
+
+.fn-tag-chip__count {
+  font-size: var(--jsini-fs-2xs);
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
+.fn-tag-chip.is-active .fn-tag-chip__count {
+  opacity: 0.9;
+}
+
+.fn-tag-chip--muted {
+  --fn-tag-color: var(--jsini-text-muted);
+}
+
+.fn-tag-mode {
+  padding: 0.24rem 0.55rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.fn-tag-mode.is-all {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 10%, transparent);
+}
+
+.fn-tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.fn-tag-badge {
+  --fn-tag-color: var(--jsini-accent);
+  display: inline-flex;
+  align-items: center;
+  padding: 0.12rem 0.46rem;
+  border: 1px solid color-mix(in srgb, var(--fn-tag-color) 42%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--fn-tag-color) 12%, transparent);
+  color: var(--fn-tag-color);
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fn-tag-badge.is-active {
+  border-color: var(--fn-tag-color);
+  background: var(--fn-tag-color);
+  color: #fff;
+}
+
+.fn-tag-empty {
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  opacity: 0.7;
+}
+
+/* 태그 관리 팝업 */
+.fn-tagmgr {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.fn-tagmgr__form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.75rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface);
+}
+
+.fn-tagmgr__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.fn-tagmgr__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  min-width: 0;
+}
+
+.fn-tagmgr__field--name { flex: 1 1 240px; }
+.fn-tagmgr__field--order { flex: 0 0 110px; }
+.fn-tagmgr__field--colors { flex: 1 1 240px; }
+.fn-tagmgr__field--remark { flex: 1 1 240px; }
+
+.fn-tagmgr__swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding-top: 0.2rem;
+}
+
+.fn-tagmgr__swatch {
+  width: 1.35rem;
+  height: 1.35rem;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.fn-tagmgr__swatch:hover {
+  transform: scale(1.1);
+}
+
+.fn-tagmgr__swatch.is-selected {
+  border-color: #fff;
+  box-shadow: 0 0 0 2px var(--jsini-text);
+}
+
+.fn-tagmgr__btns {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fn-tagmgr__list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 320px;
+  overflow-y: auto;
+  padding-right: 0.15rem;
+}
+
+.fn-tagmgr__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.48rem 0.65rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.4rem;
+  background: var(--jsini-surface-raised, var(--jsini-surface));
+}
+
+.fn-tagmgr__item.is-editing {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 7%, transparent);
+}
+
+.fn-tagmgr__item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.fn-tagmgr__meta {
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-tagmgr__remark {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-tagmgr__item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fn-tagmgr__confirm-msg {
+  font-size: var(--jsini-fs-2xs);
+  color: #c62828;
+  font-weight: 600;
+}
+
+.fn-tagmgr__empty {
+  padding: 1.5rem 0.75rem;
+  text-align: center;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+  border: 1px dashed var(--jsini-border);
+  border-radius: 0.4rem;
+}
+
+/* 화면 편집기 좌측 팔레트 장식 태그 필터 */
+.fn-scred__tagbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  flex: none;
+}
+
+.fn-scred__tagchip {
+  padding: 0.16rem 0.45rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-2xs);
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.fn-scred__tagchip:hover {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-text);
+}
+
+.fn-scred__tagchip.is-on {
+  border-color: var(--jsini-accent);
+  background: var(--jsini-accent);
+  color: #fff;
+}

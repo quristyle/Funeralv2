@@ -76,9 +76,28 @@
                     <div class="fn-scred__search">
                         <DxTextBox @bind-Text="_decorationFilter"
                                    BindValueMode="BindValueMode.OnInput"
-                                   NullText="장식 검색…"
+                                   NullText="장식·태그 검색…"
                                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                     </div>
+
+                    @if (DecorationPaletteTags.Count > 0)
+                    {
+                        <div class="fn-scred__tagbar" role="group" aria-label="장식 태그 필터">
+                            <button type="button"
+                                    class="fn-scred__tagchip @(string.IsNullOrEmpty(_selectedDecorationTagId) ? "is-on" : null)"
+                                    @onclick="@(() => _selectedDecorationTagId = null)">
+                                전체
+                            </button>
+                            @foreach (var tag in DecorationPaletteTags)
+                            {
+                                <button type="button"
+                                        class="fn-scred__tagchip @(string.Equals(_selectedDecorationTagId, tag.Id, StringComparison.Ordinal) ? "is-on" : null)"
+                                        @onclick="@(() => ToggleDecorationTagFilter(tag.Id))">
+                                    @tag.Name
+                                </button>
+                            }
+                        </div>
+                    }
 
                     <div class="fn-scred__deco-grid">
                         @if (_decorations.Count == 0)

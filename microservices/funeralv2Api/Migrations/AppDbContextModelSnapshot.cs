@@ -78,7 +78,7 @@ namespace funeralv2Api.Migrations
 
                     b.ToTable("account_settings", "smfr", t =>
                         {
-                            t.HasComment("계정별 장례식장 업무 설정 한 줄.");
+                            t.HasComment("계정별 장례식장 업무 설정 한 줄. 옛 t_account_conf 에 해당하며 코드 이름·기본값은 SettingCatalog 가 든다.\n            옛 코드 중 vben 개인 환경설정과 겹치는 넷은 옮기지 않았다.");
                         });
                 });
 
@@ -229,7 +229,7 @@ namespace funeralv2Api.Migrations
 
                     b.ToTable("building_music", "smfr", t =>
                         {
-                            t.HasComment("건물에 배정한 음원.");
+                            t.HasComment("건물에 배정한 음원. 음원 목록은 건물끼리 공유하고, 실제로 트는 건물별 연결을 담는다.");
                         });
                 });
 
@@ -1556,6 +1556,121 @@ namespace funeralv2Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("funeralv2Api.Entities.MediaSourceTag", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Color")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("color")
+                        .HasComment("태그 배지 색상 (Hex, 비어 있으면 기본 강조색)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("name")
+                        .HasComment("태그 표시 이름");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("remark")
+                        .HasComment("비고 및 설명");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order")
+                        .HasComment("정렬 순서");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("source_type")
+                        .HasComment("적용 대상 미디어 유형 (IMAGE 등)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SourceType", "Name")
+                        .IsUnique()
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("media_source_tags", "smfr", t =>
+                        {
+                            t.HasComment("미디어 소스(장식 등)를 분류하는 태그 마스터.");
+                        });
+                });
+
+            modelBuilder.Entity("funeralv2Api.Entities.MediaSourceTagMap", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("MediaSourceId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("media_source_id")
+                        .HasComment("대상 미디어 소스 식별자");
+
+                    b.Property<string>("TagId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("tag_id")
+                        .HasComment("연결된 태그 식별자");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TagId");
+
+                    b.HasIndex("MediaSourceId", "TagId")
+                        .IsUnique();
+
+                    b.ToTable("media_source_tag_maps", "smfr", t =>
+                        {
+                            t.HasComment("미디어 소스(장식)와 태그의 다대다 연결 테이블.");
+                        });
+                });
+
             modelBuilder.Entity("funeralv2Api.Entities.Room", b =>
                 {
                     b.Property<string>("Id")
@@ -1719,6 +1834,25 @@ namespace funeralv2Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Building");
+                });
+
+            modelBuilder.Entity("funeralv2Api.Entities.MediaSourceTagMap", b =>
+                {
+                    b.HasOne("funeralv2Api.Entities.MediaSource", "MediaSource")
+                        .WithMany()
+                        .HasForeignKey("MediaSourceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("funeralv2Api.Entities.MediaSourceTag", "Tag")
+                        .WithMany()
+                        .HasForeignKey("TagId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MediaSource");
+
+                    b.Navigation("Tag");
                 });
 
             modelBuilder.Entity("funeralv2Api.Entities.Room", b =>

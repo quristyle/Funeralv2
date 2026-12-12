@@ -10,6 +10,20 @@
             <DxTextBox @bind-Text="_keyword" Style="width: 220px"
                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
         </CommSchItem>
+        @if (EnableTags)
+        {
+            <CommSchItem Label="태그">
+                <DxTagBox TData="MediaSourceTag" TValue="string"
+                          Data="@_tags"
+                          TextFieldName="@nameof(MediaSourceTag.Name)"
+                          ValueFieldName="@nameof(MediaSourceTag.Id)"
+                          Values="@_selectedTagIds"
+                          ValuesChanged="@OnSelectedTagsChanged"
+                          NullText="전체 태그"
+                          Style="width: 280px"
+                          ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+            </CommSchItem>
+        }
     </Fields>
 </CommSch>
 
@@ -27,7 +41,16 @@
             @if (_picked is not null)
             {
                 <div class="jsini-toolbar">
-                    <DxTextBox @bind-Text="_uploadName" NullText="목록에 보일 이름" Style="width: 260px" />
+                    <DxTextBox @bind-Text="_uploadName" NullText="목록에 보일 이름" Style="width: 240px" />
+                    @if (EnableTags)
+                    {
+                        <DxTagBox Data="@AllTagNames"
+                                  @bind-Values="_uploadTagNames"
+                                  AllowCustomTags="true"
+                                  NullText="태그 선택 또는 입력…"
+                                  Style="min-width: 240px; max-width: 380px"
+                                  ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    }
                     <DxButton Text="@(_uploading ? "올리는 중…" : "올리기")"
                               RenderStyle="ButtonRenderStyle.Primary"
                               Enabled="@(!_uploading)"
@@ -36,6 +59,55 @@
             }
         </div>
     </PermissionView>
+
+    @if (EnableTags)
+    {
+        <div class="fn-tagbar">
+            <div class="fn-tagbar__chips" role="group" aria-label="태그별 분류">
+                <button type="button"
+                        class="fn-tag-chip @(IsAllSelected ? "is-active" : null)"
+                        @onclick="SelectAllTags">
+                    전체 <span class="fn-tag-chip__count">@_all.Count</span>
+                </button>
+
+                @foreach (var tag in _tags)
+                {
+                    <button type="button"
+                            class="fn-tag-chip @(IsTagSelected(tag.Id) ? "is-active" : null)"
+                            style="@TagStyle(tag.Color)"
+                            title="@(string.IsNullOrWhiteSpace(tag.Remark) ? tag.Name : $"{tag.Name} — {tag.Remark}")"
+                            @onclick="@(() => ToggleTagFilter(tag.Id))">
+                        <span class="fn-tag-chip__dot"></span>
+                        <span>@tag.Name</span>
+                        <span class="fn-tag-chip__count">@CountByTag(tag.Id)</span>
+                    </button>
+                }
+
+                <button type="button"
+                        class="fn-tag-chip fn-tag-chip--muted @(_onlyUntagged ? "is-active" : null)"
+                        @onclick="ToggleUntagged">
+                    미분류 <span class="fn-tag-chip__count">@UntaggedCount</span>
+                </button>
+            </div>
+
+            <div class="fn-tagbar__actions">
+                @if (SelectedTagCount > 1)
+                {
+                    <button type="button"
+                            class="fn-tag-mode @(_matchAllTags ? "is-all" : null)"
+                            title="선택한 태그의 결합 조건을 바꿉니다"
+                            @onclick="ToggleMatchMode">
+                        @(_matchAllTags ? "모두 포함 (AND)" : "하나라도 포함 (OR)")
+                    </button>
+                }
+                <PermissionView Action="MenuAction.Update">
+                    <DxButton Text="태그 관리"
+                              RenderStyle="ButtonRenderStyle.Secondary"
+                              Click="@OpenTagManager" />
+                </PermissionView>
+            </div>
+        </div>
+    }
 
     <CommGrd TItem="MediaSource"
              Data="@Shown"
@@ -83,6 +155,37 @@
             <DxGridDataColumn FieldName="@nameof(MediaSource.Name)" Caption="이름" MinWidth="200" />
             <DxGridDataColumn FieldName="@nameof(MediaSource.ShortName)" Caption="약칭" Width="120" />
 
+            @if (EnableTags)
+            {
+                <DxGridDataColumn FieldName="@nameof(MediaSource.TagsText)" Caption="태그" MinWidth="200">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var m = (MediaSource)cell.DataItem;
+                        }
+                        @if (m.Tags.Count > 0)
+                        {
+                            <div class="fn-tag-list">
+                                @foreach (var tag in m.Tags)
+                                {
+                                    <button type="button"
+                                            class="fn-tag-badge @(IsTagSelected(tag.Id) ? "is-active" : null)"
+                                            style="@TagStyle(tag.Color)"
+                                            title="태그로 거르기: @tag.Name"
+                                            @onclick:stopPropagation="true"
+                                            @onclick="@(() => ToggleTagFilter(tag.Id))">
+                                        @tag.Name
+                                    </button>
+                                }
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="fn-tag-empty">미분류</span>
+                        }
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+            }
+
             <DxGridDataColumn Caption="크기" Width="100">
                 <CellDisplayTemplate Context="cell">
                     @FormatSize(((MediaSource)cell.DataItem).FileSize)
@@ -123,6 +226,17 @@
                     @* 빈소 화면처럼 자리가 좁은 곳이 이 값을 쓴다. *@
                     <DxTextBox @bind-Text="m.ShortName" />
                 </DxFormLayoutItem>
+
+                @if (EnableTags)
+                {
+                    <DxFormLayoutItem Caption="태그" ColSpanMd="12">
+                        <DxTagBox Data="@AllTagNames"
+                                  @bind-Values="m.EditTagNames"
+                                  AllowCustomTags="true"
+                                  NullText="태그를 여러 개 고르거나 직접 입력 후 Enter"
+                                  ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    </DxFormLayoutItem>
+                }
 
                 <DxFormLayoutItem Caption="비고" ColSpanMd="12">
                     <DxMemo @bind-Text="m.Remark" Rows="3" />
@@ -185,3 +299,121 @@
         </div>
     </BodyContentTemplate>
 </CommPopup>
+
+@if (EnableTags)
+{
+    <CommPopup @bind-Visible="_tagManagerOpen" HeaderText="@($"{Title} 태그 관리")"
+               Width="680px" ShowFooter="false" CloseOnOutsideClick="false">
+        <BodyContentTemplate>
+            <div class="fn-tagmgr">
+                <div class="fn-tagmgr__form">
+                    <div class="fn-tagmgr__row">
+                        <div class="fn-tagmgr__field fn-tagmgr__field--name">
+                            <label class="fn-field__label">태그 이름</label>
+                            <DxTextBox @bind-Text="_tagFormName"
+                                       NullText="예: 불교, 꽃·헌화, 금장"
+                                       MaxLength="50"
+                                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                        </div>
+                        <div class="fn-tagmgr__field fn-tagmgr__field--order">
+                            <label class="fn-field__label">정렬</label>
+                            <DxSpinEdit @bind-Value="_tagFormSortOrder" MinValue="0" />
+                        </div>
+                    </div>
+
+                    <div class="fn-tagmgr__row">
+                        <div class="fn-tagmgr__field fn-tagmgr__field--colors">
+                            <label class="fn-field__label">색상</label>
+                            <div class="fn-tagmgr__swatches">
+                                @foreach (var hex in TagColorPresets)
+                                {
+                                    <button type="button"
+                                            class="fn-tagmgr__swatch @(string.Equals(_tagFormColor, hex, StringComparison.OrdinalIgnoreCase) ? "is-selected" : null)"
+                                            style="background-color: @hex"
+                                            title="@hex"
+                                            aria-label="색상 @hex"
+                                            @onclick="@(() => _tagFormColor = hex)">
+                                    </button>
+                                }
+                            </div>
+                        </div>
+                        <div class="fn-tagmgr__field fn-tagmgr__field--remark">
+                            <label class="fn-field__label">설명 (선택)</label>
+                            <DxTextBox @bind-Text="_tagFormRemark"
+                                       NullText="태그 분류 설명"
+                                       MaxLength="200"
+                                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                        </div>
+                    </div>
+
+                    <div class="fn-tagmgr__btns">
+                        <DxButton Text="@(_editingTagId is null ? "태그 추가" : "수정 저장")"
+                                  RenderStyle="ButtonRenderStyle.Primary"
+                                  Enabled="@(!_tagSaving)"
+                                  Click="@SaveTagAsync" />
+                        @if (_editingTagId is not null)
+                        {
+                            <DxButton Text="취소"
+                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                      Enabled="@(!_tagSaving)"
+                                      Click="@ResetTagForm" />
+                        }
+                    </div>
+                </div>
+
+                <div class="fn-tagmgr__list">
+                    @if (_tags.Count == 0)
+                    {
+                        <div class="fn-tagmgr__empty">등록된 태그가 없습니다. 위에서 새 태그를 추가해 주십시오.</div>
+                    }
+                    else
+                    {
+                        @foreach (var tag in _tags)
+                        {
+                            <div class="fn-tagmgr__item @(string.Equals(_editingTagId, tag.Id, StringComparison.Ordinal) ? "is-editing" : null)">
+                                <div class="fn-tagmgr__item-main">
+                                    <span class="fn-tag-badge" style="@TagStyle(tag.Color)">@tag.Name</span>
+                                    <span class="fn-tagmgr__meta">@CountByTag(tag.Id)건 · 정렬 @tag.SortOrder</span>
+                                    @if (!string.IsNullOrWhiteSpace(tag.Remark))
+                                    {
+                                        <span class="fn-tagmgr__remark">@tag.Remark</span>
+                                    }
+                                </div>
+                                <div class="fn-tagmgr__item-actions">
+                                    @if (string.Equals(_deletingTagId, tag.Id, StringComparison.Ordinal))
+                                    {
+                                        <span class="fn-tagmgr__confirm-msg">연결된 장식에서도 해제됩니다.</span>
+                                        <DxButton Text="삭제 확인"
+                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                  Enabled="@(!_tagSaving)"
+                                                  Click="@(() => DeleteTagConfirmedAsync(tag.Id))" />
+                                        <DxButton Text="취소"
+                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                  Enabled="@(!_tagSaving)"
+                                                  Click="@(() => _deletingTagId = null)" />
+                                    }
+                                    else
+                                    {
+                                        <DxButton Text="수정"
+                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                  Enabled="@(!_tagSaving)"
+                                                  Click="@(() => StartEditTag(tag))" />
+                                        <DxButton Text="삭제"
+                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                  Enabled="@(!_tagSaving)"
+                                                  Click="@(() => _deletingTagId = tag.Id)" />
+                                    }
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+
+                <div class="jsini-toolbar">
+                    <DxButton Text="닫기" RenderStyle="ButtonRenderStyle.Secondary"
+                              Click="@(() => _tagManagerOpen = false)" />
+                </div>
+            </div>
+        </BodyContentTemplate>
+    </CommPopup>
+}

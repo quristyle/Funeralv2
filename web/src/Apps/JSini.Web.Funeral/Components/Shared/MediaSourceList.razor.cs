@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
@@ -20,8 +21,11 @@ public partial class MediaSourceList
     /// <summary>편집 창과 엑셀 파일에 쓸 이름.</summary>
     [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
 
-    /// <summary>미리보기 그림 칸을 보여 줄지. 영상만 참이다.</summary>
+    /// <summary>미리보기 그림 칸을 보여 줄지. 영상·장식·배경에서 참이다.</summary>
     [Parameter] public bool ShowThumbnail { get; set; }
+
+    /// <summary>태그별 분류·관리 기능을 켤지. 장식 관리에서 참이다.</summary>
+    [Parameter] public bool EnableTags { get; set; }
 
     /// <summary>
     /// 재처리 단추들. <c>(종류, 이름)</c>.
@@ -43,8 +47,30 @@ public partial class MediaSourceList
     /// </summary>
     [Parameter] public long MaxBytes { get; set; } = 300L * 1024 * 1024;
 
+    private static readonly Regex SafeHexColor = new("^#[0-9a-fA-F]{3,8}$", RegexOptions.Compiled);
+
+    private static readonly string[] TagColorPresets =
+    [
+        "#2e7d32",
+        "#b45309",
+        "#1d4ed8",
+        "#6d28d9",
+        "#0f766e",
+        "#374151",
+        "#9a3412",
+        "#7c2d12",
+        "#0369a1",
+        "#a16207",
+        "#4b5563",
+        "#be185d",
+    ];
+
     private IReadOnlyList<MediaSource> _all = [];
+    private IReadOnlyList<MediaSourceTag> _tags = [];
     private string? _keyword;
+    private IEnumerable<string> _selectedTagIds = [];
+    private bool _onlyUntagged;
+    private bool _matchAllTags;
 
     /// <summary>재생 창에 걸린 자료. 닫으면 비운다 — 안 비우면 소리가 계속 난다.</summary>
     private MediaSource? _preview;
@@ -56,11 +82,22 @@ public partial class MediaSourceList
     private FilePicker? _picker;
     private PickedFile? _picked;
     private string? _uploadName;
+    private IEnumerable<string> _uploadTagNames = [];
     private bool _uploading;
 
     // ── 팝업 편집(신규 등록 · 이미지 교체) ────────────────
     private PickedFile? _editPicked;
     private bool _editIsNew;
+
+    // ── 태그 관리 팝업 ────────────────────────────────────
+    private bool _tagManagerOpen;
+    private string? _editingTagId;
+    private string _tagFormName = string.Empty;
+    private string? _tagFormColor = "#2e7d32";
+    private int _tagFormSortOrder;
+    private string? _tagFormRemark;
+    private bool _tagSaving;
+    private string? _deletingTagId;
 
     private bool IsDecorationType =>
         string.Equals(SourceType, "IMAGE", StringComparison.OrdinalIgnoreCase);
@@ -68,39 +105,171 @@ public partial class MediaSourceList
     private bool IsImageType =>
         IsDecorationType || string.Equals(SourceType, "BACKGROUND", StringComparison.OrdinalIgnoreCase);
 
+    private IReadOnlyList<string> AllTagNames =>
+        [.. _tags.Select(t => t.Name)];
+
+    private int SelectedTagCount =>
+        _selectedTagIds is ICollection<string> c ? c.Count : _selectedTagIds.Count();
+
+    private bool IsAllSelected => !_onlyUntagged && SelectedTagCount == 0;
+
+    private int UntaggedCount => _all.Count(m => m.Tags.Count == 0);
+
+    private int CountByTag(string tagId) =>
+        _all.Count(m => m.Tags.Any(t => string.Equals(t.Id, tagId, StringComparison.Ordinal)));
+
+    private bool IsTagSelected(string tagId) =>
+        !_onlyUntagged && _selectedTagIds.Contains(tagId, StringComparer.Ordinal);
+
+    private static string? TagStyle(string? color) =>
+        !string.IsNullOrWhiteSpace(color) && SafeHexColor.IsMatch(color.Trim())
+            ? $"--fn-tag-color: {color.Trim()}"
+            : null;
+
     private IReadOnlyList<MediaSource> Shown
     {
         get
         {
-            if (string.IsNullOrWhiteSpace(_keyword))
+            IEnumerable<MediaSource> items = _all;
+
+            if (EnableTags)
             {
-                return _all;
+                if (_onlyUntagged)
+                {
+                    items = items.Where(m => m.Tags.Count == 0);
+                }
+                else
+                {
+                    var selected = _selectedTagIds
+                        .Where(id => !string.IsNullOrWhiteSpace(id))
+                        .ToHashSet(StringComparer.Ordinal);
+
+                    if (selected.Count > 0)
+                    {
+                        items = _matchAllTags && selected.Count > 1
+                            ? items.Where(m => selected.All(id => m.Tags.Any(t => string.Equals(t.Id, id, StringComparison.Ordinal))))
+                            : items.Where(m => m.Tags.Any(t => selected.Contains(t.Id)));
+                    }
+                }
             }
 
-            var k = _keyword.Trim();
-            return [.. _all.Where(m =>
-                m.Name.Contains(k, StringComparison.OrdinalIgnoreCase)
-                || (m.ShortName?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
+            if (!string.IsNullOrWhiteSpace(_keyword))
+            {
+                var k = _keyword.Trim();
+                items = items.Where(m =>
+                    m.Name.Contains(k, StringComparison.OrdinalIgnoreCase)
+                    || (m.ShortName?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (EnableTags && m.Tags.Any(t => t.Name.Contains(k, StringComparison.OrdinalIgnoreCase))));
+            }
+
+            return [.. items];
         }
     }
 
     /// <summary>접힌 조회줄에 적을 지금 조건(<c>CommSch.MobileSummary</c>).</summary>
-    private string ConditionSummary => SchSummary.Of(SchSummary.Or(_keyword));
+    private string ConditionSummary
+    {
+        get
+        {
+            string? tagText = null;
+            if (EnableTags)
+            {
+                if (_onlyUntagged)
+                {
+                    tagText = "미분류";
+                }
+                else
+                {
+                    var selectedNames = _tags
+                        .Where(t => _selectedTagIds.Contains(t.Id, StringComparer.Ordinal))
+                        .Select(t => t.Name)
+                        .ToList();
+                    if (selectedNames.Count > 0)
+                    {
+                        tagText = string.Join(", ", selectedNames);
+                    }
+                }
+            }
+
+            return SchSummary.Of(SchSummary.Or(_keyword), SchSummary.Or(tagText));
+        }
+    }
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        _all = await Api.GetMediaSourcesAsync(SourceType);
+        if (EnableTags)
+        {
+            var itemsTask = Api.GetMediaSourcesAsync(SourceType);
+            var tagsTask = Api.GetMediaSourceTagsAsync(SourceType);
+            await Task.WhenAll(itemsTask, tagsTask);
+            _all = itemsTask.Result;
+            _tags = tagsTask.Result;
+
+            var validIds = _tags.Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+            _selectedTagIds = _selectedTagIds.Where(validIds.Contains).ToList();
+        }
+        else
+        {
+            _all = await Api.GetMediaSourcesAsync(SourceType);
+        }
+
         return _all.Count;
     }, "등록된 자료가 없습니다.", "목록을 읽지 못했습니다");
 
     private Task ResetAsync()
     {
         _keyword = null;
+        _selectedTagIds = [];
+        _onlyUntagged = false;
+        _matchAllTags = false;
 
         return ReloadAsync();
     }
+
+    private void OnSelectedTagsChanged(IEnumerable<string> values)
+    {
+        _onlyUntagged = false;
+        _selectedTagIds = values?.Distinct(StringComparer.Ordinal).ToList() ?? [];
+    }
+
+    private void SelectAllTags()
+    {
+        _onlyUntagged = false;
+        _selectedTagIds = [];
+    }
+
+    private void ToggleUntagged()
+    {
+        _onlyUntagged = !_onlyUntagged;
+        if (_onlyUntagged)
+        {
+            _selectedTagIds = [];
+        }
+    }
+
+    private void ToggleTagFilter(string tagId)
+    {
+        _onlyUntagged = false;
+        var current = _selectedTagIds.ToList();
+        if (!current.Remove(tagId))
+        {
+            current.Add(tagId);
+        }
+
+        _selectedTagIds = current;
+    }
+
+    private void ToggleMatchMode() => _matchAllTags = !_matchAllTags;
+
+    private static List<string> CleanTagNames(IEnumerable<string>? names) =>
+        names is null
+            ? []
+            : [.. names
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .Select(n => n.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)];
 
     private void OnEditOpen(MediaSource item, bool isNew)
     {
@@ -110,6 +279,13 @@ public partial class MediaSourceList
         {
             item.SourceType = SourceType;
             item.SortOrder ??= 0;
+            item.TagNames = EnableTags ? [] : null;
+        }
+        else
+        {
+            item.TagNames = EnableTags
+                ? item.Tags.Select(t => t.Name).ToList()
+                : null;
         }
     }
 
@@ -127,6 +303,7 @@ public partial class MediaSourceList
     {
         var item = e.Item;
         item.SourceType = SourceType;
+        item.TagNames = EnableTags ? CleanTagNames(item.TagNames) : null;
 
         if (string.IsNullOrWhiteSpace(item.Name))
         {
@@ -207,6 +384,7 @@ public partial class MediaSourceList
             {
                 Name = _uploadName!.Trim(),
                 SourceType = SourceType,
+                TagNames = EnableTags ? CleanTagNames(_uploadTagNames) : null,
             };
             ApplyUploadedFile(created, uploaded, _picked.Size);
 
@@ -222,6 +400,7 @@ public partial class MediaSourceList
 
             _picked = null;
             _uploadName = null;
+            _uploadTagNames = [];
             if (_picker is not null)
             {
                 await _picker.ClearAsync();
@@ -385,6 +564,118 @@ public partial class MediaSourceList
         if (await RunAsync(() => run, "재처리를 걸었습니다. 잠시 뒤 반영됩니다.", "재처리를 걸지 못했습니다"))
         {
             await ReloadAsync();
+        }
+    }
+
+    // ── 태그 관리 팝업 ────────────────────────────────────
+
+    private void OpenTagManager()
+    {
+        ResetTagForm();
+        _deletingTagId = null;
+        _tagManagerOpen = true;
+    }
+
+    private void ResetTagForm()
+    {
+        _editingTagId = null;
+        _tagFormName = string.Empty;
+        _tagFormColor = TagColorPresets[_tags.Count % TagColorPresets.Length];
+        _tagFormSortOrder = _tags.Count == 0 ? 10 : _tags.Max(t => t.SortOrder) + 10;
+        _tagFormRemark = null;
+    }
+
+    private void StartEditTag(MediaSourceTag tag)
+    {
+        _deletingTagId = null;
+        _editingTagId = tag.Id;
+        _tagFormName = tag.Name;
+        _tagFormColor = string.IsNullOrWhiteSpace(tag.Color) ? TagColorPresets[0] : tag.Color;
+        _tagFormSortOrder = tag.SortOrder;
+        _tagFormRemark = tag.Remark;
+    }
+
+    private async Task SaveTagAsync()
+    {
+        if (_tagSaving)
+        {
+            return;
+        }
+
+        var name = _tagFormName?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            Say("태그 이름을 입력해 주십시오.", NoticeTone.Warning);
+            return;
+        }
+
+        _tagSaving = true;
+        try
+        {
+            var payload = new MediaSourceTag
+            {
+                Name = name,
+                SourceType = SourceType,
+                Color = _tagFormColor,
+                SortOrder = _tagFormSortOrder,
+                Remark = string.IsNullOrWhiteSpace(_tagFormRemark) ? null : _tagFormRemark.Trim(),
+            };
+
+            var isNew = _editingTagId is null;
+            var ok = await RunAsync(
+                () => isNew
+                    ? Api.CreateMediaSourceTagAsync(payload)
+                    : Api.UpdateMediaSourceTagAsync(_editingTagId!, payload),
+                string.Empty,
+                isNew ? "태그를 추가하지 못했습니다" : "태그를 수정하지 못했습니다");
+
+            if (!ok)
+            {
+                return;
+            }
+
+            await ReloadAsync();
+            ResetTagForm();
+            Say(isNew ? $"'{name}' 태그를 추가했습니다." : $"'{name}' 태그를 수정했습니다.");
+        }
+        finally
+        {
+            _tagSaving = false;
+        }
+    }
+
+    private async Task DeleteTagConfirmedAsync(string tagId)
+    {
+        if (_tagSaving)
+        {
+            return;
+        }
+
+        _tagSaving = true;
+        try
+        {
+            var ok = await RunAsync(
+                () => Api.DeleteMediaSourceTagAsync(tagId),
+                string.Empty,
+                "태그를 삭제하지 못했습니다");
+
+            if (!ok)
+            {
+                return;
+            }
+
+            if (string.Equals(_editingTagId, tagId, StringComparison.Ordinal))
+            {
+                ResetTagForm();
+            }
+
+            _deletingTagId = null;
+            await ReloadAsync();
+            Say("태그를 삭제했습니다.");
+        }
+        finally
+        {
+            _tagSaving = false;
         }
     }
 }

@@ -109,6 +109,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     // 편집 UI 상태
     private string _paletteTab = "image";
     private string _decorationFilter = string.Empty;
+    private string? _selectedDecorationTagId;
     private string _newTextContent = string.Empty;
     private string? _selectedId;
     private string? _selectedType; // "ribbon" | "overlay"
@@ -139,12 +140,44 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             ? _overlays.FirstOrDefault(o => string.Equals(o.Id, _selectedId, StringComparison.Ordinal))
             : null;
 
-    private IEnumerable<MediaSource> FilteredDecorations =>
-        string.IsNullOrWhiteSpace(_decorationFilter)
-            ? _decorations
-            : _decorations.Where(m =>
-                (m.Name?.Contains(_decorationFilter.Trim(), StringComparison.OrdinalIgnoreCase) ?? false)
-                || (m.ShortName?.Contains(_decorationFilter.Trim(), StringComparison.OrdinalIgnoreCase) ?? false));
+    private IReadOnlyList<MediaSourceTag> DecorationPaletteTags =>
+        _decorations
+            .SelectMany(m => m.Tags)
+            .GroupBy(t => t.Id, StringComparer.Ordinal)
+            .Select(g => g.First())
+            .OrderBy(t => t.SortOrder)
+            .ThenBy(t => t.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    private void ToggleDecorationTagFilter(string tagId) =>
+        _selectedDecorationTagId = string.Equals(_selectedDecorationTagId, tagId, StringComparison.Ordinal)
+            ? null
+            : tagId;
+
+    private IEnumerable<MediaSource> FilteredDecorations
+    {
+        get
+        {
+            IEnumerable<MediaSource> items = _decorations;
+
+            if (!string.IsNullOrWhiteSpace(_selectedDecorationTagId))
+            {
+                items = items.Where(m => m.Tags.Any(t =>
+                    string.Equals(t.Id, _selectedDecorationTagId, StringComparison.Ordinal)));
+            }
+
+            if (!string.IsNullOrWhiteSpace(_decorationFilter))
+            {
+                var k = _decorationFilter.Trim();
+                items = items.Where(m =>
+                    (m.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || (m.ShortName?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+                    || m.Tags.Any(t => t.Name.Contains(k, StringComparison.OrdinalIgnoreCase)));
+            }
+
+            return items;
+        }
+    }
 
     private DeceasedDetail? EffectiveDeceased =>
         _liveDeceased ?? (_useSampleWhenEmpty ? SampleDeceased : null);
