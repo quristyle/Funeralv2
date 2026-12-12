@@ -78,6 +78,12 @@
     <CommGrd TItem="Deceased" Data="@_rows" PageSize="20"
              ExportName="고인"
              Reload="@ReloadAsync">
+        <ContextMenuItems>
+            <PermissionView Action="MenuAction.Create">
+                <CommMenuItem Text="고인 등록" IconCssClass="jsini-icon-plus" GridIcon="add" Click="@OpenNew" />
+            </PermissionView>
+        </ContextMenuItems>
+
         <Columns>
             <DxGridDataColumn FieldName="@nameof(Deceased.Name)" Caption="고인" MinWidth="120" />
             <DxGridDataColumn Caption="성별" Width="80">
