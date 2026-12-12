@@ -142,6 +142,11 @@
             </PermissionView>
             <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@RevertEditAsync" />
         }
+        else if (_tab == TabDeceased)
+        {
+            <DxButton Text="새로 고침" RenderStyle="ButtonRenderStyle.Secondary"
+                      IconCssClass="jsini-icon-refresh" Click="@RefreshDeceasedAsync" />
+        }
     </Actions>
 
     <ChildContent>
@@ -198,6 +203,14 @@
                                     SyncVersion="@_editorSyncVersion"
                                     OnDirtyChanged="@OnEditDirtyChanged"
                                     OnSaved="@OnEditSaved" />
+            </div>
+        </DxTabPage>
+
+        <DxTabPage Text="고인">
+            <div class="fn-devtabs__body">
+                <DeviceDeceasedPanel @ref="_deceasedPanel"
+                                     Device="@_selected"
+                                     SyncVersion="@_deceasedSyncVersion" />
             </div>
         </DxTabPage>
     </DxTabs>

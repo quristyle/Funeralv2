@@ -2793,3 +2793,231 @@
   background: var(--jsini-accent);
   color: #fff;
 }
+
+/* ── 기기 관리: 「고인」 탭 ───────────────────────────────── */
+
+.fn-devdec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+
+.fn-devdec .fn-devsec {
+  margin-top: 0;
+}
+
+.fn-devdec__empty {
+  margin-top: 0.25rem;
+}
+
+.fn-devdec__roombar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: var(--jsini-surface, #fff);
+}
+
+.fn-devdec__roombar-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.fn-devdec__room-loc {
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.fn-devdec__hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--jsini-border);
+  border-left: 3px solid var(--jsini-accent);
+  border-radius: 0.4rem;
+  background: var(--jsini-surface, #fff);
+}
+
+.fn-devdec__photo-wrap {
+  flex: 0 0 auto;
+}
+
+.fn-devdec__photo-btn {
+  display: block;
+}
+
+.fn-devdec__photo {
+  display: block;
+  width: 84px;
+  height: 108px;
+  object-fit: cover;
+  border-radius: 0.3rem;
+  border: 1px solid var(--jsini-border);
+  background: var(--jsini-surface);
+}
+
+.fn-devdec__photo-none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 84px;
+  height: 108px;
+  border: 1px dashed var(--jsini-border);
+  border-radius: 0.3rem;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-2xs);
+  text-align: center;
+  padding: 0.25rem;
+}
+
+.fn-devdec__summary {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.fn-devdec__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fn-devdec__name {
+  margin: 0;
+  font-size: var(--jsini-fs-xl);
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.fn-devdec__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: var(--jsini-fs-sm);
+  color: var(--jsini-text-muted);
+}
+
+.fn-devdec__links {
+  margin-top: 0.2rem;
+}
+
+.fn-devdec__links .fn-roomdev-link {
+  margin-left: 0;
+}
+
+.fn-devdec__dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 0.55rem 1rem;
+  margin: 0;
+}
+
+.fn-devdec__item {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.fn-devdec__item--wide {
+  grid-column: 1 / -1;
+}
+
+.fn-devdec__item dt {
+  font-size: var(--jsini-fs-2xs);
+  letter-spacing: 0.03em;
+  color: var(--jsini-text-muted);
+}
+
+.fn-devdec__item dd {
+  margin: 0;
+  font-size: var(--jsini-fs-sm);
+  word-break: break-word;
+}
+
+.fn-devdec__mourners {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fn-devdec__mourner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.75rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.3rem;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-devdec__mourner-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.fn-devdec__mourner-rel {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-devdec__mourner-tel {
+  margin-left: auto;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-devdec__plain {
+  margin: 0;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-devdec__album {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 0.5rem;
+}
+
+.fn-devdec__album-btn {
+  width: 100%;
+}
+
+.fn-devdec__album-img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  border: 1px solid var(--jsini-border);
+  background: var(--jsini-surface);
+}
+
+@media (max-width: 575px) {
+  .fn-devdec__hero {
+    flex-direction: column;
+  }
+
+  .fn-devdec__mourner-tel {
+    margin-left: 0;
+  }
+}

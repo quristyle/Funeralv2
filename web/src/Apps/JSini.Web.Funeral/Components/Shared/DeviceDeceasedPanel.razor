@@ -1,0 +1,287 @@
+@* [장비 배정 호실의 고인 정보] — 기기 관리 오른쪽 「고인」 탭.
+   고른 장비에 할당된 호실의 현재(장례 진행 중) 고인 상세를 보여 준다.
+   고치기는 고인 관리(/funeral/deceased) 한 곳에 두고 여기서는 조회와 이동 링크만 제공한다. *@
+
+@inherits DataPage
+@implements IDisposable
+
+@if (string.IsNullOrWhiteSpace(Device.RoomId))
+{
+    <div class="fn-board-empty fn-devdec__empty" role="status">
+        <span class="jsini-icon-home" aria-hidden="true"></span>
+        <strong>이 장비에 할당된 호실이 없습니다.</strong>
+        <span>「기기 정보」 탭에서 호실을 지정하면 해당 호실에 배정된 고인 정보가 표시됩니다.</span>
+    </div>
+}
+else if (_loading && !_hasLoaded)
+{
+    <p class="fn-note">고인 정보를 읽는 중입니다 …</p>
+}
+else if (_roomNotFound)
+{
+    <div class="fn-board-empty fn-devdec__empty" role="status">
+        <span class="jsini-icon-search" aria-hidden="true"></span>
+        <strong>할당된 호실 정보를 찾을 수 없습니다.</strong>
+        <span>호실이 삭제되었거나 변경되었을 수 있습니다. 「기기 정보」 탭에서 호실 설정을 확인하세요.</span>
+    </div>
+}
+else if (!HasDeceased)
+{
+    <div class="fn-devdec__roombar">
+        <div class="fn-devdec__roombar-info">
+            <span class="fn-devdec__room-loc">@RoomLocation</span>
+            <span class="jsini-badge jsini-badge--off">빈 호실</span>
+        </div>
+        <a class="fn-roomdev-link" href="/funeral/deceased">고인 관리</a>
+    </div>
+
+    <div class="fn-board-empty fn-devdec__empty" role="status">
+        <span class="jsini-icon-user" aria-hidden="true"></span>
+        <strong>@RoomDisplayName 에 현재 배정된 고인이 없습니다.</strong>
+        @if (_roomStatus?.LastVacatedAt is { } vacatedAt)
+        {
+            <span>마지막 퇴실: @vacatedAt.Kst("yyyy-MM-dd HH:mm")</span>
+        }
+        else
+        {
+            <span>고인 관리 화면에서 이 호실에 고인을 배정하면 여기 표시됩니다.</span>
+        }
+    </div>
+}
+else
+{
+    <div class="fn-devdec">
+        <section class="fn-devdec__hero" aria-label="고인 요약">
+            <div class="fn-devdec__photo-wrap">
+                @if (PortraitUrl is { Length: > 0 } portraitUrl)
+                {
+                    <button type="button"
+                            class="fn-thumb-btn fn-devdec__photo-btn"
+                            title="영정사진 크게 보기"
+                            @onclick="OpenPortraitPreview">
+                        <img class="fn-devdec__photo" src="@portraitUrl" alt="@($"故 {DeceasedName} 영정사진")" />
+                    </button>
+                }
+                else
+                {
+                    <div class="fn-devdec__photo-none" role="img" aria-label="영정사진 미등록">
+                        <span>영정 미등록</span>
+                    </div>
+                }
+            </div>
+
+            <div class="fn-devdec__summary">
+                <div class="fn-devdec__top">
+                    <span class="fn-devdec__room-loc">@RoomLocation</span>
+                    <span class="jsini-badge @StatusBadgeClass">@FormatStatus(DeceasedStatusCode)</span>
+                </div>
+
+                <h3 class="fn-devdec__name">故 @DeceasedName</h3>
+
+                <div class="fn-devdec__meta">
+                    <span>@FormatGender(DeceasedGender)</span>
+                    @if (DeceasedAge is > 0)
+                    {
+                        <span>· @DeceasedAge 세</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(DeceasedReligion))
+                    {
+                        <span>· @DeceasedReligion</span>
+                    }
+                </div>
+
+                <div class="fn-devdec__links">
+                    <a class="fn-roomdev-link"
+                       href="@($"/funeral/deceased?keyword={Uri.EscapeDataString(DeceasedName)}")">
+                        고인 관리에서 보기
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section class="fn-devsec is-on">
+            <h3 class="fn-devsec__head">장례 일정 · 호실</h3>
+            <dl class="fn-devdec__dl">
+                <div class="fn-devdec__item">
+                    <dt>호실</dt>
+                    <dd>@RoomLocation</dd>
+                </div>
+                <div class="fn-devdec__item">
+                    <dt>입실</dt>
+                    <dd>
+                        @CheckInTime.Kst("yyyy-MM-dd HH:mm", "-")
+                        @if (_roomStatus?.UseDays is > 0)
+                        {
+                            <span class="fn-note">(@_roomStatus.UseDays 일째)</span>
+                        }
+                    </dd>
+                </div>
+                <div class="fn-devdec__item">
+                    <dt>임종</dt>
+                    <dd>@DeathDate.Kst("yyyy-MM-dd", "-")</dd>
+                </div>
+                <div class="fn-devdec__item">
+                    <dt>입관</dt>
+                    <dd>@CoffinTime.Kst("yyyy-MM-dd HH:mm", "-")</dd>
+                </div>
+                <div class="fn-devdec__item">
+                    <dt>발인</dt>
+                    <dd>@DischargeTime.Kst("yyyy-MM-dd HH:mm", "-")</dd>
+                </div>
+                <div class="fn-devdec__item">
+                    <dt>장지</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(BurialPlot) ? "-" : BurialPlot)</dd>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(_detail?.Remark))
+                {
+                    <div class="fn-devdec__item fn-devdec__item--wide">
+                        <dt>비고</dt>
+                        <dd>@_detail.Remark</dd>
+                    </div>
+                }
+            </dl>
+        </section>
+
+        <section class="fn-devsec is-on">
+            <h3 class="fn-devsec__head">
+                상주
+                @if (OrderedMourners.Count > 0)
+                {
+                    <span class="fn-note">@OrderedMourners.Count 명</span>
+                }
+            </h3>
+
+            @if (OrderedMourners.Count > 0)
+            {
+                <ul class="fn-devdec__mourners">
+                    @foreach (var mourner in OrderedMourners)
+                    {
+                        var relation = string.IsNullOrWhiteSpace(mourner.RelationName)
+                            ? mourner.Relation
+                            : mourner.RelationName;
+                        <li class="fn-devdec__mourner">
+                            <span class="fn-devdec__mourner-name">
+                                @mourner.Name
+                                @if (mourner.IsChief)
+                                {
+                                    <span class="jsini-badge jsini-badge--on">대표</span>
+                                }
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(relation))
+                            {
+                                <span class="fn-devdec__mourner-rel">@relation</span>
+                            }
+                            @if (!string.IsNullOrWhiteSpace(mourner.Contact))
+                            {
+                                <span class="fn-devdec__mourner-tel">@mourner.Contact</span>
+                            }
+                        </li>
+                    }
+                </ul>
+            }
+            else if (!string.IsNullOrWhiteSpace(ChiefMournerText))
+            {
+                <p class="fn-devdec__plain">@ChiefMournerText</p>
+            }
+            else
+            {
+                <p class="fn-note">등록된 상주가 없습니다.</p>
+            }
+        </section>
+
+        @if (HasContractor && _detail?.Contractor is { } contractor)
+        {
+            <section class="fn-devsec is-on">
+                <h3 class="fn-devsec__head">계약자</h3>
+                <dl class="fn-devdec__dl">
+                    <div class="fn-devdec__item">
+                        <dt>이름</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(contractor.Name) ? "-" : contractor.Name)</dd>
+                    </div>
+                    <div class="fn-devdec__item">
+                        <dt>관계</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(contractor.Relation) ? "-" : contractor.Relation)</dd>
+                    </div>
+                    <div class="fn-devdec__item">
+                        <dt>연락처</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(contractor.Contact) ? "-" : contractor.Contact)</dd>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(contractor.Address))
+                    {
+                        <div class="fn-devdec__item fn-devdec__item--wide">
+                            <dt>주소</dt>
+                            <dd>@contractor.Address</dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+
+        @if (HasManager && _detail?.Manager is { } manager)
+        {
+            <section class="fn-devsec is-on">
+                <h3 class="fn-devsec__head">담당</h3>
+                <dl class="fn-devdec__dl">
+                    @if (!string.IsNullOrWhiteSpace(manager.DirectorName))
+                    {
+                        <div class="fn-devdec__item">
+                            <dt>지도사</dt>
+                            <dd>@manager.DirectorName</dd>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(manager.DirectorContact))
+                    {
+                        <div class="fn-devdec__item">
+                            <dt>지도사 연락처</dt>
+                            <dd>@manager.DirectorContact</dd>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(manager.MutualAidCompany))
+                    {
+                        <div class="fn-devdec__item">
+                            <dt>상조회사</dt>
+                            <dd>@manager.MutualAidCompany</dd>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(manager.StaffName))
+                    {
+                        <div class="fn-devdec__item">
+                            <dt>상조 담당자</dt>
+                            <dd>@manager.StaffName</dd>
+                        </div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(manager.StaffContact))
+                    {
+                        <div class="fn-devdec__item">
+                            <dt>상조 연락처</dt>
+                            <dd>@manager.StaffContact</dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+
+        @if (FamilyPhotoUrls.Count > 0)
+        {
+            <section class="fn-devsec is-on">
+                <h3 class="fn-devsec__head">
+                    추모 앨범
+                    <span class="fn-note">@FamilyPhotoUrls.Count 장</span>
+                </h3>
+                <div class="fn-devdec__album">
+                    @for (var i = 0; i < FamilyPhotoUrls.Count; i++)
+                    {
+                        var idx = i;
+                        var url = FamilyPhotoUrls[i];
+                        <button type="button"
+                                class="fn-thumb-btn fn-devdec__album-btn"
+                                title="추모 앨범 사진 보기"
+                                @onclick="@(() => OpenAlbumPreview(idx))">
+                            <img class="fn-devdec__album-img" src="@url" alt="@($"추모 앨범 {idx + 1}")" loading="lazy" />
+                        </button>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+}

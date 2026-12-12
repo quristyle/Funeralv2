@@ -81,16 +81,19 @@ public partial class DeviceList
     private const int TabInfo = 0;
     private const int TabDisplay = 1;
     private const int TabEdit = 3;
+    private const int TabDeceased = 4;
 
     private CommGrd<Device>? _grid;
     private ConfirmDialog? _confirm;
     private DeviceScreenEditor? _screenEditor;
+    private DeviceDeceasedPanel? _deceasedPanel;
 
     private bool _creating;
     private int _tab = TabInfo;
     private bool _isEditDirty;
     private int _editorSyncVersion;
     private int _legacySyncVersion;
+    private int _deceasedSyncVersion;
 
     /// <summary>휴대폰 폭(≤767px)인가. <c>DxLayoutBreakpoint</c> 가 채운다 — 모바일에서 코드·기기명·종류 세 칸만 남기고 폭을 맞춘다.</summary>
     private bool _isPhone;
@@ -394,6 +397,9 @@ public partial class DeviceList
                 _selected = detail;
             }
 
+            // 호실 배정이 바뀌었을 수 있으므로 「고인」 탭도 새 호실 기준으로 맞춘다.
+            _deceasedSyncVersion++;
+
             return 1;
         }, string.Empty, "기기 자료를 읽지 못했습니다");
     }
@@ -476,6 +482,8 @@ public partial class DeviceList
     private void OnEditSaved() => _legacySyncVersion++;
 
     private void OnLegacyDecorationSaved() => _editorSyncVersion++;
+
+    private Task RefreshDeceasedAsync() => _deceasedPanel?.RefreshAsync() ?? Task.CompletedTask;
 
     // ── 자료를 고르면 켜고, 지우면 끈다 ─────────────────────
     // 「켬」 스위치와 「무엇을」이 따로 놀면 켜 둔 채 빈 화면이 나온다.

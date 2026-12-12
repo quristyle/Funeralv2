@@ -46,11 +46,12 @@ public sealed class DeviceListEditTabTests
             .Select(m => m.Value)
             .ToList();
 
-        Assert.Equal(4, tabPages.Count);
+        Assert.Equal(5, tabPages.Count);
         Assert.Contains("기기 정보", tabPages[0]);
         Assert.Contains("화면 표시", tabPages[1]);
         Assert.Contains("동작 · 장식", tabPages[2]);
         Assert.Contains("편집", tabPages[3]);
+        Assert.Contains("고인", tabPages[4]);
 
         Assert.Contains("<DeviceScreenEditor", tabsMatch.Value);
         Assert.Contains("else if (_tab == TabEdit)", text);
