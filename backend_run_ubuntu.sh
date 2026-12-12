@@ -11,8 +11,11 @@
 #   ./backend_run_ubuntu.sh allstop         전체 중지
 #   ./backend_run_ubuntu.sh status          지금 무엇이 떠 있는지 확인
 #   ./backend_run_ubuntu.sh help            사용법
+#   ./backend_run_ubuntu.sh player          플레이어 Linux 판을 띄운다 (player build 면 빌드부터)
+#   ./backend_run_ubuntu.sh stop player     플레이어를 닫는다
 #
 # 서비스 이름은 아래 SERVICES 표의 첫 칸이다. `list` 로도 볼 수 있다.
+# 플레이어는 서비스가 아니라 APPS 표에 있다 — 전체 재기동·allstop 에 들지 않는다.
 # `front`·`portal`·`mfe` 는 blazor 의 옛 이름이라 그대로 받는다.
 # `watch <서비스>` 는 일반 기동과 같다 — 모든 기동이 watch 기동이다.
 #
@@ -79,6 +82,23 @@ SERVICES=(
   "web|회사 소개 사이트|web/src/Site/JSini.PublicSite|5556|PUBLIC_SITE"
 )
 
+#############################################
+# 데스크톱 앱 목록 (서비스가 아니다)
+#############################################
+#
+# 형식: 이름|표시이름|상대경로
+#
+# 포트가 없어 켜짐/꺼짐을 프로세스로 가른다. 전체 재기동·allstop·list 에는
+# 일부러 넣지 않는다 — 전체 재기동이 화면 위로 플레이어 창을 띄워 올리면
+# 곤란하고, 플레이어가 안 떠 있다고 해서 모자란 것도 아니다.
+#
+# 이미 빌드된 것 중 **가장 새것**을 띄운다(release·debug 가리지 않는다).
+# `player build` 는 release 를 먼저 다시 만든다. `flutter run` 이 아닌 까닭은
+# 그것이 대화형 세션을 붙들고 있어 제어판의 작업이 영영 안 끝나기 때문이다.
+APPS=(
+  "player|플레이어 (Linux)|funeralv2_player"
+)
+
 
 #############################################
 # 서비스 표 조회 도우미
@@ -115,6 +135,29 @@ svc_alias() {   # svc_alias <입력이름>  → 실제 이름
 
 svc_exists() {
     svc_field "$(svc_alias "$1")" 1 >/dev/null 2>&1
+}
+
+#############################################
+# 앱 표 조회 도우미
+#############################################
+app_field() {   # app_field <이름> <필드번호>
+    local key="$1" idx="$2" row
+    for row in "${APPS[@]}"; do
+        [ "${row%%|*}" = "$key" ] && { echo "$row" | cut -d'|' -f"$idx"; return 0; }
+    done
+    return 1
+}
+
+app_label() { app_field "$1" 2; }
+app_dir()   { echo "$ROOT_DIR/$(app_field "$1" 3)"; }
+
+app_keys() {
+    local row
+    for row in "${APPS[@]}"; do echo "${row%%|*}"; done
+}
+
+app_exists() {
+    app_field "$1" 1 >/dev/null 2>&1
 }
 
 #############################################
@@ -351,6 +394,139 @@ start_service() {   # start_service <이름>
 }
 
 #############################################
+# 데스크톱 앱 (플레이어의 Linux 빌드)
+#############################################
+#
+# 포트가 없어서 서비스처럼 포트로 판정할 수 없다. 대신 **이 저장소의
+# build/linux 아래에서 실행된 것**만 플레이어로 본다 — 이름만 보고 고르면
+# 설치본(/opt/funeralv2-player)까지 함께 죽는다.
+
+app_build_dir() {   # app_build_dir <이름>
+    echo "$(app_dir "$1")/build/linux"
+}
+
+# 띄울 실행 파일. 경로는 build/linux/<arch>/<release|debug>/bundle/<이름> 이고
+# 그중 **가장 나중에 빌드된 것**을 고른다 — 방금 고친 소스를 보려는 것이라
+# 판의 종류보다 새것이 낫다.
+app_exe() {   # app_exe <이름>
+    local base exe
+    base="$(app_build_dir "$1")"
+    [ -d "$base" ] || return 1
+    exe="$(ls -1dt "$base"/*/*/bundle/"$(basename "$(app_dir "$1")")" 2>/dev/null | head -1)"
+    [ -n "$exe" ] || return 1
+    echo "$exe"
+}
+
+app_pids() {   # app_pids <이름>
+    local base pid exe protected
+    base="$(app_build_dir "$1")/"
+    protected=" $(self_chain | tr '\n' ' ') "
+
+    for pid in $(ls /proc 2>/dev/null | grep -E '^[0-9]+$'); do
+        case "$protected" in *" $pid "*) continue ;; esac
+        exe="$(readlink -f "/proc/$pid/exe" 2>/dev/null)" || continue
+        case "$exe" in "$base"*) echo "$pid" ;; esac
+    done
+}
+
+app_stop() {   # app_stop <이름>
+    local key="$1" pids left
+    pids="$(app_pids "$key" | sort -n)"
+    if [ -z "$pids" ]; then
+        echo "   · $(app_label "$key") — 실행 중이 아님"
+        return 0
+    fi
+
+    # shellcheck disable=SC2086
+    kill $pids 2>/dev/null
+    sleep 2
+    left="$(app_pids "$key" | sort -n)"
+    if [ -n "$left" ]; then
+        # shellcheck disable=SC2086
+        kill -9 $left 2>/dev/null
+        sleep 1
+    fi
+
+    if [ -n "$(app_pids "$key")" ]; then
+        echo "   ✗ $(app_label "$key") — 아직 떠 있다"
+        return 1
+    fi
+    echo "   ✓ $(app_label "$key") 종료"
+    return 0
+}
+
+# flutter 가 PATH 에 없을 수 있다. FLUTTER_ROOT 를 주면 그것도 본다.
+find_flutter() {
+    command -v flutter >/dev/null 2>&1 && return 0
+    if [ -n "$FLUTTER_ROOT" ] && [ -x "$FLUTTER_ROOT/bin/flutter" ]; then
+        PATH="$FLUTTER_ROOT/bin:$PATH"
+        export PATH
+        return 0
+    fi
+    return 1
+}
+
+app_build() {   # app_build <이름>
+    if ! find_flutter; then
+        echo "❌ flutter 를 찾을 수 없습니다. PATH 에 넣거나 FLUTTER_ROOT 를 주세요."
+        return 1
+    fi
+    echo "   · $(app_label "$1") 빌드 (flutter build linux --release) ..."
+    (cd "$(app_dir "$1")" && flutter build linux --release) || return 1
+}
+
+app_start() {   # app_start <이름>
+    local key="$1" exe
+    if ! exe="$(app_exe "$key")"; then
+        echo "   ✗ $(app_label "$key") — 빌드 산출물이 없습니다."
+        echo "     먼저 $(basename "$0") $key build 로 한 번 빌드하세요."
+        return 1
+    fi
+
+    # 콘솔 출력만 로그로 받는다. 창은 화면에 그대로 뜬다.
+    # setsid 로 세션을 떼어 내는 것이 핵심이다 — 부른 쪽(제어판의 작업
+    # 프로세스, 터미널)이 끝날 때 창이 함께 닫히지 않게 한다.
+    # exec 로 bash 를 갈아치워야 /proc/<pid>/exe 가 이 실행 파일을 가리켜
+    # app_pids 가 찾아낸다.
+    mkdir -p "$LOG_DIR"
+    setsid bash -c "cd \"$(dirname "$exe")\" && exec \"$exe\"" \
+        >"$LOG_DIR/$key.log" 2>&1 </dev/null &
+
+    local i
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        sleep 1
+        if [ -n "$(app_pids "$key")" ]; then
+            echo "   ✓ $(app_label "$key") 기동 ($exe — 로그 logs/$key.log)"
+            return 0
+        fi
+    done
+    echo "   ✗ $(app_label "$key") — 뜨지 않았습니다. logs/$key.log 를 보세요."
+    return 1
+}
+
+# 중지 → (빌드) → 기동. dev.bat 의 :player_restart 와 같은 순서다.
+app_restart() {   # app_restart <이름> [build]
+    local key="$1" want_build="${2:-}"
+
+    echo
+    echo ">>> $key"
+
+    # 플레이어는 보는 창이라 화면이 없는 자리(SSH 등)에서는 의미가 없다.
+    if [ -z "$DISPLAY" ] && [ -z "$WAYLAND_DISPLAY" ]; then
+        echo "❌ 화면이 없어 띄우지 않았습니다 (DISPLAY·WAYLAND_DISPLAY 가 둘 다 비어 있습니다)."
+        return 1
+    fi
+
+    app_stop "$key" || { echo "❌ 옛 $key 가 안 닫혀서 아무것도 띄우지 않았습니다."; return 1; }
+
+    if [ -n "$want_build" ]; then
+        app_build "$key" || { echo "❌ $key 빌드 실패. 띄우지 않습니다."; return 1; }
+    fi
+
+    app_start "$key"
+}
+
+#############################################
 # 명령
 #############################################
 print_usage() {
@@ -376,12 +552,22 @@ EOF
     cat <<EOF
   front·portal·mfe 는 blazor 의 옛 이름이라 그대로 받는다.
 
+앱 (전체 재기동·allstop 에는 들지 않는다)
+EOF
+    for key in $(app_keys); do
+        printf "  %-10s %s — 이미 빌드된 것 중 새것을 띄운다 (창이 보인다)\n" "$key" "$(app_label "$key")"
+        printf "  %-10s %s\n" "" "$key build = flutter build linux --release 뒤에 띄운다"
+    done
+    cat <<EOF
+
 예시
   $(basename "$0") auth              AuthServer 만 다시 띄운다
   $(basename "$0") site web          소개 사이트 백엔드와 프론트를 다시 띄운다
   $(basename "$0") projmng portal    ProjMng 와 업무 포털을 다시 띄운다
   $(basename "$0") stop helpdesk     헬프데스크만 내린다
   $(basename "$0") allstop           전부 내린다
+  $(basename "$0") player            플레이어(Linux 빌드)를 띄운다
+  $(basename "$0") stop player       플레이어를 닫는다
 EOF
 }
 
@@ -421,6 +607,16 @@ print_status() {
         fi
 
             print_status_row "$key" "$port" "$state" "$(svc_label "$key")"
+    done
+
+    # 앱은 포트가 없어 프로세스로 가른다.
+    for key in $(app_keys); do
+        if [ -n "$(app_pids "$key")" ]; then
+            state="$(printf '%s' "${C_UP}UP${C_OFF}")"
+        else
+            state="$(printf '%s' "${C_DOWN}DOWN${C_OFF}")"
+        fi
+        print_status_row "$key" "-" "$state" "$(app_label "$key")"
     done
     echo
 }
@@ -527,19 +723,28 @@ case "$COMMAND" in
         fi
         # 이름을 먼저 전부 검사한다. 하나라도 틀리면 아무것도 건드리지 않는다.
         targets=()
+        app_targets=()
         for key in "$@"; do
+            if app_exists "$key"; then
+                app_targets+=("$key")
+                continue
+            fi
             if ! svc_exists "$key"; then
-                echo "❌ 알 수 없는 서비스: $key   (사용 가능: $(svc_keys | tr '\n' ' '))"
+                echo "❌ 알 수 없는 서비스: $key   (사용 가능: $(svc_keys | tr '\n' ' ')$(app_keys | tr '\n' ' '))"
                 exit 1
             fi
             targets+=("$(svc_alias "$key")")
         done
+        shown=("${targets[@]}" "${app_targets[@]}")
         echo "===================================================="
-        echo "   중지: ${targets[*]}"
+        echo "   중지: ${shown[*]}"
         echo "===================================================="
         stop_failed=""
         for key in "${targets[@]}"; do
             stop_service "$key" || stop_failed=1
+        done
+        for key in "${app_targets[@]}"; do
+            app_stop "$key" || stop_failed=1
         done
         echo
         if [ -n "$stop_failed" ]; then
@@ -566,8 +771,20 @@ case "$COMMAND" in
 
     *)
         # 서비스 이름들로 본다. 옛 이름은 svc_alias 가 지금 이름으로 바꿔 준다.
+        # 앱(플레이어)은 서비스 표에 없으므로 따로 모아 뒤에 처리한다.
+        # `<앱> build` 의 build 는 앞선 앱에 붙는 말이다.
         targets=()
+        app_targets=()
+        app_build=""
         for key in "$@"; do
+            if [ "$key" = "build" ] && [ ${#app_targets[@]} -gt 0 ]; then
+                app_build=1
+                continue
+            fi
+            if app_exists "$key"; then
+                app_targets+=("$key")
+                continue
+            fi
             if ! svc_exists "$key"; then
                 echo "❌ 알 수 없는 서비스: $key"
                 echo
@@ -576,10 +793,17 @@ case "$COMMAND" in
             fi
             targets+=("$(svc_alias "$key")")
         done
-        echo "===================================================="
-        echo "   재기동: ${targets[*]}"
-        echo "===================================================="
-        restart_services "${targets[@]}"
+        if [ ${#targets[@]} -gt 0 ]; then
+            echo "===================================================="
+            echo "   재기동: ${targets[*]}"
+            echo "===================================================="
+            restart_services "${targets[@]}"
+        fi
+        app_failed=""
+        for key in "${app_targets[@]}"; do
+            app_restart "$key" "$app_build" || app_failed=1
+        done
+        [ -n "$app_failed" ] && exit 1
         exit 0
         ;;
 esac

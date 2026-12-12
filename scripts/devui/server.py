@@ -36,6 +36,10 @@ PORT = int(os.environ.get("DEVUI_PORT", "5600"))
 MAX_LINES = 4000          # 작업 하나당 보관할 출력 줄 수
 MAX_JOBS = 30             # 끝난 작업을 이만큼만 남긴다
 TAIL_BYTES = 64 * 1024    # 서비스 로그를 처음 열 때 거슬러 올라가는 양
+STALL_TAIL_BYTES = 8 * 1024   # 주차 표시를 찾느라 읽는 로그 끝
+# 포트가 안 열린 채 이만큼 지나면 화면이 빨갛게 바꿔 말한다. 포털 셸은 빌드에만
+# 1~2분이 걸려서, 정상 기동을 넘어짐으로 부르지 않으려면 그보다 넉넉해야 한다.
+BOOT_SLOW_SEC = 180
 
 
 # ---------------------------------------------------------------- 서비스 표
@@ -87,13 +91,25 @@ def load_services_bat():
 
 
 def load_apps():
-    """dev.bat 의 APP_KEYS — 서비스가 아닌 데스크톱 앱(지금은 Windows 판 플레이어).
+    """backend_run_ubuntu.sh 의 APPS 표 — 서비스가 아닌 데스크톱 앱(지금은 플레이어).
 
-    포트가 없어 켜짐/꺼짐은 프로세스로 가르고, 전체 재기동·전체 중지에 들지 않는다.
-    리눅스·맥 스크립트에는 이 표가 없으므로 그쪽 제어판에는 칸 자체가 안 나온다.
+    형식: 이름|표시이름|상대경로. 포트가 없어 켜짐/꺼짐은 프로세스로 가르고,
+    전체 재기동·전체 중지에 들지 않는다. 표가 없는 스크립트(backend_run_mac.sh)
+    에서는 칸 자체가 안 나온다.
     """
-    if not IS_WIN:
+    if IS_WIN:
+        return load_apps_bat()
+    text = SCRIPT.read_text(encoding="utf-8")
+    m = re.search(r"^APPS=\((.*?)^\)", text, re.S | re.M)
+    if not m:
         return []
+    return [{"key": key, "label": label, "path": path, "group": "app"}
+            for key, label, path in
+            re.findall(r'"([^"|]+)\|([^"|]*)\|([^"]*)"', m.group(1))]
+
+
+def load_apps_bat():
+    """dev.bat 의 APP_KEYS 와 `set "APP_<이름>=표시이름|경로"`."""
     text = SCRIPT.read_text(encoding="utf-8")
     m = re.search(r'^set "APP_KEYS=([^"]*)"', text, re.M)
     if not m:
@@ -108,27 +124,66 @@ def load_apps():
     return out
 
 
+# 플랫폼마다 빌드 폴더와 빌드 명령이 갈린다. 스크립트(dev.bat · backend_run_ubuntu.sh)
+# 가 보는 자리와 같아야 한다 — 어긋나면 카드가 "빌드 없음" 으로만 남는다.
+APP_BUILD_OS = "windows" if IS_WIN else "linux"
+APP_BUILD_CMD = f"flutter build {APP_BUILD_OS} --release"
+
+
 def app_exe_dir(app):
-    return (ROOT / app["path"] / "build" / "windows").resolve()
+    return (ROOT / app["path"] / "build" / APP_BUILD_OS).resolve()
 
 
 def app_next_exe(app):
-    """다음에 띄울 exe — scripts/dev-player.ps1 의 Find-Exe 와 같은 규칙(나중에 빌드된 것)."""
+    """다음에 띄울 실행 파일 — 스크립트와 같은 규칙(나중에 빌드된 것).
+
+    Windows 는 <arch>/runner/<판>/<이름>.exe, Linux 는 <arch>/<판>/bundle/<이름>.
+    """
     base = app_exe_dir(app)
-    found = [x for x in base.glob("*/runner/*/*.exe") if x.parent.parent.name == "runner"] \
-        if base.is_dir() else []
+    if not base.is_dir():
+        return None
+    if IS_WIN:
+        found = [x for x in base.glob("*/runner/*/*.exe") if x.parent.parent.name == "runner"]
+    else:
+        found = [x for x in base.glob(f"*/*/bundle/{Path(app['path']).name}") if x.is_file()]
     if not found:
         return None
     exe = max(found, key=lambda x: x.stat().st_mtime)
-    return {"kind": exe.parent.name,
+    return {"kind": exe.parent.name if IS_WIN else exe.parent.parent.name,
             "built": time.strftime("%m-%d %H:%M", time.localtime(exe.stat().st_mtime))}
 
 
+def running_exe_paths_proc():
+    """/proc/<pid>/exe 가 가리키는 실행 파일 경로 집합.
+
+    이름이 아니라 경로를 모으는 것은 설치본(/opt/funeralv2-player)과 가르기
+    위해서다. 남의 프로세스는 링크를 읽지 못해 빠지지만, 제어판이 띄운
+    플레이어는 같은 사용자라 보인다.
+    """
+    names = {Path(a["path"]).name for a in APPS}
+    out = set()
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        return out
+    for pid in pids:
+        if not pid.isdigit():
+            continue
+        try:
+            exe = os.path.realpath(os.readlink(f"/proc/{pid}/exe"))
+        except OSError:
+            continue
+        if os.path.basename(exe) in names:
+            out.add(exe)
+    return out
+
+
 def running_exe_paths():
-    """떠 있는 프로세스의 실행 파일 경로 집합(소문자). 폴링마다 PowerShell 을 띄우면
-    느려서 Win32 API 를 바로 부른다. 권한 때문에 경로를 못 읽는 프로세스는 빠진다."""
+    """떠 있는 프로세스의 실행 파일 경로 집합(Windows 는 소문자). 폴링마다
+    PowerShell 을 띄우면 느려서 Win32 API 를 바로 부른다. 권한 때문에 경로를
+    못 읽는 프로세스는 빠진다."""
     if not IS_WIN:
-        return set()
+        return running_exe_paths_proc()
     import ctypes
     from ctypes import wintypes
 
@@ -174,7 +229,9 @@ def running_exe_paths():
 
 def app_up(app, paths):
     # 이 저장소의 빌드 폴더에서 뜬 것만 — 설치본 플레이어는 셈하지 않는다.
-    prefix = str(app_exe_dir(app)).lower() + "\\"
+    prefix = str(app_exe_dir(app)) + os.sep
+    if IS_WIN:
+        prefix = prefix.lower()
     return any(x.startswith(prefix) for x in paths)
 
 
@@ -267,6 +324,146 @@ def listening_ports_win():
     return ports
 
 
+# /proc 훑기 결과를 잠깐 들고 있는다. 화면이 0.8~2.5초마다 묻는데 그때마다
+# 프로세스 수백 개의 링크를 읽을 일은 아니다.
+_PROC_CACHE = {"at": 0.0, "keys": None}
+_PROC_LOCK = threading.Lock()
+
+
+def running_service_keys():
+    """개발 서버 프로세스가 떠 있는 서비스 키 집합. /proc 가 없는 Windows 면 None.
+
+    판정 규칙은 backend_run_ubuntu.sh 의 pids_in_dir 와 같아야 한다 — 셸이
+    중지 대상을 고르는 규칙과 화면이 "떠 있다" 고 말하는 규칙이 갈리면 카드가
+    거짓말을 한다. 서비스 표와 달리 이 규칙은 스크립트에서 읽어 올 수 없어
+    어쩔 수 없이 같은 내용이 두 곳에 산다.
+
+    서비스마다 훑지 않고 /proc 를 한 번만 돌면서 모든 디렉터리를 가른다.
+    """
+    if IS_WIN:
+        return None
+    now = time.monotonic()
+    with _PROC_LOCK:
+        if _PROC_CACHE["keys"] is not None and now - _PROC_CACHE["at"] < 1.0:
+            return _PROC_CACHE["keys"]
+
+    keys = set()
+    try:
+        pids = os.listdir("/proc")
+    except OSError:
+        pids = []
+    for pid in pids:
+        if not pid.isdigit():
+            continue
+        try:
+            cwd = os.path.realpath(os.readlink(f"/proc/{pid}/cwd"))
+        except OSError:
+            continue                      # 남의 프로세스는 링크를 읽지 못한다
+        key = SERVICE_DIRS.get(cwd)
+        if not key or key in keys:
+            continue
+        try:
+            with open(f"/proc/{pid}/cmdline", "rb") as f:
+                cmd = f.read().replace(b"\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            continue
+        # 그 디렉터리에서 열어 둔 편집기나 셸까지 세면 안 된다.
+        if "dotnet" in cmd or "bash -lc cd" in cmd:
+            keys.add(key)
+
+    with _PROC_LOCK:
+        _PROC_CACHE.update(at=now, keys=keys)
+    return keys
+
+
+# 기동 쪽 작업. 중지한 뒤에 아무것도 없는 것은 넘어진 것이 아니라 꺼진 것이다.
+START_ACTIONS = {"restart", "build", "all"}
+
+
+def last_job_of(key, jobs):
+    """그 서비스를 마지막으로 건드린 작업. 전체 작업(all·allstop)도 모든 서비스를 건드린다."""
+    for j in reversed(jobs):
+        if j["key"] == key or (j["key"] is None and j["action"] in ("all", "allstop")):
+            return j
+    return None
+
+
+# 로그 끝에서 찾는 주차·실패 표시와 화면에 적을 까닭. 앞에 있는 것이 먼저 이긴다.
+STALL_MARKS = (
+    ("Waiting for a file to change before restarting", "앱이 죽고 watch 가 대기 중"),
+    ("Unhandled exception", "처리되지 않은 예외로 끝남"),
+    ("Exited with error code", "앱이 오류 코드로 끝남"),
+    ("❌", "watch 가 실패를 알림"),
+)
+
+# 로그 꼬리 판정도 프로세스 훑기와 같은 수준으로만 다시 한다 — 화면이 0.8~2.5초마다 묻는다.
+_STALL_CACHE = {}
+_STALL_LOCK = threading.Lock()
+
+
+def boot_stall_reason(key):
+    """포트가 닫힌 채 프로세스만 있을 때, 그것이 주차인지 빌드 중인지. (까닭 또는 None)
+
+    `dotnet watch` 는 앱이 죽어도 자신은 살아남아 파일 변경을 기다린다. 프로세스가
+    있다는 것만으로는 기동 중과 갈리지 않아, 로그 끝에 남는 표시로 가른다.
+    """
+    now = time.monotonic()
+    with _STALL_LOCK:
+        hit = _STALL_CACHE.get(key)
+        if hit and now - hit[0] < 1.0:
+            return hit[1]
+
+    reason = None
+    try:
+        path = LOG_DIR / f"{key}.log"
+        size = path.stat().st_size
+        with open(path, "rb") as f:
+            f.seek(max(0, size - STALL_TAIL_BYTES))
+            tail = f.read().decode("utf-8", errors="replace")
+    except OSError:
+        tail = ""                         # 로그가 없으면 가릴 재료도 없다
+    for mark, why in STALL_MARKS:
+        if mark in tail:
+            reason = why
+            break
+
+    with _STALL_LOCK:
+        _STALL_CACHE[key] = (now, reason)
+    return reason
+
+
+def service_state(svc, open_ports, procs, job):
+    """카드 상태 — 포트 하나가 아니라 프로세스·포트·직전 작업으로 가른다. (상태, 기동 경과초, 까닭)
+
+    재기동 작업은 `dotnet watch` 를 띄우기만 하고 끝나므로 작업이 "완료" 인 것과
+    서버가 포트를 연 것은 다른 일이다. 그 사이(프로세스는 있고 포트는 닫힘)가
+    기동 중이고, 기동 작업이 끝났는데 프로세스조차 없으면 넘어진 것이다.
+    프로세스가 남아 있어도 로그가 주차를 말하면 그 역시 넘어진 것이다.
+    """
+    if svc["port"] in open_ports:
+        return "up", None, None
+    if procs is None:
+        return "down", None, None         # Windows — 포트 말고는 볼 것이 없다
+    if svc["key"] in procs:
+        reason = boot_stall_reason(svc["key"])
+        if reason:
+            return "fail", None, reason
+        return "boot", boot_seconds(job), None
+    failed = bool(job) and not job["running"] and (
+        job["action"] in START_ACTIONS or job["exit"] not in (0, None))
+    return ("fail" if failed else "down"), None, None
+
+
+def boot_seconds(job):
+    """기동 작업이 끝난 뒤 흐른 초. 포트가 열리기까지 20~60초가 정상이라는 것을
+    화면이 말해 줄 수 있게 센다. 제어판 밖에서 띄운 것은 셀 기준이 없어 None."""
+    if not job or job["running"] or not job["finished"]:
+        return None
+    if job["action"] not in START_ACTIONS:
+        return None
+    return max(0, int(time.time() - job["finished"]))
+
+
 def read_tail(path, pos):
     """서비스 로그 파일을 pos 바이트부터 읽는다. (내용, 다음 위치, 파일 있음)
 
@@ -303,16 +500,20 @@ class Job:
     읽기 어렵기 때문이다.
     """
 
-    def __init__(self, jid, key, title, args, cmd=None, shown=None):
+    def __init__(self, jid, key, title, args, cmd=None, shown=None, action=None):
         self.id = jid
         self.key = key            # 대상 서비스. 전체 작업(all·allstop·pull)이면 None
         self.title = title
+        # 기동이었는지 중지였는지. 카드가 "넘어짐" 과 "꺼짐" 을 가르는 데 쓴다.
+        self.action = action
         self.args = args
         self.cmd = cmd or [str(SCRIPT), *args]
         self.shown = shown or f"{'' if IS_WIN else './'}{SCRIPT.name} {' '.join(args)}"
         self.lines = []
         self.running = True
         self.exit = None
+        self.started = time.time()
+        self.finished = None
         self._lock = threading.Lock()
         self._proc = None
         threading.Thread(target=self._run, daemon=True).start()
@@ -355,7 +556,7 @@ class Job:
             )
         except OSError as e:
             self._add(f"실행 실패: {e}")
-            self.exit, self.running = 127, False
+            self.exit, self.finished, self.running = 127, time.time(), False
             return
 
         # 출력의 끝(EOF)이 아니라 프로세스가 끝나는 것을 기다린다. Windows 는
@@ -368,6 +569,7 @@ class Job:
         self.exit = self._proc.returncode
         self._add("")
         self._add("완료" if self.exit == 0 else f"실패 (종료 코드 {self.exit})")
+        self.finished = time.time()
         self.running = False
 
     def _pump(self):
@@ -402,7 +604,7 @@ class Runner:
     def _live(self):
         return [j for j in self.jobs.values() if j.running]
 
-    def start(self, key, title, args, cmd=None, shown=None):
+    def start(self, key, title, args, cmd=None, shown=None, action=None):
         with self._lock:
             live = self._live()
             glob = next((j for j in live if j.key is None), None)
@@ -419,7 +621,7 @@ class Runner:
 
             self._seq += 1
             jid = str(self._seq)
-            job = Job(jid, key, title, args, cmd, shown)
+            job = Job(jid, key, title, args, cmd, shown, action)
             self.jobs[jid] = job
 
             # 끝난 작업이 쌓이지 않게 오래된 것부터 버린다.
@@ -432,8 +634,9 @@ class Runner:
     def state(self):
         with self._lock:
             jobs = sorted(self.jobs.values(), key=lambda j: int(j.id))
-        return [{"id": j.id, "key": j.key, "title": j.title,
-                 "running": j.running, "exit": j.exit} for j in jobs]
+        return [{"id": j.id, "key": j.key, "title": j.title, "action": j.action,
+                 "running": j.running, "exit": j.exit,
+                 "started": j.started, "finished": j.finished} for j in jobs]
 
     def get(self, jid):
         return self.jobs.get(jid)
@@ -442,6 +645,8 @@ class Runner:
 RUNNER = Runner()
 SERVICES = load_services()
 BY_KEY = {s["key"]: s for s in SERVICES}
+# 서비스 디렉터리 → 키. /proc/<pid>/cwd 도 링크를 푼 값이라 이쪽도 realpath 로 맞춘다.
+SERVICE_DIRS = {str((ROOT / s["path"]).resolve()): s["key"] for s in SERVICES}
 APPS = load_apps()
 APP_KEYS = {a["key"] for a in APPS}
 MODULES = load_modules()
@@ -458,6 +663,7 @@ PAGE = """<!doctype html>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--fg:#1a1d21;--muted:#6b7280;--line:#e3e6ea;--subtle:#fafbfc;
       --up:#17974e;--upline:#9cd9b6;--down:#c2c7cd;--work:#c98a17;--workline:#e8c98a;
+      --fail:#d9534f;--failline:#ecb3b1;
       --btn:#fff;--btnline:#cfd4da;--accent:#1f6feb;--logbg:#0f1216;--logfg:#d7dde4;
       --sbtrack:#eef0f3;--sbthumb:#c3c9d0;}
 /* 어두운 쪽 값. 아무것도 고르지 않았으면 시스템 설정을 따르고(앞),
@@ -465,11 +671,13 @@ PAGE = """<!doctype html>
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){
       --bg:#14171a;--card:#1c2025;--fg:#e6e9ed;--muted:#9aa4b0;--line:#2b3138;--subtle:#181c21;
       --up:#4ec98a;--upline:#2f6446;--down:#4a525b;--work:#e0a83c;--workline:#6b5324;
+      --fail:#f0736f;--failline:#6e2f2d;
       --btn:#252a31;--btnline:#3a424b;--accent:#589bff;--logbg:#0b0e11;--logfg:#cfd6dd;
       --sbtrack:#1a1e23;--sbthumb:#39424c;}}
 :root[data-theme=dark]{
       --bg:#14171a;--card:#1c2025;--fg:#e6e9ed;--muted:#9aa4b0;--line:#2b3138;--subtle:#181c21;
       --up:#4ec98a;--upline:#2f6446;--down:#4a525b;--work:#e0a83c;--workline:#6b5324;
+      --fail:#f0736f;--failline:#6e2f2d;
       --btn:#252a31;--btnline:#3a424b;--accent:#589bff;--logbg:#0b0e11;--logfg:#cfd6dd;
       --sbtrack:#1a1e23;--sbthumb:#39424c;}
 *{box-sizing:border-box}
@@ -524,16 +732,25 @@ section{margin-bottom:16px}
 .svc{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 11px 9px}
 .svc.on{border-color:var(--upline)}
 .svc.work{border-color:var(--workline)}
+.svc.fail{border-color:var(--failline)}
 .svc .top{display:flex;align-items:center;gap:7px}
 .dot{width:8px;height:8px;border-radius:99px;background:var(--down);flex:none}
 .svc.on .dot{background:var(--up)}
 .svc.work .dot{background:var(--work);animation:pulse 1.1s ease-in-out infinite}
+.svc.fail .dot{background:var(--fail)}
 @keyframes pulse{50%{opacity:.25}}
 .svc .name{font-family:ui-monospace,monospace;font-weight:600;font-size:13px}
 .svc .port{margin-left:auto;font-family:ui-monospace,monospace;font-size:12px;color:var(--muted)}
 .svc .label{color:var(--muted);font-size:12px;margin:2px 0 4px;
             white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 상태 글자. 점·테두리 색만으로는 꺼짐·기동 중·넘어짐이 가려지지 않는다.
+   표시이름은 그 뒤에 흐리게 붙이고, 자리가 모자라면 그쪽부터 잘린다. */
 .svc.work .label{color:var(--work)}
+.svc .stat{font-weight:600;color:var(--muted)}
+.svc .nm{color:var(--muted)}
+.svc.on .stat{color:var(--up)}
+.svc.work .stat{color:var(--work)}
+.svc.fail .stat{color:var(--fail)}
 /* 프론트 카드의 "브라우저로 열기". 모양은 .ico 를 그대로 쓰고, 이름·포트 줄
    끝에 붙으므로 조금 작게 둔다. 꺼져 있으면 누를 수 없다(.off) —
    안 뜬 주소를 열면 빈 오류 탭만 남는다. */
@@ -599,7 +816,7 @@ summary::marker{color:var(--muted)}
 .tab.sel{border-color:var(--accent);color:var(--accent)}
 .tab .st{width:7px;height:7px;border-radius:99px;background:var(--down);flex:none}
 .tab.run .st{background:var(--work);animation:pulse 1.1s ease-in-out infinite}
-.tab.fail .st{background:#d9534f}
+.tab.fail .st{background:var(--fail)}
 .tab.done .st{background:var(--up)}
 .tab.off .st{background:var(--down)}
 .tab .x{color:var(--muted);font-size:13px;line-height:1}
@@ -668,10 +885,38 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const viewKey = v => v ? v.kind + ":" + (v.id || v.key) : "";
 
+const BOOT_SLOW_SEC = __BOOT_SLOW__;
+
+// 카드에 적을 상태. 서버가 프로세스·포트·직전 작업으로 가른 state 를 그대로 쓰고,
+// 작업이 돌고 있는 동안만 그 위에 "작업 중" 을 덮는다.
+//
+// 로그에 주차 표시가 없어도 기동 중이 영영 가면 안 되므로, 오래 끌면 상태는 boot 인
+// 채로 색만 빨갛게 바꾼다 — 넘어졌다고 단정할 근거는 아직 없다.
+function stateOf(s) {
+  if (s.busy) return {cls: "work", text: s.jobTitle || "작업 중…",
+                      why: "이 서비스에 작업이 돌고 있습니다"};
+  if (s.state === "boot") {
+    const slow = s.bootSec != null && s.bootSec >= BOOT_SLOW_SEC;
+    return {cls: slow ? "fail" : "work",
+            text: "기동 중…" + (s.bootSec != null ? ` ${s.bootSec}초` : "")
+                  + (slow ? " · 너무 오래 걸립니다" : ""),
+            why: `프로세스는 떴지만 아직 포트가 열리지 않았습니다 (${s.port}) — `
+                 + (slow ? `${BOOT_SLOW_SEC}초가 넘었습니다. ☰ 로그에서 까닭을 보세요`
+                         : "보통 20~60초 걸립니다")};
+  }
+  if (s.state === "fail")
+    return {cls: "fail", text: "넘어짐", hint: s.failWhy || "☰ 로그를 보세요",
+            why: (s.failWhy ? `${s.failWhy} (${s.port})`
+                            : `기동했지만 프로세스도 포트도 없습니다 (${s.port})`)
+                 + " — ☰ 로그에서 까닭을 보세요"};
+  if (s.state === "up" || (s.state === undefined && s.up))
+    return {cls: "on", text: "실행 중", why: s.port ? `포트가 열려 있습니다 (${s.port})` : ""};
+  return {cls: "", text: "꺼짐", down: true, why: "프로세스도 포트도 없습니다"};
+}
+
 function card(s) {
   const busy = s.busy || globalBusy;
-  const cls = s.busy ? "work" : (s.up ? "on" : "");
-  const label = s.busy ? (s.jobTitle || "작업 중…") : s.label;
+  const st = stateOf(s);
   // 화면이 있는 것(프론트)만 열기 아이콘을 준다. 백엔드는 열어 봐야 API 라
   // 볼 것이 없고, 아이콘이 있으면 눌러 보게 된다.
   const open = s.url
@@ -679,22 +924,24 @@ function card(s) {
          aria-label="브라우저로 열기"
          title="${s.up ? esc(s.url) + " 를 새 탭에서 엽니다" : "기동한 뒤에 열 수 있습니다"}">↗</a>`
     : "";
-  return `<div class="svc ${cls}">
+  return `<div class="svc ${st.cls}">
     <div class="top"><span class="dot"></span>
       <span class="name">${esc(s.key)}</span><span class="port">${s.port}</span>${open}</div>
-    <div class="label" title="${esc(label)}">${esc(label)}</div>
+    <div class="label" title="${esc(s.label)} — ${esc(st.why)}"><span class="stat">${esc(st.text)}</span>
+      <span class="nm">${esc(st.hint || s.label)}</span></div>
     <div class="btns">
       <button class="ico" data-a="restart" data-s="${esc(s.key)}" ${busy ? "disabled" : ""}
               title="${esc(s.key)} 재기동" aria-label="재기동">⟳</button>
-      <button class="ico" data-a="stop" data-s="${esc(s.key)}" ${busy || !s.up ? "disabled" : ""}
+      <button class="ico" data-a="stop" data-s="${esc(s.key)}"
+              ${busy || st.down ? "disabled" : ""}
               title="${esc(s.key)} 중지" aria-label="중지">■</button>
       <button class="ico" data-a="log" data-s="${esc(s.key)}"
               title="${esc(s.key)} 로그 보기" aria-label="로그 보기">☰</button>
     </div></div>`;
 }
 
-// 앱 카드(Windows 판 플레이어). 포트 자리에 다음에 띄울 exe 를 적는다.
-// ⟳ 는 이미 빌드된 exe 를 띄우고(없으면 한 번 빌드한다) ⚙ 는 소스를 다시 빌드한 뒤 띄운다.
+// 앱 카드(플레이어). 포트 자리에 다음에 띄울 빌드를 적는다.
+// ⟳ 는 이미 빌드된 것을 띄우고 ⚙ 는 소스를 다시 빌드한 뒤 띄운다.
 function appCard(a) {
   const busy = a.busy || globalBusy;
   const cls = a.busy ? "work" : (a.up ? "on" : "");
@@ -703,13 +950,13 @@ function appCard(a) {
   const k = esc(a.key);
   return `<div class="svc ${cls}">
     <div class="top"><span class="dot"></span>
-      <span class="name">${k}</span><span class="port" style="white-space:nowrap;font-size:11px" title="다음에 띄울 exe">${esc(exe)}</span></div>
+      <span class="name">${k}</span><span class="port" style="white-space:nowrap;font-size:11px" title="다음에 띄울 빌드">${esc(exe)}</span></div>
     <div class="label" title="${esc(label)}">${esc(label)}</div>
     <div class="btns">
       <button class="ico" data-a="restart" data-s="${k}" ${busy ? "disabled" : ""}
-              title="${k} 실행 — 빌드된 exe 를 띄웁니다 (떠 있으면 닫고 다시)" aria-label="실행">⟳</button>
+              title="${k} 실행 — 빌드된 것을 띄웁니다 (떠 있으면 닫고 다시)" aria-label="실행">⟳</button>
       <button class="ico" data-a="build" data-s="${k}" ${busy ? "disabled" : ""}
-              title="${k} 빌드 후 실행 — flutter build windows --release (몇 분 걸립니다)"
+              title="${k} 빌드 후 실행 — __APP_BUILD__ (몇 분 걸립니다)"
               aria-label="빌드 후 실행">⚙</button>
       <button class="ico" data-a="stop" data-s="${k}" ${busy || !a.up ? "disabled" : ""}
               title="${k} 종료" aria-label="종료">■</button>
@@ -721,7 +968,7 @@ function appCard(a) {
 function appSection(el, list) {
   if (!list.length) { el.innerHTML = ""; return; }
   const n = list.filter(a => a.up).length;
-  el.innerHTML = `<h2>플레이어 · Windows 전용<span class="count">${n}/${list.length} 실행 중</span></h2>
+  el.innerHTML = `<h2>플레이어 · 데스크톱 앱<span class="count">${n}/${list.length} 실행 중</span></h2>
     <div class="grid">${list.map(appCard).join("")}</div>
     <div class="mfe"><div class="mfe-note" style="margin-bottom:3px">창이 화면에 뜨고 콘솔 출력만 로그(☰)로 받습니다.
       전체 재기동·전체 중지에는 들지 않습니다.</div></div>`;
@@ -738,27 +985,36 @@ function mfeStrip(mods) {
     <div>${chips}</div></div>`;
 }
 
-function section(el, title, list, strip) {
+// 실행 중 셈 뒤에 기동 중·넘어짐을 덧붙인다. 포트가 안 열린 것들이 왜 안 열렸는지가
+// 묶음 머리글에서부터 갈려야 아래 카드를 찾아볼 마음이 생긴다.
+function countText(list) {
   const n = list.filter(s => s.up).length;
-  el.innerHTML = `<h2>${title}<span class="count">${n}/${list.length} 실행 중</span></h2>
+  const boot = list.filter(s => !s.busy && s.state === "boot").length;
+  const fail = list.filter(s => !s.busy && s.state === "fail").length;
+  return `${n}/${list.length} 실행 중` + (boot ? ` · 기동 중 ${boot}` : "")
+                                       + (fail ? ` · 넘어짐 ${fail}` : "");
+}
+
+function section(el, title, list, strip) {
+  el.innerHTML = `<h2>${title}<span class="count">${countText(list)}</span></h2>
     <div class="grid">${list.map(card).join("")}</div>${strip || ""}`;
 }
 
 // 탭의 점이 뜻하는 것.
 //
-// 예전에는 작업이 0 으로 끝나면 초록이었다. 그런데 재기동 작업은 `dotnet watch` 를
-// **띄우기만 하고** 끝나므로, 서버가 실제로 포트를 열기까지 20~60초가 더 걸린다.
-// 그 사이 카드의 점은 회색인데 탭의 점만 초록이라 같은 화면에서 서로 다른 말을
-// 했다. 그래서 작업이 끝난 뒤의 점은 **카드와 똑같이 지금 포트가 열려 있는지**로
-// 판정한다. 작업 자체의 성패는 실패했을 때(빨강)만 남긴다.
+// 재기동 작업은 `dotnet watch` 를 띄우기만 하고 끝나므로 "작업 완료" 와 "서비스가
+// 떴다" 는 다른 말이다. 그래서 작업이 끝난 뒤의 점은 작업의 성패가 아니라
+// **카드와 똑같은 상태**로 판정한다 — 같은 화면에서 둘이 다른 말을 하면 안 된다.
+// 작업 자체의 성패는 실패했을 때(빨강)만 남긴다.
 function tabState(key, job) {
   if (job && job.running) return {cls: "run", why: "작업 중"};
   if (job && job.exit !== 0) return {cls: "fail", why: `작업 실패 (종료 코드 ${job.exit})`};
   if (!key) return {cls: "done", why: "작업 완료"};       // all·allstop 은 한 서비스가 아니다
   const s = services.find(x => x.key === key) || apps.find(x => x.key === key);
   if (!s) return {cls: "", why: ""};
-  return s.up ? {cls: "done", why: s.port ? `${key} 실행 중 (포트 ${s.port})` : `${key} 실행 중`}
-              : {cls: "off", why: `${key} 내려가 있음`};
+  const st = stateOf(s);
+  const TAB = {on: "done", work: "run", fail: "fail", "": "off"};
+  return {cls: TAB[st.cls], why: `${key} — ${st.text}`};
 }
 
 function renderTabs() {
@@ -800,10 +1056,9 @@ async function refresh() {
           d.modules.length ? mfeStrip(d.modules) : "");
   appSection(document.getElementById("sec-app"), apps);
 
-  const n = services.filter(s => s.up).length;
   const run = jobs.filter(j => j.running).length;
   document.getElementById("summary").textContent =
-    `${n}/${services.length} 실행 중` + (run ? ` · 작업 ${run}개 진행 중` : "");
+    countText(services) + (run ? ` · 작업 ${run}개 진행 중` : "");
 
   const anyBusy = run > 0 || globalBusy;
   document.getElementById("all").disabled = anyBusy;
@@ -979,21 +1234,37 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         path = urlparse(self.path).path
         if path == "/":
-            self._send(200, PAGE.replace("__SCRIPT__", SCRIPT.name), "text/html; charset=utf-8")
+            self._send(200,
+                       PAGE.replace("__SCRIPT__", SCRIPT.name)
+                           .replace("__APP_BUILD__", APP_BUILD_CMD)
+                           .replace("__BOOT_SLOW__", str(BOOT_SLOW_SEC)),
+                       "text/html; charset=utf-8")
         elif path == "/api/state":
             open_ports = listening_ports()
+            procs = running_service_keys()
             jobs = RUNNER.state()
             # 서비스마다 "지금 이 서비스를 건드리는 작업" 을 붙여 준다.
             busy_of = {j["key"]: j["title"] for j in jobs if j["running"] and j["key"]}
             global_busy = any(j["running"] and j["key"] is None for j in jobs)
+
+            services = []
+            for s in SERVICES:
+                state, boot_sec, fail_why = service_state(
+                    s, open_ports, procs, last_job_of(s["key"], jobs))
+                services.append({
+                    **{k: s[k] for k in ("key", "label", "port", "group")},
+                    "state": state,
+                    "bootSec": boot_sec,
+                    "failWhy": fail_why,
+                    "up": state == "up",
+                    "busy": s["key"] in busy_of or global_busy,
+                    "jobTitle": busy_of.get(s["key"]),
+                    # 화면이 있는 것만 주소를 준다 (프론트). 백엔드는 API 라 열 것이 없다.
+                    "url": f"http://localhost:{s['port']}" if s["group"] == "front" else None,
+                })
+
             self._json({
-                "services": [{**{k: s[k] for k in ("key", "label", "port", "group")},
-                              "up": s["port"] in open_ports,
-                              "busy": s["key"] in busy_of or global_busy,
-                              "jobTitle": busy_of.get(s["key"]),
-                              # 화면이 있는 것만 주소를 준다 (프론트). 백엔드는 API 라 열 것이 없다.
-                              "url": f"http://localhost:{s['port']}" if s["group"] == "front" else None}
-                             for s in SERVICES],
+                "services": services,
                 "apps": self._apps(busy_of, global_busy),
                 "modules": MODULES,
                 "moduleHost": MODULE_HOST,
@@ -1078,15 +1349,16 @@ class Handler(BaseHTTPRequestHandler):
                 cmd = ["bash", "-c",
                        'echo "브랜치: $(git rev-parse --abbrev-ref HEAD)"; '
                        "echo; git pull --ff-only"]
-            return self._start(key, title, args, cmd=cmd, shown="git pull --ff-only")
+            return self._start(action, key, title, args, cmd=cmd,
+                               shown="git pull --ff-only")
         else:
             self._json({"error": f"알 수 없는 동작: {action}"}, 400)
             return
 
-        self._start(key, title, args)
+        self._start(action, key, title, args)
 
-    def _start(self, key, title, args, cmd=None, shown=None):
-        job, err = RUNNER.start(key, title, args, cmd, shown)
+    def _start(self, action, key, title, args, cmd=None, shown=None):
+        job, err = RUNNER.start(key, title, args, cmd, shown, action)
         if err:
             self._json({"error": err}, 409)
         else:
