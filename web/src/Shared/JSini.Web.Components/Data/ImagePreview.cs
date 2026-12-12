@@ -4,7 +4,12 @@ namespace JSini.Web.Components.Data;
 /// <param name="Url">화면에 그릴 주소. 썸네일이 아니라 원본을 준다 — 확대해서 보는 창이라 150×150 을 키우면 뭉개진 네모만 커진다.</param>
 /// <param name="Title">머리띠에 적을 이름. 없으면 「그림」으로 적는다.</param>
 /// <param name="DownloadUrl">「내려받기」가 갈 주소. 비우면 Url 로 간다 — 보는 것과 받는 것이 다른 갈래인 경우(자료실)에만 적는다.</param>
-public sealed record ImagePreviewItem(string Url, string? Title = null, string? DownloadUrl = null)
+/// <param name="Checkerboard">투명 PNG(장식 등)처럼 어두운 윤곽이 검은 바탕에 묻힐 때 격자 바탕을 깔지.</param>
+public sealed record ImagePreviewItem(
+    string Url,
+    string? Title = null,
+    string? DownloadUrl = null,
+    bool Checkerboard = false)
 {
     /// <summary>실제로 내려받을 주소.</summary>
     public string Download =>
@@ -50,14 +55,14 @@ public sealed class ImagePreview
         Index >= 0 && Index < Items.Count ? Items[Index] : null;
 
     /// <summary>그림 한 장을 띄운다. 주소가 비면 아무 일도 하지 않는다 — 그림이 없을 수도 있는 값을 그대로 넘기는 자리가 많다.</summary>
-    public void Open(string? url, string? title = null, string? downloadUrl = null)
+    public void Open(string? url, string? title = null, string? downloadUrl = null, bool checkerboard = false)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
             return;
         }
 
-        OpenAll([new ImagePreviewItem(url, title, downloadUrl)]);
+        OpenAll([new ImagePreviewItem(url, title, downloadUrl, checkerboard)]);
     }
 
     /// <summary>여러 장을 띄우고 index 번째부터 보여 준다. 이름이 Open 이 아닌 것은 겹치기를 피하려고다 — 같은 이름이면 Open(null) 이 어느 쪽인지 정해지지 않아 컴파일이 막힌다.</summary>

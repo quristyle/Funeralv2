@@ -349,6 +349,24 @@
   border: 1px dashed var(--jsini-border);
 }
 
+/* 이미지 썸네일 클릭 시 공통 미리보기(ImagePreview)를 여는 버튼 */
+.fn-thumb-btn {
+  display: inline-block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  line-height: 0;
+  border-radius: 0.2rem;
+  cursor: zoom-in;
+}
+
+.fn-thumb-btn:hover .fn-thumb,
+.fn-thumb-btn:focus-visible .fn-thumb {
+  outline: 2px solid var(--jsini-primary, #206bc4);
+  outline-offset: 1px;
+}
+
 /* ── 빈소 카드: 고인 줄 ── 사진이 없는 고인이 흔하므로 없는 것이 기본으로 보이게 빈자리를 남기지 않는다. */
 
 .fn-card__person {

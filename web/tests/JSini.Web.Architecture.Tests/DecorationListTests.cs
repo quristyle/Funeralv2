@@ -180,4 +180,25 @@ public sealed class DecorationListTests
         Assert.Contains("IF NOT EXISTS", seedSql);
         Assert.Contains("ON CONFLICT", seedSql);
     }
+
+    [Fact]
+    public void 장식관리_썸네일_클릭시_공통_이미지_미리보기_컴포넌트를_연다()
+    {
+        var razor = File.ReadAllText(MediaSourceRazorPath);
+        var cs = File.ReadAllText(MediaSourceCsPath);
+        var css = File.ReadAllText(Path.Combine(
+            RepoRoot(), "web", "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css"));
+
+        Assert.Contains("fn-thumb-btn", razor);
+        Assert.Contains("OpenImagePreview(m)", razor);
+        Assert.Contains("@onclick:stopPropagation=\"true\"", razor);
+
+        Assert.Contains("[Inject] private ImagePreview ImgPreview", cs);
+        Assert.Contains("ImgPreview.OpenAll", cs);
+        Assert.Contains("Checkerboard: IsDecorationType", cs);
+        Assert.Contains("OriginalImageUrl", cs);
+
+        Assert.Contains(".fn-thumb-btn", css);
+        Assert.Contains("cursor: zoom-in;", css);
+    }
 }

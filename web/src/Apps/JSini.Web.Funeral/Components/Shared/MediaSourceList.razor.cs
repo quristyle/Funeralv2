@@ -11,6 +11,7 @@ public partial class MediaSourceList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
     [Inject] private FileUploadClient Files { get; set; } = default!;
+    [Inject] private ImagePreview ImgPreview { get; set; } = default!;
 
     /// <summary>이 화면이 다루는 자료 종류. 서버가 이 값으로 걸러 준다.</summary>
     [Parameter, EditorRequired] public string SourceType { get; set; } = string.Empty;
@@ -480,10 +481,60 @@ public partial class MediaSourceList
         return null;
     }
 
+    private string? OriginalImageUrl(MediaSource m)
+    {
+        if (!string.IsNullOrWhiteSpace(m.Url))
+        {
+            return FileDownload.RelayUrl(m.Url);
+        }
+
+        if (!string.IsNullOrWhiteSpace(m.ThumbnailUrl))
+        {
+            return FileDownload.RelayUrl(m.ThumbnailUrl);
+        }
+
+        return null;
+    }
+
     // ── 재생 · 변환 상태 ────────────────────────────────────
+
+    /// <summary>공통 그림 미리보기(ImagePreviewHost)를 연다. 현재 목록 전부를 넘겨 창 안에서 앞뒤로 넘길 수 있게 한다.</summary>
+    private void OpenImagePreview(MediaSource m)
+    {
+        var shown = Shown;
+        var entries = new List<(string Id, ImagePreviewItem Item)>(shown.Count);
+
+        foreach (var s in shown)
+        {
+            var url = OriginalImageUrl(s);
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                entries.Add((s.Id, new ImagePreviewItem(url, s.Name, Checkerboard: IsDecorationType)));
+            }
+        }
+
+        var index = entries.FindIndex(e => string.Equals(e.Id, m.Id, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            ImgPreview.OpenAll(entries.Select(e => e.Item), index);
+            return;
+        }
+
+        var fallbackUrl = OriginalImageUrl(m);
+        if (!string.IsNullOrWhiteSpace(fallbackUrl))
+        {
+            ImgPreview.Open(fallbackUrl, m.Name, checkerboard: IsDecorationType);
+        }
+    }
 
     private void Preview(MediaSource m)
     {
+        if (IsImageType)
+        {
+            OpenImagePreview(m);
+            return;
+        }
+
         _preview = m;
         _previewing = true;
     }

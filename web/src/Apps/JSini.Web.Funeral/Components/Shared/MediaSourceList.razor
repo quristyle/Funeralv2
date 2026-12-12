@@ -141,7 +141,21 @@
                         }
                         @if (!string.IsNullOrWhiteSpace(thumb))
                         {
-                            <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@thumb" alt="" loading="lazy" />
+                            @if (IsImageType)
+                            {
+                                <button type="button"
+                                        class="fn-thumb-btn"
+                                        title="@($"{m.Name} 크게 보기")"
+                                        aria-label="@($"{m.Name} 크게 보기")"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="@(() => OpenImagePreview(m))">
+                                    <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@thumb" alt="@m.Name" loading="lazy" />
+                                </button>
+                            }
+                            else
+                            {
+                                <img class="fn-thumb" src="@thumb" alt="" loading="lazy" />
+                            }
                         }
                         else
                         {
@@ -248,7 +262,13 @@
                         <div class="fn-upload">
                             @if (IsImageType && ThumbUrl(m) is { Length: > 0 } editThumb)
                             {
-                                <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@editThumb" alt="@m.Name" />
+                                <button type="button"
+                                        class="fn-thumb-btn"
+                                        title="@($"{m.Name} 크게 보기")"
+                                        aria-label="@($"{m.Name} 크게 보기")"
+                                        @onclick="@(() => OpenImagePreview(m))">
+                                    <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@editThumb" alt="@m.Name" />
+                                </button>
                             }
                             <FilePicker MaxFiles="1"
                                         MaxBytes="@MaxBytes"

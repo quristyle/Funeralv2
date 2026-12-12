@@ -203,6 +203,18 @@ public sealed class ImagePreviewTests
             new ImagePreviewItem("/files/abc", null, "/files/abc?name=x.png").Download);
     }
 
+    /// <summary>투명 PNG 용 격자 바탕 설정은 기본 꺼짐이고 요청 시 켜진다.</summary>
+    [Fact]
+    public void 격자_바탕은_기본_꺼짐이고_요청시_켜진다()
+    {
+        var preview = new ImagePreview();
+        preview.Open("/files/plain.jpg", "사진");
+        Assert.False(preview.Current!.Checkerboard);
+
+        preview.Open("/files/deco.png", "장식", checkerboard: true);
+        Assert.True(preview.Current!.Checkerboard);
+    }
+
     private static string ModulePath() => Path.Combine(
         SolutionRoot(), "src", "Shared", "JSini.Web.Components", "wwwroot", "js", "image-preview.js");
 

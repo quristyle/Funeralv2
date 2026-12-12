@@ -43,7 +43,7 @@
             }
 
             @* 두 번 눌러도 키워지고 휠로도 키워진다 — 그 손짓은 전부 JS 쪽이다. *@
-            <img class="jsini-imgview__img" @key="cur.Url" @ref="_img"
+            <img class="jsini-imgview__img @(cur.Checkerboard ? "jsini-imgview__img--checker" : null)" @key="cur.Url" @ref="_img"
                  src="@cur.Url" alt="@cur.Title" draggable="false" />
         </div>
 

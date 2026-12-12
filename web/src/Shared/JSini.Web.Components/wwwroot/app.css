@@ -9586,6 +9586,18 @@ body.jsini-imgview-open {
   -webkit-user-drag: none;
 }
 
+/* 투명 PNG(장식 등)는 검은 바탕 위에서 어두운 윤곽이 묻히므로 격자 바탕을 깐다. */
+.jsini-imgview__img--checker {
+  background-image:
+    linear-gradient(45deg, rgb(100 100 100 / 28%) 25%, transparent 25%),
+    linear-gradient(-45deg, rgb(100 100 100 / 28%) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgb(100 100 100 / 28%) 75%),
+    linear-gradient(-45deg, transparent 75%, rgb(100 100 100 / 28%) 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: #d1d5db;
+}
+
 .jsini-imgview .jsini-imgview__nav {
   position: absolute;
   top: 50%;
