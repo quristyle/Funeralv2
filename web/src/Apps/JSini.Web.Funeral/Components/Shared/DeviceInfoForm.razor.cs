@@ -65,6 +65,8 @@ public partial class DeviceInfoForm
         Status = source.Status,
         LastSeenAt = source.LastSeenAt,
         PublicIpAddress = source.PublicIpAddress,
+        BuildingName = source.BuildingName,
+        FloorName = source.FloorName,
         RoomName = source.RoomName,
         BuildingShortName = source.BuildingShortName,
         FloorShortName = source.FloorShortName,

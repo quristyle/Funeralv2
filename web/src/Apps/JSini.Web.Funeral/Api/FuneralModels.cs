@@ -87,6 +87,8 @@ public sealed class Device
     public string? BuildingId { get; set; }
     public string? FloorId { get; set; }
     public string? RoomId { get; set; }
+    public string? BuildingName { get; set; }
+    public string? FloorName { get; set; }
     public string? RoomName { get; set; }
     public string? BuildingShortName { get; set; }
     public string? FloorShortName { get; set; }

@@ -33,7 +33,10 @@ public class DeviceService : IDeviceService
             .AsNoTracking()
             .Include(d => d.Building)
             .Include(d => d.Floor)
+                .ThenInclude(f => f!.Building)
             .Include(d => d.Room)
+                .ThenInclude(r => r!.Floor)
+                    .ThenInclude(f => f!.Building)
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.Name)
             .ToListAsync();
@@ -95,11 +98,11 @@ public class DeviceService : IDeviceService
         }
         else if (!string.IsNullOrEmpty(floorId))
         {
-            query = query.Where(d => d.FloorId == floorId);
+            query = query.Where(d => d.FloorId == floorId || (d.Room != null && d.Room.FloorId == floorId));
         }
         else if (!string.IsNullOrEmpty(buildingId))
         {
-            query = query.Where(d => d.BuildingId == buildingId);
+            query = query.Where(d => d.BuildingId == buildingId || (d.Room != null && d.Room.BuildingId == buildingId));
         }
         else if (!string.IsNullOrEmpty(companyId))
         {
@@ -117,7 +120,10 @@ public class DeviceService : IDeviceService
         var devices = await query
             .Include(d => d.Building)
             .Include(d => d.Floor)
+                .ThenInclude(f => f!.Building)
             .Include(d => d.Room)
+                .ThenInclude(r => r!.Floor)
+                    .ThenInclude(f => f!.Building)
             .OrderBy(d => d.SortOrder)
             .ThenBy(d => d.Name)
             .ToListAsync();
@@ -181,7 +187,10 @@ public class DeviceService : IDeviceService
         var device = await _context.Devices
             .Include(d => d.Building)
             .Include(d => d.Floor)
+                .ThenInclude(f => f!.Building)
             .Include(d => d.Room)
+                .ThenInclude(r => r!.Floor)
+                    .ThenInclude(f => f!.Building)
             .FirstOrDefaultAsync(d => d.Id == id);
         if (device == null)
         {
@@ -255,7 +264,10 @@ public class DeviceService : IDeviceService
         var device = await _context.Devices
             .Include(d => d.Building)
             .Include(d => d.Floor)
+                .ThenInclude(f => f!.Building)
             .Include(d => d.Room)
+                .ThenInclude(r => r!.Floor)
+                    .ThenInclude(f => f!.Building)
             .FirstOrDefaultAsync(d => d.Code == code && !d.IsDeleted);
             
         if (device == null)
@@ -622,28 +634,34 @@ public class DeviceService : IDeviceService
         && !System.Net.IPAddress.IsLoopback(addr)
         && !addr.Equals(System.Net.IPAddress.Any);
 
-    private static DeviceDto MapToDto(Device d) => new()
+    private static DeviceDto MapToDto(Device d)
     {
-        Id = d.Id,
-        Name = d.Name,
-        ShortName = d.ShortName,
-        Code = d.Code,
-        DeviceType = d.DeviceType,
-        IpAddress = d.IpAddress,
-        MacAddress = d.MacAddress,
-        PublicIpAddress = d.PublicIpAddress,
-        Status = d.Status,
-        LastSeenAt = d.LastSeenAt,
-        SortOrder = d.SortOrder,
-        BuildingId = d.BuildingId,
-        FloorId = d.FloorId,
-        RoomId = d.RoomId,
-        CompanyId = d.CompanyId,
-        BuildingName = d.Building?.Name,
-        FloorName = d.Floor?.Name,
-        RoomName = d.Room?.Name,
-        BuildingShortName = d.Building?.ShortName ?? d.Building?.Name,
-        FloorShortName = d.Floor?.Name,
-        RoomShortName = d.Room?.ShortName ?? d.Room?.Name,
-    };
+        var floor = d.Floor ?? d.Room?.Floor;
+        var building = d.Building ?? floor?.Building;
+
+        return new()
+        {
+            Id = d.Id,
+            Name = d.Name,
+            ShortName = d.ShortName,
+            Code = d.Code,
+            DeviceType = d.DeviceType,
+            IpAddress = d.IpAddress,
+            MacAddress = d.MacAddress,
+            PublicIpAddress = d.PublicIpAddress,
+            Status = d.Status,
+            LastSeenAt = d.LastSeenAt,
+            SortOrder = d.SortOrder,
+            BuildingId = d.BuildingId,
+            FloorId = d.FloorId,
+            RoomId = d.RoomId,
+            CompanyId = d.CompanyId,
+            BuildingName = building?.Name,
+            FloorName = floor?.Name,
+            RoomName = d.Room?.Name,
+            BuildingShortName = building?.ShortName ?? building?.Name,
+            FloorShortName = floor?.Name,
+            RoomShortName = d.Room?.ShortName ?? d.Room?.Name,
+        };
+    }
 }

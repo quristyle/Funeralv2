@@ -18,6 +18,14 @@ public partial class DeviceList
 
     private sealed record Option(string Code, string Name);
 
+    /// <summary>호실 칸 마우스 오버 툴팁에 담을 정보(건물·층·호실·연결된 장비 목록).</summary>
+    internal sealed record RoomTooltipInfo(
+        string RoomName,
+        string BuildingName,
+        string FloorName,
+        string? CurrentDeviceId,
+        IReadOnlyList<Device> Devices);
+
     /// <summary>묶음별로 어느 장비 유형이 쓰는가. 비우면 모든 유형이 쓴다. 배경 이미지는 영정사진 장비도 쓰므로 media 묶음에 유형이 둘이다.</summary>
     private static readonly (string Key, string Label, string[] Types)[] SectionDefs =
     [
@@ -98,7 +106,20 @@ public partial class DeviceList
     /// <summary>휴대폰 폭(≤767px)인가. <c>DxLayoutBreakpoint</c> 가 채운다 — 모바일에서 코드·기기명·종류 세 칸만 남기고 폭을 맞춘다.</summary>
     private bool _isPhone;
 
-    private void OnPhoneChanged(bool active) => _isPhone = active;
+    private readonly string _roomTipUid = "fn-rt-" + Guid.NewGuid().ToString("N")[..8];
+    private bool _roomTipOpen;
+    private string? _roomTipTarget;
+    private RoomTooltipInfo? _roomTip;
+    private CancellationTokenSource? _roomTipCts;
+
+    private void OnPhoneChanged(bool active)
+    {
+        _isPhone = active;
+        if (active)
+        {
+            CloseRoomTooltip();
+        }
+    }
 
     /// <summary>표에서 고른 줄. 고치는 값은 여기 두지 않는다 — 치는 대로 목록 글자가 바뀌고 되돌릴 기준도 사라진다.</summary>
     private Device? _selected;
@@ -178,6 +199,8 @@ public partial class DeviceList
     /// 보던 기기가 조건 밖으로 빠졌으면 판을 닫되(표의 자동 선택이 첫 줄을 연다), 고치던 것이 있거나 <paramref name="keepPanel"/> 이면 남긴다.</summary>
     private Task LoadListAsync(bool keepPanel) => LoadAsync(async () =>
     {
+        CloseRoomTooltip();
+
         // 이름을 붙여 넘긴다. 첫 인자가 companyId 라 자리로 넘기면 건물이 회사 자리에 들어가 조건이 어긋난다.
         _devices = await Api.GetDevicesAsync(
             buildingId: _buildingId, floorId: _floorId, roomId: _roomId);
@@ -558,6 +581,151 @@ public partial class DeviceList
         $"{code} 에 새 판 확인을 보냈습니다. 새 판이 없으면 그대로 둡니다.",
         "명령을 보내지 못했습니다");
 
+    // ── 호실 툴팁 ───────────────────────────────────────────
+
+    private string RoomTipAnchorId(int visibleIndex) => $"{_roomTipUid}-{visibleIndex}";
+
+    /// <summary>호실 칸에 마우스를 올렸을 때 툴팁을 연다. 행을 빠르게 훑을 때 깜빡이지 않도록 짧게 기다린 뒤 연다.</summary>
+    private async Task OnRoomMouseEnterAsync(Device device, string anchorId)
+    {
+        var target = "#" + anchorId;
+        var preview = BuildRoomTooltip(device, _devices);
+
+        if (preview is null)
+        {
+            CloseRoomTooltip();
+            return;
+        }
+
+        if (_roomTipOpen && string.Equals(_roomTipTarget, target, StringComparison.Ordinal))
+        {
+            _roomTip = preview;
+            return;
+        }
+
+        CancelRoomTipTimer();
+        var cts = new CancellationTokenSource();
+        _roomTipCts = cts;
+
+        // DxFlyout 은 열린 채 PositionTarget 만 바꾸면 옛 줄 곁에 남으므로 먼저 닫고 새 줄에 연다.
+        if (_roomTipOpen)
+        {
+            _roomTipOpen = false;
+            StateHasChanged();
+        }
+
+        try
+        {
+            await Task.Delay(120, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _roomTip = BuildRoomTooltip(device, _devices);
+        if (_roomTip is null)
+        {
+            return;
+        }
+
+        _roomTipTarget = target;
+        _roomTipOpen = true;
+        StateHasChanged();
+    }
+
+    private void OnRoomMouseLeave() => CloseRoomTooltip();
+
+    private void OnRoomTipOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            CloseRoomTooltip();
+        }
+    }
+
+    private void CloseRoomTooltip()
+    {
+        CancelRoomTipTimer();
+
+        if (_roomTipOpen || _roomTip is not null || _roomTipTarget is not null)
+        {
+            _roomTipOpen = false;
+            _roomTip = null;
+            _roomTipTarget = null;
+        }
+    }
+
+    private void CancelRoomTipTimer()
+    {
+        if (_roomTipCts is null)
+        {
+            return;
+        }
+
+        _roomTipCts.Cancel();
+        _roomTipCts.Dispose();
+        _roomTipCts = null;
+    }
+
+    /// <summary>호실 칸 툴팁에 담을 건물·층·연결 장비 목록을 조합한다. 호실명이 비어 있으면 <c>null</c>.</summary>
+    internal static RoomTooltipInfo? BuildRoomTooltip(Device device, IReadOnlyList<Device> allDevices)
+    {
+        if (string.IsNullOrWhiteSpace(device.RoomName))
+        {
+            return null;
+        }
+
+        IReadOnlyList<Device> connected = !string.IsNullOrWhiteSpace(device.RoomId)
+            ? allDevices
+                .Where(x => string.Equals(x.RoomId, device.RoomId, StringComparison.Ordinal))
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name, StringComparer.CurrentCulture)
+                .ToList()
+            : [device];
+
+        if (connected.Count == 0)
+        {
+            connected = [device];
+        }
+
+        var building = FirstNonBlank(device.BuildingName, device.BuildingShortName)
+            ?? connected.Select(x => FirstNonBlank(x.BuildingName, x.BuildingShortName)).FirstOrDefault(x => x is not null)
+            ?? "-";
+        var floor = FirstNonBlank(device.FloorName, device.FloorShortName)
+            ?? connected.Select(x => FirstNonBlank(x.FloorName, x.FloorShortName)).FirstOrDefault(x => x is not null)
+            ?? "-";
+
+        return new RoomTooltipInfo(
+            device.RoomName.Trim(),
+            building,
+            floor,
+            device.Id,
+            connected);
+    }
+
+    private static string? FirstNonBlank(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>그만 듣는다. 빠뜨리면 죽은 회로가 구독 목록에 쌓인다 — 연결은 프로세스에 하나뿐이다.</summary>
-    public void Dispose() => _statusWatch?.Dispose();
+    public void Dispose()
+    {
+        CancelRoomTipTimer();
+        _statusWatch?.Dispose();
+    }
 }
