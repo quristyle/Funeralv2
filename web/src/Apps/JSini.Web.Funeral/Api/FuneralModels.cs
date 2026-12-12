@@ -205,6 +205,10 @@ public sealed class Deceased
     public string? RoomName { get; set; }
     /// <summary>장례 상태 — COMPLETED · FUNERAL_DEPARTURE_COMPLETED · FUNERAL_IN_PROGRESS</summary>
     public string Status { get; set; } = "FUNERAL_IN_PROGRESS";
+    public string? MemorialPhotoUrl { get; set; }
+    public string? MemorialPhotoFileId { get; set; }
+    public string? MemorialEditedPhotoUrl { get; set; }
+    public string? MemorialEditedPhotoFileId { get; set; }
 }
 
 /// <summary>상주</summary>

@@ -85,6 +85,31 @@
         </ContextMenuItems>
 
         <Columns>
+            <DxGridDataColumn Caption="사진" Width="72" AllowSort="false" AllowGroup="false"
+                              FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var d = (Deceased)cell.DataItem;
+                        var thumb = ThumbnailUrlOf(d);
+                    }
+                    @if (!string.IsNullOrWhiteSpace(thumb))
+                    {
+                        <button type="button"
+                                class="fn-thumb-btn"
+                                title="@($"故 {d.Name} 영정사진 크게 보기")"
+                                aria-label="@($"故 {d.Name} 영정사진 크게 보기")"
+                                @onclick:stopPropagation="true"
+                                @onclick="@(() => OpenPortraitPreview(d))">
+                            <img class="fn-thumb fn-thumb--portrait" src="@thumb" alt="@($"故 {d.Name} 영정사진")" loading="lazy" />
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="fn-thumb fn-thumb--portrait fn-thumb--none">없음</span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+
             <DxGridDataColumn FieldName="@nameof(Deceased.Name)" Caption="고인" MinWidth="120" />
             <DxGridDataColumn Caption="성별" Width="80">
                 <CellDisplayTemplate Context="cell">

@@ -8,6 +8,7 @@ namespace JSini.Web.Funeral.Components.Pages;
 public partial class DeceasedList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
+    [Inject] private ImagePreview ImgPreview { get; set; } = default!;
 
     /// <summary>건물·층·호실 뒤에 이 화면만의 조건을 더 적는다(<c>BuildingFilter.SummaryExtra</c>).</summary>
     private string ConditionSummary => SchSummary.Of(
@@ -174,6 +175,92 @@ public partial class DeceasedList
                            $"{d.Name} 님의 기록을 지웠습니다.", "지우지 못했습니다"))
         {
             await ReloadAsync();
+        }
+    }
+
+    /// <summary>그리드 썸네일 주소. 보정본을 우선으로 쓰고, 파일 아이디가 있으면 150x150 썸네일 중계 경로를 쓴다.</summary>
+    internal static string? ThumbnailUrlOf(Deceased d)
+    {
+        if (!string.IsNullOrWhiteSpace(d.MemorialEditedPhotoFileId))
+        {
+            return FileDownload.ThumbnailUrlFor(d.MemorialEditedPhotoFileId.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialEditedPhotoUrl))
+        {
+            var editedUrl = d.MemorialEditedPhotoUrl.Trim();
+            return FileDownload.FileIdOf(editedUrl) is { Length: > 0 } id
+                ? FileDownload.ThumbnailUrlFor(id)
+                : FileDownload.RelayUrl(editedUrl);
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialPhotoFileId))
+        {
+            return FileDownload.ThumbnailUrlFor(d.MemorialPhotoFileId.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialPhotoUrl))
+        {
+            var photoUrl = d.MemorialPhotoUrl.Trim();
+            return FileDownload.FileIdOf(photoUrl) is { Length: > 0 } id
+                ? FileDownload.ThumbnailUrlFor(id)
+                : FileDownload.RelayUrl(photoUrl);
+        }
+
+        return null;
+    }
+
+    /// <summary>원본 영정사진 주소. 썸네일을 눌러 크게 볼 때 쓴다(보정본 우선).</summary>
+    internal static string? PortraitUrlOf(Deceased d)
+    {
+        if (!string.IsNullOrWhiteSpace(d.MemorialEditedPhotoFileId))
+        {
+            return FileDownload.UrlFor(d.MemorialEditedPhotoFileId.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialEditedPhotoUrl))
+        {
+            return FileDownload.RelayUrl(d.MemorialEditedPhotoUrl.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialPhotoFileId))
+        {
+            return FileDownload.UrlFor(d.MemorialPhotoFileId.Trim());
+        }
+
+        if (!string.IsNullOrWhiteSpace(d.MemorialPhotoUrl))
+        {
+            return FileDownload.RelayUrl(d.MemorialPhotoUrl.Trim());
+        }
+
+        return null;
+    }
+
+    /// <summary>고인 영정사진을 공통 미리보기 창으로 연다. 목록의 다른 고인 사진도 이어서 넘겨 볼 수 있다.</summary>
+    private void OpenPortraitPreview(Deceased d)
+    {
+        var entries = new List<(string Id, ImagePreviewItem Item)>(_rows.Count);
+
+        foreach (var row in _rows)
+        {
+            var url = PortraitUrlOf(row);
+            if (!string.IsNullOrWhiteSpace(url))
+            {
+                entries.Add((row.Id, new ImagePreviewItem(url, $"故 {row.Name} 영정사진")));
+            }
+        }
+
+        var index = entries.FindIndex(e => string.Equals(e.Id, d.Id, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            ImgPreview.OpenAll(entries.Select(e => e.Item), index);
+            return;
+        }
+
+        var fallbackUrl = PortraitUrlOf(d);
+        if (!string.IsNullOrWhiteSpace(fallbackUrl))
+        {
+            ImgPreview.Open(fallbackUrl, $"故 {d.Name} 영정사진");
         }
     }
 

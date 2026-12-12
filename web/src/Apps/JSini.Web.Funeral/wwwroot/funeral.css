@@ -326,6 +326,13 @@
   background: var(--jsini-surface);
 }
 
+/* 고인 영정사진은 3:4 세로 비율이라 16:9 기본 썸네일 틀을 쓰면 얼굴 위아래가 잘린다. */
+.fn-thumb--portrait {
+  width: 42px;
+  height: 56px;
+  object-position: center top;
+}
+
 /* 장식은 투명 PNG 가 많아 격자 바탕 위에 비율을 유지해 보여 준다. */
 .fn-thumb--deco {
   object-fit: contain;
