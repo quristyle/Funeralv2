@@ -77,6 +77,7 @@
 
 <CommCont>
     <CommGrd TItem="Deceased" Data="@_rows" PageSize="20"
+             CssClass="fn-deceased-grid"
              ExportName="고인"
              Reload="@ReloadAsync">
         <ContextMenuItems>
@@ -86,7 +87,7 @@
         </ContextMenuItems>
 
         <Columns>
-            <DxGridDataColumn Caption="사진" Width="72" AllowSort="false" AllowGroup="false"
+            <DxGridDataColumn Caption="사진" Width="72" MinWidth="60" AllowSort="false" AllowGroup="false"
                               FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
                 <CellDisplayTemplate Context="cell">
                     @{

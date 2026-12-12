@@ -374,6 +374,89 @@
   outline-offset: 1px;
 }
 
+/* ── 고인 관리 표 — 영정사진 썸네일이 셀을 빈틈없이 채운다 (`.fn-deceased-grid`) ── */
+/* 자료 줄(`data-visible-index`)에만 높이를 준다 — 빈 줄(`.dxbl-grid-empty-row`)까지 키우면 세로 스크롤 막대가 깜박인다. */
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+  height: 80px;
+}
+
+/* 사진 칸의 안쪽 여백을 걷어내고, 행 높이나 칸 폭이 바뀌어도 썸네일이 셀을 꽉 채우도록 배치 기준을 잡는다. */
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb--portrait) {
+  --dxbl-grid-text-cell-padding-x: 0;
+  --dxbl-grid-text-cell-padding-y: 0;
+  padding: 0 !important;
+  position: relative;
+  line-height: 0;
+}
+
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn,
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--portrait {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb--portrait {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 0;
+}
+
+.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  line-height: normal;
+}
+
+.fn-deceased-grid .fn-thumb-btn:hover .fn-thumb,
+.fn-deceased-grid .fn-thumb-btn:focus-visible .fn-thumb {
+  outline-offset: -2px;
+}
+
+/* 휴대폰 카드 모드(≤767px, .commgrd--cards)에서는 칸 하나가 카드 안의 한 줄이므로 고정 높이와 셀 가득 채움을 푼다. */
+@media (max-width: 767px) {
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+    height: auto;
+  }
+
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb--portrait) {
+    position: static;
+    padding: 0.1rem 0 0.25rem !important;
+    line-height: normal;
+  }
+
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn {
+    position: static;
+    inset: auto;
+    display: inline-block;
+    width: auto;
+    height: auto;
+    border-radius: 0.2rem;
+  }
+
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--portrait,
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb--portrait {
+    position: static;
+    inset: auto;
+    width: 42px;
+    height: 56px;
+    border-radius: 0.2rem;
+  }
+
+  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
+    display: inline-flex;
+    border: 1px dashed var(--jsini-border);
+  }
+}
+
 /* ── 빈소 카드: 고인 줄 ── 사진이 없는 고인이 흔하므로 없는 것이 기본으로 보이게 빈자리를 남기지 않는다. */
 
 .fn-card__person {
