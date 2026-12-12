@@ -5,6 +5,7 @@
 호실 이동은 상세 저장과 따로 간다. 상세로 옮기면 그 사이 다른 사람이 고친 이름·나이를 덮는다(MoveDeceasedRoomAsync). 조회 조건 이름은 name 이다. keyword 로 보내면 조용히 무시되어 전체가 나온다. *@
 
 @inherits DataPage
+@implements IDisposable
 
 <PageTitle>고인 관리 · 장례식장</PageTitle>
 
@@ -118,7 +119,21 @@
             </DxGridDataColumn>
             <DxGridDataColumn FieldName="@nameof(Deceased.Age)" Caption="나이" Width="80" />
             <DxGridDataColumn FieldName="@nameof(Deceased.Religion)" Caption="종교" Width="110" />
-            <DxGridDataColumn FieldName="@nameof(Deceased.RoomName)" Caption="호실" Width="130" />
+            <DxGridDataColumn FieldName="@nameof(Deceased.RoomName)" Caption="호실" Width="130">
+                <CellDisplayTemplate Context="cell">
+                    @{ var d = (Deceased)cell.DataItem; }
+                    @if (!string.IsNullOrWhiteSpace(d.RoomName))
+                    {
+                        var anchorId = RoomTipAnchorId(cell.VisibleIndex);
+                        <span id="@anchorId"
+                              class="fn-dev-room"
+                              @onmouseenter="@(() => OnRoomMouseEnterAsync(d, anchorId))"
+                              @onmouseleave="@OnRoomMouseLeave">
+                            @d.RoomName
+                        </span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
             <DxGridDataColumn FieldName="@nameof(Deceased.DeathDate)" Caption="임종" Width="120" DisplayFormat="yyyy-MM-dd" />
             <DxGridDataColumn FieldName="@nameof(Deceased.FuneralDate)" Caption="발인" Width="150" DisplayFormat="yyyy-MM-dd HH:mm" />
 
@@ -187,3 +202,64 @@
 
 <DeceasedEditor @bind-Visible="_editing" DeceasedId="@_editingId" Rooms="@_available"
                 OnSaved="@ReloadAsync" />
+
+@* 호실 칸에 마우스를 올리면 표 밖 층에 툴팁을 띄운다(그리드 굴림 상자에 잘리지 않게). *@
+<DxFlyout IsOpen="@_roomTipOpen"
+          IsOpenChanged="@OnRoomTipOpenChanged"
+          PositionTarget="@_roomTipTarget"
+          Position="FlyoutPosition.Right"
+          RestrictionMode="FlyoutRestrictionMode.Viewport"
+          FitToRestriction="true"
+          CloseMode="FlyoutCloseMode.Close"
+          CloseOnOutsideClick="false"
+          PreventCloseOnPositionTargetClick="true"
+          StopOutsideClickPropagation="false"
+          Distance="8"
+          MinWidth="240px"
+          MaxWidth="360px"
+          CssClass="fn-room-tip">
+    <BodyContentTemplate Context="flyout">
+        @if (_roomTip is { } tip)
+        {
+            <div class="fn-room-tip__body" role="tooltip">
+                <div class="fn-room-tip__head">
+                    <strong class="fn-room-tip__title">@tip.RoomName</strong>
+                </div>
+
+                <dl class="fn-room-tip__meta">
+                    <dt>건물</dt>
+                    <dd>@tip.BuildingName</dd>
+                    <dt>층</dt>
+                    <dd>@tip.FloorName</dd>
+                </dl>
+
+                <div class="fn-room-tip__devices">
+                    <div class="fn-room-tip__devices-head">
+                        <span>연결된 장비</span>
+                        <span class="fn-room-tip__count">@($"{tip.Devices.Count}대")</span>
+                    </div>
+
+                    @if (tip.Devices.Count == 0)
+                    {
+                        <div class="fn-room-tip__empty">연결된 장비가 없습니다.</div>
+                    }
+                    else
+                    {
+                        <ul class="fn-room-tip__list">
+                            @foreach (var item in tip.Devices)
+                            {
+                                var itemOnline = string.Equals(item.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
+                                <li class="fn-room-tip__item">
+                                    <span class="fn-dev-led @(itemOnline ? "fn-dev-led--on" : "fn-dev-led--off")"
+                                          aria-label="@(itemOnline ? "온라인" : "오프라인")" role="img"></span>
+                                    <span class="fn-room-tip__dev-name">@item.Name</span>
+                                    <span class="fn-room-tip__dev-meta">@TypeName(item.DeviceType) · @item.Code</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        }
+    </BodyContentTemplate>
+</DxFlyout>

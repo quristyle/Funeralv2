@@ -39,6 +39,11 @@ public class DeceasedDto
     public DateTime? BurialDate { get; set; }
     public string? RoomId { get; set; }
     public string? RoomName { get; set; }
+    public string? BuildingId { get; set; }
+    public string? BuildingName { get; set; }
+    public string? BuildingShortName { get; set; }
+    public string? FloorId { get; set; }
+    public string? FloorName { get; set; }
     public string Status { get; set; } = null!; // DeceasedStatus 참고: FUNERAL_IN_PROGRESS · FUNERAL_DEPARTURE_COMPLETED · COMPLETED
     public string? Remark { get; set; }
     public string? Ssn { get; set; }

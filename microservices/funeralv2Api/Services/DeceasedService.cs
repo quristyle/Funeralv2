@@ -128,8 +128,12 @@ public class DeceasedService : IDeceasedService
                                    select new
                                    {
                                        dr.DeceasedId,
+                                       dr.StartTime,
                                        RoomId = r.Id,
+                                       BuildingId = b.Id,
                                        BuildingName = b.Name,
+                                       BuildingShortName = b.ShortName,
+                                       FloorId = r.FloorId,
                                        FloorName = floor != null ? floor.Name : "",
                                        RoomName = r.Name,
                                        RoomShortName = r.ShortName
@@ -144,7 +148,11 @@ public class DeceasedService : IDeceasedService
         // 8. DTO 매핑 및 배정된 건물, 층, 호실 정보 문자열 결합 (예: "본관 2층 201호, 신관 3층 302호")
         var dtoList = deceasedList.Select(d =>
         {
-            var roomsInfo = deceasedRooms.Where(r => r.DeceasedId == d.Id).ToList();
+            var roomsInfo = deceasedRooms
+                .Where(r => r.DeceasedId == d.Id)
+                .OrderByDescending(r => r.StartTime)
+                .ToList();
+            var primaryRoom = roomsInfo.FirstOrDefault();
             var roomNamesCombined = string.Join(",", roomsInfo.Select(r => !string.IsNullOrEmpty(r.RoomShortName) ? r.RoomShortName : r.RoomName).Where(name => !string.IsNullOrEmpty(name)));
 
             var chief = chiefMourners.FirstOrDefault(c => c.DeceasedId == d.Id);
@@ -159,8 +167,13 @@ public class DeceasedService : IDeceasedService
                 DeathDate = d.DeathDate,
                 FuneralDate = d.FuneralDate,
                 BurialDate = d.BurialDate,
-                RoomId = roomsInfo.FirstOrDefault()?.RoomId,
+                RoomId = primaryRoom?.RoomId,
                 RoomName = string.IsNullOrEmpty(roomNamesCombined) ? null : roomNamesCombined,
+                BuildingId = primaryRoom?.BuildingId,
+                BuildingName = primaryRoom?.BuildingName,
+                BuildingShortName = primaryRoom?.BuildingShortName ?? primaryRoom?.BuildingName,
+                FloorId = primaryRoom?.FloorId,
+                FloorName = string.IsNullOrWhiteSpace(primaryRoom?.FloorName) ? null : primaryRoom.FloorName,
                 Status = d.Status,
                 MemorialPhotoUrl = d.MemorialPhotoUrl,
                 MemorialPhotoFileId = d.MemorialPhotoFileId,

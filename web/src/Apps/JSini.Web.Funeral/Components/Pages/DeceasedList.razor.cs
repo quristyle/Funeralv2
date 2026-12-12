@@ -9,6 +9,7 @@ public partial class DeceasedList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
     [Inject] private ImagePreview ImgPreview { get; set; } = default!;
+    [Inject] private DeviceStatusRelay Status { get; set; } = default!;
 
     /// <summary>건물·층·호실 뒤에 이 화면만의 조건을 더 적는다(<c>BuildingFilter.SummaryExtra</c>).</summary>
     private string ConditionSummary => SchSummary.Of(
@@ -22,6 +23,23 @@ public partial class DeceasedList
     public string? Keyword { get; set; }
 
     private sealed record StatusOption(string Code, string Name);
+
+    /// <summary>호실 칸 마우스 오버 툴팁에 담을 정보(건물·층·호실·연결된 장비 목록).</summary>
+    internal sealed record RoomTooltipInfo(
+        string RoomName,
+        string BuildingName,
+        string FloorName,
+        IReadOnlyList<Device> Devices);
+
+    private static readonly Dictionary<string, string> TypeNames = new(StringComparer.Ordinal)
+    {
+        ["FUNERAL_PORTRAIT"] = "영정사진",
+        ["MULTIMEDIA"] = "멀티미디어",
+        ["ROOM_GUIDE"] = "층별 안내",
+        ["ENTRANCE_GUIDE"] = "입구 안내",
+        ["KIOSK"] = "키오스크",
+        ["DID"] = "DID",
+    };
 
     /// <summary>서버가 받는 상태값. 배지와 같은 것을 쓴다. 두 벌이면 하나를 고칠 때 다른 것을 빠뜨린다.</summary>
     private static readonly StatusOption[] Statuses =
@@ -48,9 +66,36 @@ public partial class DeceasedList
     private string? _editingId;
     private IReadOnlyList<Deceased> _rows = [];
     private IReadOnlyList<Room> _available = [];
+    private IReadOnlyList<Device> _devices = [];
+
+    private readonly string _roomTipUid = "fn-drt-" + Guid.NewGuid().ToString("N")[..8];
+    private bool _roomTipOpen;
+    private string? _roomTipTarget;
+    private RoomTooltipInfo? _roomTip;
+    private CancellationTokenSource? _roomTipCts;
+    private IDisposable? _statusWatch;
 
     /// <summary>줄마다 고른 이동 대상. 하나로 두면 한 줄에서 고른 값이 다른 줄에도 뜬다.</summary>
     private readonly Dictionary<string, string?> _targets = new(StringComparer.Ordinal);
+
+    protected override void OnInitialized()
+    {
+        _statusWatch = Status.Subscribe(OnStatusChanged);
+    }
+
+    private void OnStatusChanged(string deviceCode, string status)
+    {
+        var device = _devices.FirstOrDefault(d =>
+            string.Equals(d.Code, deviceCode, StringComparison.OrdinalIgnoreCase));
+
+        if (device is null)
+        {
+            return;
+        }
+
+        device.Status = status;
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     /// <summary>주소가 바뀌어도 다시 읽는다. OnInitializedAsync 만 걸면 같은 화면에서 검색어만 바뀔 때 목록이 그대로다.</summary>
     protected override Task OnParametersSetAsync()
@@ -69,6 +114,8 @@ public partial class DeceasedList
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
+        CloseRoomTooltip();
+
         // 서버가 받는 이름 그대로 적는다. 모르는 이름은 조용히 무시되므로 여기서 틀리면 화면만 봐서는 알 수 없다.
         var query = new Dictionary<string, string?>();
 
@@ -83,14 +130,16 @@ public partial class DeceasedList
         Put(query, "funeralStartDate", _funeralFrom);
         Put(query, "funeralEndDate", _funeralTo);
 
-        // 목록과 빈 호실을 나란히. 이동 드롭다운이 바로 채워져 있어야 한다.
+        // 목록·빈 호실·장비 목록을 나란히 읽는다. 호실 툴팁이 호버 즉시 연결 장비를 띄울 수 있게 미리 쥔다.
         var rows = Api.GetDeceasedListAsync(query);
         var rooms = Api.GetAvailableRoomsAsync();
+        var devices = Api.GetDevicesAsync();
 
-        await Task.WhenAll(rows, rooms);
+        await Task.WhenAll(rows, rooms, devices);
 
         _rows = rows.Result;
         _available = rooms.Result;
+        _devices = devices.Result;
         _targets.Clear();
 
         return _rows.Count;
@@ -117,12 +166,14 @@ public partial class DeceasedList
 
     private void OpenNew()
     {
+        CloseRoomTooltip();
         _editingId = null;
         _editing = true;
     }
 
     private void OpenEdit(Deceased d)
     {
+        CloseRoomTooltip();
         _editingId = d.Id;
         _editing = true;
     }
@@ -282,4 +333,148 @@ public partial class DeceasedList
         "FUNERAL_DEPARTURE_COMPLETED" or "COMPLETED" => "jsini-badge--on",
         _ => "",
     };
+
+    // ── 호실 툴팁 ───────────────────────────────────────────
+
+    private string RoomTipAnchorId(int visibleIndex) => $"{_roomTipUid}-{visibleIndex}";
+
+    /// <summary>호실 칸에 마우스를 올렸을 때 툴팁을 연다. 행을 빠르게 훑을 때 깜빡이지 않도록 짧게 기다린 뒤 연다.</summary>
+    private async Task OnRoomMouseEnterAsync(Deceased deceased, string anchorId)
+    {
+        var target = "#" + anchorId;
+        var preview = BuildRoomTooltip(deceased, _devices);
+
+        if (preview is null)
+        {
+            CloseRoomTooltip();
+            return;
+        }
+
+        if (_roomTipOpen && string.Equals(_roomTipTarget, target, StringComparison.Ordinal))
+        {
+            _roomTip = preview;
+            return;
+        }
+
+        CancelRoomTipTimer();
+        var cts = new CancellationTokenSource();
+        _roomTipCts = cts;
+
+        // DxFlyout 은 열린 채 PositionTarget 만 바꾸면 옛 줄 곁에 남으므로 먼저 닫고 새 줄에 연다.
+        if (_roomTipOpen)
+        {
+            _roomTipOpen = false;
+            StateHasChanged();
+        }
+
+        try
+        {
+            await Task.Delay(120, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (cts.IsCancellationRequested)
+        {
+            return;
+        }
+
+        _roomTip = BuildRoomTooltip(deceased, _devices);
+        if (_roomTip is null)
+        {
+            return;
+        }
+
+        _roomTipTarget = target;
+        _roomTipOpen = true;
+        StateHasChanged();
+    }
+
+    private void OnRoomMouseLeave() => CloseRoomTooltip();
+
+    private void OnRoomTipOpenChanged(bool open)
+    {
+        if (!open)
+        {
+            CloseRoomTooltip();
+        }
+    }
+
+    private void CloseRoomTooltip()
+    {
+        CancelRoomTipTimer();
+
+        if (_roomTipOpen || _roomTip is not null || _roomTipTarget is not null)
+        {
+            _roomTipOpen = false;
+            _roomTip = null;
+            _roomTipTarget = null;
+        }
+    }
+
+    private void CancelRoomTipTimer()
+    {
+        if (_roomTipCts is null)
+        {
+            return;
+        }
+
+        _roomTipCts.Cancel();
+        _roomTipCts.Dispose();
+        _roomTipCts = null;
+    }
+
+    /// <summary>호실 칸 툴팁에 담을 건물·층·연결 장비 목록을 조합한다. 호실명이 비어 있으면 <c>null</c>.</summary>
+    internal static RoomTooltipInfo? BuildRoomTooltip(Deceased deceased, IReadOnlyList<Device> allDevices)
+    {
+        if (string.IsNullOrWhiteSpace(deceased.RoomName))
+        {
+            return null;
+        }
+
+        IReadOnlyList<Device> connected = !string.IsNullOrWhiteSpace(deceased.RoomId)
+            ? allDevices
+                .Where(x => string.Equals(x.RoomId, deceased.RoomId, StringComparison.Ordinal))
+                .OrderBy(x => x.SortOrder)
+                .ThenBy(x => x.Name, StringComparer.CurrentCulture)
+                .ToList()
+            : [];
+
+        var building = FirstNonBlank(deceased.BuildingName, deceased.BuildingShortName)
+            ?? connected.Select(x => FirstNonBlank(x.BuildingName, x.BuildingShortName)).FirstOrDefault(x => x is not null)
+            ?? "-";
+        var floor = FirstNonBlank(deceased.FloorName)
+            ?? connected.Select(x => FirstNonBlank(x.FloorName, x.FloorShortName)).FirstOrDefault(x => x is not null)
+            ?? "-";
+
+        return new RoomTooltipInfo(
+            deceased.RoomName.Trim(),
+            building,
+            floor,
+            connected);
+    }
+
+    private static string TypeName(string? code) =>
+        code is not null && TypeNames.TryGetValue(code, out var name) ? name : code ?? string.Empty;
+
+    private static string? FirstNonBlank(params string?[] values)
+    {
+        foreach (var value in values)
+        {
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                return value.Trim();
+            }
+        }
+
+        return null;
+    }
+
+    public void Dispose()
+    {
+        CancelRoomTipTimer();
+        _statusWatch?.Dispose();
+    }
 }

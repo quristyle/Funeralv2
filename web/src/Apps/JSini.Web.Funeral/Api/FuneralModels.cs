@@ -203,6 +203,11 @@ public sealed class Deceased
     public DateTime? BurialDate { get; set; }
     public string? RoomId { get; set; }
     public string? RoomName { get; set; }
+    public string? BuildingId { get; set; }
+    public string? BuildingName { get; set; }
+    public string? BuildingShortName { get; set; }
+    public string? FloorId { get; set; }
+    public string? FloorName { get; set; }
     /// <summary>장례 상태 — COMPLETED · FUNERAL_DEPARTURE_COMPLETED · FUNERAL_IN_PROGRESS</summary>
     public string Status { get; set; } = "FUNERAL_IN_PROGRESS";
     public string? MemorialPhotoUrl { get; set; }
