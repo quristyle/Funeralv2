@@ -172,7 +172,7 @@ public partial class ImagePreviewHost : IAsyncDisposable
     public Task OnBackdrop()
     {
         Preview.Close();
-        return Task.CompletedTask;
+        return InvokeAsync(StateHasChanged);
     }
 
     /// <summary>← → 로 앞뒤 그림을 부른다.</summary>
@@ -180,7 +180,7 @@ public partial class ImagePreviewHost : IAsyncDisposable
     public Task OnStep(int delta)
     {
         Preview.Step(delta);
-        return Task.CompletedTask;
+        return InvokeAsync(StateHasChanged);
     }
 
     /// <summary>본문 안의 그림을 눌렀다. 문지기가 그 칸의 그림을 통째로 넘겨 목록이 된다. 이름은 alt 와 title 에서 온다 — 서식 편집기가 붙인 그림에는 둘 다 없는 경우가 대부분이라 없으면 머리띠에 그림이라고 적는다.</summary>

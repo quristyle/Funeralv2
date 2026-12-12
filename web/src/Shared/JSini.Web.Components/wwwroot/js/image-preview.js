@@ -194,7 +194,8 @@ function push() {
     view.pushing = false;
 
     try {
-      view.dotnet.invokeMethodAsync('OnState', snapshot());
+      const p = view.dotnet.invokeMethodAsync('OnState', snapshot());
+      if (p && typeof p.catch === 'function') p.catch(() => {});
     } catch {
       // 회로가 이미 닫혔다. 그림은 이미 브라우저에 그려져 있으므로 넘어간다.
     }
@@ -302,11 +303,7 @@ export function attach(stage, img, dotnet) {
     // **빈자리를 눌러 닫는 것은 여기서 가른다.** C# 에 `@onclick` 으로 두면
     // 그림을 끌어 옮긴 손을 뗄 때도 닫힌다 — 끌기가 곧 클릭이기 때문이다.
     if (!v.moved && v.downTarget === stage && v.pointers.size === 0) {
-      try {
-        v.dotnet.invokeMethodAsync('OnBackdrop');
-      } catch {
-        // 회로가 닫혔다. 어차피 닫으려던 참이다.
-      }
+      call('OnBackdrop');
     }
   };
 
@@ -327,7 +324,10 @@ export function attach(stage, img, dotnet) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
 
     switch (e.key) {
-      case 'Escape': call('OnBackdrop'); break;
+      case 'Escape':
+      case 'Esc':
+        call('OnBackdrop');
+        break;
       case 'ArrowLeft': call('OnStep', -1); break;
       case 'ArrowRight': call('OnStep', 1); break;
       case '+': case '=': pressed('zoomIn'); break;
@@ -340,6 +340,8 @@ export function attach(stage, img, dotnet) {
     }
 
     e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
   };
 
   stage.addEventListener('wheel', v.onWheel, { passive: false });
@@ -348,7 +350,8 @@ export function attach(stage, img, dotnet) {
   stage.addEventListener('pointerup', v.onUp);
   stage.addEventListener('pointercancel', v.onUp);
   stage.addEventListener('dblclick', v.onDblClick);
-  document.addEventListener('keydown', v.onKey);
+  // 캡처 단계에서 받아 아래 팝업·서랍이 Esc 를 가로채거나 함께 닫히지 않게 한다.
+  window.addEventListener('keydown', v.onKey, true);
 
   // 뒤 화면이 함께 구르지 않게 한다. 휴대폰에서 미리보기를 굴리면 그 아래
   // 목록이 딸려 가서, 닫고 나면 엉뚱한 자리에 서 있었다.
@@ -364,11 +367,12 @@ function pressed(name) {
   push();
 }
 
-function call(method, arg) {
+function call(method, ...args) {
   if (!view) return;
 
   try {
-    view.dotnet.invokeMethodAsync(method, arg);
+    const p = view.dotnet.invokeMethodAsync(method, ...args);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch {
     // 회로가 닫혔다.
   }
@@ -444,7 +448,7 @@ export function detach() {
   v.stage.removeEventListener('pointerup', v.onUp);
   v.stage.removeEventListener('pointercancel', v.onUp);
   v.stage.removeEventListener('dblclick', v.onDblClick);
-  document.removeEventListener('keydown', v.onKey);
+  window.removeEventListener('keydown', v.onKey, true);
 
   document.body.classList.remove('jsini-imgview-open');
 }

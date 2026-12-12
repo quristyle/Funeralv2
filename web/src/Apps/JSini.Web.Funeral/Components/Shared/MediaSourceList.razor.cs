@@ -509,7 +509,7 @@ public partial class MediaSourceList
             var url = OriginalImageUrl(s);
             if (!string.IsNullOrWhiteSpace(url))
             {
-                entries.Add((s.Id, new ImagePreviewItem(url, s.Name, Checkerboard: IsDecorationType)));
+                entries.Add((s.Id, new ImagePreviewItem(url, s.Name)));
             }
         }
 
@@ -523,7 +523,7 @@ public partial class MediaSourceList
         var fallbackUrl = OriginalImageUrl(m);
         if (!string.IsNullOrWhiteSpace(fallbackUrl))
         {
-            ImgPreview.Open(fallbackUrl, m.Name, checkerboard: IsDecorationType);
+            ImgPreview.Open(fallbackUrl, m.Name);
         }
     }
 

@@ -203,16 +203,44 @@ public sealed class ImagePreviewTests
             new ImagePreviewItem("/files/abc", null, "/files/abc?name=x.png").Download);
     }
 
-    /// <summary>투명 PNG 용 격자 바탕 설정은 기본 꺼짐이고 요청 시 켜진다.</summary>
+    /// <summary>Esc 키는 인자 없는 OnBackdrop 을 가변 인자 호출로 부르고 캡처 단계에서 다른 팝업보다 먼저 창을 닫는다.</summary>
     [Fact]
-    public void 격자_바탕은_기본_꺼짐이고_요청시_켜진다()
+    public void ESC_키는_인자_없이_OnBackdrop을_호출하고_캡처_단계에서_닫는다()
     {
-        var preview = new ImagePreview();
-        preview.Open("/files/plain.jpg", "사진");
-        Assert.False(preview.Current!.Checkerboard);
+        var js = File.ReadAllText(ModulePath());
 
-        preview.Open("/files/deco.png", "장식", checkerboard: true);
-        Assert.True(preview.Current!.Checkerboard);
+        Assert.Contains("function call(method, ...args)", js);
+        Assert.Contains("view.dotnet.invokeMethodAsync(method, ...args)", js);
+        Assert.DoesNotContain("function call(method, arg)", js);
+        Assert.Contains("case 'Escape':", js);
+        Assert.Contains("call('OnBackdrop')", js);
+        Assert.Contains("window.addEventListener('keydown', v.onKey, true)", js);
+        Assert.Contains("window.removeEventListener('keydown', v.onKey, true)", js);
+        Assert.Contains("e.stopPropagation()", js);
+
+        var onBackdrop = typeof(ImagePreviewHost).GetMethod(nameof(ImagePreviewHost.OnBackdrop));
+        Assert.NotNull(onBackdrop);
+        Assert.Empty(onBackdrop!.GetParameters());
+
+        var onStep = typeof(ImagePreviewHost).GetMethod(nameof(ImagePreviewHost.OnStep));
+        Assert.NotNull(onStep);
+        Assert.Single(onStep!.GetParameters());
+    }
+
+    /// <summary>미리보기 창의 투명 이미지는 격자 바탕 없이 투명 그대로 보여 준다.</summary>
+    [Fact]
+    public void 미리보기_창의_투명_이미지는_격자_없이_투명으로_보여_준다()
+    {
+        var razor = File.ReadAllText(HostRazorPath());
+        var css = File.ReadAllText(AppCssPath());
+
+        Assert.DoesNotContain("jsini-imgview__img--checker", razor);
+        Assert.DoesNotContain("Checkerboard", razor);
+        Assert.DoesNotContain(".jsini-imgview__img--checker", css);
+
+        var imgRule = Regex.Match(css, @"\.jsini-imgview__img\s*\{(?<body>[^}]*)\}");
+        Assert.True(imgRule.Success, "app.css 에서 .jsini-imgview__img 규칙을 찾지 못했다");
+        Assert.Contains("background: transparent;", imgRule.Groups["body"].Value);
     }
 
     private static string ModulePath() => Path.Combine(
@@ -220,6 +248,12 @@ public sealed class ImagePreviewTests
 
     private static string HostPath() => Path.Combine(
         SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Data", "ImagePreviewHost.razor.cs");
+
+    private static string HostRazorPath() => Path.Combine(
+        SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Data", "ImagePreviewHost.razor");
+
+    private static string AppCssPath() => Path.Combine(
+        SolutionRoot(), "src", "Shared", "JSini.Web.Components", "wwwroot", "app.css");
 
     private static string SolutionRoot()
     {

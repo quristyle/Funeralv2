@@ -195,10 +195,11 @@ public sealed class DecorationListTests
 
         Assert.Contains("[Inject] private ImagePreview ImgPreview", cs);
         Assert.Contains("ImgPreview.OpenAll", cs);
-        Assert.Contains("Checkerboard: IsDecorationType", cs);
+        Assert.DoesNotContain("Checkerboard", cs);
         Assert.Contains("OriginalImageUrl", cs);
 
         Assert.Contains(".fn-thumb-btn", css);
         Assert.Contains("cursor: zoom-in;", css);
+        Assert.Contains(".fn-preview__player--deco {\n  object-fit: contain;\n  background: transparent;\n}", css.Replace("\r\n", "\n"));
     }
 }
