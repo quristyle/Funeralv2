@@ -162,6 +162,15 @@ Wants=network-online.target
 # tty1 의 로그인 콘솔 대신 플레이어가 화면을 점유한다.
 Conflicts=getty@tty1.service
 
+# 디스플레이 매니저가 깔린 데스크톱에서는 아예 뜨지 않는다. GDM 이 이미 seat0 를
+# 쥐고 있으면 cage 는 DRM 세션을 못 잡고 10초 만에 죽는데, Restart=always 가 그것을
+# 무한 반복하면서 15초마다 새 로그인 세션을 열어 데스크톱 세션을 계속 비활성으로
+# 밀어낸다 — 화면이 꺼지고 암호를 넣어도 잠금이 안 풀리는 것처럼 보인다.
+# 조건이 걸리면 프로세스도 PAM 세션도 만들지 않으므로 재시작 루프 자체가 없다.
+# 디스플레이 매니저가 있는 기기에서 그래도 키오스크로 쓰려면 force-kiosk 를 만든다.
+ConditionPathExists=|/etc/funeralv2-player/force-kiosk
+ConditionPathExists=|!/etc/X11/default-display-manager
+
 [Service]
 Type=simple
 # 실제 실행 계정은 설치 시 postinst 가 10-user.conf 드롭인으로 덮어쓴다.
@@ -347,14 +356,39 @@ EOF
     fi
 
     systemctl daemon-reload >/dev/null 2>&1 || true
-    systemctl enable funeral-player.service >/dev/null 2>&1 || true
 
-    # 업그레이드로 이미 돌고 있던 경우에만 즉시 재시작한다.
-    # 신규 설치 때는 tty1 을 갑자기 가로채지 않도록 재부팅(또는 수동 start)을 기다린다.
-    if systemctl is-active --quiet funeral-player.service; then
-      systemctl restart funeral-player.service >/dev/null 2>&1 || true
+    # 디스플레이 매니저가 있으면 데스크톱으로 보고 서비스를 켜지 않는다.
+    # 유닛의 ConditionPathExists 는 /etc/X11/default-display-manager 만 보지만
+    # greetd 처럼 그 파일을 안 쓰는 것도 있어 여기서는 유닛 이름까지 훑는다.
+    dm_present() {
+      [ -s /etc/X11/default-display-manager ] && return 0
+      for u in display-manager gdm gdm3 lightdm sddm lxdm xdm greetd ly nodm; do
+        systemctl is-enabled --quiet "$u.service" 2>/dev/null && return 0
+        systemctl is-active  --quiet "$u.service" 2>/dev/null && return 0
+      done
+      return 1
+    }
+
+    if [ ! -e /etc/funeralv2-player/force-kiosk ] && dm_present; then
+      systemctl disable --now funeral-player.service >/dev/null 2>&1 || true
+      cat >&2 <<'DESKTOP_NOTICE'
+알림: 디스플레이 매니저가 있는 데스크톱으로 판단해 funeral-player.service 를 켜지 않았다.
+      키오스크 전용 기기가 아니면 그대로 두면 된다. 플레이어를 보려면 그냥 실행한다.
+        /opt/funeralv2-player/funeralv2_player
+      이 기기를 정말 키오스크로 쓰려면 디스플레이 매니저를 끄거나 강제 파일을 만든다.
+        sudo mkdir -p /etc/funeralv2-player && sudo touch /etc/funeralv2-player/force-kiosk
+        sudo systemctl enable --now funeral-player.service
+DESKTOP_NOTICE
     else
-      echo "설치 완료. 재부팅하거나 'sudo systemctl start funeral-player.service' 로 시작한다."
+      systemctl enable funeral-player.service >/dev/null 2>&1 || true
+
+      # 업그레이드로 이미 돌고 있던 경우에만 즉시 재시작한다.
+      # 신규 설치 때는 tty1 을 갑자기 가로채지 않도록 재부팅(또는 수동 start)을 기다린다.
+      if systemctl is-active --quiet funeral-player.service; then
+        systemctl restart funeral-player.service >/dev/null 2>&1 || true
+      else
+        echo "설치 완료. 재부팅하거나 'sudo systemctl start funeral-player.service' 로 시작한다."
+      fi
     fi
     ;;
 esac
@@ -384,6 +418,7 @@ case "$1" in
     rm -rf /etc/systemd/system/funeral-player.service.d
     rm -f /etc/sudoers.d/funeralv2-player
     rm -rf /var/lib/funeralv2-player
+    rm -rf /etc/funeralv2-player
     ;;
 esac
 
@@ -440,11 +475,21 @@ funeralv2_player $VERSION ($DISTRO_TAG/$ARCH)
 
 주의 — 데스크톱 배포판(Ubuntu Desktop 등)
   이 서비스는 tty1 을 가져가 화면을 점유한다(Conflicts=getty@tty1.service).
-  GDM 같은 디스플레이 매니저가 이미 화면을 쓰고 있으면 서로 부딪힌다.
+  GDM 같은 디스플레이 매니저가 이미 화면을 쓰고 있으면 서로 부딪힌다 —
+  cage 가 seat0 를 못 잡고 죽기를 반복하며 데스크톱 세션을 계속 비활성으로 밀어낸다.
+  그래서 유닛에 조건이 걸려 있어 /etc/X11/default-display-manager 가 있으면 뜨지 않는다.
   키오스크로 쓸 기기라면 서버/최소 설치를 쓰거나 디스플레이 매니저를 끈다.
 
     sudo systemctl disable --now gdm3    # 또는 lightdm · sddm
     sudo systemctl set-default multi-user.target
+
+  디스플레이 매니저를 그대로 두고 강행하려면(권장하지 않는다):
+
+    sudo mkdir -p /etc/funeralv2-player && sudo touch /etc/funeralv2-player/force-kiosk
+
+  그냥 화면을 한번 보고 싶은 것뿐이라면 서비스 없이 직접 실행한다.
+
+    /opt/funeralv2-player/funeralv2_player
 README
 
 TAR_FILE="$DIST/${TAR_NAME}.tar.gz"
