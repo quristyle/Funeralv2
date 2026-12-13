@@ -118,6 +118,9 @@ public partial class DeviceDetailPanel : IDisposable
     private int _legacySyncVersion;
     private int _deceasedSyncVersion;
 
+    /// <summary>지금 이 기기의 호실에 모셔진 고인의 성함. 「고인」 탭이 읽어 올려 준다.</summary>
+    private string? _deceasedName;
+
     /// <summary>읽어 온 장비. 고치는 값은 여기 두지 않는다 — 치는 대로 머리줄 글자가 바뀌고 되돌릴 기준도 사라진다.</summary>
     private Device? _device;
 
@@ -324,6 +327,7 @@ public partial class DeviceDetailPanel : IDisposable
         _attribute = null;
         _attributeSnapshot = null;
         _isEditDirty = false;
+        _deceasedName = null;
     }
 
     // ── 기기 정보 ─────────────────────────────────────────
@@ -524,6 +528,22 @@ public partial class DeviceDetailPanel : IDisposable
     private void OnLegacyDecorationSaved() => _editorSyncVersion++;
 
     private Task RefreshDeceasedAsync() => _deceasedPanel?.RefreshAsync() ?? Task.CompletedTask;
+
+    /// <summary>「고인」 탭이 읽은 성함을 받는다. 기기를 바꾸거나 호실 배정이 바뀌면 그 탭이 다시 읽고 이 길로 알려 온다.</summary>
+    /// <remarks>EventCallback 이라 받는 쪽은 저절로 다시 그려진다 — StateHasChanged 를 따로 부르지 않는다.</remarks>
+    private void OnDeceasedChanged(string? name) => _deceasedName = name;
+
+    /// <summary>「고인」 탭 이름. 호실 하나에 모셔지는 고인은 한 분이라(FuneralStatus.DeceasedId 가 한 칸이다) 성함도 하나다.
+    /// 긴 이름은 줄인다 — 탭 다섯이 이미 한 줄을 거의 채워, 그대로 붙이면 좁은 화면에서 뒤쪽 탭이 밀려 감춰진다.</summary>
+    private string DeceasedTabText =>
+        string.IsNullOrWhiteSpace(_deceasedName) ? "고인" : $"고인 - {Shorten(_deceasedName, 6)}";
+
+    /// <summary>글자 수로 자르고 말줄임표를 붙인다. 한국 성함은 두세 자라 그대로 남고 긴 이름만 잘린다.</summary>
+    private static string Shorten(string value, int max)
+    {
+        var text = value.Trim();
+        return text.Length <= max ? text : string.Concat(text.AsSpan(0, max), "…");
+    }
 
     // ── 자료를 고르면 켜고, 지우면 끈다 ─────────────────────
     // 「켬」 스위치와 「무엇을」이 따로 놀면 켜 둔 채 빈 화면이 나온다.

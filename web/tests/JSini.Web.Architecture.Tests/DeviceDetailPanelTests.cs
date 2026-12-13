@@ -36,6 +36,8 @@ public sealed class DeviceDetailPanelTests
     private static string InfoFormCode => FuneralPath("Components", "Shared", "DeviceInfoForm.razor.cs");
     private static string LedRazor => FuneralPath("Components", "Shared", "DeviceLed.razor");
     private static string LedCode => FuneralPath("Components", "Shared", "DeviceLed.razor.cs");
+    private static string DeceasedRazor => FuneralPath("Components", "Shared", "DeviceDeceasedPanel.razor");
+    private static string DeceasedCode => FuneralPath("Components", "Shared", "DeviceDeceasedPanel.razor.cs");
 
     /// <summary>상세 판과 그 판이 그리는 「동작 · 장식」 부품들. 상세 화면 위에 함께 선다.</summary>
     private static string[] PanelAndParts =>
@@ -230,6 +232,43 @@ public sealed class DeviceDetailPanelTests
         var handler = code[code.IndexOf("private void OnStatusChanged", StringComparison.Ordinal)..];
         handler = handler[..handler.IndexOf("\n    }", StringComparison.Ordinal)];
         Assert.DoesNotContain("Api.", handler);
+    }
+
+    [Fact]
+    public void 고인_탭_이름에_연결된_고인의_성함이_붙는다()
+    {
+        var razor = File.ReadAllText(PanelRazor);
+        var code = File.ReadAllText(PanelCode);
+
+        // 탭 이름을 글자로 박아 두면 성함이 영영 안 붙는다.
+        Assert.DoesNotContain("<DxTabPage Text=\"고인\">", razor);
+        Assert.Contains("<DxTabPage Text=\"@DeceasedTabText\">", razor);
+
+        // 연결된 고인이 없으면 「고인」 하나다.
+        Assert.Contains("string.IsNullOrWhiteSpace(_deceasedName) ? \"고인\"", code);
+        Assert.Contains("고인 - ", code);
+
+        // 긴 이름은 줄인다 — 탭 다섯이 이미 한 줄을 거의 채운다.
+        Assert.Contains("Shorten(_deceasedName", code);
+        Assert.Contains("\"…\"", code);
+    }
+
+    [Fact]
+    public void 성함은_고인_탭이_읽어_올린다()
+    {
+        // 이름은 호실 현황과 고인 상세를 함께 봐야 정해진다. 그 판정을 머리줄에 한 벌 더 두면 둘이 어긋난다.
+        var deceased = File.ReadAllText(DeceasedCode);
+        Assert.Contains("EventCallback<string?> OnDeceasedChanged", deceased);
+        Assert.Contains("OnDeceasedChanged.InvokeAsync(name)", deceased);
+
+        // 다시 읽을 때마다 알린다 — 기기를 바꾸거나 호실 배정 방송이 오면 그 길로 탭 이름이 따라간다.
+        Assert.Contains("await NotifyDeceasedAsync();", deceased);
+        Assert.Contains("SubscribeAssignments(OnRoomAssignmentChanged)", deceased);
+
+        // 같은 값이면 올리지 않는다 — 읽을 때마다 올리면 탭이 다시 그려진다.
+        Assert.Contains("string.Equals(_reportedName, name, StringComparison.Ordinal)", deceased);
+
+        Assert.Contains("OnDeceasedChanged=\"@OnDeceasedChanged\"", File.ReadAllText(PanelRazor));
     }
 
     private static List<object> Reflect(string field) =>

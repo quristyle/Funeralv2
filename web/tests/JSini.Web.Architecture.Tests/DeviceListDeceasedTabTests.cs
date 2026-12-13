@@ -47,7 +47,8 @@ public sealed class DeviceListDeceasedTabTests
             .Select(m => m.Value)
             .ToList();
 
-        Assert.Contains(tabPages, p => p.Contains("Text=\"고인\"", StringComparison.Ordinal));
+        // 탭 이름은 연결된 고인의 성함을 달고 바뀐다 — 글자로 박혀 있지 않다(DeviceDetailPanelTests 가 그 내용을 지킨다).
+        Assert.Contains(tabPages, p => p.Contains("Text=\"@DeceasedTabText\"", StringComparison.Ordinal));
         Assert.Contains("<DeviceDeceasedPanel", tabsMatch.Value);
         Assert.Contains("else if (_tab == TabDeceased)", text);
         Assert.Contains("Click=\"@RefreshDeceasedAsync\"", text);

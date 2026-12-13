@@ -51,7 +51,7 @@ public sealed class DeviceListEditTabTests
         Assert.Contains("화면 표시", tabPages[1]);
         Assert.Contains("동작 · 장식", tabPages[2]);
         Assert.Contains("편집", tabPages[3]);
-        Assert.Contains("고인", tabPages[4]);
+        Assert.Contains("DeceasedTabText", tabPages[4]);
 
         Assert.Contains("<DeviceScreenEditor", tabsMatch.Value);
         Assert.Contains("else if (_tab == TabEdit)", text);

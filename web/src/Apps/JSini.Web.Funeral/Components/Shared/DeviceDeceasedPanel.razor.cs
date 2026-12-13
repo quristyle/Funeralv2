@@ -10,6 +10,7 @@ namespace JSini.Web.Funeral.Components.Shared;
 /// 기기 관리 오른쪽 「고인」 탭 본문.
 /// 선택한 장비에 할당된 호실의 현재 배정 고인 정보를 조회해 표시하며,
 /// 호실 배정 변경 방송(<see cref="DeviceStatusRelay.SubscribeAssignments"/>)을 받아 자동 갱신한다.
+/// 읽은 성함은 <see cref="OnDeceasedChanged"/> 로 올린다 — 탭 이름이 그 값을 쓴다.
 /// </summary>
 public partial class DeviceDeceasedPanel
 {
@@ -23,6 +24,10 @@ public partial class DeviceDeceasedPanel
     /// <summary>기기 정보 저장 등 상위 화면 갱신 신호.</summary>
     [Parameter] public int SyncVersion { get; set; }
 
+    /// <summary>연결된 고인이 달라졌다(없으면 <c>null</c>). 탭 이름이 이 값을 따라간다 —
+    /// 이름은 호실 현황과 고인 상세를 함께 봐야 정해져서, 그 판정을 상위 화면에 한 벌 더 두면 둘이 어긋난다.</summary>
+    [Parameter] public EventCallback<string?> OnDeceasedChanged { get; set; }
+
     private IDisposable? _assignmentWatch;
     private string? _loadedKey;
     private int _loadSeq;
@@ -32,6 +37,9 @@ public partial class DeviceDeceasedPanel
 
     private FuneralStatus? _roomStatus;
     private DeceasedDetail? _detail;
+
+    /// <summary>위로 올려 둔 성함. 읽을 때마다 올리면 같은 값에 탭이 다시 그려진다.</summary>
+    private string? _reportedName;
 
     private bool HasDeceased => _detail is not null || _roomStatus?.Occupied is true;
 
@@ -149,7 +157,7 @@ public partial class DeviceDeceasedPanel
         _ = InvokeAsync(ReloadAsync);
     }
 
-    private Task ReloadAsync()
+    private async Task ReloadAsync()
     {
         var seq = ++_loadSeq;
         var roomId = Device.RoomId;
@@ -161,7 +169,8 @@ public partial class DeviceDeceasedPanel
             _roomNotFound = false;
             _loading = false;
             _hasLoaded = true;
-            return Task.CompletedTask;
+            await NotifyDeceasedAsync();
+            return;
         }
 
         _loading = true;
@@ -170,7 +179,7 @@ public partial class DeviceDeceasedPanel
         _roomStatus = null;
         _detail = null;
 
-        return LoadAsync(async () =>
+        await LoadAsync(async () =>
         {
             try
             {
@@ -226,6 +235,23 @@ public partial class DeviceDeceasedPanel
                 }
             }
         }, string.Empty, "고인 정보를 읽지 못했습니다");
+
+        await NotifyDeceasedAsync();
+    }
+
+    /// <summary>연결된 고인의 성함을 상위 화면에 올린다. 성함을 못 읽은 호실(상세가 404 고 현황에도 이름이 없을 때)은 <c>null</c> 이다 —
+    /// 그때 탭 이름에 빈 자리를 붙이면 「고인 - 」 이 된다.</summary>
+    private Task NotifyDeceasedAsync()
+    {
+        var name = HasDeceased && !string.IsNullOrWhiteSpace(DeceasedName) ? DeceasedName : null;
+
+        if (string.Equals(_reportedName, name, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        _reportedName = name;
+        return OnDeceasedChanged.InvokeAsync(name);
     }
 
     private void OpenPortraitPreview()

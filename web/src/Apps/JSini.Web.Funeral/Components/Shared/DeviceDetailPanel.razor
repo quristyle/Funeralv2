@@ -143,11 +143,12 @@
             </div>
         </DxTabPage>
 
-        <DxTabPage Text="고인">
+        <DxTabPage Text="@DeceasedTabText">
             <div class="fn-devtabs__body">
                 <DeviceDeceasedPanel @ref="_deceasedPanel"
                                      Device="@device"
-                                     SyncVersion="@_deceasedSyncVersion" />
+                                     SyncVersion="@_deceasedSyncVersion"
+                                     OnDeceasedChanged="@OnDeceasedChanged" />
             </div>
         </DxTabPage>
     </DxTabs>
