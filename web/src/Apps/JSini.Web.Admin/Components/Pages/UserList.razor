@@ -282,19 +282,15 @@
                     <DxTextBox @bind-Text="a.UserName" />
                 </DxFormLayoutItem>
 
-                @* Data 를 Values 와 같은 목록으로 준다. 빈 목록을 주면 DxTagBox 가
-                   이미 들어 있는 주소를 한 장도 안 그려서, 칸이 비어 보인 자리에
-                   새로 쳐 넣은 한 줄이 나머지 주소를 통째로 덮어쓴다. *@
-                <DxFormLayoutItem Caption="이메일" ColSpanMd="6">
-                    <DxTagBox Data="@a.Emails"
-                              @bind-Values="a.EmailValues"
-                              AllowCustomTags="true" />
+                @* 줄마다 글칸 하나다(ContactEditor). 대표가 어느 줄인지 그 자리에 적힌다 —
+                   알림과 보고서 메일이 대표로만 가는데 맨 앞이라는 것을 알아야만 알 수 있었다.
+                   한 줄이 창 폭을 다 쓰도록 칸을 12 로 둔다. *@
+                <DxFormLayoutItem Caption="이메일" ColSpanMd="12">
+                    <ContactEditor @bind-Values="a.Emails" @bind-Primary="a.Email" AddText="이메일 추가" />
                 </DxFormLayoutItem>
 
-                <DxFormLayoutItem Caption="연락처" ColSpanMd="6">
-                    <DxTagBox Data="@a.Phones"
-                              @bind-Values="a.PhoneValues"
-                              AllowCustomTags="true" />
+                <DxFormLayoutItem Caption="연락처" ColSpanMd="12">
+                    <ContactEditor @bind-Values="a.Phones" @bind-Primary="a.Phone" AddText="연락처 추가" />
                 </DxFormLayoutItem>
 
                 @if (!isNew)

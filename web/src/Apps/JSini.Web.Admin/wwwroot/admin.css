@@ -1819,6 +1819,32 @@
 
 .ad-contact > .jsini-badge { flex: 0 0 auto; }
 
+/* ── 이메일 · 연락처 고치기 (ContactEditor) ──────────────────
+
+   줄마다 글칸 하나다. 「대표」 딱지는 칸 뒤에 붙어 폭을 먹지 않고,
+   지우기 단추는 제 폭을 지킨다 — 글칸만 남은 자리를 채운다.
+   ---------------------------------------------------------- */
+
+.ad-contact-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.ad-contact-edit__row {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.ad-contact-edit__value { flex: 1 1 auto; min-width: 0; }
+
+.ad-contact-edit__row > .jsini-badge { flex: 0 0 auto; }
+
+.ad-contact-edit__add { align-self: flex-start; }
+
 /* ── 고정탭 관리 ──────────────────────────────────────────
 
    두 판 모두 `DxListBox` 다. 왼쪽이 고정된 것(순서가 뜻을 가진다),
