@@ -1,9 +1,9 @@
 @page "/funeral/player-download"
 @attribute [RouteKey("funeral.player-download")]
 
-@* [플레이어 다운로드] — DB 메뉴 `/system/player-download`. 빈소 디스플레이에 설치하는 Flutter 플레이어를 OS 별로 내려받는다. 파일은 GitHub Releases 에 있다.
+@* [플레이어 다운로드] — DB 메뉴 `/system/player-download`. 빈소 디스플레이에 설치하는 Flutter 플레이어를 OS 별 탭으로 나눠 내려받는다. 파일은 GitHub Releases 에 있다.
 리눅스는 배포판마다 파일이 다르다. Flutter 리눅스 빌드는 빌드한 곳의 glibc 를 요구하므로 자산 이름에 배포판이 들어가고, 짝짓기도 배포판·아키텍처까지 본다. 이름 규칙의 정본은 packaging/build_deb.sh 다.
-GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 익명 호출 제한을 피한다). 내려받기 자체는 브라우저가 GitHub 에서 바로 한다 — 수백 MB 를 포털이 중계하면 회로가 묶인다. *@
+GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 익명 호출 제한을 피한다). 내려받기 자체는 브라우저·터미널(curl)이 GitHub 에서 바로 한다 — 수백 MB 를 포털이 중계하면 회로가 묶인다. *@
 
 @inherits DataPage
 
@@ -37,53 +37,97 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
 </CommSch>
 
 <CommCont>
-    <div class="fn-pd">
-        @foreach (var platform in Platforms)
+    <DxTabs CssClass="fn-pd__tabs"
+            ScrollMode="TabsScrollMode.Auto"
+            ActiveTabIndex="@_tabIndex"
+            ActiveTabIndexChanged="@OnActiveTabIndexChanged">
+        @foreach (var group in OsTabs)
         {
-            var asset = Match(platform);
+            <DxTabPage @key="group.Key" Text="@group.Label">
+                <div class="fn-pd__pane">
+                    <p class="fn-pd__intro">@group.Description</p>
 
-            <div class="fn-pd__card">
-                <div class="fn-pd__head">
-                    <div class="fn-pd__title">@platform.Title</div>
-                    <div class="fn-pd__sub">@platform.Subtitle</div>
+                    <div class="fn-pd @(group.Platforms.Length == 1 ? "fn-pd--single" : null)">
+                        @foreach (var platform in group.Platforms)
+                        {
+                            var asset = Match(platform);
+                            var command = InstallCommand(platform, asset);
+                            var copied = IsCopied(platform.Key);
+
+                            <div @key="platform.Key" class="fn-pd__card">
+                                <div class="fn-pd__head">
+                                    <div class="fn-pd__title">@platform.Title</div>
+                                    <div class="fn-pd__sub">@platform.Subtitle</div>
+                                </div>
+
+                                <ul class="fn-pd__reqs">
+                                    @foreach (var requirement in platform.Requirements)
+                                    {
+                                        <li>@requirement</li>
+                                    }
+                                </ul>
+
+                                @* 고정폭 글꼴을 쓰지 않는다. 환경설정의 글꼴이 이 칸에만 안 먹어 화면 안에서 글꼴이 갈린다. 명령어는 회색 상자와 머리글로 알린다. *@
+                                <div class="fn-pd__cmd">
+                                    <div class="fn-pd__cmd-head">
+                                        <div class="fn-pd__cmd-meta">
+                                            <span class="fn-pd__cmd-title">다운로드 · 설치 명령</span>
+                                            <span class="fn-pd__cmd-shell">@platform.ShellLabel</span>
+                                        </div>
+
+                                        @if (command is not null)
+                                        {
+                                            <DxButton Text="@(copied ? "복사됨" : "복사")"
+                                                      IconCssClass="@(copied ? "jsini-icon-check" : "jsini-icon-copy")"
+                                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                                      SizeMode="SizeMode.Small"
+                                                      CssClass="fn-pd__copy"
+                                                      Click="@(() => CopyCommandAsync(platform, command))" />
+                                        }
+                                    </div>
+
+                                    @if (command is not null)
+                                    {
+                                        <div class="fn-pd__cmd-code" role="region" aria-label="@($"{platform.Title} 설치 명령")">@command</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="fn-pd__cmd-empty">이 버전에 이 OS 파일이 없어 설치 명령을 만들 수 없습니다.</div>
+                                    }
+                                </div>
+
+                                <div class="fn-pd__steps">
+                                    <div class="fn-pd__steps-title">설치 안내</div>
+                                    @foreach (var step in platform.Steps)
+                                    {
+                                        <div class="fn-pd__step">@step</div>
+                                    }
+                                </div>
+
+                                <div class="fn-pd__foot">
+                                    @if (asset is not null)
+                                    {
+                                        <a class="dxbl-btn dxbl-btn-primary fn-pd__download"
+                                           href="@asset.DownloadUrl" target="_blank" rel="noopener">
+                                            직접 내려받기
+                                        </a>
+                                        <div class="fn-pd__asset" title="@asset.Name">
+                                            @asset.Name · @Size(asset.Size)
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <span class="dxbl-btn dxbl-btn-secondary fn-pd__download fn-pd__download--off">
+                                            파일 없음
+                                        </span>
+                                        <div class="fn-pd__asset">이 버전에 이 OS 파일이 없습니다.</div>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
                 </div>
-
-                <ul class="fn-pd__reqs">
-                    @foreach (var requirement in platform.Requirements)
-                    {
-                        <li>@requirement</li>
-                    }
-                </ul>
-
-                @* 고정폭 글꼴을 쓰지 않는다. 환경설정의 글꼴이 이 칸에만 안 먹어 화면 안에서 글꼴이 갈린다. 명령어는 회색 상자와 머리글로 알린다. *@
-                <div class="fn-pd__steps">
-                    <div class="fn-pd__steps-title">설치 방법</div>
-                    @foreach (var step in platform.Steps)
-                    {
-                        <div class="fn-pd__step">@step</div>
-                    }
-                </div>
-
-                <div class="fn-pd__foot">
-                    @if (asset is not null)
-                    {
-                        <a class="dxbl-btn dxbl-btn-primary fn-pd__download"
-                           href="@asset.DownloadUrl" target="_blank" rel="noopener">
-                            내려받기
-                        </a>
-                        <div class="fn-pd__asset" title="@asset.Name">
-                            @asset.Name · @Size(asset.Size)
-                        </div>
-                    }
-                    else
-                    {
-                        <span class="dxbl-btn dxbl-btn-secondary fn-pd__download fn-pd__download--off">
-                            파일 없음
-                        </span>
-                        <div class="fn-pd__asset">이 버전에 이 OS 파일이 없습니다.</div>
-                    }
-                </div>
-            </div>
+            </DxTabPage>
         }
-    </div>
+    </DxTabs>
 </CommCont>

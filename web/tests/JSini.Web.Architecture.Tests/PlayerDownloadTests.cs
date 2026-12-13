@@ -1,0 +1,137 @@
+using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Pages;
+using Xunit;
+
+namespace JSini.Web.Architecture.Tests;
+
+/// <summary>
+/// /funeral/player-download 화면의 OS 별 탭 구분, 자산 매칭, curl 설치 명령 생성 및 클립보드 복사 구성을 검증한다.
+/// </summary>
+public sealed class PlayerDownloadTests
+{
+    private static string SolutionRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static string RazorPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "PlayerDownload.razor");
+
+    private static string CodeBehindPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "PlayerDownload.razor.cs");
+
+    private static string CssPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
+
+    [Fact]
+    public void OsTabs_는_OS_별_네_탭으로_모든_릴리스_자산을_중복없이_짝짓는다()
+    {
+        Assert.Equal(["windows", "raspberrypi", "ubuntu", "android"], PlayerDownload.OsTabs.Select(t => t.Key));
+
+        var assets = new List<PlayerAsset>
+        {
+            new() { Name = "funeralv2_player-1.0.4-windows-x64.zip", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-windows-x64.zip", Size = 20_000_000 },
+            new() { Name = "funeralv2-player_1.0.4_debian13_arm64.deb", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_debian13_arm64.deb", Size = 18_000_000 },
+            new() { Name = "funeralv2_player-1.0.4-debian13-arm64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-debian13-arm64.tar.gz", Size = 18_000_000 },
+            new() { Name = "funeralv2-player_1.0.4_ubuntu24_amd64.deb", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_ubuntu24_amd64.deb", Size = 19_000_000 },
+            new() { Name = "funeralv2-player_1.0.4_ubuntu24_arm64.deb", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_ubuntu24_arm64.deb", Size = 19_000_000 },
+            new() { Name = "funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz", Size = 19_000_000 },
+            new() { Name = "funeralv2_player-1.0.4-ubuntu24-arm64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-ubuntu24-arm64.tar.gz", Size = 19_000_000 },
+            new() { Name = "funeralv2_player-1.0.4-android-releasesigned.apk", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-android-releasesigned.apk", Size = 25_000_000 },
+        };
+
+        var matchedNames = new HashSet<string>(StringComparer.Ordinal);
+        var allPlatforms = PlayerDownload.OsTabs.SelectMany(t => t.Platforms).ToArray();
+
+        Assert.Equal(assets.Count, allPlatforms.Length);
+
+        foreach (var platform in allPlatforms)
+        {
+            var matched = PlayerDownload.MatchAsset(assets, platform);
+            Assert.NotNull(matched);
+            Assert.True(matchedNames.Add(matched!.Name), $"자산이 두 카드에 중복 매칭됨: {matched.Name}");
+
+            var cmd = PlayerDownload.InstallCommand(platform, matched);
+            Assert.False(string.IsNullOrWhiteSpace(cmd));
+            Assert.Contains("curl", cmd, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(matched.DownloadUrl, cmd, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void InstallCommand_는_OS_별_다운로드와_설치_명령을_만들고_자산이_없으면_null_을_돌려준다()
+    {
+        var winAsset = new PlayerAsset
+        {
+            Name = "funeralv2_player-1.0.4-windows-x64.zip",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-windows-x64.zip",
+        };
+        var winCmd = PlayerDownload.BuildWindowsInstallCommand(winAsset);
+        Assert.Contains("curl.exe -fSL", winCmd);
+        Assert.Contains("Expand-Archive", winCmd);
+        Assert.Contains(winAsset.DownloadUrl, winCmd);
+
+        var debAsset = new PlayerAsset
+        {
+            Name = "funeralv2-player_1.0.4_debian13_arm64.deb",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_debian13_arm64.deb",
+        };
+        var debCmd = PlayerDownload.BuildDebInstallCommand(debAsset);
+        Assert.Contains("curl -fSL -o '/tmp/funeralv2-player_1.0.4_debian13_arm64.deb'", debCmd);
+        Assert.Contains("sudo apt-get update && sudo apt-get install -y '/tmp/funeralv2-player_1.0.4_debian13_arm64.deb'", debCmd);
+        Assert.Contains("rm -f '/tmp/funeralv2-player_1.0.4_debian13_arm64.deb'", debCmd);
+
+        var tarAsset = new PlayerAsset
+        {
+            Name = "funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz",
+        };
+        var tarCmd = PlayerDownload.BuildTarInstallCommand(tarAsset);
+        Assert.Contains("curl -fSL", tarCmd);
+        Assert.Contains("| tar -xz -C /tmp", tarCmd);
+        Assert.Contains("cd '/tmp/funeralv2_player-1.0.4-ubuntu24-amd64'", tarCmd);
+        Assert.Contains("sudo systemctl daemon-reload", tarCmd);
+
+        var apkAsset = new PlayerAsset
+        {
+            Name = "funeralv2_player-1.0.4-android-releasesigned.apk",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-android-releasesigned.apk",
+        };
+        var apkCmd = PlayerDownload.BuildAndroidInstallCommand(apkAsset);
+        Assert.Contains("curl -fSL -o \"funeralv2_player-1.0.4-android-releasesigned.apk\"", apkCmd);
+        Assert.Contains("adb install -r \"funeralv2_player-1.0.4-android-releasesigned.apk\"", apkCmd);
+
+        var firstPlatform = PlayerDownload.OsTabs[0].Platforms[0];
+        Assert.Null(PlayerDownload.InstallCommand(firstPlatform, null));
+        Assert.Null(PlayerDownload.InstallCommand(firstPlatform, new PlayerAsset { Name = "a.zip", DownloadUrl = "" }));
+    }
+
+    [Fact]
+    public void PlayerDownload_화면에_OS_탭_설치명령_클립보드복사_스타일이_정의되어_있다()
+    {
+        var razor = File.ReadAllText(RazorPath);
+        var cs = File.ReadAllText(CodeBehindPath);
+        var css = File.ReadAllText(CssPath);
+
+        Assert.Contains("<DxTabs", razor);
+        Assert.Contains("<DxTabPage", razor);
+        Assert.Contains("OsTabs", razor);
+        Assert.Contains("fn-pd__cmd", razor);
+        Assert.Contains("CopyCommandAsync", razor);
+        Assert.Contains("jsini-icon-copy", razor);
+        Assert.Contains("jsini-icon-check", razor);
+
+        Assert.Contains("jsiniClipboard.copy", cs);
+
+        Assert.Contains(".fn-pd__tabs", css);
+        Assert.Contains(".fn-pd__cmd", css);
+        Assert.Contains(".fn-pd__cmd-code", css);
+    }
+}

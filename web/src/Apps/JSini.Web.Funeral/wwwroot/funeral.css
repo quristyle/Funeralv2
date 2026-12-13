@@ -1206,27 +1206,56 @@
   margin-bottom: 0.75rem;
 }
 
-/* ── 플레이어 내려받기 ── OS 별 카드 일곱 장. 카드 영역만 안에서 구른다. 쪽 전체가 구르면 조건줄이 밀려난다. */
+/* ── 플레이어 내려받기 ── OS 별 탭과 설치 카드. 탭 내용 상자만 안에서 구른다. 쪽 전체가 구르면 조건줄과 탭 줄이 밀려난다. */
+
+.fn-pd__tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.fn-pd__tabs > .dxbl-tabs-content-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-pd__tabs .dxbl-tabs-content {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-pd__pane {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.9rem 0.25rem 0.5rem 0;
+}
+
+.fn-pd__intro {
+  margin: 0 0 0.9rem;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
 
 .fn-pd {
   display: grid;
   gap: 1rem;
   grid-template-columns: 1fr;
-  overflow-y: auto;
-  padding-right: 0.25rem;
 }
 
-@media (width >= 768px) {
-  .fn-pd { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (width >= 1280px) {
-  .fn-pd { grid-template-columns: repeat(3, 1fr); }
+@media (width >= 960px) {
+  .fn-pd { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fn-pd--single { grid-template-columns: minmax(0, 46rem); }
 }
 
 .fn-pd__card {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 1rem;
   border: 1px solid var(--jsini-border);
   border-radius: 0.6rem;
@@ -1242,7 +1271,7 @@
 }
 
 .fn-pd__reqs {
-  margin: 0.9rem 0 0;
+  margin: 0.85rem 0 0;
   padding-left: 1.1rem;
   font-size: var(--jsini-fs-xs);
   color: var(--jsini-text-muted);
@@ -1250,9 +1279,69 @@
 
 .fn-pd__reqs li { padding: 0.1rem 0; }
 
+/* curl 다운로드·설치 명령 상자. URL 이 길어 줄바꿈을 허용해 카드 가로 넘침을 막는다. */
+.fn-pd__cmd {
+  margin-top: 0.85rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-theme-hover);
+  overflow: hidden;
+}
+
+.fn-pd__cmd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.65rem;
+  border-bottom: 1px solid var(--jsini-border);
+}
+
+.fn-pd__cmd-meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fn-pd__cmd-title {
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.fn-pd__cmd-shell {
+  padding: 0.08rem 0.4rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.3rem;
+  background: var(--jsini-surface);
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-pd__copy {
+  flex-shrink: 0;
+}
+
+.fn-pd__cmd-code {
+  padding: 0.65rem;
+  font-size: var(--jsini-fs-2xs);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  user-select: all;
+}
+
+.fn-pd__cmd-empty {
+  padding: 0.65rem;
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+}
+
 .fn-pd__steps {
-  margin-top: 0.9rem;
-  padding: 0.6rem;
+  margin-top: 0.8rem;
+  padding: 0.6rem 0.65rem;
   border-radius: 0.4rem;
   background: var(--jsini-theme-hover);
 }
@@ -1268,7 +1357,7 @@
 .fn-pd__step {
   font-size: var(--jsini-fs-2xs);
   line-height: 1.6;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
 
 /* 카드 높이가 제각각이라 단추를 바닥에 붙인다 — 줄이 맞아야 눈이 쉬어 간다. */
