@@ -218,9 +218,29 @@ public sealed class DecorationListTests
         var inEditForm = razor[editFormIndex..];
 
         Assert.DoesNotContain("<FilePicker", beforeGrid);
+        Assert.DoesNotContain("<DxUpload", beforeGrid);
         Assert.DoesNotContain("OnPickedAsync", razor);
         Assert.DoesNotContain("private async Task UploadAsync", cs);
         Assert.Contains("<FilePicker", inEditForm);
         Assert.Contains("OnEditPicked(files, m)", inEditForm);
+    }
+
+    [Theory]
+    [InlineData("VideoList.razor", "/funeral/building/video", "VIDEO")]
+    [InlineData("BackgroundList.razor", "/funeral/building/background", "BACKGROUND")]
+    [InlineData("AudioList.razor", "/funeral/building/audio", "AUDIO")]
+    [InlineData("DecorationList.razor", "/funeral/building/decoration", "IMAGE")]
+    public void 영상_배경_음원_장식_네_화면은_모두_공용_MediaSourceList를_쓰며_별도_상단_파일고르기가_없다(
+        string pageFile, string route, string sourceType)
+    {
+        var pagePath = Path.Combine(
+            RepoRoot(), "web", "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", pageFile);
+        var pageRazor = File.ReadAllText(pagePath);
+
+        Assert.Contains($"@page \"{route}\"", pageRazor);
+        Assert.Contains("<MediaSourceList", pageRazor);
+        Assert.Contains($"SourceType=\"{sourceType}\"", pageRazor);
+        Assert.DoesNotContain("<FilePicker", pageRazor);
+        Assert.DoesNotContain("<DxUpload", pageRazor);
     }
 }
