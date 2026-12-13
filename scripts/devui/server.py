@@ -178,6 +178,30 @@ def app_help(app):
     }
 
 
+def offline_help():
+    """제어판이 꺼졌을 때 화면이 띄우는 띠에 담는 명령 — 다시 띄우는 길.
+
+    제어판은 저를 켜지 못한다. 꺼진 서버에는 단추를 누를 자리가 없으므로,
+    해 줄 수 있는 것은 사람이 손으로 칠 명령을 보여 주는 것까지다.
+    ?(app_help) 와 같이 지금 돌고 있는 쪽의 명령만 담는다.
+    """
+    env = "" if PORT == 5600 else f"DEVUI_PORT={PORT} "
+    notes = [
+        f"저장소 뿌리({ROOT})에서 칩니다.",
+        "꺼진 것은 제어판뿐이라 개발 서버들은 그대로 돌고 있습니다 — "
+        "다시 띄우면 지금 상태가 그대로 보입니다.",
+        "이 창은 그대로 두어도 됩니다. 서버가 돌아오면 저절로 이어집니다.",
+    ]
+    if IS_WIN:
+        pre = "" if PORT == 5600 else f"set DEVUI_PORT={PORT} && "
+        return {"cmds": [{"t": "다시 띄우기", "c": f"{pre}devui.cmd"},
+                         {"t": "까닭 보기", "c": "type logs\\devui.log"}],
+                "notes": notes}
+    return {"cmds": [{"t": "다시 띄우기", "c": f"{env}./devui.sh"},
+                     {"t": "까닭 보기", "c": "tail -30 logs/devui.log"}],
+            "notes": notes}
+
+
 def app_exe_dir(app):
     return (ROOT / app["path"] / "build" / APP_BUILD_OS).resolve()
 
@@ -698,6 +722,7 @@ SERVICE_DIRS = {str((ROOT / s["path"]).resolve()): s["key"] for s in SERVICES}
 APPS = load_apps()
 APP_KEYS = {a["key"] for a in APPS}
 APP_HELP = {a["key"]: app_help(a) for a in APPS}
+OFFLINE_HELP = offline_help()
 MODULES = load_modules()
 # MFE 를 품는 서비스. SERVER_NAME 으로 찾는다 — 경로나 순서보다 덜 흔들린다.
 MODULE_HOST = next((s["key"] for s in SERVICES if s["name"] == "PORTAL_SHELL"), None)
@@ -863,6 +888,25 @@ button:disabled{opacity:.42;cursor:not-allowed}
 .help-notes{margin:9px 0 0;padding-left:17px;color:var(--muted);font-size:12px}
 .help-notes li{margin-top:4px}
 
+/* 제어판 서버가 꺼졌을 때 맨 위에 까는 띠. 머리글보다도 위에 둔다 —
+   아래에 보이는 숫자가 전부 멈춘 것이라, 그것들보다 먼저 읽혀야 한다. */
+#offline{border:1px solid var(--fail);border-left-width:4px;border-radius:9px;
+         background:var(--card);padding:11px 13px 10px;margin-bottom:14px;flex:none}
+#offline[hidden]{display:none}
+.off-top{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
+.off-top b{color:var(--fail);font-size:15px}
+.off-dot{width:9px;height:9px;border-radius:99px;background:var(--fail);flex:none;
+         align-self:center;animation:pulse 1.1s ease-in-out infinite}
+.off-why{color:var(--muted);font-size:12px}
+.off-stale{color:var(--muted);font-size:12px;margin:4px 0 9px}
+
+/* 꺼진 동안 보이는 카드와 로그는 "지금"이 아니라 마지막으로 받은 그림이다.
+   흐리게 깔아 눈으로 가르고, 단추는 JS 가 따로 막는다 — 칸 전체에
+   pointer-events 를 끊으면 로그를 굴려 읽지도 못한다. */
+body.stale .grid,body.stale #pull,body.stale #allstop,body.stale #all{
+  opacity:.4;filter:grayscale(.9)}
+body.stale .cols>.right,body.stale .mfe{opacity:.55}
+
 details{border:1px solid var(--line);border-radius:9px;background:var(--card);overflow:hidden}
 /* 펼쳤을 때만 남은 높이를 다 가져간다. 접었으면 제목 줄만큼만 차지한다 —
    안 그러면 빈 상자가 오른쪽 칸을 통째로 덮는다. */
@@ -913,6 +957,15 @@ summary::marker{color:var(--muted)}
   if(t==="dark"||t==="light")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head><body><div class="wrap">
 
+<div id="offline" hidden>
+  <div class="off-top"><span class="off-dot"></span>
+    <b id="off-head">제어판 서버가 꺼져 있습니다</b>
+    <span class="off-why" id="off-why"></span></div>
+  <div class="off-stale" id="off-stale"></div>
+  <div id="off-cmds"></div>
+  <ul class="help-notes" id="off-notes"></ul>
+</div>
+
 <header>
   <h1>JSini 개발 서버 제어판</h1>
   <span class="sum" id="summary">…</span>
@@ -956,6 +1009,81 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const viewKey = v => v ? v.kind + ":" + (v.id || v.key) : "";
 
 const BOOT_SLOW_SEC = __BOOT_SLOW__;
+
+// 제어판 서버가 꺼진 것을 알리는 자리.
+//
+// 한 번 어긋났다고 떠들지 않는다 — 폴링 한 바퀴가 튄 것과 서버가 죽은 것은
+// 다르다. 연속 두 번(≈5초) 어긋나면 그때 띄운다. 세 번까지 기다리면 "눌러도
+// 아무 일이 없는" 시간이 7초를 넘어 늦다.
+//
+// 답이 없는 것도 실패로 센다. 꺼진 포트는 바로 거절당하지만, 프로세스가 살아
+// 멈춘 경우에는 fetch 가 몇십 초를 매달린 채 실패로도 안 떨어진다.
+const FAIL_LIMIT = 2;
+const STATE_TIMEOUT = 4000;
+const OFFLINE_HELP = __OFFLINE_HELP__;
+const TITLE = document.title;
+const offEl = document.getElementById("offline");
+let failCount = 0, lastOk = null, offline = false;
+
+// 서버가 죽은 것과 응답이 이상한 것을 가른다 — 고칠 자리가 다르다.
+// 전자는 다시 띄우는 것이고, 후자는 떠 있는 제어판의 로그를 보는 것이다.
+function failInfo(e) {
+  if (e && e.name === "AbortError")
+    return {head: "제어판 서버가 응답하지 않습니다",
+            why: `${STATE_TIMEOUT / 1000}초 안에 답이 없습니다 — 꺼졌거나 멈춰 있습니다.`};
+  if (e && e.status)
+    return {head: "제어판 서버가 제대로 답하지 않습니다",
+            why: `${e.path} 가 ${e.status} 를 돌려줍니다 — 서버는 떠 있고 그 안에서 깨졌습니다.`};
+  return {head: "제어판 서버가 꺼져 있습니다",
+          why: `${location.host} 에 연결하지 못했습니다.`};
+}
+
+function ago(ms) {
+  const s = Math.round(ms / 1000);
+  if (s < 60) return `${s}초 전`;
+  if (s < 3600) return `${Math.floor(s / 60)}분 ${s % 60}초 전`;
+  return `${Math.floor(s / 3600)}시간 ${Math.floor(s % 3600 / 60)}분 전`;
+}
+
+// 꺼진 동안에는 카드를 다시 그리지 못하므로, 거기 붙은 단추를 직접 잠근다.
+// 돌아오면 폴링이 카드를 통째로 다시 그려 제자리로 간다.
+function lockButtons(lock) {
+  document.querySelectorAll(".wrap button[data-a]").forEach(b => { b.disabled = lock; });
+  ["pull", "allstop", "all"].forEach(id => { document.getElementById(id).disabled = lock; });
+}
+
+function goDown(e, now) {
+  if (!offline && ++failCount < FAIL_LIMIT && !now) return;
+  const info = failInfo(e);
+  document.getElementById("off-head").textContent = info.head;
+  document.getElementById("off-why").textContent = info.why;
+  document.getElementById("off-stale").textContent = lastOk
+    ? `마지막으로 상태를 받은 때 ${new Date(lastOk).toLocaleTimeString()} `
+      + `(${ago(Date.now() - lastOk)}) — 아래 카드와 로그는 그때 그림입니다.`
+    : "아직 한 번도 상태를 받지 못했습니다.";
+  if (offline) return;
+  offline = true;
+  offEl.hidden = false;
+  document.body.classList.add("stale");
+  document.title = "⚠ " + TITLE;
+  lockButtons(true);
+}
+
+function goUp() {
+  failCount = 0; lastOk = Date.now();
+  if (!offline) return;
+  offline = false;
+  offEl.hidden = true;
+  document.body.classList.remove("stale");
+  document.title = TITLE;
+  lockButtons(false);          // 카드는 이어지는 그리기가 제 상태대로 되잡는다
+}
+
+document.getElementById("off-cmds").innerHTML = OFFLINE_HELP.cmds.map(
+  c => `<div class="cmd"><span class="t">${esc(c.t)}</span><code>${esc(c.c)}</code>
+    <button class="copy" data-copy="${esc(c.c)}" title="클립보드에 복사">복사</button></div>`).join("");
+document.getElementById("off-notes").innerHTML =
+  OFFLINE_HELP.notes.map(n => `<li>${esc(n)}</li>`).join("");
 
 // 카드에 적을 상태. 서버가 프로세스·포트·직전 작업으로 가른 state 를 그대로 쓰고,
 // 작업이 돌고 있는 동안만 그 위에 "작업 중" 을 덮는다.
@@ -1157,8 +1285,14 @@ function show(v) {
 }
 
 async function refresh() {
-  const r = await fetch("/api/state");
-  const d = await r.json();
+  let d;
+  try {
+    d = await getJson("/api/state");
+  } catch (e) {
+    goDown(e);
+    return;
+  }
+  goUp();
   services = d.services; apps = d.apps || []; jobs = d.jobs; globalBusy = d.globalBusy;
 
   section(document.getElementById("sec-back"), "백엔드",
@@ -1182,6 +1316,20 @@ async function refresh() {
     view = null; logEl.textContent = "";
   }
   renderTabs();
+}
+
+// 꺼진 서버를 기다리다 매달리지 않게 시간을 끊고, 200 이 아닌 답도 실패로 올린다.
+async function getJson(url, init) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), STATE_TIMEOUT);
+  let r;
+  try {
+    r = await fetch(url, {...(init || {}), signal: ctl.signal});
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!r.ok) throw Object.assign(new Error(url + " " + r.status), {status: r.status, path: url});
+  return r.json();
 }
 
 async function pullLog() {
@@ -1210,11 +1358,16 @@ function append(text) {
 
 async function run(action, svc, confirmMsg) {
   if (confirmMsg && !confirm(confirmMsg)) return;
-  const r = await fetch("/api/run", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({action, svc})
-  });
-  const d = await r.json();
+  let d;
+  try {
+    d = await getJson("/api/run", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action, svc})
+    });
+  } catch (e) {
+    goDown(e, true);           // 사람이 누른 것이라 한 번 실패해도 바로 알린다
+    return;
+  }
   if (d.error) { alert(d.error); return; }
   show({kind: "job", id: d.job});
   refresh();
@@ -1355,6 +1508,8 @@ class Handler(BaseHTTPRequestHandler):
                        PAGE.replace("__SCRIPT__", SCRIPT.name)
                            .replace("__APP_BUILD__", APP_BUILD_CMD)
                            .replace("__APP_HELP__", json.dumps(APP_HELP, ensure_ascii=False))
+                           .replace("__OFFLINE_HELP__",
+                                    json.dumps(OFFLINE_HELP, ensure_ascii=False))
                            .replace("__BOOT_SLOW__", str(BOOT_SLOW_SEC)),
                        "text/html; charset=utf-8")
         elif path == "/api/state":
