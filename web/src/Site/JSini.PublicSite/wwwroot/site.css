@@ -676,6 +676,23 @@ a {
 
 .dl-item__body { min-width: 0; flex: 1; }
 
+/* 프로그램 아이콘. 줄마다 같은 자리를 먹도록 치수를 못 박는다(그림이 없는 줄은 빈 네모가 그 자리를 지킨다). */
+.dl-item__icon {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  object-fit: contain;
+}
+
+.dl-item__icon--none { border: 1px solid var(--mist); }
+
+/* 아래로 펼치는 항목(플레이어)은 세로로 쌓이므로 아이콘과 글을 머리 줄에서 나란히 세운다. */
+.dl-item__head {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
 .dl-item__title {
   margin: 0;
   overflow: hidden;

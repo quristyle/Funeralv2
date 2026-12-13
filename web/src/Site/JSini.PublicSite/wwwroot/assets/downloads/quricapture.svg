@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <title>quriCapture 아이콘</title>
+  <desc>저 프로그램에는 받아 올 아이콘 파일이 없어 같은 색판으로 그린 것이다. 잡아 둘 자리를 가리키는 네 귀퉁이.</desc>
+  <rect width="64" height="64" fill="#0a0a0a"/>
+  <g fill="#e6e8ea">
+    <rect x="12" y="12" width="16" height="4"/>
+    <rect x="12" y="12" width="4" height="16"/>
+    <rect x="12" y="48" width="16" height="4"/>
+    <rect x="12" y="36" width="4" height="16"/>
+  </g>
+  <g fill="#9aa1ab">
+    <rect x="36" y="12" width="16" height="4"/>
+    <rect x="48" y="12" width="4" height="16"/>
+    <rect x="36" y="48" width="16" height="4"/>
+    <rect x="48" y="36" width="4" height="16"/>
+  </g>
+  <rect x="28" y="28" width="8" height="8" fill="#79bd8b"/>
+</svg>

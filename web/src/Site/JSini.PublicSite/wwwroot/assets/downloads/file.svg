@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
+  <title>자료 아이콘</title>
+  <desc>프로그램을 가릴 수 없는 자료(CMS 자료실)가 쓰는 기본 그림.</desc>
+  <rect width="64" height="64" fill="#0a0a0a"/>
+  <path d="M18,12 H38 L46,20 V52 H18 Z" fill="#e6e8ea"/>
+  <path d="M38,12 L46,20 H38 Z" fill="#9aa1ab"/>
+  <g fill="#0a0a0a">
+    <rect x="24" y="28" width="16" height="3"/>
+    <rect x="24" y="35" width="16" height="3"/>
+    <rect x="24" y="42" width="10" height="3"/>
+  </g>
+</svg>

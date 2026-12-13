@@ -14,7 +14,7 @@ public partial class Downloads
 
     [Parameter] public string? Locale { get; set; }
 
-    /// <summary>거를 분류. 없으면 전체.</summary>
+    /// <summary>고른 분류. 주소에 없으면 맨 앞 탭이다(<see cref="Picked"/>) — 전체를 한 번에 깔지 않는다.</summary>
     [SupplyParameterFromQuery(Name = "category")]
     public string? Category { get; set; }
 
@@ -26,34 +26,122 @@ public partial class Downloads
     /// <summary>이미지에 함께 구워 온 설치 파일들. CMS 목록과 따로 다룬다.</summary>
     private List<BundledItem> _bundled = [];
 
-    private List<BundledItem> ShownBundled => string.IsNullOrEmpty(Category)
-        ? _bundled
-        : [.. _bundled.Where(x => string.Equals(x.Category(L), Category, StringComparison.Ordinal))];
+    /// <summary>탭에 설 분류. 차례는 <see cref="Rank"/> 가 정한다.</summary>
+    private List<string> _categories = [];
 
-    private List<string> Categories
+    private List<string> Categories => _categories;
+
+    /// <summary>지금 펼쳐 보이는 분류. 주소에 없으면 맨 앞 탭이다.</summary>
+    private string? Picked => string.IsNullOrEmpty(Category) ? _categories.FirstOrDefault() : Category;
+
+    /// <summary>
+    /// 탭 차례 — 안드로이드 앱 · 화면 캡처 · 빈소 디스플레이가 앞에 서고 나머지(CMS 분류)는 뒤에 붙는다.
+    /// 분류 <b>이름</b>을 글자로 박지 않는다. 영문 화면에서는 같은 분류가 다른 글자라(「Android app」)
+    /// 박아 두면 그쪽 차례가 조용히 어긋난다 — 조각이 들고 온 key 로 가른다.
+    /// </summary>
+    private int Rank(string category)
     {
-        get
+        var key = KeyOf(category);
+
+        if (key.StartsWith("android", StringComparison.Ordinal))
         {
-            var categories = _items.Select(x => x.Category)
-                .Where(c => !string.IsNullOrWhiteSpace(c))
-                .Select(c => c!)
-                .ToList();
-            categories.AddRange(_bundled.Select(b => b.Category(L)));
-            categories.Add(T.Player.Category);
-            return categories.Distinct(StringComparer.Ordinal).ToList();
+            return 0;
         }
+
+        if (key.StartsWith("quricapture", StringComparison.Ordinal))
+        {
+            return 1;
+        }
+
+        return string.Equals(category, T.Player.Category, StringComparison.Ordinal) ? 2 : 3;
     }
 
+    /// <summary>그 분류를 들고 온 조각의 key. 조각이 없는 분류(CMS)면 빈 글자다.</summary>
+    private string KeyOf(string? category) =>
+        _bundled.FirstOrDefault(b => string.Equals(b.Category(L), category, StringComparison.Ordinal))?.Spec.Key
+        ?? string.Empty;
+
+    private List<string> BuildCategories()
+    {
+        var cms = _items.Select(x => x.Category)
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c!);
+
+        var all = _bundled.Select(b => b.Category(L))
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Concat(cms)
+            .Append(T.Player.Category)
+            .Distinct(StringComparer.Ordinal);
+
+        // OrderBy 는 안정 정렬이라 Rank 가 같은 것들(CMS 분류)은 들어온 차례를 지킨다.
+        return [.. all.OrderBy(Rank)];
+    }
+
+    private List<BundledItem> ShownBundled =>
+        [.. _bundled.Where(x => string.Equals(x.Category(L), Picked, StringComparison.Ordinal))];
+
     /// <summary>플레이어 항목을 그릴지. 릴리스가 없어도 「준비 중」으로 그리므로 분류만 본다.</summary>
-    private bool ShowPlayer => string.IsNullOrEmpty(Category) ||
-                               string.Equals(Category, T.Player.Category, StringComparison.Ordinal);
+    private bool ShowPlayer => string.Equals(Picked, T.Player.Category, StringComparison.Ordinal);
 
     /// <summary>최신 플레이어 릴리스. 조각이 없거나 깨졌으면 null — 화면이 「준비 중」을 띄운다.</summary>
     private PlayerRelease? _player;
 
-    private List<DownloadItem> Shown => string.IsNullOrEmpty(Category)
-        ? _items
-        : [.. _items.Where(x => string.Equals(x.Category, Category, StringComparison.Ordinal))];
+    private List<DownloadItem> Shown =>
+        [.. _items.Where(x => string.Equals(x.Category, Picked, StringComparison.Ordinal))];
+
+    // -----------------------------------------------------------------------
+    // 아이콘
+    // -----------------------------------------------------------------------
+    //
+    // DB(site.downloads)에도 조각에도 그림 칸이 없다. 그래서 **자료마다**가 아니라
+    // **프로그램마다** 한 장을 두고, 조각의 key(없으면 분류)로 고른다.
+    //
+    // 파일은 그 프로그램의 실제 아이콘이다 — 안드로이드 적응형 아이콘의 앞면을
+    // 브랜드 바탕에 얹은 것과 플레이어의 창 아이콘. quriCapture 는 저쪽 저장소에
+    // 받아 올 그림이 없어 같은 색판으로 그렸다.
+
+    private const string IconDir = "assets/downloads";
+    private const string FallbackIcon = "file.svg";
+
+    /// <summary>wwwroot 에 실제로 있는 아이콘 파일 이름. 없는 그림을 마크업에 넣으면 404 가 돌아온 뒤에야 지워진다(사례 그림과 같은 규칙).</summary>
+    private static string[]? _icons;
+
+    private string[] Icons => _icons ??= LoadIcons();
+
+    private string[] LoadIcons()
+    {
+        var dir = Path.Combine(Environment.WebRootPath, IconDir);
+
+        return Directory.Exists(dir)
+            ? [.. Directory.EnumerateFiles(dir).Select(Path.GetFileName).OfType<string>()]
+            : [];
+    }
+
+    /// <summary>그 파일이 있으면 주소를, 없으면 기본 그림을, 그것마저 없으면 null 을 돌려준다. null 이면 화면이 빈 자리만 남긴다.</summary>
+    private string? IconUrl(string file)
+    {
+        if (Icons.Contains(file, StringComparer.Ordinal))
+        {
+            return $"{IconDir}/{file}";
+        }
+
+        return Icons.Contains(FallbackIcon, StringComparer.Ordinal) ? $"{IconDir}/{FallbackIcon}" : null;
+    }
+
+    private static string IconFileFor(string key) =>
+        key.StartsWith("android", StringComparison.Ordinal) ? "jsini-portal.png"
+        : key.StartsWith("quricapture", StringComparison.Ordinal) ? "quricapture.svg"
+        : FallbackIcon;
+
+    private string? PlayerIcon => IconUrl("player.png");
+
+    private string? IconFor(BundledItem b) => IconUrl(IconFileFor(b.Spec.Key));
+
+    /// <summary>CMS 자료의 아이콘. 그 분류에 프로그램이 있으면 그 그림을 함께 쓴다.</summary>
+    private string? IconFor(DownloadItem d) =>
+        string.Equals(d.Category, T.Player.Category, StringComparison.Ordinal)
+            ? PlayerIcon
+            : IconUrl(IconFileFor(KeyOf(d.Category)));
 
     /// <summary>1MB 를 넘으면 MB, 아니면 KB. 원본과 같은 규칙이다.</summary>
     private static string FormatSize(long bytes)
@@ -68,6 +156,7 @@ public partial class Downloads
         _items = await Api.DownloadsAsync(L);
         _bundled = LoadBundled();
         _player = LoadPlayer();
+        _categories = BuildCategories();
         Api.RecordVisit($"/{L}/downloads", L);
     }
 

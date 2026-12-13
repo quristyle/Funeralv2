@@ -2,6 +2,8 @@
 
 @*
     자료실. 분류 거르기는 버튼 상태가 아니라 주소(?category=…)로 둔다. 회로가 없어 상태를 서버가 들 수 없고, 거른 화면을 링크로 보내고 뒤로 가기가 되기 때문이다.
+
+    탭은 한 번에 하나만 펼친다 — 「전체」 칸을 두지 않는다. 주소에 분류가 없으면 맨 앞 탭(안드로이드 앱)이고, 그 자리를 「전체」가 차지하면 들어선 사람이 보는 것이 설치 파일 목록이 아니라 모든 자료가 된다.
 *@
 
 <PageTitle>@T.Nav.Downloads — JSINI</PageTitle>
@@ -20,12 +22,9 @@
     @if (Categories.Count > 0)
     {
         <div class="chips">
-            <a class="chip @(string.IsNullOrEmpty(Category) ? "chip--on" : "")"
-               href="@($"/{L}/downloads")">ALL</a>
-
             @foreach (var c in Categories)
             {
-                <a class="chip @(Category == c ? "chip--on" : "")"
+                <a class="chip @(Picked == c ? "chip--on" : "")"
                    href="@($"/{L}/downloads?category={Uri.EscapeDataString(c)}")">@c</a>
             }
         </div>
@@ -42,30 +41,33 @@
             @if (ShowPlayer)
             {
                 <li class="dl-item dl-item--stack">
-                    <div class="dl-item__body">
-                        <p class="dl-item__title">@T.Player.Title</p>
-                        <p class="dl-item__desc dl-item__desc--wrap">@T.Player.Desc</p>
-                        @if (_player is { } p)
-                        {
-                            <p class="dl-item__meta">
-                                <span>v@(p.Version)</span>
-                                @if (p.Date is { } pd)
-                                {
-                                    <span> · @SiteTime.KoreaDate(pd)</span>
-                                }
-                                <span> · GitHub</span>
-                                @if (p.ReleaseUrl is { } ru)
-                                {
-                                    <span> · </span>
-                                    <a class="link-quiet" href="@ru"
-                                       target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
-                                }
-                            </p>
-                        }
-                        else
-                        {
-                            <p class="dl-item__meta">@T.Player.Preparing</p>
-                        }
+                    <div class="dl-item__head">
+                        @IconBox(PlayerIcon)
+                        <div class="dl-item__body">
+                            <p class="dl-item__title">@T.Player.Title</p>
+                            <p class="dl-item__desc dl-item__desc--wrap">@T.Player.Desc</p>
+                            @if (_player is { } p)
+                            {
+                                <p class="dl-item__meta">
+                                    <span>v@(p.Version)</span>
+                                    @if (p.Date is { } pd)
+                                    {
+                                        <span> · @SiteTime.KoreaDate(pd)</span>
+                                    }
+                                    <span> · GitHub</span>
+                                    @if (p.ReleaseUrl is { } ru)
+                                    {
+                                        <span> · </span>
+                                        <a class="link-quiet" href="@ru"
+                                           target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
+                                    }
+                                </p>
+                            }
+                            else
+                            {
+                                <p class="dl-item__meta">@T.Player.Preparing</p>
+                            }
+                        </div>
                     </div>
                     @if (_player is { } pl)
                     {
@@ -103,6 +105,7 @@
             @foreach (var b in ShownBundled)
             {
                 <li class="dl-item">
+                    @IconBox(IconFor(b))
                     <div class="dl-item__body">
                         <p class="dl-item__title">@b.Title(L)</p>
                         @if (!string.IsNullOrWhiteSpace(b.Desc(L)))
@@ -143,6 +146,7 @@
             @foreach (var d in Shown)
             {
                 <li class="dl-item">
+                    @IconBox(IconFor(d))
                     <div class="dl-item__body">
                         <p class="dl-item__title">@d.Title</p>
                         @if (!string.IsNullOrWhiteSpace(d.Description))
@@ -173,3 +177,18 @@
         </ul>
     }
 </section>
+
+@code {
+    @* 자료 줄 왼쪽의 아이콘 한 장. 그림이 없으면 빈 자리만 남긴다 — 그 줄만 글이 왼쪽으로 당겨져 목록이 어긋나지 않게. *@
+    private RenderFragment IconBox(string? url) => __builder =>
+    {
+        if (url is null)
+        {
+            <span class="dl-item__icon dl-item__icon--none" aria-hidden="true"></span>
+        }
+        else
+        {
+            <img class="dl-item__icon" src="@url" alt="" width="40" height="40" loading="lazy" />
+        }
+    };
+}
