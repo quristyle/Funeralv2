@@ -10,7 +10,6 @@ import 'package:funeralv2_player/pages/kiosk/kiosk_view.dart';
 import 'package:funeralv2_player/pages/multimedia/multimedia_view.dart';
 import 'package:funeralv2_player/pages/portrait/portrait_view.dart';
 import 'package:funeralv2_player/pages/settings_screen.dart';
-import 'package:funeralv2_player/services/display/display_mode_service.dart';
 import 'package:funeralv2_player/services/display/player_font_service.dart';
 import 'package:funeralv2_player/services/network/device_mac_service.dart';
 import 'package:funeralv2_player/services/network/link_probe.dart';
@@ -891,9 +890,6 @@ void main() {
           statusMessage: '서버 연결 정상',
           serverCheckedAt: serverCheckedAt,
           internetResult: internetResult,
-          displayAspect: DisplayAspect.ratio16x9,
-          isDisplayModeSupported: true,
-          applyingAspect: false,
           showWindowModeSection: true,
           windowFreeMove: windowFreeMove,
           applyingWindowMode: false,
@@ -905,7 +901,6 @@ void main() {
           onTestConnection: () {},
           onRecheckLinks: () {},
           onOpenUpdateDialog: onOpenUpdate ?? () {},
-          onApplyDisplayAspect: (_) {},
           onSelectFont: onSelectFont ?? (_) {},
           onToggleWindowFreeMove: onToggleWindow ?? (_) {},
           onCancel: onCancel ?? () {},
@@ -1036,10 +1031,6 @@ void main() {
           publicIpController: publicIpController,
           connectionStatus: 'FAIL',
           statusMessage: statusMessage,
-          displayAspect: DisplayAspect.ratio16x10,
-          aspectMessage: '16:10 해상도 적용 실패: 모니터 EDID 후보 목록을 확인해 주세요.',
-          isDisplayModeSupported: true,
-          applyingAspect: false,
           showWindowModeSection: true,
           windowFreeMove: true,
           applyingWindowMode: false,
@@ -1050,7 +1041,6 @@ void main() {
           onTestConnection: () {},
           onRecheckLinks: () {},
           onOpenUpdateDialog: () {},
-          onApplyDisplayAspect: (_) {},
           onSelectFont: (_) {},
           onToggleWindowFreeMove: (_) {},
           onCancel: () {},

@@ -11,7 +11,6 @@ import 'services/auth/device_auth.dart';
 import 'services/update/update_service.dart';
 import 'services/cache/cache_manager.dart';
 import 'widgets/auto_hide_cursor.dart';
-import 'services/display/display_mode_service.dart';
 import 'services/display/window_mode_service.dart';
 import 'services/display/player_font_service.dart';
 import 'services/network/device_mac_service.dart';
@@ -112,18 +111,6 @@ void main() async {
 
   // 실제 앱 위젯 트리를 실행합니다.
   runApp(const FuneralPlayerApp());
-
-  // [화면 해상도 복원]
-  // 설정 화면에서 선택한 화면 비율(16:9 / 16:10)을 다시 적용합니다.
-  //
-  // 반드시 창이 화면에 올라온 뒤에 적용해야 한다.
-  // runApp 이전에 적용하면 이후 앱 표면이 생성될 때 컴포지터가 출력 모드를
-  // EDID 선호 모드(4K30 등)로 되돌려버려, 로그상 "적용 완료"인데 실제로는 반영되지 않는다.
-  WidgetsBinding.instance.addPostFrameCallback((_) {
-    Future.delayed(const Duration(seconds: 2), () {
-      DisplayModeService.applySavedOnStartup();
-    });
-  });
 }
 
 /// [앱 루트 위젯]

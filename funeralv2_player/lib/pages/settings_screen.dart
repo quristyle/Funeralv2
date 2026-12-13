@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth/device_auth.dart';
-import '../services/display/display_mode_service.dart';
 import '../services/display/player_font_service.dart';
 import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
@@ -82,13 +81,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // 로컬 수동 화면 회전값 (0: 0도, 1: 90도, 2: 180도, 3: 270도)
   late int _screenRotationTurns;
 
-  // 화면 비율(해상도) 프리셋 상태
-  DisplayAspect _displayAspect = DisplayAspect.ratio16x9;
-  // 해상도 적용 결과 안내 문구
-  String? _aspectMessage;
-  // 해상도 적용 중 여부 (중복 클릭 방지)
-  bool _applyingAspect = false;
-
   // 「창조절과이동」(Windows 전용). 체크하는 즉시 저장하고 창에 적용한다.
   bool _windowFreeMove = false;
   bool _applyingWindowMode = false;
@@ -139,11 +131,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           'initialRotationTurns=${widget.initialRotationTurns} '
           '-> _screenRotationTurns=$_screenRotationTurns');
     
-    // 저장된 화면 비율(해상도) 프리셋을 불러옵니다.
-    DisplayModeService.loadSaved().then((aspect) {
-      if (mounted) setState(() => _displayAspect = aspect);
-    });
-
     if (WindowModeService.isSupported) {
       WindowModeService.loadSaved().then((v) {
         if (mounted) setState(() => _windowFreeMove = v);
@@ -231,30 +218,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted && latest != null) {
       setState(() => _updateCheck = latest);
     }
-  }
-
-  /// [화면 비율(해상도) 프리셋 적용]
-  /// 선택한 비율의 해상도를 즉시 출력에 반영하고 로컬에 저장합니다.
-  /// 저장된 값은 앱이 다시 기동될 때도 자동으로 다시 적용됩니다.
-  Future<void> _applyDisplayAspect(DisplayAspect aspect) async {
-    if (_applyingAspect) return;
-
-    setState(() {
-      _applyingAspect = true;
-      _aspectMessage = '${aspect.label} 적용 중...';
-    });
-
-    final (ok, message) = await DisplayModeService.apply(aspect);
-    if (ok) {
-      await DisplayModeService.save(aspect);
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _applyingAspect = false;
-      _aspectMessage = message;
-      if (ok) _displayAspect = aspect;
-    });
   }
 
   Future<void> _setWindowFreeMove(bool value) async {
@@ -409,10 +372,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       statusMessage: _statusMessage,
       serverCheckedAt: _serverCheckedAt,
       internetResult: _internet,
-      displayAspect: _displayAspect,
-      aspectMessage: _aspectMessage,
-      isDisplayModeSupported: DisplayModeService.isSupported,
-      applyingAspect: _applyingAspect,
       showWindowModeSection: WindowModeService.isSupported,
       windowFreeMove: _windowFreeMove,
       applyingWindowMode: _applyingWindowMode,
@@ -428,7 +387,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onTestConnection: _testConnection,
       onRecheckLinks: _recheckLinks,
       onOpenUpdateDialog: _openUpdateDialog,
-      onApplyDisplayAspect: _applyDisplayAspect,
       onSelectFont: PlayerFontService.save,
       onToggleWindowFreeMove: _setWindowFreeMove,
       onCancel: widget.onCancel,
@@ -469,10 +427,6 @@ class SettingsContent extends StatelessWidget {
   final String statusMessage;
   final DateTime? serverCheckedAt;
   final ProbeResult? internetResult;
-  final DisplayAspect displayAspect;
-  final String? aspectMessage;
-  final bool isDisplayModeSupported;
-  final bool applyingAspect;
   final bool showWindowModeSection;
   final bool windowFreeMove;
   final bool applyingWindowMode;
@@ -484,7 +438,6 @@ class SettingsContent extends StatelessWidget {
   final VoidCallback onTestConnection;
   final VoidCallback onRecheckLinks;
   final VoidCallback onOpenUpdateDialog;
-  final ValueChanged<DisplayAspect> onApplyDisplayAspect;
   final ValueChanged<PlayerFont> onSelectFont;
   final ValueChanged<bool> onToggleWindowFreeMove;
   final VoidCallback? onCancel;
@@ -504,10 +457,6 @@ class SettingsContent extends StatelessWidget {
     required this.statusMessage,
     this.serverCheckedAt,
     this.internetResult,
-    required this.displayAspect,
-    this.aspectMessage,
-    required this.isDisplayModeSupported,
-    required this.applyingAspect,
     required this.showWindowModeSection,
     required this.windowFreeMove,
     required this.applyingWindowMode,
@@ -519,7 +468,6 @@ class SettingsContent extends StatelessWidget {
     required this.onTestConnection,
     required this.onRecheckLinks,
     required this.onOpenUpdateDialog,
-    required this.onApplyDisplayAspect,
     required this.onSelectFont,
     required this.onToggleWindowFreeMove,
     this.onCancel,
@@ -701,71 +649,6 @@ class SettingsContent extends StatelessWidget {
           horizontal: 16,
         ),
       ),
-    );
-  }
-
-  /// [화면 비율 선택 버튼 한 개]
-  Widget _buildAspectButton(DisplayAspect aspect, {required bool isPortrait}) {
-    final bool selected = displayAspect == aspect;
-    final bool enabled = isDisplayModeSupported && !applyingAspect;
-
-    return Expanded(
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          backgroundColor: selected ? _gold : Colors.transparent,
-          foregroundColor: selected ? Colors.black : Colors.white70,
-          side: BorderSide(color: selected ? _gold : Colors.white24),
-          minimumSize: Size(0, isPortrait ? 62 : 58),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        ),
-        onPressed: enabled ? () => onApplyDisplayAspect(aspect) : null,
-        // 실제로 걸리는 해상도는 패널이 받는 후보에 따라 달라서 비율만 보인다.
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            aspect.label,
-            maxLines: 1,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: isPortrait ? 21 : 20,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// [화면 비율(해상도) 설정 영역]
-  Widget _buildAspectSection({required bool isPortrait}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '화면 해상도',
-          style: TextStyle(
-            color: _gold,
-            fontWeight: FontWeight.bold,
-            fontSize: isPortrait ? 20 : 19,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            _buildAspectButton(DisplayAspect.ratio16x9, isPortrait: isPortrait),
-            const SizedBox(width: 14),
-            _buildAspectButton(DisplayAspect.ratio16x10, isPortrait: isPortrait),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Text(
-          isDisplayModeSupported
-              ? (aspectMessage ?? '패널 비율에 맞는 해상도를 선택하면 즉시 적용됩니다.')
-              : '해상도 전환은 라즈베리파이(Linux) 환경에서만 지원됩니다.',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: Colors.white38, fontSize: isPortrait ? 17 : 16),
-        ),
-      ],
     );
   }
 
@@ -1215,15 +1098,11 @@ class SettingsContent extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 40),
-        // 오른쪽 열: 해상도·글꼴·창 모드 설정
+        // 오른쪽 열: 글꼴·창 모드 설정
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildAspectSection(isPortrait: false),
-              const SizedBox(height: 24),
-              const Divider(color: Colors.white12, height: 1),
-              const SizedBox(height: 20),
               _buildFontSection(isPortrait: false),
               if (showWindowModeSection) ...[
                 const SizedBox(height: 20),
@@ -1254,8 +1133,6 @@ class SettingsContent extends StatelessWidget {
         const SizedBox(height: 22),
         const Divider(color: Colors.white12, height: 1),
         const SizedBox(height: 20),
-        _buildAspectSection(isPortrait: true),
-        const SizedBox(height: 22),
         _buildFontSection(isPortrait: true),
         if (showWindowModeSection) ...[
           const SizedBox(height: 18),
