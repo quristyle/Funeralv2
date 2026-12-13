@@ -237,9 +237,13 @@ public sealed class RoleDto
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string? Category { get; set; }
     public string? Remark { get; set; }
     public int Status { get; set; } = 1;
     public List<string> Permissions { get; set; } = [];
+
+    /// <summary>카테고리 표시 문구. 비어 있으면 「미분류」로 보인다.</summary>
+    public string CategoryLabel => string.IsNullOrWhiteSpace(Category) ? "미분류" : Category.Trim();
 
     /// <summary>편집 폼의 「사용」 스위치가 묶이는 자리. <c>JSini.Web.Models.NoticeDto.IsActive</c> 와 같은 이유다.</summary>
     public bool IsActive
@@ -1137,6 +1141,7 @@ public sealed class SaveRoleDto
     public string? Id { get; set; }
 
     public string Name { get; set; } = string.Empty;
+    public string? Category { get; set; }
     public string? Remark { get; set; }
     public int Status { get; set; } = 1;
     public List<string> Permissions { get; set; } = [];

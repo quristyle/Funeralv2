@@ -11,8 +11,19 @@
 
 <PageTitle>역할 관리</PageTitle>
 
-<CommSch OnSearch="@ReloadAsync" MobileSummary="@ConditionSummary">
+<CommSch OnSearch="@ReloadAsync" OnReset="@ResetAsync" MobileSummary="@ConditionSummary">
     <Fields>
+        <CommSchItem Label="카테고리">
+            <DxComboBox Data="@_filterCategories"
+                        Value="@_category"
+                        ValueChanged="@((string? v) => SelectCategoryAsync(v))"
+                        ValueFieldName="@nameof(CategoryOption.Value)"
+                        TextFieldName="@nameof(CategoryOption.Label)"
+                        NullText="전체"
+                        Style="width: 170px"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </CommSchItem>
+
         <CommSchItem Label="검색어">
             <DxTextBox @bind-Text="_keyword" Style="width: 220px"
                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
@@ -30,11 +41,30 @@
 <DxSplitter CssClass="ad-vsplit" Orientation="Orientation.Horizontal" SeparatorSize="2">
     <Panes>
 
-    <DxSplitterPane Size="30%" MinSize="240px" MaxSize="60%">
+    <DxSplitterPane Size="34%" MinSize="280px" MaxSize="60%">
     <section class="ad-vsplit__pane ad-vsplit__pane--left ad-rolelist">
+        @if (_categoryChips.Count > 1)
+        {
+            <div class="ad-rolecat" role="tablist" aria-label="역할 카테고리">
+                @foreach (var chip in _categoryChips)
+                {
+                    var active = string.Equals(_category, chip.Value, StringComparison.Ordinal);
+                    <button type="button"
+                            role="tab"
+                            aria-selected="@active"
+                            class="ad-rolecat__chip @(active ? "ad-rolecat__chip--on" : null)"
+                            @onclick="@(() => SelectCategoryAsync(chip.Value))">
+                        <span>@chip.Label</span>
+                        <span class="ad-rolecat__count">@chip.Count</span>
+                    </button>
+                }
+            </div>
+        }
+
         @* 역할은 열몇 개뿐이라 가상 스크롤 없이 한 쪽에 다 깐다. *@
         <CommGrd TItem="RoleDto"
                  Data="@Shown"
+                 KeyFieldName="@nameof(RoleDto.Id)"
                  MobileCards="false"
                  ExportName="역할"
                  VirtualScrollingEnabled="false"
@@ -60,6 +90,17 @@
             </RowActions>
 
             <Columns>
+                <DxGridDataColumn FieldName="@nameof(RoleDto.CategoryLabel)" Caption="카테고리" Width="98">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var r = (RoleDto)cell.DataItem;
+                        }
+                        <span class="ad-rolecat-badge @(string.IsNullOrWhiteSpace(r.Category) ? "ad-rolecat-badge--none" : null)">
+                            @r.CategoryLabel
+                        </span>
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+
                 <DxGridDataColumn FieldName="@nameof(RoleDto.Name)" Caption="역할 이름" MinWidth="140">
                     <CellDisplayTemplate Context="cell">
                         @{
@@ -71,9 +112,8 @@
                         </div>
                     </CellDisplayTemplate>
                 </DxGridDataColumn>
-                
 
-                <DxGridDataColumn Caption="상태" Width="80">
+                <DxGridDataColumn Caption="상태" Width="72">
                     <CellDisplayTemplate Context="cell">
                         @{
                             var r = (RoleDto)cell.DataItem;
@@ -92,7 +132,11 @@
     <section class="ad-vsplit__pane ad-vsplit__pane--right">
         @if (_role is not null)
         {
-            <h2 class="ad-subhead">@_role.Name <span class="ad-stamp">@_role.Id</span></h2>
+            <h2 class="ad-subhead ad-rolehead">
+                <span class="ad-rolecat-badge @(string.IsNullOrWhiteSpace(_role.Category) ? "ad-rolecat-badge--none" : null)">@_role.CategoryLabel</span>
+                <span>@_role.Name</span>
+                <span class="ad-stamp">@_role.Id</span>
+            </h2>
 
             @* 탭으로 가른다 — 메뉴 권한 표가 열다섯 칸이라 사람 목록과 나란히 두면 체크박스가 다 잘린다. *@
             <DxTabs RenderMode="TabsRenderMode.OnDemand" CssClass="ad-roletabs">
@@ -371,6 +415,15 @@
                                    OnPick="@(code => _editRole.Id = code)" />
                 </DxFormLayoutItem>
             }
+
+            <DxFormLayoutItem Caption="카테고리" ColSpanMd="12">
+                <DxComboBox Data="@_categories"
+                            @bind-Value="_editRole.Category"
+                            AllowUserInput="true"
+                            ValidationEnabled="false"
+                            NullText="카테고리를 고르거나 직접 입력 (예: 시스템, 장례식장)"
+                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+            </DxFormLayoutItem>
 
             <DxFormLayoutItem Caption="설명" ColSpanMd="12">
                 <DxMemo @bind-Text="_editRole.Remark" Rows="3" />

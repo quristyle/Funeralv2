@@ -835,6 +835,83 @@
   .ad-company__head { margin-top: 1.5rem; }
 }
 
+/* ── 역할 관리: 카테고리 필터 칩·딱지 ───────────────────── */
+
+.ad-rolecat {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-bottom: 0.6rem;
+}
+
+.ad-rolecat__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.22rem 0.6rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  background: var(--jsini-surface);
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-sm);
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.ad-rolecat__chip:hover {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+}
+
+.ad-rolecat__chip--on {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 14%, var(--jsini-surface));
+  color: var(--jsini-accent);
+  font-weight: 600;
+}
+
+.ad-rolecat__count {
+  font-size: 0.72rem;
+  color: var(--jsini-text-muted);
+}
+
+.ad-rolecat__chip--on .ad-rolecat__count {
+  color: var(--jsini-accent);
+}
+
+.ad-rolecat-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 0.12rem 0.45rem;
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 30%, var(--jsini-border));
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--jsini-accent) 10%, var(--jsini-surface));
+  color: var(--jsini-accent);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ad-rolecat-badge--none {
+  border-color: var(--jsini-border);
+  background: var(--jsini-bg);
+  color: var(--jsini-text-muted);
+  font-weight: 500;
+}
+
+.ad-rolehead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 /* ── 역할 관리: 오른쪽 판의 탭 ────────────────────────────
 
    **사람롤과 달리 여기는 탭이다.** 그쪽은 권한과 메뉴를 가로로 나란히 두는데,

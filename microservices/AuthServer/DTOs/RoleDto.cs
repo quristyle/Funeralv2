@@ -16,6 +16,11 @@ public class RoleDto
     public string Name { get; set; } = string.Empty;
 
     /// <summary>
+    /// 역할 카테고리 (분류)
+    /// </summary>
+    public string? Category { get; set; }
+
+    /// <summary>
     /// 해당 역할에 부여된 권한(코드) 목록
     /// </summary>
     public List<string> Permissions { get; set; } = new();
@@ -45,6 +50,11 @@ public class CreateRoleDto
     /// 생성할 역할 명칭
     /// </summary>
     public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 역할 카테고리 (분류)
+    /// </summary>
+    public string? Category { get; set; }
 
     /// <summary>
     /// 부여할 권한 목록

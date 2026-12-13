@@ -18,6 +18,11 @@ public class Role : BaseEntity<string>
     [Column("name")]
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>역할 카테고리 (분류)</summary>
+    [MaxLength(100)]
+    [Column("category")]
+    public string? Category { get; set; }
+
     /// <summary>역할 상태 (0: 비활성, 1: 활성)</summary>
     [Column("status")]
     public int Status { get; set; } = 1;

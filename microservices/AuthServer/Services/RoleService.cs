@@ -20,14 +20,19 @@ public class RoleService : IRoleService
     /// <summary>역할 목록 조회</summary>
     public async Task<List<RoleDto>> GetRoleListAsync()
     {
-        var roles = await _db.Roles.ToListAsync();
+        var roles = await _db.Roles
+            .OrderBy(r => r.Category == null)
+            .ThenBy(r => r.Category)
+            .ThenBy(r => r.Name)
+            .ToListAsync();
         return roles.Select(r => new RoleDto
         {
             Id = r.Id,
             Name = r.Name,
+            Category = r.Category,
             Status = r.Status,
             Remark = r.Remark,
-            Permissions = new List<string> { "all" } 
+            Permissions = new List<string> { "all" }
         }).ToList();
     }
 
@@ -57,13 +62,21 @@ public class RoleService : IRoleService
         {
             Id = roleId,
             Name = request.Name,
+            Category = NormalizeCategory(request.Category),
             Status = request.Status,
             Remark = request.Remark
         };
         _db.Roles.Add(role);
         await _db.SaveChangesAsync();
-        
-        return new RoleDto { Id = role.Id, Name = role.Name, Status = role.Status, Remark = role.Remark };
+
+        return new RoleDto
+        {
+            Id = role.Id,
+            Name = role.Name,
+            Category = role.Category,
+            Status = role.Status,
+            Remark = role.Remark
+        };
     }
 
     /// <summary>역할 정보 수정</summary>
@@ -73,12 +86,16 @@ public class RoleService : IRoleService
         if (role == null) return false;
 
         role.Name = request.Name;
+        role.Category = NormalizeCategory(request.Category);
         role.Status = request.Status;
         role.Remark = request.Remark;
-        
+
         await _db.SaveChangesAsync();
         return true;
     }
+
+    private static string? NormalizeCategory(string? category) =>
+        string.IsNullOrWhiteSpace(category) ? null : category.Trim();
 
     /// <summary>역할 삭제</summary>
     public async Task<bool> DeleteRoleAsync(string id)

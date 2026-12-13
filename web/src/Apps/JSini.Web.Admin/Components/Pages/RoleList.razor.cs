@@ -11,10 +11,30 @@ public partial class RoleList
 {
     [Inject] private AdminClient Api { get; set; } = default!;
 
+    /// <summary>카테고리가 비어 있는 역할만 거를 때 쓰는 구분 값.</summary>
+    public const string UncategorizedFilter = "__UNCATEGORIZED__";
+
+    private const string UncategorizedLabel = "미분류";
+
+    private sealed record CategoryOption(string Value, string Label);
+
+    private sealed record CategoryChip(string? Value, string Label, int Count);
+
     /// <summary>접힌 조회줄에 적을 지금 조건(<c>CommSch.MobileSummary</c>).</summary>
-    private string ConditionSummary => SchSummary.Or(_keyword);
+    private string ConditionSummary => SchSummary.Of(SelectedCategoryLabel, _keyword);
+
+    private string? SelectedCategoryLabel => _category switch
+    {
+        null or "" => null,
+        UncategorizedFilter => UncategorizedLabel,
+        _ => _category,
+    };
 
     private IReadOnlyList<RoleDto> _all = [];
+    private IReadOnlyList<string> _categories = [];
+    private IReadOnlyList<CategoryOption> _filterCategories = [];
+    private IReadOnlyList<CategoryChip> _categoryChips = [];
+    private string? _category;
     private string? _keyword;
 
     /// <summary>고른 역할. 오른쪽 판이 전부 이 값에 딸려 있다.</summary>
@@ -252,20 +272,42 @@ public partial class RoleList
     private int GrantedMenuCount =>
         _menus.Count(m => BaseItems.Concat(CustomItems).Any(i => i.Get(m)));
 
-    private IReadOnlyList<RoleDto> Shown
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(_keyword))
-            {
-                return _all;
-            }
+    private IReadOnlyList<RoleDto> Shown => FilterRoles(_all, _category, _keyword);
 
-            var k = _keyword.Trim();
-            return [.. _all.Where(r =>
-                r.Name.Contains(k, StringComparison.OrdinalIgnoreCase)
-                || r.Id.Contains(k, StringComparison.OrdinalIgnoreCase))];
+    /// <summary>카테고리와 검색어 조건으로 역할을 거르고 카테고리·이름 순으로 정렬한다.</summary>
+    public static IReadOnlyList<RoleDto> FilterRoles(
+        IReadOnlyList<RoleDto> all,
+        string? category,
+        string? keyword)
+    {
+        IEnumerable<RoleDto> rows = all;
+
+        if (string.Equals(category, UncategorizedFilter, StringComparison.Ordinal))
+        {
+            rows = rows.Where(r => string.IsNullOrWhiteSpace(r.Category));
         }
+        else if (!string.IsNullOrWhiteSpace(category))
+        {
+            var c = category.Trim();
+            rows = rows.Where(r => string.Equals(r.Category?.Trim(), c, StringComparison.OrdinalIgnoreCase));
+        }
+
+        if (!string.IsNullOrWhiteSpace(keyword))
+        {
+            var k = keyword.Trim();
+            rows = rows.Where(r =>
+                r.Name.Contains(k, StringComparison.OrdinalIgnoreCase)
+                || r.Id.Contains(k, StringComparison.OrdinalIgnoreCase)
+                || (r.Category?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false));
+        }
+
+        return
+        [
+            .. rows
+                .OrderBy(r => string.IsNullOrWhiteSpace(r.Category))
+                .ThenBy(r => r.Category?.Trim() ?? string.Empty, StringComparer.Ordinal)
+                .ThenBy(r => r.Name, StringComparer.Ordinal)
+        ];
     }
 
     protected override async Task OnInitializedAsync()
@@ -282,15 +324,90 @@ public partial class RoleList
     private Task ReloadAsync() => LoadAsync(async () =>
     {
         _all = await Api.GetRolesAsync();
+        RebuildCategories();
 
-        // 고른 역할이 사라졌으면(지웠거나) 오른쪽을 비운다.
-        if (_role is not null && _all.All(r => r.Id != _role.Id))
+        var shown = Shown;
+        if (_role is not null && shown.All(r => r.Id != _role.Id))
         {
-            ClearRole();
+            if (shown.Count > 0)
+            {
+                await SelectRoleAsync(shown[0]);
+            }
+            else
+            {
+                ClearRole();
+            }
         }
 
         return _all.Count;
     }, "등록된 역할이 없습니다.", "역할 목록을 읽지 못했습니다");
+
+    private void RebuildCategories()
+    {
+        var named = _all
+            .Select(r => r.Category?.Trim())
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(c => c, StringComparer.Ordinal)
+            .Cast<string>()
+            .ToList();
+
+        var uncategorizedCount = _all.Count(r => string.IsNullOrWhiteSpace(r.Category));
+
+        _categories = named;
+
+        var options = named.Select(c => new CategoryOption(c, c)).ToList();
+        if (uncategorizedCount > 0)
+        {
+            options.Add(new CategoryOption(UncategorizedFilter, UncategorizedLabel));
+        }
+        _filterCategories = options;
+
+        var chips = new List<CategoryChip> { new(null, "전체", _all.Count) };
+        foreach (var c in named)
+        {
+            var count = _all.Count(r => string.Equals(r.Category?.Trim(), c, StringComparison.Ordinal));
+            chips.Add(new CategoryChip(c, c, count));
+        }
+
+        if (uncategorizedCount > 0)
+        {
+            chips.Add(new CategoryChip(UncategorizedFilter, UncategorizedLabel, uncategorizedCount));
+        }
+        _categoryChips = chips;
+
+        // 선택해 둔 카테고리가 더 이상 비어 있으면 전체로 되돌린다.
+        if (_category == UncategorizedFilter && uncategorizedCount == 0)
+        {
+            _category = null;
+        }
+        else if (!string.IsNullOrWhiteSpace(_category)
+            && _category != UncategorizedFilter
+            && !named.Contains(_category, StringComparer.Ordinal))
+        {
+            _category = null;
+        }
+    }
+
+    private async Task SelectCategoryAsync(string? category)
+    {
+        _category = string.IsNullOrWhiteSpace(category) ? null : category;
+
+        var shown = Shown;
+        if (_role is not null && shown.Any(r => r.Id == _role.Id))
+        {
+            return;
+        }
+
+        await SelectRoleAsync(shown.FirstOrDefault());
+    }
+
+    private Task ResetAsync()
+    {
+        _category = null;
+        _keyword = null;
+        return ReloadAsync();
+    }
 
     /// <summary>역할을 골랐다. 사람과 메뉴를 함께 읽는다 — 탭을 옮길 때마다 읽으면 그대로 왕복이 된다.</summary>
     private Task SelectRoleAsync(RoleDto? role)
@@ -654,6 +771,9 @@ public partial class RoleList
         _isNew = true;
         _editRole = new RoleDto
         {
+            Category = !string.IsNullOrWhiteSpace(_category) && _category != UncategorizedFilter
+                ? _category
+                : null,
             Status = 1,
             Permissions = [],
         };
@@ -667,6 +787,7 @@ public partial class RoleList
         {
             Id = r.Id,
             Name = r.Name,
+            Category = r.Category,
             Remark = r.Remark,
             Status = r.Status,
             Permissions = [.. r.Permissions],
@@ -703,6 +824,7 @@ public partial class RoleList
         {
             Id = id,
             Name = _editRole.Name.Trim(),
+            Category = string.IsNullOrWhiteSpace(_editRole.Category) ? null : _editRole.Category.Trim(),
             Remark = _editRole.Remark?.Trim(),
             Status = _editRole.Status,
             Permissions = _editRole.Permissions,
