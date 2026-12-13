@@ -1,7 +1,8 @@
 @page "/funeral/building/floor"
 @attribute [RouteKey("funeral.building.floor")]
 
-@* [층 관리] — DB 메뉴 `/building/floor`. 층은 건물에 붙는다. 등록 때 건물을 빼면 목록에서 사라지므로 조건줄의 건물을 새 층의 기본값으로 넣는다. *@
+@* [층 관리] — DB 메뉴 `/building/floor`. 층은 건물에 붙는다. 등록 때 건물을 빼면 목록에서 사라지므로 조건줄의 건물을 새 층의 기본값으로 넣는다.
+왼쪽에서 층을 고르면 오른쪽에 그 층에 소속된 호실 목록이 열린다. *@
 
 @inherits DataPage
 
@@ -9,57 +10,133 @@
 
 <BuildingFilter @bind-BuildingId="_buildingId" Search="@ReloadAsync" />
 
-<CommCont>
-    <CommGrd TItem="Floor"
-             Data="@_floors"
-             EditFormTitle="층"
-             ExportName="층"
-             PageSize="20"
-             OnNew="@FillNew"
-             OnSave="@SaveAsync"
-             OnDelete="@DeleteAsync"
-             Reload="@ReloadAsync">
-        <Columns>
-            <DxGridDataColumn FieldName="@nameof(Floor.BuildingName)" Caption="건물" Width="180" />
-            <DxGridDataColumn FieldName="@nameof(Floor.Name)" Caption="층" MinWidth="140" />
-            <DxGridDataColumn FieldName="@nameof(Floor.SortOrder)" Caption="정렬" Width="80" />
+@* 좌우 분할(DxSplitter). 판은 <Panes> 안에 적어야 한다(빼면 빈 상자, DxSplitterPanesTests 가 막는다). *@
+<DxSplitter CssClass="fn-vsplit" Orientation="Orientation.Horizontal" SeparatorSize="2">
+    <Panes>
 
-            <DxGridDataColumn Caption="호실" Width="70">
-                <CellDisplayTemplate Context="cell">
+    <DxSplitterPane Size="50%" MinSize="360px" MaxSize="75%">
+        <CommCont Title="층 목록" CssClass="fn-vsplit__pane fn-vsplit__pane--left">
+            <CommGrd TItem="Floor"
+                     Data="@_floors"
+                     KeyFieldName="@nameof(Floor.Id)"
+                     SelectedItem="@_selected"
+                     SelectedItemChanged="@OnFloorSelectedAsync"
+                     EditFormTitle="층"
+                     ExportName="층"
+                     PageSize="20"
+                     OnNew="@FillNew"
+                     OnSave="@SaveAsync"
+                     OnDelete="@DeleteAsync"
+                     Reload="@ReloadAsync">
+                <Columns>
+                    <DxGridDataColumn FieldName="@nameof(Floor.BuildingName)" Caption="건물" Width="160" />
+                    <DxGridDataColumn FieldName="@nameof(Floor.Name)" Caption="층" MinWidth="120" />
+                    <DxGridDataColumn FieldName="@nameof(Floor.SortOrder)" Caption="정렬" Width="75" />
+
+                    <DxGridDataColumn Caption="호실" Width="70">
+                        <CellDisplayTemplate Context="cell">
+                            @{
+                                var f = (Floor)cell.DataItem;
+                            }
+                            @_roomCount.GetValueOrDefault(f.Id)
+                        </CellDisplayTemplate>
+                    </DxGridDataColumn>
+
+                    <DxGridDataColumn FieldName="@nameof(Floor.Remark)" Caption="비고" MinWidth="140" />
+                </Columns>
+
+                <EditFormTemplate Context="edit">
                     @{
-                        var f = (Floor)cell.DataItem;
+                        var f = (Floor)edit.EditModel;
                     }
-                    @_roomCount.GetValueOrDefault(f.Id)
-                </CellDisplayTemplate>
-            </DxGridDataColumn>
+                    <DxFormLayout CssClass="fn-editform">
+                        <DxFormLayoutItem Caption="건물" ColSpanMd="12">
+                            <DxComboBox Data="@_buildings" @bind-Value="f.BuildingId"
+                                        TextFieldName="@nameof(Building.Name)"
+                                        ValueFieldName="@nameof(Building.Id)" />
+                        </DxFormLayoutItem>
 
-            <DxGridDataColumn FieldName="@nameof(Floor.Remark)" Caption="비고" MinWidth="200" />
-        </Columns>
+                        <DxFormLayoutItem Caption="층 이름" ColSpanMd="8">
+                            <DxTextBox @bind-Text="f.Name" />
+                        </DxFormLayoutItem>
 
-        <EditFormTemplate Context="edit">
-            @{
-                var f = (Floor)edit.EditModel;
-            }
-            <DxFormLayout CssClass="fn-editform">
-                <DxFormLayoutItem Caption="건물" ColSpanMd="12">
-                    <DxComboBox Data="@_buildings" @bind-Value="f.BuildingId"
-                                TextFieldName="@nameof(Building.Name)"
-                                ValueFieldName="@nameof(Building.Id)" />
-                </DxFormLayoutItem>
+                        <DxFormLayoutItem Caption="정렬" ColSpanMd="4">
+                            @* 순서는 이름이 아니라 값으로 둔다(「지하1층」이 「1층」보다 앞에 오지 않게). *@
+                            <DxSpinEdit @bind-Value="f.SortOrder" MinValue="0" />
+                        </DxFormLayoutItem>
 
-                <DxFormLayoutItem Caption="층 이름" ColSpanMd="8">
-                    <DxTextBox @bind-Text="f.Name" />
-                </DxFormLayoutItem>
+                        <DxFormLayoutItem Caption="비고" ColSpanMd="12">
+                            <DxMemo @bind-Text="f.Remark" Rows="3" />
+                        </DxFormLayoutItem>
+                    </DxFormLayout>
+                </EditFormTemplate>
+            </CommGrd>
+        </CommCont>
+    </DxSplitterPane>
 
-                <DxFormLayoutItem Caption="정렬" ColSpanMd="4">
-                    @* 순서는 이름이 아니라 값으로 둔다(「지하1층」이 「1층」보다 앞에 오지 않게). *@
-                    <DxSpinEdit @bind-Value="f.SortOrder" MinValue="0" />
-                </DxFormLayoutItem>
+    <DxSplitterPane>
+        @if (_selected is null)
+        {
+            <CommCont Title="소속 호실" CssClass="fn-vsplit__pane fn-vsplit__pane--right fn-vsplit__pane--empty">
+                <div class="fn-board-empty" role="status">
+                    <span class="jsini-icon-search" aria-hidden="true"></span>
+                    <strong>목록에서 층을 고르세요.</strong>
+                    <span>고른 층에 소속된 호실 목록이 여기 보입니다.</span>
+                </div>
+            </CommCont>
+        }
+        else
+        {
+            <CommCont Title="@($"{_selected.Name} 소속 호실")"
+                      Hint="@SelectedFloorHint"
+                      CssClass="fn-vsplit__pane fn-vsplit__pane--right">
+                <Actions>
+                    <span class="jsini-badge">전체 <b>@_selectedRooms.Count</b></span>
+                    <span class="jsini-badge jsini-badge--on">사용 <b>@ActiveRoomCount</b></span>
+                    <span class="jsini-badge jsini-badge--off">미사용 <b>@InactiveRoomCount</b></span>
+                    <a class="fn-roomdev-link" href="/funeral/building/room">호실 관리</a>
+                </Actions>
 
-                <DxFormLayoutItem Caption="비고" ColSpanMd="12">
-                    <DxMemo @bind-Text="f.Remark" Rows="3" />
-                </DxFormLayoutItem>
-            </DxFormLayout>
-        </EditFormTemplate>
-    </CommGrd>
-</CommCont>
+                <ChildContent>
+                    <CommGrd TItem="Room"
+                             Data="@_selectedRooms"
+                             KeyFieldName="@nameof(Room.Id)"
+                             ExportName="@($"{_selected.Name}_호실")"
+                             Unit="실"
+                             PageSize="20"
+                             AutoSelectFirstRow="false"
+                             EmptyText="이 층에 소속된 호실이 없습니다."
+                             Reload="@ReloadRoomsAsync">
+                        <Columns>
+                            <DxGridDataColumn FieldName="@nameof(Room.Name)" Caption="호실" MinWidth="140" />
+                            <DxGridDataColumn FieldName="@nameof(Room.ShortName)" Caption="약칭" Width="100" />
+
+                            <DxGridDataColumn Caption="구분" Width="110">
+                                <CellDisplayTemplate Context="cell">
+                                    @_roomTypeLabel(((Room)cell.DataItem).RoomType)
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+
+                            <DxGridDataColumn FieldName="@nameof(Room.SortOrder)" Caption="정렬" Width="75" />
+
+                            <DxGridDataColumn Caption="상태" Width="90">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var room = (Room)cell.DataItem;
+                                    }
+                                    <span class="jsini-badge @(room.Status == "ACTIVE" ? "jsini-badge--on" : "jsini-badge--off")">
+                                        @(room.Status == "ACTIVE" ? "사용" : "미사용")
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+
+                            <DxGridDataColumn FieldName="@nameof(Room.Remark)" Caption="비고" MinWidth="140" />
+                        </Columns>
+                    </CommGrd>
+                </ChildContent>
+            </CommCont>
+        }
+    </DxSplitterPane>
+
+    </Panes>
+</DxSplitter>
