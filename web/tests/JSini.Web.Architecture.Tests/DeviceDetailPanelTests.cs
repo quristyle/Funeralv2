@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Text.RegularExpressions;
 using JSini.Web.Funeral.Components.Shared;
 using Xunit;
@@ -31,6 +32,17 @@ public sealed class DeviceDetailPanelTests
     private static string ListRazor => FuneralPath("Components", "Pages", "DeviceList.razor");
     private static string DetailPageRazor => FuneralPath("Components", "Pages", "DeviceDetailPage.razor");
     private static string FuneralCss => FuneralPath("wwwroot", "funeral.css");
+    private static string InfoFormRazor => FuneralPath("Components", "Shared", "DeviceInfoForm.razor");
+    private static string InfoFormCode => FuneralPath("Components", "Shared", "DeviceInfoForm.razor.cs");
+
+    /// <summary>상세 판과 그 판이 그리는 「동작 · 장식」 부품들. 상세 화면 위에 함께 선다.</summary>
+    private static string[] PanelAndParts =>
+    [
+        PanelRazor,
+        FuneralPath("Components", "Shared", "DeviceConfigEditor.razor"),
+        FuneralPath("Components", "Shared", "DeviceRibbonEditor.razor"),
+        FuneralPath("Components", "Shared", "DeviceOverlayEditor.razor"),
+    ];
 
     [Fact]
     public void 목록과_상세화면이_같은_상세판을_쓴다()
@@ -43,6 +55,154 @@ public sealed class DeviceDetailPanelTests
 
         // 탭 묶음은 상세 판에만 있다. 목록에 다시 적히면 고칠 자리가 둘이 된다.
         Assert.DoesNotContain("<DxTabs", File.ReadAllText(ListRazor));
+    }
+
+    [Fact]
+    public void 머리줄은_이름과_코드를_보이고_종류를_거기서_바꾼다()
+    {
+        // 종류는 「기기 정보」 탭 밖이다 — 어느 탭에서든 보이고 고치는 순간 저장된다.
+        var razor = File.ReadAllText(PanelRazor);
+        Assert.Contains("<h2 class=\"commcont__title\">@device.Name</h2>", razor);
+        Assert.Contains("fn-devhead__code\">@device.Code", razor);
+        Assert.Contains("Data=\"@TypeOptions\"", razor);
+        Assert.Contains("PickTypeAsync(v)", razor);
+
+        // 권한이 없으면 고르개 대신 글자만 선다.
+        Assert.Contains("TypeName(device.DeviceType)", razor);
+
+        Assert.DoesNotContain("HeaderHint", razor);
+    }
+
+    [Fact]
+    public void 유형_목록은_한_벌이다()
+    {
+        // 이름표와 고르개가 갈리면 같은 코드가 화면마다 다른 이름으로 선다.
+        var code = File.ReadAllText(PanelCode);
+        Assert.Contains("internal static readonly TypeOption[] TypeOptions", code);
+        Assert.Contains("TypeOptions.ToDictionary(", code);
+
+        var form = File.ReadAllText(InfoFormRazor);
+        Assert.Contains("DeviceDetailPanel.TypeOptions", form);
+    }
+
+    [Fact]
+    public void 기기정보_칸은_고치는_즉시_저장한다()
+    {
+        var form = File.ReadAllText(InfoFormRazor);
+        var code = File.ReadAllText(InfoFormCode);
+
+        // 글칸은 한 자마다 보내지 않는다 — 포커스가 빠질 때 한 번이다.
+        foreach (var box in Regex.Matches(form, @"<DxTextBox\b[^>]*>").Select(m => m.Value))
+        {
+            Assert.Contains("BindValueMode.OnLostFocus", box);
+        }
+
+        // 확정을 알리는 길은 하나다. 등록 창처럼 안 매는 쪽은 저장 단추가 보낸다.
+        Assert.Contains("[Parameter] public EventCallback OnCommit", code);
+        Assert.DoesNotContain("@bind-Text=", form);
+
+        // 판은 그 알림을 받아 그 자리에서 보낸다.
+        Assert.Contains("OnCommit=\"@CommitInfoAsync\"", File.ReadAllText(PanelRazor));
+    }
+
+    [Fact]
+    public void 즉시_저장이_막히거나_실패해도_고친_값을_되돌리지_않는다()
+    {
+        // 되돌리면 방금 친 것이 말없이 사라진다. 탭 이름의 * 가 아직 안 들어갔음을 말한다.
+        var code = File.ReadAllText(PanelCode);
+        var commit = code[code.IndexOf("private async Task CommitInfoAsync()", StringComparison.Ordinal)..];
+        commit = commit[..commit.IndexOf("\n    /// <summary>저장한 뒤", StringComparison.Ordinal)];
+
+        Assert.Contains("SaveState.Failed", commit);
+        Assert.Contains("catch (ApiException", commit);
+        Assert.DoesNotContain("SetInfo(", commit);
+
+        // 성공해도 고치고 있는 복사본은 갈아 끼우지 않는다 — 다음 칸에 치고 있던 글자가 덮인다.
+        Assert.Contains("keepForm: true", commit);
+    }
+
+    [Fact]
+    public void 쓰지_않는_묶음은_접히되_있다는_것은_드러난다()
+    {
+        // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 접되 펼 수 있어야 한다.
+        var razor = File.ReadAllText(PanelRazor);
+
+        Assert.Contains("foreach (var devSec in RelevantSections)", razor);
+        Assert.Contains("@if (_showOtherSections)", razor);
+        Assert.Contains("이 기기 종류에서 쓰지 않는 항목 @(OtherSections.Count)묶음", razor);
+        Assert.Contains("_showOtherSections = !_showOtherSections", razor);
+
+        // 펼친 묶음을 옅게 두는 규칙이 없으면 쓰는 묶음과 안 갈린다.
+        Assert.Contains(".fn-devsec:not(.is-on)", File.ReadAllText(FuneralCss));
+        Assert.Contains(".fn-devsec-more", File.ReadAllText(FuneralCss));
+    }
+
+    [Fact]
+    public void 목록에_없는_기기종류에서도_공통_묶음은_뜬다()
+    {
+        // 유형 칸은 제약 없는 varchar 다 — 모르는 값이 와도 「화면 표시」 탭이 통째로 비면 안 된다.
+        foreach (var type in new string?[] { null, "", "FOO_BAR" })
+        {
+            var shown = SectionLabels(type, relevant: true);
+
+            Assert.Contains("화면 배치", shown);
+            Assert.Contains("비고", shown);
+        }
+    }
+
+    [Fact]
+    public void 묶음이_가리키는_기기종류는_모두_목록에_있다()
+    {
+        // 오타 하나면 그 묶음이 누구에게도 안 뜨고, 접혀 있으므로 눈에도 안 띈다.
+        var known = Reflect("TypeOptions").Select(o => Read<string>(o, "Code")).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var def in Reflect("SectionDefs"))
+        {
+            foreach (var type in Read<string[]>(def, "Types"))
+            {
+                Assert.Contains(type, known);
+            }
+        }
+    }
+
+    private static List<object> Reflect(string field) =>
+    [
+        .. ((System.Collections.IEnumerable)typeof(DeviceDetailPanel)
+            .GetField(field, BindingFlags.NonPublic | BindingFlags.Static)!
+            .GetValue(null)!).Cast<object>(),
+    ];
+
+    private static T Read<T>(object row, string member) =>
+        (T)(row.GetType().GetProperty(member)?.GetValue(row)
+            ?? row.GetType().GetField(member)!.GetValue(row))!;
+
+    private static List<string> SectionLabels(string? deviceType, bool relevant)
+    {
+        var rows = (System.Collections.IEnumerable)typeof(DeviceDetailPanel)
+            .GetMethod("Sections", BindingFlags.NonPublic | BindingFlags.Static)!
+            .Invoke(null, [deviceType, relevant])!;
+
+        return [.. rows.Cast<object>().Select(r => Read<string>(r, "Label"))];
+    }
+
+    [Fact]
+    public void 코드가_관리_항목의_맨_앞에_선다()
+    {
+        var form = File.ReadAllText(InfoFormRazor);
+        Assert.True(
+            form.IndexOf("Label=\"코드\"", StringComparison.Ordinal)
+            < form.IndexOf("Label=\"기기명\"", StringComparison.Ordinal),
+            "코드 칸이 기기명보다 뒤에 있습니다.");
+    }
+
+    [Fact]
+    public void 상세_판에는_되돌리기_단추를_두지_않는다()
+    {
+        // 저장하지 않은 것은 탭 이름의 * 와 옮길 때 뜨는 확인 창이 말해 준다.
+        foreach (var file in PanelAndParts)
+        {
+            Assert.DoesNotContain("되돌리기", File.ReadAllText(file));
+        }
     }
 
     [Fact]
@@ -74,21 +234,39 @@ public sealed class DeviceDetailPanelTests
         Assert.Contains("MenuPath = \"/funeral/building/device\"", code);
 
         // 상세 화면 주소는 권한표에 없다. 경로를 안 주면 「지금 화면」으로 따져 저장 단추가 사라진다.
-        var razor = File.ReadAllText(PanelRazor);
-        var views = Regex.Matches(razor, @"<PermissionView\b[^>]*>");
-        Assert.NotEmpty(views);
-        Assert.All(views, m => Assert.Contains("Path=\"@MenuPath\"", m.Value));
+        // 판이 그리는 부품들도 그 화면 위에 함께 서므로 같은 경로를 들어야 한다.
+        foreach (var file in PanelAndParts)
+        {
+            var views = Regex.Matches(File.ReadAllText(file), @"<PermissionView\b[^>]*>");
+
+            Assert.All(views, m => Assert.True(
+                m.Value.Contains("Path=\"@MenuPath\"", StringComparison.Ordinal)
+                || m.Value.Contains("Path=\"@DeviceDetailPanel.MenuPath\"", StringComparison.Ordinal),
+                $"{Path.GetFileName(file)}: PermissionView 에 경로가 없습니다 — {m.Value}"));
+        }
     }
 
     [Fact]
-    public void 목록_머리줄에서_상세화면을_새_탭으로_연다()
+    public void 목록_머리줄에서_상세화면을_포털_탭으로_연다()
     {
         var razor = File.ReadAllText(ListRazor);
 
         Assert.Contains("<HeaderActions>", razor);
         Assert.Contains("/funeral/building/device/{selected.Id}", razor);
-        Assert.Contains("target=\"_blank\"", razor);
         Assert.Contains("새 탭으로 보기", razor);
+
+        // 브라우저 탭이 아니라 포털 탭이다. target 을 주면 셸 밖으로 나가 탭 줄에 서지 않는다.
+        Assert.DoesNotContain("target=\"_blank\"", razor);
+    }
+
+    [Fact]
+    public void 상세화면은_메뉴에_없으므로_포털_탭을_스스로_연다()
+    {
+        var code = File.ReadAllText(FuneralPath("Components", "Pages", "DeviceDetailPage.razor.cs"));
+
+        // 셸(MainLayout.Track)은 메뉴에 있는 화면만 탭으로 만든다.
+        Assert.Contains("PortalTabs", code);
+        Assert.Contains("Tabs.Open(Href, TabTitle, standalone: true)", code);
     }
 
     [Fact]

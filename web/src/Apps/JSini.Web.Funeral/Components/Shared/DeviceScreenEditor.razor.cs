@@ -302,9 +302,6 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
     }
 
-    /// <summary>장식·문구와 실제 화면 표출 데이터를 서버에서 다시 읽는다.</summary>
-    public Task RevertAsync() => ReloadAllAsync(loadLiveScreen: true);
-
     private Task ReloadAllAsync(bool loadLiveScreen) => LoadAsync(async () =>
     {
         if (string.IsNullOrEmpty(Device.Id))

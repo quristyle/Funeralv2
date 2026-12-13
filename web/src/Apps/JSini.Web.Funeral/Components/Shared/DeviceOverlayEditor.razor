@@ -8,11 +8,10 @@
 </h2>
 
 <div class="jsini-toolbar">
-    <PermissionView Action="MenuAction.Update">
+    <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
         <DxButton Text="추가" RenderStyle="ButtonRenderStyle.Secondary" Click="@Add" />
         <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAsync" />
     </PermissionView>
-    <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@ReloadAsync" />
 </div>
 
 @if (_overlays.Count == 0)
@@ -84,7 +83,7 @@ else
                 </DeviceField>
 
                 <DeviceField Label="">
-                    <PermissionView Action="MenuAction.Update">
+                    <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
                         <DxButton Text="빼기"
                                   RenderStyle="ButtonRenderStyle.Secondary"
                                   Click="@(() => Remove(overlay))" />

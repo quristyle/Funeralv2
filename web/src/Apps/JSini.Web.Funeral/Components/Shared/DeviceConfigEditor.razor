@@ -6,10 +6,9 @@
 <h2 class="fn-subhead">기기 동작</h2>
 
 <div class="jsini-toolbar">
-    <PermissionView Action="MenuAction.Update">
+    <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
         <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAsync" />
     </PermissionView>
-    <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@ReloadAsync" />
 
     @if (_isNew)
     {

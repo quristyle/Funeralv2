@@ -1,6 +1,7 @@
 using System.Text.Json;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
+using JSini.Web.Http;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Funeral.Api;
 
@@ -25,20 +26,26 @@ public partial class DeviceDetailPanel
     /// <summary>기기 정보를 저장했다. 목록이 이 신호로 줄(이름 · 호실 · IP)을 맞춘다.</summary>
     [Parameter] public EventCallback OnDeviceSaved { get; set; }
 
+    /// <summary>장비를 읽었다(못 찾았으면 <c>null</c>). 상세 화면이 이 이름으로 탭과 제목을 짓는다.</summary>
+    [Parameter] public EventCallback<Device?> OnLoaded { get; set; }
+
     /// <summary>속성 묶음 하나. <c>Relevant</c> 는 이 장비 유형이 쓰는 묶음인가.</summary>
     private sealed record AttributeSection(string Key, string Label, bool Relevant);
 
     private sealed record Option(string Code, string Name);
 
-    /// <summary>묶음별로 어느 장비 유형이 쓰는가. 비우면 모든 유형이 쓴다. 배경 이미지는 영정사진 장비도 쓰므로 media 묶음에 유형이 둘이다.</summary>
-    private static readonly (string Key, string Label, string[] Types)[] SectionDefs =
+    /// <summary>묶음 하나와 그것을 쓰는 장비 유형들. <c>Types</c> 가 비면 모든 유형이 쓰는 공통 묶음이다.</summary>
+    private sealed record SectionDef(string Key, string Label, string[] Types);
+
+    /// <summary>묶음별로 어느 장비 유형이 쓰는가. 배경 이미지는 영정사진 장비도 쓰므로 media 묶음에 유형이 둘이다.</summary>
+    private static readonly SectionDef[] SectionDefs =
     [
-        ("layout", "화면 배치", []),
-        ("memorial", "영정사진 · 추모", ["FUNERAL_PORTRAIT"]),
-        ("media", "사진 · 영상 · 음악", ["MULTIMEDIA", "FUNERAL_PORTRAIT", "DID"]),
-        ("floorGuide", "층별 안내판", ["ROOM_GUIDE"]),
-        ("kiosk", "입구 정보 · 키오스크", ["KIOSK", "ENTRANCE_GUIDE"]),
-        ("remark", "비고", []),
+        new("layout", "화면 배치", []),
+        new("memorial", "영정사진 · 추모", ["FUNERAL_PORTRAIT"]),
+        new("media", "사진 · 영상 · 음악", ["MULTIMEDIA", "FUNERAL_PORTRAIT", "DID"]),
+        new("floorGuide", "층별 안내판", ["ROOM_GUIDE"]),
+        new("kiosk", "입구 정보 · 키오스크", ["KIOSK", "ENTRANCE_GUIDE"]),
+        new("remark", "비고", []),
     ];
 
     private static readonly Option[] Orientations =
@@ -74,17 +81,27 @@ public partial class DeviceDetailPanel
         new("RIGHT", "오른쪽"),
     ];
 
-    private static readonly Dictionary<string, string> TypeNames = new(StringComparer.Ordinal)
-    {
-        ["FUNERAL_PORTRAIT"] = "영정사진",
-        ["MULTIMEDIA"] = "멀티미디어",
-        ["ROOM_GUIDE"] = "층별 안내",
-        ["ENTRANCE_GUIDE"] = "입구 안내",
-        ["KIOSK"] = "키오스크",
-        ["DID"] = "DID",
-    };
+    /// <summary>장비 유형 한 줄. 머리줄 고르개와 등록 창이 같은 목록을 쓴다.</summary>
+    internal sealed record TypeOption(string Code, string Name);
 
-    // 탭 차례. 머리줄의 저장·되돌리기가 이 값으로 갈린다.
+    /// <summary>장비 유형 전부. 고르개의 차례도 이름표도 이 한 벌에서 나온다.</summary>
+    internal static readonly TypeOption[] TypeOptions =
+    [
+        new("FUNERAL_PORTRAIT", "영정사진"),
+        new("MULTIMEDIA", "멀티미디어"),
+        new("ROOM_GUIDE", "층별 안내"),
+        new("ENTRANCE_GUIDE", "입구 안내"),
+        new("KIOSK", "키오스크"),
+        new("DID", "DID"),
+    ];
+
+    private static readonly Dictionary<string, string> TypeNames =
+        TypeOptions.ToDictionary(t => t.Code, t => t.Name, StringComparer.Ordinal);
+
+    /// <summary>즉시 저장이 지금 어디까지 왔는가. 머리줄에 한마디로 선다.</summary>
+    private enum SaveState { None, Saving, Saved, Failed }
+
+    // 탭 차례. 머리줄의 저장 단추가 이 값으로 갈린다.
     private const int TabInfo = 0;
     private const int TabDisplay = 1;
     private const int TabEdit = 3;
@@ -132,6 +149,21 @@ public partial class DeviceDetailPanel
         public static MediaPick From(MediaSource m) =>
             new(m.Id, string.IsNullOrWhiteSpace(m.ShortName) ? m.Name : m.ShortName.Trim(), m.Name);
     }
+
+    /// <summary>머리줄에서 이름 옆에 옅게 붙는 한마디. 코드가 앞, 종류가 뒤다 — 원격 명령이 코드를 열쇠로 쓰므로 어느 장비를 고치고 있는지는 코드로 가린다.</summary>
+    private SaveState _infoSave;
+
+    /// <summary>이 유형이 쓰지 않는 묶음을 펴 두었는가.</summary>
+    private bool _showOtherSections;
+
+    /// <summary>머리줄에 보일 즉시 저장 상태. 성공은 조용히 여기서만 말하고, 실패는 토스트로도 알린다 — 칸마다 토스트를 띄우면 건물·층·호실을 고르는 동안 세 번 뜬다.</summary>
+    private string? SaveNote => _infoSave switch
+    {
+        SaveState.Saving => "저장 중 …",
+        SaveState.Saved => "저장됨",
+        SaveState.Failed => "저장 안 됨",
+        _ => null,
+    };
 
     /// <summary>저장하지 않은 것이 있는가. 부르는 쪽이 다른 장비로 옮기기 전에 묻는 데 쓴다.</summary>
     public bool IsDirty => IsInfoDirty || IsAttributeDirty || _isEditDirty;
@@ -184,7 +216,7 @@ public partial class DeviceDetailPanel
         if (string.IsNullOrWhiteSpace(deviceId))
         {
             _notFound = true;
-            return Task.CompletedTask;
+            return OnLoaded.InvokeAsync(null);
         }
 
         // 읽는 동안에도 머리줄이 서도록 부르는 쪽이 준 줄을 먼저 올린다.
@@ -223,12 +255,15 @@ public partial class DeviceDetailPanel
             if (detail.Result is null && _device is null)
             {
                 _notFound = true;
+                await OnLoaded.InvokeAsync(null);
                 return 1;
             }
 
             _device = detail.Result ?? _device!;
             SetInfo(_device);
             SetAttribute(saved.Result, deviceId);
+
+            await OnLoaded.InvokeAsync(_device);
 
             return 1;
         }, "설정을 읽지 못했습니다.", "설정을 읽지 못했습니다");
@@ -251,6 +286,8 @@ public partial class DeviceDetailPanel
     private void Clear()
     {
         _device = null;
+        _infoSave = SaveState.None;
+        _showOtherSections = false;
         _notFound = false;
         _form = null;
         _formOriginal = null;
@@ -288,39 +325,109 @@ public partial class DeviceDetailPanel
             return;
         }
 
-        await LoadAsync(async () =>
-        {
-            var detail = await Api.GetDeviceAsync(id);
+        _infoSave = SaveState.Saved;
 
-            if (!string.Equals(_loadedFor, id, StringComparison.Ordinal))
-            {
-                return 1;
-            }
-
-            _device = detail ?? form;
-            SetInfo(_device);
-
-            // 호실 배정이 바뀌었을 수 있으므로 「고인」 탭도 새 호실 기준으로 맞춘다.
-            _deceasedSyncVersion++;
-
-            return 1;
-        }, string.Empty, "기기 자료를 읽지 못했습니다");
+        await LoadAsync(
+            () => RefreshInfoAsync(id, form, keepForm: false, syncDeceased: true),
+            string.Empty,
+            "기기 자료를 읽지 못했습니다");
 
         await OnDeviceSaved.InvokeAsync();
     }
 
-    private void RevertInfo()
+    /// <summary>칸 하나가 확정됐다(글칸은 포커스가 빠질 때). 그 자리에서 보낸다 — 저장 단추를 거치지 않는다.
+    /// 막힌 값이거나 보내기에 실패해도 고친 값은 그대로 둔다. 되돌리면 방금 친 것이 말없이 사라지고, 탭 이름의 <c>*</c> 가 아직 안 들어갔음을 말해 준다.</summary>
+    private async Task CommitInfoAsync()
     {
-        if (_formOriginal is not null)
+        if (_form is null || _device is null || !IsInfoDirty)
         {
-            _form = DeviceInfoForm.Copy(_formOriginal);
+            return;
         }
+
+        if (DeviceInfoForm.Validate(_form, isNew: false) is { } problem)
+        {
+            _infoSave = SaveState.Failed;
+            Say(problem, NoticeTone.Warning);
+            return;
+        }
+
+        var id = _device.Id;
+        var form = _form;
+        var movedRoom = !string.Equals(_device.RoomId, form.RoomId, StringComparison.Ordinal);
+
+        _infoSave = SaveState.Saving;
+        StateHasChanged();
+
+        try
+        {
+            await Api.UpdateDeviceAsync(id, form);
+        }
+        catch (ApiException ex)
+        {
+            _infoSave = SaveState.Failed;
+            Say($"저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+            return;
+        }
+
+        _infoSave = SaveState.Saved;
+
+        await RefreshInfoAsync(id, form, keepForm: true, syncDeceased: movedRoom);
+
+        await OnDeviceSaved.InvokeAsync();
+    }
+
+    /// <summary>저장한 뒤 서버 값으로 다시 맞춘다. 되돌릴 기준(_formOriginal)이 여기서 갱신되므로 이것을 건너뛰면 저장한 뒤에도 탭 이름에 <c>*</c> 가 남는다.
+    /// <paramref name="keepForm"/> 은 고치고 있는 복사본을 그대로 두라는 뜻이다 — 즉시 저장이 그것을 갈아 끼우면,
+    /// 한 칸에서 포커스가 빠진 뒤 다음 칸에 치고 있던 글자가 서버 값으로 덮여 말없이 사라진다.</summary>
+    private async Task<int> RefreshInfoAsync(string id, Device form, bool keepForm, bool syncDeceased)
+    {
+        var detail = await Api.GetDeviceAsync(id);
+
+        if (!string.Equals(_loadedFor, id, StringComparison.Ordinal))
+        {
+            return 1;
+        }
+
+        _device = detail ?? form;
+
+        if (keepForm)
+        {
+            _formOriginal = DeviceInfoForm.Copy(_device);
+        }
+        else
+        {
+            SetInfo(_device);
+        }
+
+        if (syncDeceased)
+        {
+            // 호실 배정이 바뀌었으므로 「고인」 탭도 새 호실 기준으로 맞춘다.
+            _deceasedSyncVersion++;
+        }
+
+        // 이름을 고쳤을 수 있다 — 상세 화면의 탭 이름이 따라오게 알린다.
+        await OnLoaded.InvokeAsync(_device);
+
+        return 1;
+    }
+
+    /// <summary>머리줄의 종류 고르개. 탭 밖이라 어느 탭에서든 바꿀 수 있고, 「화면 표시」 탭의 묶음 갈림이 이 값으로 정해진다.</summary>
+    private Task PickTypeAsync(string? code)
+    {
+        if (_form is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        _form.DeviceType = code ?? string.Empty;
+
+        return CommitInfoAsync();
     }
 
     // ── 화면 표시 설정 ──────────────────────────────────────
 
-    /// <summary>서버 값으로 다시 읽는다. 「기기 정보」 탭에서 고치던 것은 건드리지 않는다.</summary>
-    private Task RevertAttributeAsync()
+    /// <summary>화면 표시 설정을 서버 값으로 다시 읽는다. 저장 직후 쓴다 — 「기기 정보」 탭에서 고치던 것은 건드리지 않는다.</summary>
+    private Task ReloadAttributeAsync()
     {
         if (_device is not { } device)
         {
@@ -372,7 +479,7 @@ public partial class DeviceDetailPanel
 
         if (saved)
         {
-            await RevertAttributeAsync();
+            await ReloadAttributeAsync();
         }
     }
 
@@ -381,8 +488,6 @@ public partial class DeviceDetailPanel
     private void OnEditDirtyChanged(bool dirty) => _isEditDirty = dirty;
 
     private Task SaveEditAsync() => _screenEditor?.SaveAsync() ?? Task.CompletedTask;
-
-    private Task RevertEditAsync() => _screenEditor?.RevertAsync() ?? Task.CompletedTask;
 
     private void OnEditSaved() => _legacySyncVersion++;
 
@@ -411,20 +516,23 @@ public partial class DeviceDetailPanel
         _attribute.IsBackgroundImageEnabled = !string.IsNullOrEmpty(id);
     }
 
-    /// <summary>유형에 해당하는 묶음이 앞, 무관한 묶음이 뒤.</summary>
-    private static List<AttributeSection> Sections(string? deviceType)
-    {
-        var relevant = new List<AttributeSection>();
-        var others = new List<AttributeSection>();
+    /// <summary>이 유형이 쓰는 묶음. 화면에 그대로 펴진다.</summary>
+    private List<AttributeSection> RelevantSections => Sections(_device?.DeviceType, relevant: true);
 
-        foreach (var (key, label, types) in SectionDefs)
-        {
-            var hit = types.Length == 0 || types.Contains(deviceType ?? string.Empty, StringComparer.Ordinal);
-            (hit ? relevant : others).Add(new AttributeSection(key, label, hit));
-        }
+    /// <summary>이 유형이 쓰지 않는 묶음. 기본으로 접혀 있고 「보기」로 편다 — 유형을 잘못 넣은 장비를 고칠 길이다.</summary>
+    private List<AttributeSection> OtherSections => Sections(_device?.DeviceType, relevant: false);
 
-        return [.. relevant, .. others];
-    }
+    private static List<AttributeSection> Sections(string? deviceType, bool relevant) =>
+    [
+        .. SectionDefs
+            .Select(d => new AttributeSection(d.Key, d.Label, Uses(d.Types, deviceType)))
+            .Where(s => s.Relevant == relevant),
+    ];
+
+    /// <summary>이 유형이 그 묶음을 쓰는가. 유형 칸은 제약 없는 varchar 라 목록에 없는 값도 들어온다 —
+    /// 그때도 공통 묶음(유형을 안 적은 것)은 늘 쓰는 것으로 본다. 그러지 않으면 화면 표시 탭이 통째로 빈다.</summary>
+    private static bool Uses(string[] types, string? deviceType) =>
+        types.Length == 0 || types.Contains(deviceType ?? string.Empty, StringComparer.Ordinal);
 
     /// <summary>장비 유형 코드를 사람이 읽는 말로. 목록 화면도 이것을 쓴다.</summary>
     internal static string TypeName(string? code) =>

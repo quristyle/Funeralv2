@@ -7,23 +7,15 @@ public partial class DeviceInfoForm
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
 
-    private sealed record Option(string Code, string Name);
-
-    private static readonly Option[] Types =
-    [
-        new("FUNERAL_PORTRAIT", "영정사진"),
-        new("MULTIMEDIA", "멀티미디어"),
-        new("ROOM_GUIDE", "층별 안내"),
-        new("ENTRANCE_GUIDE", "입구 안내"),
-        new("KIOSK", "키오스크"),
-        new("DID", "DID"),
-    ];
-
     /// <summary>고치는 복사본. 칸이 이 객체를 바로 고친다. 객체가 바뀌면(다른 기기 · 되돌리기) 층·호실 목록을 그 기기에 맞춰 다시 읽는다.</summary>
     [Parameter] public Device? Form { get; set; }
 
-    /// <summary>새로 등록하는가. 코드는 이때만 받는다.</summary>
+    /// <summary>새로 등록하는가. 코드와 종류는 이때만 여기서 받는다.</summary>
     [Parameter] public bool IsNew { get; set; }
+
+    /// <summary>칸 하나가 확정됐다. 즉시 저장을 쓰는 쪽이 이것을 받아 그 자리에서 보낸다.
+    /// 등록 창처럼 받지 않는 쪽에서는 칸이 복사본만 고치고 저장은 단추가 한다.</summary>
+    [Parameter] public EventCallback OnCommit { get; set; }
 
     private Device? _boundTo;
 
@@ -138,6 +130,21 @@ public partial class DeviceInfoForm
             : await Api.GetRoomsAsync(buildingId: buildingId, floorId: floorId);
     }
 
+    /// <summary>칸 값을 고치고 확정을 알린다. 글칸은 포커스가 빠질 때 한 번 들어온다(BindValueMode.OnLostFocus).</summary>
+    private Task SetAsync(Action<string?> assign, string? value)
+    {
+        assign(value);
+
+        return OnCommit.InvokeAsync();
+    }
+
+    private Task SetSortOrderAsync(int value)
+    {
+        Form!.SortOrder = value;
+
+        return OnCommit.InvokeAsync();
+    }
+
     private async Task PickBuildingAsync(string? buildingId)
     {
         Form!.BuildingId = buildingId;
@@ -148,6 +155,8 @@ public partial class DeviceInfoForm
 
         await LoadFloorsAsync(buildingId);
         await LoadRoomsAsync(buildingId, null);
+
+        await OnCommit.InvokeAsync();
     }
 
     private async Task PickFloorAsync(string? floorId)
@@ -156,5 +165,14 @@ public partial class DeviceInfoForm
         Form.RoomId = null;
 
         await LoadRoomsAsync(Form.BuildingId, floorId);
+
+        await OnCommit.InvokeAsync();
+    }
+
+    private Task PickRoomAsync(string? roomId)
+    {
+        Form!.RoomId = roomId;
+
+        return OnCommit.InvokeAsync();
     }
 }

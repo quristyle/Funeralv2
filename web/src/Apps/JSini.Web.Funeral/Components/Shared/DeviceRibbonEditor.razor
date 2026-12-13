@@ -9,12 +9,11 @@
 </h2>
 
 <div class="jsini-toolbar">
-    <PermissionView Action="MenuAction.Update">
+    <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
         <DxButton Text="추가" RenderStyle="ButtonRenderStyle.Secondary" Click="@Add"
                   Enabled="@(_images.Count > 0)" />
         <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAsync" />
     </PermissionView>
-    <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary" Click="@ReloadAsync" />
 
     @if (_images.Count == 0)
     {
@@ -30,7 +29,7 @@ else
 {
     <CommGrd TItem="DeviceRibbon" Data="@_ribbons" PageSizeSelectorVisible="false">
         <RowActions Context="r">
-            <PermissionView Action="MenuAction.Update">
+            <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
                 @* 목록에서만 뺀다. 실제로 지워지는 것은 저장할 때다. *@
                 <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Link"
                           Click="@(() => Remove(r))" />

@@ -56,7 +56,6 @@ public sealed class DeviceListEditTabTests
         Assert.Contains("<DeviceScreenEditor", tabsMatch.Value);
         Assert.Contains("else if (_tab == TabEdit)", text);
         Assert.Contains("Click=\"@SaveEditAsync\"", text);
-        Assert.Contains("Click=\"@RevertEditAsync\"", text);
     }
 
     [Fact]
