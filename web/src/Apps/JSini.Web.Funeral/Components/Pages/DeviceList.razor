@@ -2,6 +2,7 @@
 @attribute [RouteKey("funeral.building.device")]
 
 @* [기기 관리] — DB 메뉴 `/building/device`. 온·오프라인은 서버 Status 를 그대로 쓴다. 화면이 LastSeenAt 을 재면 브라우저 시계에 따라 멀쩡한 기기가 꺼져 보인다.
+표시등은 DeviceLed 한 벌이다 — 코드 칸 · 호실 풍선 · 상세 판 머리줄이 같은 등을 써야 한 화면 안에서 어긋나지 않는다.
 상태 변화는 DeviceStatusRelay 가 허브에서 받아 열린 화면에 나눠 준다.
 고치는 일은 오른쪽 판(DeviceDetailPanel)에서 한다 — 상세 화면(/funeral/building/device/{id})과 같은 부품이다.
 새 기기만 등록 창(DeviceEditor)으로 받는다 — 고를 줄이 아직 없다. *@
@@ -44,14 +45,9 @@
                               Width="@(_isPhone ? "104" : "120")"
                               TextAlignment="@(_isPhone ? GridTextAlignment.Left : GridTextAlignment.Auto)">
                 <CellDisplayTemplate>
-                    @{
-                        var d = (Device)context.DataItem;
-                        var online = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
-                        var label = online ? "온라인" : "오프라인";
-                    }
+                    @{ var d = (Device)context.DataItem; }
                     <span class="fn-dev-code">
-                        <span class="fn-dev-led @(online ? "fn-dev-led--on" : "fn-dev-led--off")"
-                              title="@label" aria-label="@label" role="img"></span>
+                        <DeviceLed Status="@d.Status" />
                         <span class="fn-dev-code__text">@d.Code</span>
                     </span>
                 </CellDisplayTemplate>
@@ -122,12 +118,21 @@
 
     <DxSplitterPane>
 <div class="fn-vsplit__pane fn-vsplit__pane--right">
-    @{ var online = _devices.Count(d => d.Status == "ONLINE"); }
-    @* 집계는 한 줄 배지로 둔다 — 큰 타일이면 아래 탭이 그만큼 세로를 잃는다. *@
+    @{
+        var online = _devices.Count(d => string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase));
+        var offline = _devices.Count(d => string.Equals(d.Status, "OFFLINE", StringComparison.OrdinalIgnoreCase));
+        var unknown = _devices.Count - online - offline;
+    }
+    @* 집계는 한 줄 배지로 둔다 — 큰 타일이면 아래 탭이 그만큼 세로를 잃는다.
+       「상태 모름」은 있을 때만 선다 — 늘 두면 대개 0 인 칸이 자리만 먹고, 빼면 등이 모름이라 말한 기기를 집계가 오프라인으로 센다. *@
     <div class="fn-devcount" role="status">
         <span class="jsini-badge">전체 <b>@_devices.Count</b></span>
         <span class="jsini-badge jsini-badge--on">온라인 <b>@online</b></span>
-        <span class="jsini-badge jsini-badge--off">오프라인 <b>@(_devices.Count - online)</b></span>
+        <span class="jsini-badge jsini-badge--off">오프라인 <b>@offline</b></span>
+        @if (unknown > 0)
+        {
+            <span class="jsini-badge">상태 모름 <b>@unknown</b></span>
+        }
     </div>
 
 @if (_selected is { } selected)
@@ -207,11 +212,9 @@ else
                         <ul class="fn-room-tip__list">
                             @foreach (var item in tip.Devices)
                             {
-                                var itemOnline = string.Equals(item.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
                                 var isCurrent = string.Equals(item.Id, tip.CurrentDeviceId, StringComparison.Ordinal);
                                 <li class="fn-room-tip__item @(isCurrent ? "fn-room-tip__item--current" : null)">
-                                    <span class="fn-dev-led @(itemOnline ? "fn-dev-led--on" : "fn-dev-led--off")"
-                                          aria-label="@(itemOnline ? "온라인" : "오프라인")" role="img"></span>
+                                    <DeviceLed Status="@item.Status" />
                                     <span class="fn-room-tip__dev-name">@item.Name</span>
                                     <span class="fn-room-tip__dev-meta">@TypeName(item.DeviceType) · @item.Code</span>
                                 </li>

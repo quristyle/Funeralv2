@@ -621,6 +621,13 @@
   box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.25);
 }
 
+/* 한 번도 붙은 적이 없는 기기(Status 가 UNKNOWN). 속을 비워 꺼진 등과 가른다 —
+   둘 다 옅은 회색이라 색만으로는 설치 전 장비와 고장 난 장비가 같아 보인다. */
+.fn-dev-led--unknown {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--jsini-text-muted, #9ca3af) 75%, transparent);
+}
+
 /* 기기 목록 호실 칸과 호버 툴팁(건물·층·연결 장비 목록). */
 .fn-dev-room {
   display: inline-block;
@@ -752,7 +759,16 @@
   min-height: 0;
 }
 
-/* 기기 상세 판의 머리줄 — 이름 · 코드 · 종류 고르개 · 저장 표시가 한 줄에 선다. */
+/* 기기 상세 판의 머리줄 — 상태 등 · 이름 · 코드 · 종류 고르개 · 저장 표시가 한 줄에 선다. */
+
+/* 머리줄의 등은 표의 것보다 한 치수 크다. 글자가 아니라 점이라 baseline 에 세우면
+   밑줄에 걸려 내려앉으므로, 그 한 칸만 세로 가운데로 돌린다. */
+.fn-devhead__led {
+  width: 0.625rem;
+  height: 0.625rem;
+  align-self: center;
+}
+
 .fn-devhead__code {
   color: var(--jsini-text-muted);
   font-size: var(--jsini-fs-sm);

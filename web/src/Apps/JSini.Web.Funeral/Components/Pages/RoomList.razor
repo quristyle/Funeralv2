@@ -146,14 +146,9 @@
                         <Columns>
                             <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드" Width="125">
                                 <CellDisplayTemplate Context="cell">
-                                    @{
-                                        var d = (Device)cell.DataItem;
-                                        var online = IsOnline(d);
-                                        var label = online ? "온라인" : "오프라인";
-                                    }
+                                    @{ var d = (Device)cell.DataItem; }
                                     <span class="fn-dev-code">
-                                        <span class="fn-dev-led @(online ? "fn-dev-led--on" : "fn-dev-led--off")"
-                                              title="@label" aria-label="@label" role="img"></span>
+                                        <DeviceLed Status="@d.Status" />
                                         <span class="fn-dev-code__text">@d.Code</span>
                                     </span>
                                 </CellDisplayTemplate>

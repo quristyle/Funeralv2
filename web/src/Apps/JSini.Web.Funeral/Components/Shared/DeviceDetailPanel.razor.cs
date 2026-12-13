@@ -7,12 +7,14 @@ using JSini.Web.Funeral.Api;
 
 namespace JSini.Web.Funeral.Components.Shared;
 
-public partial class DeviceDetailPanel
+public partial class DeviceDetailPanel : IDisposable
 {
     /// <summary>권한을 따지는 화면 경로. 상세 화면 주소(/funeral/building/device/{id})는 권한표에 없어, 비워 두면 「지금 화면」으로 따져 저장 단추가 통째로 사라진다.</summary>
     internal const string MenuPath = "/funeral/building/device";
 
     [Inject] private FuneralApi Api { get; set; } = default!;
+
+    [Inject] private DeviceStatusRelay StatusRelay { get; set; } = default!;
 
     /// <summary>보여 줄 장비. 이 값이 바뀌면 다시 읽는다.</summary>
     [Parameter, EditorRequired] public string DeviceId { get; set; } = string.Empty;
@@ -119,6 +121,9 @@ public partial class DeviceDetailPanel
     /// <summary>읽어 온 장비. 고치는 값은 여기 두지 않는다 — 치는 대로 머리줄 글자가 바뀌고 되돌릴 기준도 사라진다.</summary>
     private Device? _device;
 
+    /// <summary>장비 상태 방송 구독. 판이 사라질 때 놓는다 — 안 놓으면 죽은 회로가 구독 목록에 남는다.</summary>
+    private IDisposable? _statusWatch;
+
     /// <summary>어느 장비를 읽어 두었나. 같은 값이면 다시 읽지 않는다 — 목록이 줄 객체를 갈아 끼울 때마다 세 요청이 또 나간다.</summary>
     private string? _loadedFor;
 
@@ -195,6 +200,31 @@ public partial class DeviceDetailPanel
     private bool IsAttributeDirty =>
         _attribute is not null && _attributeSnapshot is not null
         && !string.Equals(JsonSerializer.Serialize(_attribute), _attributeSnapshot, StringComparison.Ordinal);
+
+    protected override void OnInitialized() => _statusWatch = StatusRelay.Subscribe(OnStatusChanged);
+
+    public void Dispose() => _statusWatch?.Dispose();
+
+    /// <summary>장비가 붙거나 떨어졌다. 다시 읽지 않는다 — 바뀐 것은 상태 한 칸이라 들고 있는 줄의 그 칸만 고친다.
+    /// 허브 스레드에서 불린다 — <c>InvokeAsync</c> 로 회로에 넘겨야 한다.</summary>
+    private void OnStatusChanged(string deviceCode, string status)
+    {
+        if (_device is not { } device
+            || !string.Equals(device.Code, deviceCode, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        device.Status = status;
+
+        if (string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase))
+        {
+            // 서버의 최근 연결 시각은 UTC 다. 여기서도 UTC 로 적는다(docs/utc-time.md).
+            device.LastSeenAt = AppTime.UtcNow;
+        }
+
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     protected override Task OnParametersSetAsync()
     {

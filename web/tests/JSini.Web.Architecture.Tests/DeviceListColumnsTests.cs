@@ -98,13 +98,11 @@ public sealed class DeviceListColumnsTests
 
         Assert.True(codeCol.Success, "코드 컬럼을 찾지 못했습니다.");
         Assert.Contains("fn-dev-code", codeCol.Value);
-        Assert.Contains("fn-dev-led", codeCol.Value);
-        Assert.Contains("fn-dev-led--on", codeCol.Value);
-        Assert.Contains("fn-dev-led--off", codeCol.Value);
-        Assert.Contains("title=\"@label\"", codeCol.Value);
-        Assert.Contains("aria-label=\"@label\"", codeCol.Value);
 
-        var ledIdx = codeCol.Value.IndexOf("fn-dev-led", StringComparison.Ordinal);
+        // 등 자체(상태 셋 · 이름)는 DeviceLed 가 들고 있다 — DeviceDetailPanelTests 가 거기를 지킨다.
+        Assert.Contains("<DeviceLed Status=\"@d.Status\"", codeCol.Value);
+
+        var ledIdx = codeCol.Value.IndexOf("<DeviceLed", StringComparison.Ordinal);
         var codeIdx = codeCol.Value.IndexOf("@d.Code", StringComparison.Ordinal);
         Assert.True(ledIdx >= 0 && codeIdx > ledIdx, "LED 표시등은 코드 텍스트 앞에 위치해야 합니다.");
     }

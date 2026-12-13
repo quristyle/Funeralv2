@@ -2,7 +2,8 @@
 (/funeral/building/device/{id})의 본문이다. 장비 id 하나만 받아 스스로 읽고 고친다.
 유형에 맞는 속성 묶음은 앞에 두고 나머지는 뒤로 내리되 숨기지는 않는다.
 권한은 MenuPath(목록 화면)로 따진다 — 상세 화면 주소는 권한표에 없어 비워 두면 저장 단추가 통째로 사라진다.
-「기기 정보」 탭은 칸이 확정될 때마다 그 자리에서 저장한다(CommitInfoAsync). 종류는 그 탭이 아니라 머리줄에 선다 — 어느 탭에서든 보여야 하고 「화면 표시」의 묶음 갈림이 이 값으로 정해진다. *@
+「기기 정보」 탭은 칸이 확정될 때마다 그 자리에서 저장한다(CommitInfoAsync). 종류는 그 탭이 아니라 머리줄에 선다 — 어느 탭에서든 보여야 하고 「화면 표시」의 묶음 갈림이 이 값으로 정해진다.
+머리줄의 상태 등은 DeviceStatusRelay 가 허브에서 받는 방송을 따라간다 — 목록이 이미 그렇게 하고 있어, 안 따라가면 같은 화면에서 표의 등과 머리줄의 등이 어긋난다. *@
 
 @inherits DataPage
 
@@ -12,6 +13,8 @@
        저장은 지금 탭의 것이다. 「동작 · 장식」 탭은 저장 경로가 셋이라 부품마다 제 단추를 든다. *@
     <CommCont CssClass="fn-devattr">
     <TitleTemplate>
+        @* 상태 등은 이름 앞에 선다 — 어느 탭을 보고 있든 이 기기가 지금 붙어 있는지가 먼저 눈에 들어와야 한다. *@
+        <DeviceLed Status="@device.Status" CssClass="fn-devhead__led" />
         <h2 class="commcont__title">@device.Name</h2>
         <span class="fn-devhead__code">@device.Code</span>
 

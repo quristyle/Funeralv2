@@ -34,6 +34,8 @@ public sealed class DeviceDetailPanelTests
     private static string FuneralCss => FuneralPath("wwwroot", "funeral.css");
     private static string InfoFormRazor => FuneralPath("Components", "Shared", "DeviceInfoForm.razor");
     private static string InfoFormCode => FuneralPath("Components", "Shared", "DeviceInfoForm.razor.cs");
+    private static string LedRazor => FuneralPath("Components", "Shared", "DeviceLed.razor");
+    private static string LedCode => FuneralPath("Components", "Shared", "DeviceLed.razor.cs");
 
     /// <summary>상세 판과 그 판이 그리는 「동작 · 장식」 부품들. 상세 화면 위에 함께 선다.</summary>
     private static string[] PanelAndParts =>
@@ -163,6 +165,71 @@ public sealed class DeviceDetailPanelTests
                 Assert.Contains(type, known);
             }
         }
+    }
+
+    [Fact]
+    public void 머리줄은_제목_앞에_상태_표시등을_세운다()
+    {
+        // 목록 안의 판과 상세 화면이 같은 머리줄이라, 여기 한 줄이 양쪽을 함께 정한다.
+        var razor = File.ReadAllText(PanelRazor);
+        var led = razor.IndexOf("<DeviceLed Status=\"@device.Status\"", StringComparison.Ordinal);
+        var title = razor.IndexOf("<h2 class=\"commcont__title\">", StringComparison.Ordinal);
+
+        Assert.True(led >= 0, "머리줄에 DeviceLed 가 없다.");
+        Assert.True(led < title, "표시등은 제목 앞에 선다.");
+        Assert.Contains("fn-devhead__led", razor);
+        Assert.Contains(".fn-devhead__led", File.ReadAllText(FuneralCss));
+    }
+
+    [Fact]
+    public void 표시등은_DeviceLed_한_벌이다()
+    {
+        // 화면마다 손으로 그리면 한 화면 안에서도 표의 등과 머리줄의 등이 어긋난다.
+        var offenders = Directory
+            .EnumerateFiles(FuneralPath(), "*.razor", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}"))
+            .Where(f => !string.Equals(f, LedRazor, StringComparison.Ordinal))
+            .Where(f => File.ReadAllText(f).Contains("fn-dev-led", StringComparison.Ordinal))
+            .Select(Path.GetFileName)
+            .ToList();
+
+        Assert.True(offenders.Count == 0,
+            "표시등은 <DeviceLed /> 로 그린다:\n  " + string.Join("\n  ", offenders));
+    }
+
+    [Fact]
+    public void 표시등은_세_상태를_가르고_색_말고도_이름을_준다()
+    {
+        // 등록만 하고 한 번도 안 붙은 기기는 UNKNOWN 이다 — 꺼진 등으로 그리면 설치 전 장비가 고장 난 장비로 읽힌다.
+        var code = File.ReadAllText(LedCode);
+        Assert.Contains("\"ONLINE\"", code);
+        Assert.Contains("\"OFFLINE\"", code);
+        Assert.Contains("상태 모름", code);
+
+        var razor = File.ReadAllText(LedRazor);
+        Assert.Contains("title=\"@Label\"", razor);
+        Assert.Contains("aria-label=\"@Label\"", razor);
+
+        // 꺼짐과 모름이 둘 다 옅은 회색이라, 모름은 속 빈 테두리로 따로 그린다.
+        var css = File.ReadAllText(FuneralCss);
+        Assert.Contains(".fn-dev-led--on", css);
+        Assert.Contains(".fn-dev-led--off", css);
+        Assert.Contains(".fn-dev-led--unknown", css);
+    }
+
+    [Fact]
+    public void 상세_판은_상태_방송을_듣고_놓는다()
+    {
+        // 안 들으면 목록의 표는 따라가는데 머리줄만 조회한 때 그대로 남는다. 안 놓으면 죽은 회로가 구독 목록에 쌓인다.
+        var code = File.ReadAllText(PanelCode);
+        Assert.Contains("DeviceDetailPanel : IDisposable", code);
+        Assert.Contains("StatusRelay.Subscribe(OnStatusChanged)", code);
+        Assert.Contains("_statusWatch?.Dispose()", code);
+
+        // 들은 자리에서 다시 읽지 않는다 — 바뀐 것은 상태 한 칸이라 들고 있는 줄의 그 칸만 고친다.
+        var handler = code[code.IndexOf("private void OnStatusChanged", StringComparison.Ordinal)..];
+        handler = handler[..handler.IndexOf("\n    }", StringComparison.Ordinal)];
+        Assert.DoesNotContain("Api.", handler);
     }
 
     private static List<object> Reflect(string field) =>

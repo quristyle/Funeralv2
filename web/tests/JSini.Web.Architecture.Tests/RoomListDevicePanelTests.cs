@@ -50,7 +50,7 @@ public sealed class RoomListDevicePanelTests
         Assert.Contains(@"SelectedItemChanged=""@OnRoomSelectedAsync""", leftPane, StringComparison.Ordinal);
 
         Assert.Contains(@"TItem=""Device""", rightPane, StringComparison.Ordinal);
-        Assert.Contains("fn-dev-led", rightPane, StringComparison.Ordinal);
+        Assert.Contains("<DeviceLed Status=\"@d.Status\"", rightPane, StringComparison.Ordinal);
         Assert.Contains("이 호실에 연결된 장비가 없습니다.", rightPane, StringComparison.Ordinal);
     }
 

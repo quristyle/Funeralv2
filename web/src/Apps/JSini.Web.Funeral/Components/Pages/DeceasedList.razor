@@ -249,10 +249,8 @@
                         <ul class="fn-room-tip__list">
                             @foreach (var item in tip.Devices)
                             {
-                                var itemOnline = string.Equals(item.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
                                 <li class="fn-room-tip__item">
-                                    <span class="fn-dev-led @(itemOnline ? "fn-dev-led--on" : "fn-dev-led--off")"
-                                          aria-label="@(itemOnline ? "온라인" : "오프라인")" role="img"></span>
+                                    <DeviceLed Status="@item.Status" />
                                     <span class="fn-room-tip__dev-name">@item.Name</span>
                                     <span class="fn-room-tip__dev-meta">@TypeName(item.DeviceType) · @item.Code</span>
                                 </li>
