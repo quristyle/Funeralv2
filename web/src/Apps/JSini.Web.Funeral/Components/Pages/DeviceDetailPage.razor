@@ -1,0 +1,16 @@
+@page "/funeral/building/device/{DeviceId}"
+@attribute [RouteKey("funeral.building.device.detail")]
+@attribute [ScreenAccess("funeral.building.device")]
+
+@* [기기 상세] — 기기 관리 목록의 오른쪽 판을 목록 없이 꽉 차게 여는 자리다. 목록의 「새 탭으로 보기」가 이 주소를 연다.
+알맹이는 목록과 같은 부품(DeviceDetailPanel) 하나라 고칠 것은 거기서 고친다.
+메뉴에 올릴 수 없는 상세 화면이라 권한은 [ScreenAccess] 로 부모 메뉴를 가리킨다. *@
+
+@inherits BasePage
+
+<PageTitle>기기 상세 · 장례식장</PageTitle>
+
+@* 분할 판이 없으므로 그 판이 주던 높이 사슬을 이 상자가 세운다(funeral.css 의 fn-devsolo). *@
+<div class="fn-devsolo">
+    <DeviceDetailPanel DeviceId="@DeviceId" />
+</div>

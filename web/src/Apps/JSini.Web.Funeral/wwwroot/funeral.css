@@ -541,7 +541,7 @@
   flex-direction: column;
 }
 
-/* 호실 관리 오른쪽 판 머리줄의 기기 관리 이동 링크. */
+/* 판 머리줄에서 다른 화면으로 보내는 링크(호실 → 기기 관리, 기기 → 고인 관리 · 새 탭 상세). */
 .fn-roomdev-link {
   display: inline-flex;
   align-items: center;
@@ -744,6 +744,49 @@
 .fn-vsplit__pane--right > .fn-devattr {
   flex: 1;
   min-height: 0;
+}
+
+/* 기기 상세만 보는 화면(`/funeral/building/device/{id}`)은 분할 판이 없다.
+   같은 판(`fn-devattr`)이 바닥까지 서도록 그 판이 주던 높이 사슬을 여기서 세운다. */
+@media (width >= 992px) {
+  .jsini-shell__content:has(> .fn-devsolo) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .jsini-shell__content > .fn-devsolo {
+    flex: 1;
+    min-height: 0;
+  }
+}
+
+.fn-devsolo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.fn-devsolo > .fn-devattr {
+  flex: 1;
+  min-height: 0;
+}
+
+.fn-devsolo > .fn-devattr > .commcont__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* 좁은 화면은 쪽이 구른다 — 탭 안쪽이 또 구르면 손가락이 두 겹 스크롤 사이를 오간다(분할 판과 같은 규칙). */
+@media (width < 992px) {
+  .fn-devsolo,
+  .fn-devsolo > .fn-devattr > .commcont__body {
+    display: block;
+    overflow: visible;
+  }
 }
 
 .fn-vsplit__pane--right > .fn-devattr > .commcont__body {

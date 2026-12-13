@@ -6,7 +6,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// /funeral/building/device 화면 오른쪽 탭의 「고인」 탭과
+/// 기기 상세 판(<see cref="DeviceDetailPanel"/>) 「고인」 탭과
 /// 할당된 호실의 고인 정보를 표시하는 <see cref="DeviceDeceasedPanel"/> 구성 및 표기 규칙을 검증한다.
 /// </summary>
 public sealed class DeviceListDeceasedTabTests
@@ -23,8 +23,8 @@ public sealed class DeviceListDeceasedTabTests
         return dir!.FullName;
     }
 
-    private static string DeviceListRazorPath => Path.Combine(
-        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "DeviceList.razor");
+    private static string DetailPanelRazorPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceDetailPanel.razor");
 
     private static string PanelRazorPath => Path.Combine(
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceDeceasedPanel.razor");
@@ -36,12 +36,12 @@ public sealed class DeviceListDeceasedTabTests
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
 
     [Fact]
-    public void 기기관리_오른쪽_탭에_고인_탭과_고인정보_패널이_연결되어_있다()
+    public void 기기_상세판에_고인_탭과_고인정보_패널이_연결되어_있다()
     {
-        var text = File.ReadAllText(DeviceListRazorPath);
+        var text = File.ReadAllText(DetailPanelRazorPath);
 
         var tabsMatch = Regex.Match(text, @"<DxTabs\b[\s\S]*?</DxTabs>");
-        Assert.True(tabsMatch.Success, "DeviceList.razor 에 DxTabs 가 없습니다.");
+        Assert.True(tabsMatch.Success, "DeviceDetailPanel.razor 에 DxTabs 가 없습니다.");
 
         var tabPages = Regex.Matches(tabsMatch.Value, @"<DxTabPage\b[^>]*>")
             .Select(m => m.Value)

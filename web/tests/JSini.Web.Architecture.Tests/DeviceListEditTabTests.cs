@@ -5,7 +5,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// /funeral/building/device 화면 오른쪽 탭의 「편집」 탭과 실제 화면 미리보기 기반 장식·문구 편집기
+/// 기기 상세 판(<see cref="DeviceDetailPanel"/>) 「편집」 탭과 실제 화면 미리보기 기반 장식·문구 편집기
 /// (<see cref="DeviceScreenEditor"/>) 구성 및 좌표·회전 계산 규칙을 검증한다.
 /// </summary>
 public sealed class DeviceListEditTabTests
@@ -22,8 +22,8 @@ public sealed class DeviceListEditTabTests
         return dir!.FullName;
     }
 
-    private static string DeviceListRazorPath => Path.Combine(
-        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "DeviceList.razor");
+    private static string DetailPanelRazorPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceDetailPanel.razor");
 
     private static string EditorRazorPath => Path.Combine(
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceScreenEditor.razor");
@@ -35,12 +35,12 @@ public sealed class DeviceListEditTabTests
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
 
     [Fact]
-    public void 기기관리_오른쪽_탭에_편집_탭과_화면편집기_컴포넌트가_연결되어_있다()
+    public void 기기_상세판에_편집_탭과_화면편집기_컴포넌트가_연결되어_있다()
     {
-        var text = File.ReadAllText(DeviceListRazorPath);
+        var text = File.ReadAllText(DetailPanelRazorPath);
 
         var tabsMatch = Regex.Match(text, @"<DxTabs\b[\s\S]*?</DxTabs>");
-        Assert.True(tabsMatch.Success, "DeviceList.razor 에 DxTabs 가 없습니다.");
+        Assert.True(tabsMatch.Success, "DeviceDetailPanel.razor 에 DxTabs 가 없습니다.");
 
         var tabPages = Regex.Matches(tabsMatch.Value, @"<DxTabPage\b[^>]*>")
             .Select(m => m.Value)
