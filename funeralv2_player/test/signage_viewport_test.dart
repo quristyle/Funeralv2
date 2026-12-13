@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,18 +126,9 @@ List<EntranceGuideRoomDto> _makeGuideRooms({int count = 8}) {
   });
 }
 
-/// FittedBox(BoxFit.contain) 가 뷰포트 안에 실제로 그린 캔버스 사각형을 계산한다.
-Rect _expectedCanvasRect(Size viewportSize, Size designSize) {
-  final scale = math.min(
-    viewportSize.width / designSize.width,
-    viewportSize.height / designSize.height,
-  );
-  final width = designSize.width * scale;
-  final height = designSize.height * scale;
-  final left = (viewportSize.width - width) / 2;
-  final top = (viewportSize.height - height) / 2;
-  return Rect.fromLTWH(left, top, width, height);
-}
+/// 뷰포트가 실제로 그린 캔버스 사각형.
+/// 캔버스 비율이 창 비율을 따라가므로 창을 빈틈없이 채운다.
+Rect _expectedCanvasRect(Size viewportSize) => Offset.zero & viewportSize;
 
 /// 화면 전역 좌표를 캔버스 기준 정규화 비율(0.0~1.0)로 변환한다.
 Rect _normalizeRect(Rect globalRect, Rect canvasRect) {
@@ -150,10 +140,86 @@ Rect _normalizeRect(Rect globalRect, Rect canvasRect) {
   );
 }
 
+/// 같은 비율의 창끼리만 배치를 견준다.
+/// 캔버스가 창 비율을 따라가므로 비율이 다른 창은 배치가 달라지는 것이 정상이다.
+class _AspectBaselines {
+  final Map<String, Map<String, Rect>> _byAspect = {};
+
+  void check(Size size, Map<String, Rect> rects, {String label = 'size'}) {
+    final key = (size.width / size.height).toStringAsFixed(4);
+    final base = _byAspect[key];
+    if (base == null) {
+      _byAspect[key] = rects;
+      return;
+    }
+    rects.forEach((name, r) {
+      final b = base[name]!;
+      expect(r.left, closeTo(b.left, 1e-3), reason: '$label=$size $name left');
+      expect(r.top, closeTo(b.top, 1e-3), reason: '$label=$size $name top');
+      expect(r.width, closeTo(b.width, 1e-3), reason: '$label=$size $name width');
+      expect(r.height, closeTo(b.height, 1e-3), reason: '$label=$size $name height');
+    });
+  }
+}
+
 void main() {
   test('방향에 따라 기준 설계 해상도가 결정된다', () {
     expect(SignageViewport.designSizeFor(isPortrait: false), const Size(1920, 1080));
     expect(SignageViewport.designSizeFor(isPortrait: true), const Size(1080, 1920));
+  });
+
+  test('창 비율이 기준과 다르면 캔버스의 짧은 쪽을 창 비율만큼 늘린다', () {
+    const landscape = SignageViewport.landscapeDesignSize;
+    const portrait = SignageViewport.portraitDesignSize;
+
+    Size canvas(Size available, Size design) =>
+        SignageViewport.canvasSizeFor(available: available, designSize: design);
+
+    // 16:9 패널은 기준 그대로
+    expect(canvas(const Size(1920, 1080), landscape), landscape);
+    expect(canvas(const Size(1080, 1920), portrait), portrait);
+
+    // 16:10 패널 — 가로형은 높이를, 세로형(회전 뒤 1200×1920)은 폭을 늘린다
+    expect(canvas(const Size(1920, 1200), landscape), const Size(1920, 1200));
+    expect(canvas(const Size(1200, 1920), portrait), const Size(1200, 1920));
+
+    // 4:3 창
+    expect(canvas(const Size(800, 600), landscape), const Size(1920, 1440));
+
+    // 가용 공간을 모르면 기준 크기를 쓴다
+    expect(canvas(Size.zero, landscape), landscape);
+    expect(canvas(const Size(double.infinity, 1080), landscape), landscape);
+  });
+
+  testWidgets('창 비율이 기준과 달라도 캔버스가 창을 가득 채워 검은 띠가 남지 않는다', (tester) async {
+    addTearDown(tester.view.reset);
+
+    Future<void> expectFills(Size size, {required bool isPortrait}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SignageViewport(
+            isPortrait: isPortrait,
+            child: Container(key: const ValueKey('canvas'), color: Colors.red),
+          ),
+        ),
+      );
+      final rect = tester.getRect(find.byKey(const ValueKey('canvas')));
+      final expected = _expectedCanvasRect(size);
+      expect(rect.left, closeTo(expected.left, 1e-3), reason: 'size=$size left');
+      expect(rect.top, closeTo(expected.top, 1e-3), reason: 'size=$size top');
+      expect(rect.width, closeTo(expected.width, 1e-3), reason: 'size=$size width');
+      expect(rect.height, closeTo(expected.height, 1e-3), reason: 'size=$size height');
+    }
+
+    for (final size in const [Size(1920, 1080), Size(1920, 1200), Size(800, 600)]) {
+      await expectFills(size, isPortrait: false);
+    }
+    // 세로 패널은 회전 뒤의 가용 영역을 받는다 (16:10 패널이면 1200×1920)
+    for (final size in const [Size(1080, 1920), Size(1200, 1920), Size(600, 960)]) {
+      await expectFills(size, isPortrait: true);
+    }
   });
 
   testWidgets('4개 박스 배치가 창 크기·비율이 바뀌어도 동일 위치·동일 비율을 유지한다', (tester) async {
@@ -172,7 +238,7 @@ void main() {
       Size(1600, 450),
     ];
 
-    List<Rect>? baseline;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -217,21 +283,14 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final normalized = [
         for (final key in keys) _normalizeRect(tester.getRect(find.byKey(key)), canvasRect),
       ];
 
-      if (baseline == null) {
-        baseline = normalized;
-      } else {
-        for (int i = 0; i < keys.length; i++) {
-          expect(normalized[i].left, closeTo(baseline[i].left, 1e-3), reason: 'size=$size box=$i left');
-          expect(normalized[i].top, closeTo(baseline[i].top, 1e-3), reason: 'size=$size box=$i top');
-          expect(normalized[i].width, closeTo(baseline[i].width, 1e-3), reason: 'size=$size box=$i width');
-          expect(normalized[i].height, closeTo(baseline[i].height, 1e-3), reason: 'size=$size box=$i height');
-        }
-      }
+      baselines.check(size, {
+        for (int i = 0; i < keys.length; i++) 'box$i': normalized[i],
+      });
     }
   });
 
@@ -249,9 +308,7 @@ void main() {
       Size(400, 700),
     ];
 
-    Rect? baselineBadge;
-    Rect? baselineName;
-    Rect? baselineMournerLabel;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -271,27 +328,16 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final badgeRect = _normalizeRect(tester.getRect(find.text('JS VIP 1호실')), canvasRect);
       final nameRect = _normalizeRect(tester.getRect(find.text('故 홍동기 님')), canvasRect);
       final mournerLabelRect = _normalizeRect(tester.getRect(find.text('상 주')), canvasRect);
 
-      if (baselineBadge == null) {
-        baselineBadge = badgeRect;
-        baselineName = nameRect;
-        baselineMournerLabel = mournerLabelRect;
-      } else {
-        for (final pair in [
-          ('badge', badgeRect, baselineBadge),
-          ('name', nameRect, baselineName!),
-          ('mournerLabel', mournerLabelRect, baselineMournerLabel!),
-        ]) {
-          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
-          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
-          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
-          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
-        }
-      }
+      baselines.check(size, {
+        'badge': badgeRect,
+        'name': nameRect,
+        'mournerLabel': mournerLabelRect,
+      });
     }
   });
 
@@ -399,13 +445,13 @@ void main() {
       Size(640, 360),
       Size(320, 200),
       Size(3840, 2160),
+      Size(1920, 1200),
+      Size(960, 600),
       Size(800, 600),
       Size(400, 700),
     ];
 
-    Rect? baselineHeader;
-    Rect? baselineClock;
-    Rect? baselineRoom;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -426,27 +472,16 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final headerRect = _normalizeRect(tester.getRect(find.text('1층 안내')), canvasRect);
       final clockRect = _normalizeRect(tester.getRect(find.text('14:30:00')), canvasRect);
       final roomRect = _normalizeRect(tester.getRect(find.text('1호실')), canvasRect);
 
-      if (baselineHeader == null) {
-        baselineHeader = headerRect;
-        baselineClock = clockRect;
-        baselineRoom = roomRect;
-      } else {
-        for (final pair in [
-          ('header', headerRect, baselineHeader),
-          ('clock', clockRect, baselineClock!),
-          ('room', roomRect, baselineRoom!),
-        ]) {
-          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
-          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
-          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
-          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
-        }
-      }
+      baselines.check(size, {
+        'header': headerRect,
+        'clock': clockRect,
+        'room': roomRect,
+      });
     }
   });
 
@@ -529,13 +564,13 @@ void main() {
       Size(640, 360),
       Size(320, 200),
       Size(3840, 2160),
+      Size(1920, 1200),
+      Size(960, 600),
       Size(800, 600),
       Size(400, 700),
     ];
 
-    Rect? baselineName;
-    Rect? baselineMourner;
-    Rect? baselineOverlay;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -555,27 +590,16 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final nameRect = _normalizeRect(tester.getRect(find.text('故 홍동기 魂靈')), canvasRect);
       final mournerRect = _normalizeRect(tester.getRect(find.text('상주 : 신현주')), canvasRect);
       final overlayRect = _normalizeRect(tester.getRect(find.text('삼가 고인의 명복을 빕니다')), canvasRect);
 
-      if (baselineName == null) {
-        baselineName = nameRect;
-        baselineMourner = mournerRect;
-        baselineOverlay = overlayRect;
-      } else {
-        for (final pair in [
-          ('name', nameRect, baselineName),
-          ('mourner', mournerRect, baselineMourner!),
-          ('overlay', overlayRect, baselineOverlay!),
-        ]) {
-          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
-          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
-          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
-          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
-        }
-      }
+      baselines.check(size, {
+        'name': nameRect,
+        'mourner': mournerRect,
+        'overlay': overlayRect,
+      });
     }
   });
 
@@ -623,14 +647,13 @@ void main() {
       Size(640, 360),
       Size(320, 200),
       Size(3840, 2160),
+      Size(1920, 1200),
+      Size(960, 600),
       Size(800, 600),
       Size(400, 700),
     ];
 
-    Rect? baselineTitle;
-    Rect? baselineTab;
-    Rect? baselineRoom;
-    Rect? baselinePager;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -648,30 +671,18 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final titleRect = _normalizeRect(tester.getRect(find.text('JSINI 본사')), canvasRect);
       final tabRect = _normalizeRect(tester.getRect(find.text('호실안내(검색)')), canvasRect);
       final roomRect = _normalizeRect(tester.getRect(find.text('1호실')), canvasRect);
       final pagerRect = _normalizeRect(tester.getRect(find.text('1 / 2')), canvasRect);
 
-      if (baselineTitle == null) {
-        baselineTitle = titleRect;
-        baselineTab = tabRect;
-        baselineRoom = roomRect;
-        baselinePager = pagerRect;
-      } else {
-        for (final pair in [
-          ('title', titleRect, baselineTitle),
-          ('tab', tabRect, baselineTab!),
-          ('room', roomRect, baselineRoom!),
-          ('pager', pagerRect, baselinePager!),
-        ]) {
-          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
-          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
-          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
-          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
-        }
-      }
+      baselines.check(size, {
+        'title': titleRect,
+        'tab': tabRect,
+        'room': roomRect,
+        'pager': pagerRect,
+      });
     }
 
     // 축소된 창에서도 FittedBox 내부 버튼(페이지 이동·층 필터·탭 전환)이 정상 동작한다.
@@ -742,11 +753,13 @@ void main() {
       Size(640, 360),
       Size(320, 200),
       Size(3840, 2160),
+      Size(1920, 1200),
+      Size(960, 600),
       Size(800, 600),
       Size(400, 700),
     ];
 
-    Rect? baselineEmptyText;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     for (final size in windowSizes) {
@@ -766,17 +779,10 @@ void main() {
 
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final textRect = _normalizeRect(tester.getRect(find.text('추모 사진이 없습니다.')), canvasRect);
 
-      if (baselineEmptyText == null) {
-        baselineEmptyText = textRect;
-      } else {
-        expect(textRect.left, closeTo(baselineEmptyText.left, 1e-3), reason: 'size=$size left');
-        expect(textRect.top, closeTo(baselineEmptyText.top, 1e-3), reason: 'size=$size top');
-        expect(textRect.width, closeTo(baselineEmptyText.width, 1e-3), reason: 'size=$size width');
-        expect(textRect.height, closeTo(baselineEmptyText.height, 1e-3), reason: 'size=$size height');
-      }
+      baselines.check(size, {'emptyText': textRect});
     }
 
     // 세로형 및 빈 사진 목록에서도 비율 고정 및 무오버플로 확인
@@ -785,8 +791,14 @@ void main() {
       displayOrientation: 'PORTRAIT',
       memorialPhotoEffect: 'SLIDE',
     );
-    Rect? portraitBaseline;
-    for (final size in const [Size(1080, 1920), Size(540, 960), Size(320, 200)]) {
+    final portraitBaselines = _AspectBaselines();
+    for (final size in const [
+      Size(1080, 1920),
+      Size(540, 960),
+      Size(1200, 1920),
+      Size(600, 960),
+      Size(320, 200),
+    ]) {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
 
@@ -802,16 +814,9 @@ void main() {
       );
       expect(tester.takeException(), isNull, reason: 'portrait size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.portraitDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final textRect = _normalizeRect(tester.getRect(find.text('추모 사진이 없습니다.')), canvasRect);
-      if (portraitBaseline == null) {
-        portraitBaseline = textRect;
-      } else {
-        expect(textRect.left, closeTo(portraitBaseline.left, 1e-3), reason: 'portrait size=$size left');
-        expect(textRect.top, closeTo(portraitBaseline.top, 1e-3), reason: 'portrait size=$size top');
-        expect(textRect.width, closeTo(portraitBaseline.width, 1e-3), reason: 'portrait size=$size width');
-        expect(textRect.height, closeTo(portraitBaseline.height, 1e-3), reason: 'portrait size=$size height');
-      }
+      portraitBaselines.check(size, {'emptyText': textRect}, label: 'portrait size');
     }
   });
 
@@ -859,10 +864,7 @@ void main() {
       Size(400, 700),
     ];
 
-    Rect? baselineTitle;
-    Rect? baselineCard;
-    Rect? baselineSave;
-    Rect? baselineUpdate;
+    final baselines = _AspectBaselines();
     addTearDown(tester.view.reset);
 
     Widget buildSettings({
@@ -916,7 +918,7 @@ void main() {
       await tester.pumpWidget(buildSettings());
       expect(tester.takeException(), isNull, reason: 'size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final rawCardRect = tester.getRect(find.byKey(const ValueKey('settings_card')));
       expect(rawCardRect.top, greaterThanOrEqualTo(canvasRect.top - 1e-3), reason: 'size=$size card top');
       expect(rawCardRect.bottom, lessThanOrEqualTo(canvasRect.bottom + 1e-3), reason: 'size=$size card bottom');
@@ -926,24 +928,12 @@ void main() {
       final saveRect = _normalizeRect(tester.getRect(find.text('저장 및 실행')), canvasRect);
       final updateRect = _normalizeRect(tester.getRect(find.text('업데이트')), canvasRect);
 
-      if (baselineTitle == null) {
-        baselineTitle = titleRect;
-        baselineCard = cardRect;
-        baselineSave = saveRect;
-        baselineUpdate = updateRect;
-      } else {
-        for (final pair in [
-          ('title', titleRect, baselineTitle),
-          ('card', cardRect, baselineCard!),
-          ('save', saveRect, baselineSave!),
-          ('update', updateRect, baselineUpdate!),
-        ]) {
-          expect(pair.$2.left, closeTo(pair.$3.left, 1e-3), reason: 'size=$size ${pair.$1} left');
-          expect(pair.$2.top, closeTo(pair.$3.top, 1e-3), reason: 'size=$size ${pair.$1} top');
-          expect(pair.$2.width, closeTo(pair.$3.width, 1e-3), reason: 'size=$size ${pair.$1} width');
-          expect(pair.$2.height, closeTo(pair.$3.height, 1e-3), reason: 'size=$size ${pair.$1} height');
-        }
-      }
+      baselines.check(size, {
+        'title': titleRect,
+        'card': cardRect,
+        'save': saveRect,
+        'update': updateRect,
+      });
     }
 
     // 축소된 창(640×360)에서도 텍스트 입력·회전·글꼴·체크박스·저장/취소/업데이트 버튼이 정상 동작한다.
@@ -1050,7 +1040,7 @@ void main() {
     }
 
     // 90도 회전(세로형 1080×1920 캔버스)이 16:9 모니터·축소 창·4:3 창에서 동일 비율 유지
-    Rect? portraitCardBaseline;
+    final portraitBaselines = _AspectBaselines();
     for (final size in const [
       Size(1920, 1080),
       Size(1280, 720),
@@ -1065,20 +1055,13 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'portrait size=$size');
 
       // 90도 회전된 1080×1920 캔버스는 화면 전역 좌표계에서 1920×1080 비율 영역을 차지한다.
-      final globalCanvasRect = _expectedCanvasRect(size, SignageViewport.landscapeDesignSize);
+      final globalCanvasRect = _expectedCanvasRect(size);
       final cardRect = _normalizeRect(
         tester.getRect(find.byKey(const ValueKey('settings_card'))),
         globalCanvasRect,
       );
 
-      if (portraitCardBaseline == null) {
-        portraitCardBaseline = cardRect;
-      } else {
-        expect(cardRect.left, closeTo(portraitCardBaseline.left, 1e-3), reason: 'portrait size=$size left');
-        expect(cardRect.top, closeTo(portraitCardBaseline.top, 1e-3), reason: 'portrait size=$size top');
-        expect(cardRect.width, closeTo(portraitCardBaseline.width, 1e-3), reason: 'portrait size=$size width');
-        expect(cardRect.height, closeTo(portraitCardBaseline.height, 1e-3), reason: 'portrait size=$size height');
-      }
+      portraitBaselines.check(size, {'card': cardRect}, label: 'portrait size');
     }
 
     // OS 글자 배율(1.8x) 변경에도 카드 크기·위치가 흔들리지 않는다.
@@ -1128,8 +1111,7 @@ void main() {
     );
     addTearDown(tester.view.reset);
 
-    Rect? baselineTitle;
-    Rect? baselineClose;
+    final baselines = _AspectBaselines();
 
     for (final size in const [
       Size(1920, 1080),
@@ -1158,23 +1140,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'dialog size=$size');
 
-      final canvasRect = _expectedCanvasRect(size, UpdateDialog.landscapeDialogDesignSize);
+      final canvasRect = _expectedCanvasRect(size);
       final titleRect = _normalizeRect(tester.getRect(find.text('프로그램 업데이트')), canvasRect);
       final closeRect = _normalizeRect(tester.getRect(find.text('닫기')), canvasRect);
 
-      if (baselineTitle == null) {
-        baselineTitle = titleRect;
-        baselineClose = closeRect;
-      } else {
-        expect(titleRect.left, closeTo(baselineTitle.left, 1e-3), reason: 'dialog size=$size title left');
-        expect(titleRect.top, closeTo(baselineTitle.top, 1e-3), reason: 'dialog size=$size title top');
-        expect(titleRect.width, closeTo(baselineTitle.width, 1e-3), reason: 'dialog size=$size title width');
-        expect(titleRect.height, closeTo(baselineTitle.height, 1e-3), reason: 'dialog size=$size title height');
-        expect(closeRect.left, closeTo(baselineClose!.left, 1e-3), reason: 'dialog size=$size close left');
-        expect(closeRect.top, closeTo(baselineClose.top, 1e-3), reason: 'dialog size=$size close top');
-        expect(closeRect.width, closeTo(baselineClose.width, 1e-3), reason: 'dialog size=$size close width');
-        expect(closeRect.height, closeTo(baselineClose.height, 1e-3), reason: 'dialog size=$size close height');
-      }
+      baselines.check(size, {
+        'title': titleRect,
+        'close': closeRect,
+      }, label: 'dialog size');
 
       await tester.tap(find.text('닫기'));
       await tester.pumpAndSettle();
