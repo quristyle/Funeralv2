@@ -209,6 +209,38 @@
   transform: translate(-50%, -50%) scale(var(--fn-pv-scale-portrait));
 }
 
+/* 모형을 누르면 기기 관리로 간다. 링크여도 글자 꾸밈을 들이지 않는다 — 안에 든 것이 그림이다. */
+.fn-preview__shot--link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fn-preview__shot--link:hover,
+.fn-preview__shot--link:focus-visible {
+  outline: 2px solid var(--jsini-primary, #2563eb);
+  outline-offset: -2px;
+}
+
+/* 모형 위에 앉으므로 모형 쪽 색을 타지 않게 제 바탕을 깐다(배경이 흰 장비도 검은 장비도 있다). */
+.fn-preview__open {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: var(--jsini-radius-full, 999px);
+  background: rgb(15 23 42 / 72%);
+  color: #fff;
+  font-size: var(--jsini-fs-2xs);
+  line-height: 1.6;
+  pointer-events: none;
+}
+
+.fn-preview__shot--link:hover .fn-preview__open,
+.fn-preview__shot--link:focus-visible .fn-preview__open {
+  background: var(--jsini-primary, #2563eb);
+}
+
 .fn-preview__caption {
   display: flex;
   align-items: center;

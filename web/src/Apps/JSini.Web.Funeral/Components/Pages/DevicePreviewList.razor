@@ -25,20 +25,23 @@
         var portrait = string.Equals(p.Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
 
         <figure class="fn-preview__item">
-            @* 모형은 1920×1080(세로는 1080×1920) 그대로 그리고 카드 폭에 맞춰 통째로 줄인다.
-               치수를 다시 재지 않으므로 편집 탭에서 맞춘 자리가 여기서도 그 비율 그대로 선다. *@
-            <div class="fn-preview__shot">
-                <div class="fn-scred__stage fn-preview__stage @(portrait ? "is-portrait" : "is-landscape")">
-                    <div class="fn-scred__pad" style="@DeviceScreenView.DisplayPaddingStyle(p.Attribute)">
-                        <div class="fn-scred__canvas is-preview-only">
-                            <DeviceScreenView Device="@dev" Attribute="@p.Attribute"
-                                              Backgrounds="@_backgrounds" Videos="@_videos" Decorations="@_decorations"
-                                              Deceased="@p.Deceased" GuideRooms="@p.GuideRooms"
-                                              Ribbons="@p.Ribbons" Overlays="@p.Overlays" />
-                        </div>
-                    </div>
-                </div>
-            </div>
+            @* 모형을 누르면 그 장비의 상세로 간다. 브라우저 탭이 아니라 포털 탭이다 —
+               상세 화면이 스스로 탭을 연다(DeviceDetailPage). 기기 목록의 「새 탭으로 보기」와 같은 길이다.
+               권한이 없으면 링크 자체를 걷는다. 눌렀다가 막히는 것보다 낫다. *@
+            <PermissionView Action="MenuAction.View" Path="@DeviceDetailPanel.MenuPath">
+                <ChildContent>
+                    <a class="fn-preview__shot fn-preview__shot--link"
+                       href="@($"/funeral/building/device/{p.Id}")"
+                       title="@($"{p.Name} 기기 관리")">
+                        @Shot(p, portrait, dev)
+                        @* 손가락에는 마우스 올림이 없다. 늘 보이게 두되 모퉁이에 작게 앉힌다. *@
+                        <span class="fn-preview__open">기기 관리</span>
+                    </a>
+                </ChildContent>
+                <NotAllowed>
+                    <div class="fn-preview__shot">@Shot(p, portrait, dev)</div>
+                </NotAllowed>
+            </PermissionView>
 
             @* 장비명·코드·최근 접속도 함께 본다. 그림만 있으면 호실 없는 장비(입구 안내·키오스크)가 어느 것인지 알 수 없다.
                종류는 딱지로 올린다 — 모형의 생김새가 종류마다 다르므로 그림과 이름을 맞춰 보는 열쇠다. *@
@@ -79,3 +82,21 @@
         </figure>
     }
 </div>
+
+@code {
+    /// <summary>모형 알맹이. 1920×1080(세로는 1080×1920) 그대로 그리고 카드 폭에 맞춰 통째로 줄인다 —
+    /// 치수를 다시 재지 않으므로 편집 탭에서 맞춘 자리가 여기서도 그 비율 그대로 선다.</summary>
+    private RenderFragment Shot(DevicePreview p, bool portrait, Device dev) => __builder =>
+    {
+        <div class="fn-scred__stage fn-preview__stage @(portrait ? "is-portrait" : "is-landscape")">
+            <div class="fn-scred__pad" style="@DeviceScreenView.DisplayPaddingStyle(p.Attribute)">
+                <div class="fn-scred__canvas is-preview-only">
+                    <DeviceScreenView Device="@dev" Attribute="@p.Attribute"
+                                      Backgrounds="@_backgrounds" Videos="@_videos" Decorations="@_decorations"
+                                      Deceased="@p.Deceased" GuideRooms="@p.GuideRooms"
+                                      Ribbons="@p.Ribbons" Overlays="@p.Overlays" />
+                </div>
+            </div>
+        </div>
+    };
+}
