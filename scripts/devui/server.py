@@ -130,6 +130,54 @@ APP_BUILD_OS = "windows" if IS_WIN else "linux"
 APP_BUILD_CMD = f"flutter build {APP_BUILD_OS} --release"
 
 
+def app_help(app):
+    """앱 카드의 ? 가 펼치는 명령 꾸러미 — 손으로 빌드하고 띄우는 길.
+
+    제어판은 제가 떠 있는 장비를 제어하므로 **지금 돌고 있는 쪽의 명령만** 담는다.
+    두 벌을 나란히 적으면 보는 사람에게는 절반이 늘 틀린 안내다.
+    """
+    d = app["path"]
+    name = Path(d).name
+    call = SCRIPT.name if IS_WIN else f"./{SCRIPT.name}"
+    key = app["key"]
+    if IS_WIN:
+        win = d.replace("/", "\\")
+        return {
+            "title": f"{key} 빌드·실행 명령 (Windows)",
+            "cmds": [
+                {"t": "빌드", "c": f"cd {win} && flutter build windows --release"},
+                {"t": "바로 실행",
+                 "c": f"cd {win}\\build\\windows\\x64\\runner\\Release && {name}.exe"},
+                {"t": "빌드 후 띄우기", "c": f"{call} {key} build"},
+                {"t": "띄우기", "c": f"{call} {key}"},
+                {"t": "닫기", "c": f"{call} stop {key}"},
+            ],
+            "notes": [
+                "플레이어는 보는 창이라 숨겨 띄우지 않습니다. 빌드된 것 중 새것"
+                "(Release·Debug)을 띄웁니다.",
+                "배포 꾸러미(.deb)는 리눅스에서만 만듭니다 — packaging/build_deb.sh.",
+            ],
+        }
+    return {
+        "title": f"{key} 빌드·실행 명령 (리눅스)",
+        "cmds": [
+            {"t": "빌드", "c": f"cd {d} && flutter build linux --release"},
+            {"t": "바로 실행", "c": f"cd {d}/build/linux/x64/release/bundle && ./{name}"},
+            {"t": "빌드 후 띄우기", "c": f"{call} {key} build"},
+            {"t": "띄우기", "c": f"{call} {key}"},
+            {"t": "닫기", "c": f"{call} stop {key}"},
+            {"t": "배포 꾸러미", "c": "bash packaging/build_deb.sh <버전>"},
+        ],
+        "notes": [
+            "화면이 없으면 뜨지 않습니다 — DISPLAY·WAYLAND_DISPLAY 가 둘 다 비면"
+            " 스크립트가 띄우지 않습니다(SSH 로 들어간 자리).",
+            "빌드한 장비의 glibc 가 그대로 조건이 됩니다 — Debian 13 에서 빌드한 것은"
+            " Ubuntu 24.04 에서 안 돕니다(반대는 됩니다). 그래서 .deb 이름에 배포판이"
+            " 박힙니다. 자세한 것은 packaging/build_deb.sh 머리말에 있습니다.",
+        ],
+    }
+
+
 def app_exe_dir(app):
     return (ROOT / app["path"] / "build" / APP_BUILD_OS).resolve()
 
@@ -649,6 +697,7 @@ BY_KEY = {s["key"]: s for s in SERVICES}
 SERVICE_DIRS = {str((ROOT / s["path"]).resolve()): s["key"] for s in SERVICES}
 APPS = load_apps()
 APP_KEYS = {a["key"] for a in APPS}
+APP_HELP = {a["key"]: app_help(a) for a in APPS}
 MODULES = load_modules()
 # MFE 를 품는 서비스. SERVER_NAME 으로 찾는다 — 경로나 순서보다 덜 흔들린다.
 MODULE_HOST = next((s["key"] for s in SERVICES if s["name"] == "PORTAL_SHELL"), None)
@@ -795,6 +844,25 @@ button:disabled{opacity:.42;cursor:not-allowed}
       padding:2px 8px;margin:0 5px 5px 0;font-size:12px;background:var(--card)}
 .chip code{color:var(--muted);font-family:ui-monospace,monospace;margin-left:5px}
 
+/* 플레이어 카드의 ? 가 펼치는 명령 칸. 로그(☰)처럼 오른쪽 칸을 빼앗지 않고
+   카드 바로 아래에 펼친다 — 명령을 보면서 같은 카드의 단추를 누르게 된다.
+   폴링이 다시 그리는 자리 밖(#apphelp)에 두어, 글자를 끌어 고르는 동안
+   선택이 풀리지 않는다. */
+#apphelp{margin-top:9px}
+#apphelp[hidden]{display:none}
+.help-top{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.help-top b{font-size:12px;font-weight:600}
+.help-top .x{margin-left:auto;cursor:pointer;color:var(--muted);font-size:14px;line-height:1}
+.cmd{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.cmd .t{flex:none;width:92px;color:var(--muted);font-size:12px;text-align:right}
+/* 한 번 눌러도 명령 한 줄이 통째로 잡히게 둔다 — 복사 단추를 안 쓰는 사람도 있다. */
+.cmd code{flex:1;min-width:0;background:var(--card);border:1px solid var(--line);
+          border-radius:6px;padding:4px 8px;font:12px/1.5 ui-monospace,monospace;
+          user-select:all;overflow-x:auto;white-space:pre}
+.cmd .copy{flex:none;padding:3px 9px;font-size:12px}
+.help-notes{margin:9px 0 0;padding-left:17px;color:var(--muted);font-size:12px}
+.help-notes li{margin-top:4px}
+
 details{border:1px solid var(--line);border-radius:9px;background:var(--card);overflow:hidden}
 /* 펼쳤을 때만 남은 높이를 다 가져간다. 접었으면 제목 줄만큼만 차지한다 —
    안 그러면 빈 상자가 오른쪽 칸을 통째로 덮는다. */
@@ -857,7 +925,8 @@ summary::marker{color:var(--muted)}
 </header>
 <div class="hint">__SCRIPT__ 를 그대로 호출합니다.
   <b>⟳</b> 재기동 · <b>■</b> 중지 · <b>☰</b> 로그 · <b>↗</b> 브라우저로 열기 ·
-  <b>↓</b> 소스 받기(git pull) · <b>⚙</b> 빌드 후 실행(플레이어) — 단추에 마우스를 올리면 무엇인지 나옵니다.
+  <b>↓</b> 소스 받기(git pull) · <b>⚙</b> 빌드 후 실행(플레이어) ·
+  <b>?</b> 손으로 빌드·실행하는 명령(플레이어) — 단추에 마우스를 올리면 무엇인지 나옵니다.
   서비스는 터미널 창 없이 백그라운드로 뜨고, 서비스마다 작업이 따로 돌기 때문에
   하나를 재기동하는 동안에도 다른 것을 만질 수 있습니다.</div>
 
@@ -866,6 +935,7 @@ summary::marker{color:var(--muted)}
     <section id="sec-back"></section>
     <section id="sec-front"></section>
     <section id="sec-app"></section>
+    <div id="apphelp" class="mfe" hidden></div>
   </div>
   <div class="right">
     <details id="logbox" open><summary>로그</summary>
@@ -962,6 +1032,8 @@ function appCard(a) {
               title="${k} 종료" aria-label="종료">■</button>
       <button class="ico" data-a="log" data-s="${k}"
               title="${k} 콘솔 출력 보기" aria-label="로그 보기">☰</button>
+      <button class="ico" data-a="help" data-s="${k}"
+              title="${k} 를 손으로 빌드하고 띄우는 명령 보기" aria-label="명령 보기">?</button>
     </div></div>`;
 }
 
@@ -972,6 +1044,46 @@ function appSection(el, list) {
     <div class="grid">${list.map(appCard).join("")}</div>
     <div class="mfe"><div class="mfe-note" style="margin-bottom:3px">창이 화면에 뜨고 콘솔 출력만 로그(☰)로 받습니다.
       전체 재기동·전체 중지에는 들지 않습니다.</div></div>`;
+}
+
+// 앱 카드의 ? — 손으로 빌드하고 띄우는 명령. 서버가 제 플랫폼 것만 담아 보낸다.
+const APP_HELP = __APP_HELP__;
+const helpEl = document.getElementById("apphelp");
+let helpKey = null;
+
+function toggleHelp(key) {
+  const h = APP_HELP[key];
+  if (!h) return;
+  if (helpKey === key) { helpKey = null; helpEl.hidden = true; return; }
+  helpKey = key;
+  const rows = h.cmds.map(c => `<div class="cmd"><span class="t">${esc(c.t)}</span>
+    <code>${esc(c.c)}</code>
+    <button class="copy" data-copy="${esc(c.c)}" title="클립보드에 복사">복사</button></div>`).join("");
+  const notes = h.notes.map(n => `<li>${esc(n)}</li>`).join("");
+  helpEl.innerHTML = `<div class="help-top"><b>${esc(h.title)}</b>
+      <span class="mfe-note" style="margin:0">제어판 단추도 아래 스크립트를 그대로 부릅니다.</span>
+      <span class="x" data-helpclose="1" title="닫기">×</span></div>
+    ${rows}<ul class="help-notes">${notes}</ul>`;
+  helpEl.hidden = false;
+}
+
+async function copyCmd(btn) {
+  const text = btn.dataset.copy;
+  let ok = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // 클립보드를 막아 둔 브라우저 — 명령 줄을 통째로 골라 두어 손으로 복사하게 한다.
+    const code = btn.parentElement.querySelector("code");
+    const sel = getSelection();
+    sel.removeAllRanges();
+    const r = document.createRange();
+    r.selectNodeContents(code);
+    sel.addRange(r);
+    ok = false;
+  }
+  btn.textContent = ok ? "복사됨" : "골랐습니다";
+  setTimeout(() => { btn.textContent = "복사"; }, 1400);
 }
 
 // MFE 는 셸과 같은 프로세스에 실려 있다. 버튼을 주면 개별 기동이 되는 것처럼
@@ -1109,6 +1221,9 @@ async function run(action, svc, confirmMsg) {
 }
 
 document.querySelector(".wrap").addEventListener("click", e => {
+  const copy = e.target.closest("[data-copy]");
+  if (copy) { copyCmd(copy); return; }
+  if (e.target.closest("[data-helpclose]")) { toggleHelp(helpKey); return; }
   const close = e.target.closest("[data-close]");
   if (close) {
     e.stopPropagation();
@@ -1127,7 +1242,9 @@ document.querySelector(".wrap").addEventListener("click", e => {
   }
   const b = e.target.closest("button[data-a]");
   if (!b || b.disabled) return;
-  if (b.dataset.a === "log") {
+  if (b.dataset.a === "help") {
+    toggleHelp(b.dataset.s);
+  } else if (b.dataset.a === "log") {
     if (!svcTabs.includes(b.dataset.s)) svcTabs.push(b.dataset.s);
     show({kind: "svc", key: b.dataset.s});
     pullLog();
@@ -1237,6 +1354,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200,
                        PAGE.replace("__SCRIPT__", SCRIPT.name)
                            .replace("__APP_BUILD__", APP_BUILD_CMD)
+                           .replace("__APP_HELP__", json.dumps(APP_HELP, ensure_ascii=False))
                            .replace("__BOOT_SLOW__", str(BOOT_SLOW_SEC)),
                        "text/html; charset=utf-8")
         elif path == "/api/state":
