@@ -26,6 +26,7 @@ public sealed class ThumbFillGridTests
 
     [Theory]
     [InlineData("DeceasedList.razor", "ThumbnailUrlOf")]
+    [InlineData("FloorList.razor", "ThumbnailUrlOf")]
     [InlineData("RoomHistoryList.razor", "MemorialPhotoFileId")]
     [InlineData("DeceasedSearch.razor", "MemorialPhotoFileId")]
     public void 영정사진_칸이_공용_셀_가득채움_묶음을_쓴다(string file, string photoMarker)

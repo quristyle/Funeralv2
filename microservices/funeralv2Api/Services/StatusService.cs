@@ -422,9 +422,22 @@ public class StatusService : IStatusService
                     dto.Religion = deceased.Religion;
                     dto.BurialPlace = deceased.BurialPlot;
 
-                    // 보정본이 있으면 그것을 먼저 쓴다 — 영정은 잘라 낸 것이 정본이다.
-                    dto.PhotoFileId = deceased.MemorialEditedPhotoFileId ?? deceased.MemorialPhotoFileId;
-                    dto.PhotoUrl = deceased.MemorialEditedPhotoUrl ?? deceased.MemorialPhotoUrl;
+                    // 보정본이 있으면 보정본의 파일 ID·URL 을 우선 쓰고, 없을 때만 원본으로 물러선다.
+                    var editedFileId = string.IsNullOrWhiteSpace(deceased.MemorialEditedPhotoFileId) ? null : deceased.MemorialEditedPhotoFileId.Trim();
+                    var editedUrl = string.IsNullOrWhiteSpace(deceased.MemorialEditedPhotoUrl) ? null : deceased.MemorialEditedPhotoUrl.Trim();
+                    var origFileId = string.IsNullOrWhiteSpace(deceased.MemorialPhotoFileId) ? null : deceased.MemorialPhotoFileId.Trim();
+                    var origUrl = string.IsNullOrWhiteSpace(deceased.MemorialPhotoUrl) ? null : deceased.MemorialPhotoUrl.Trim();
+
+                    if (editedFileId is not null || editedUrl is not null)
+                    {
+                        dto.PhotoFileId = editedFileId;
+                        dto.PhotoUrl = editedUrl ?? (editedFileId is not null ? $"/api/file/download/{editedFileId}" : null);
+                    }
+                    else
+                    {
+                        dto.PhotoFileId = origFileId;
+                        dto.PhotoUrl = origUrl ?? (origFileId is not null ? $"/api/file/download/{origFileId}" : null);
+                    }
 
                     if (chiefByDeceased.TryGetValue(deceased.Id, out var chief))
                     {

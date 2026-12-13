@@ -5,6 +5,7 @@
 왼쪽에서 층을 고르면 오른쪽에 그 층에 소속된 호실 목록이 열린다. *@
 
 @inherits DataPage
+@implements IDisposable
 
 <PageTitle>층 관리 · 장례식장</PageTitle>
 
@@ -102,6 +103,7 @@
                     <CommGrd TItem="Room"
                              Data="@_selectedRooms"
                              KeyFieldName="@nameof(Room.Id)"
+                             CssClass="fn-thumb-grid"
                              ExportName="@($"{_selected.Name}_호실")"
                              Unit="실"
                              PageSize="20"
@@ -109,7 +111,50 @@
                              EmptyText="이 층에 소속된 호실이 없습니다."
                              Reload="@ReloadRoomsAsync">
                         <Columns>
-                            <DxGridDataColumn FieldName="@nameof(Room.Name)" Caption="호실" MinWidth="140" />
+                            <DxGridDataColumn Caption="고인사진" Width="78" MinWidth="64" AllowSort="false" AllowGroup="false"
+                                              FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var room = (Room)cell.DataItem;
+                                        var status = RoomStatusOf(room.Id);
+                                        var thumb = ThumbnailUrlOf(status);
+                                        var deceasedLabel = DeceasedLabelOf(status);
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(thumb))
+                                    {
+                                        <button type="button"
+                                                class="fn-thumb-btn"
+                                                title="@($"{deceasedLabel} 영정사진 크게 보기")"
+                                                aria-label="@($"{deceasedLabel} 영정사진 크게 보기")"
+                                                @onclick:stopPropagation="true"
+                                                @onclick="@(() => OpenPortraitPreview(room))">
+                                            <img class="fn-thumb fn-thumb--portrait" src="@thumb" alt="@($"{deceasedLabel} 영정사진")" loading="lazy" />
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="fn-thumb fn-thumb--portrait fn-thumb--none">없음</span>
+                                    }
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+
+                            <DxGridDataColumn FieldName="@nameof(Room.Name)" Caption="호실" MinWidth="140">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var room = (Room)cell.DataItem;
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(room.Name))
+                                    {
+                                        var anchorId = RoomTipAnchorId(cell.VisibleIndex);
+                                        <span id="@anchorId"
+                                              class="fn-dev-room"
+                                              @onmouseenter="@(() => OnRoomMouseEnterAsync(room, anchorId))"
+                                              @onmouseleave="@OnRoomMouseLeave">
+                                            @room.Name
+                                        </span>
+                                    }
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
                             <DxGridDataColumn FieldName="@nameof(Room.ShortName)" Caption="약칭" Width="100" />
 
                             <DxGridDataColumn Caption="구분" Width="110">
@@ -141,3 +186,62 @@
 
     </Panes>
 </DxSplitter>
+
+@* 호실 칸에 마우스를 올리면 표 밖 층에 툴팁을 띄운다(그리드 굴림 상자에 잘리지 않게). *@
+<DxFlyout IsOpen="@_roomTipOpen"
+          IsOpenChanged="@OnRoomTipOpenChanged"
+          PositionTarget="@_roomTipTarget"
+          Position="FlyoutPosition.Right"
+          RestrictionMode="FlyoutRestrictionMode.Viewport"
+          FitToRestriction="true"
+          CloseMode="FlyoutCloseMode.Close"
+          CloseOnOutsideClick="false"
+          PreventCloseOnPositionTargetClick="true"
+          StopOutsideClickPropagation="false"
+          Distance="8"
+          MinWidth="240px"
+          MaxWidth="360px"
+          CssClass="fn-room-tip">
+    <BodyContentTemplate Context="flyout">
+        @if (_roomTip is { } tip)
+        {
+            <div class="fn-room-tip__body" role="tooltip">
+                <div class="fn-room-tip__head">
+                    <strong class="fn-room-tip__title">@tip.RoomName</strong>
+                </div>
+
+                <dl class="fn-room-tip__meta">
+                    <dt>건물</dt>
+                    <dd>@tip.BuildingName</dd>
+                    <dt>층</dt>
+                    <dd>@tip.FloorName</dd>
+                </dl>
+
+                <div class="fn-room-tip__devices">
+                    <div class="fn-room-tip__devices-head">
+                        <span>연결된 장비</span>
+                        <span class="fn-room-tip__count">@($"{tip.Devices.Count}대")</span>
+                    </div>
+
+                    @if (tip.Devices.Count == 0)
+                    {
+                        <div class="fn-room-tip__empty">연결된 장비가 없습니다.</div>
+                    }
+                    else
+                    {
+                        <ul class="fn-room-tip__list">
+                            @foreach (var item in tip.Devices)
+                            {
+                                <li class="fn-room-tip__item">
+                                    <DeviceLed Status="@item.Status" />
+                                    <span class="fn-room-tip__dev-name">@item.Name</span>
+                                    <span class="fn-room-tip__dev-meta">@DeviceTypeName(item.DeviceType) · @item.Code</span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        }
+    </BodyContentTemplate>
+</DxFlyout>
