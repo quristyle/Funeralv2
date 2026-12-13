@@ -124,6 +124,31 @@ public class DevicePreviewDto
     public bool IsOnline { get; set; }
     public DateTime? LastConnectedAt { get; set; }
 
-    /// <summary>새 창으로 열 미리보기 주소</summary>
-    public string PreviewUrl { get; set; } = string.Empty;
+    /// <summary>건물·층 약칭. 입구 안내·키오스크 모형의 머리글이 쓴다.</summary>
+    public string? BuildingShortName { get; set; }
+
+    public string? FloorShortName { get; set; }
+
+    // ── 화면 모형을 그릴 자료 ────────────────────────────────
+    // 재생 장비가 설치형이라 실제 화면을 끌어올 주소가 없다. 대신 설정으로 「이렇게 보일 것이다」를 그린다.
+    // 한 왕복에 실어 보낸다 — 장비마다 따로 물으면 열 대짜리 화면이 왕복 마흔이다.
+
+    /// <summary>화면 표시 설정(방향 · 여백 · 배경 · 영정 배치 · 음원).</summary>
+    public DeviceAttributeDto? Attribute { get; set; }
+
+    public List<DeviceRibbonDto> Ribbons { get; set; } = [];
+
+    public List<DeviceTextOverlayDto> Overlays { get; set; } = [];
+
+    /// <summary>배정된 고인. 영정·층별 안내가 쓴다.</summary>
+    public DeceasedDetailDto? Deceased { get; set; }
+
+    /// <summary>입구 안내·키오스크가 훑는 호실 목록.</summary>
+    public List<EntranceGuideRoomDto> GuideRooms { get; set; } = [];
+
+    /// <summary>걸린 음원의 짧은 이름. 꺼져 있거나 안 걸렸으면 null.</summary>
+    public string? MusicShortName { get; set; }
+
+    /// <summary>걸린 영상의 짧은 이름.</summary>
+    public string? VideoShortName { get; set; }
 }

@@ -152,10 +152,24 @@
 
 /* ── 미리보기 ───────────────────────────────────────────── */
 
+/* 카드 폭을 못 박는다. 모형은 1920px 짜리 무대를 통째로 줄여 넣는 것이라 줄이는 배수가 숫자여야 하는데,
+   CSS 는 길이를 길이로 나눌 수 없어 폭이 늘었다 줄었다 하면 배수를 셈할 길이 없다(편집기는 JS 가 잰다). */
 .fn-preview {
+  --fn-pv-w: 320px;
+  --fn-pv-scale: 0.166667;          /* 320 / 1920 */
+  --fn-pv-scale-portrait: 0.09375;  /* 180 / 1920 — 세로 장비는 높이에 맞춰 줄인다 */
+
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, var(--fn-pv-w));
   gap: 0.75rem;
+}
+
+@media (max-width: 400px) {
+  .fn-preview {
+    --fn-pv-w: 280px;
+    --fn-pv-scale: 0.145833;         /* 280 / 1920 */
+    --fn-pv-scale-portrait: 0.082031; /* 157.5 / 1920 */
+  }
 }
 
 .fn-preview__item {
@@ -163,23 +177,36 @@
   border: 1px solid var(--jsini-border);
 }
 
-.fn-preview__item img {
-  display: block;
+/* 세로 장비도 카드 키를 16:9 로 두고 그 안에 세운다. 카드마다 키가 다르면 격자가 들쑥날쑥해진다. */
+.fn-preview__shot {
+  position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  object-fit: cover;
+  overflow: hidden;
   background: #000;
 }
 
-/* 오프라인 자리를 그림과 같은 높이로 잡아 둔다. 안 잡으면 장비가 끊길 때마다 격자가 출렁인다. */
-.fn-preview__offline {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 16 / 9;
-  background: color-mix(in srgb, var(--jsini-text-muted) 10%, transparent);
-  color: var(--jsini-text-muted);
-  font-size: var(--jsini-fs-md);
+/* 선택자를 한 겹 겹쳐 적는다 — 편집기의 `.fn-scred__stage` 가 이 파일 뒤쪽에 있어서,
+   자릿수가 같으면 그쪽의 `top: 0 · left: 0 · transform-origin: top left` 가 이긴다. */
+.fn-preview__shot .fn-preview__stage {
+  /* 편집기와 달리 JS 가 재지 않는다 — 치수와 배수가 위 변수로 못 박혀 있다. */
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform-origin: center;
+  --fn-scred-inv-scale: 6;  /* 1 / 0.166667 — 줄인 만큼 테두리·점선을 되키운다 */
+}
+
+.fn-preview__shot .fn-preview__stage.is-landscape {
+  width: 1920px;
+  height: 1080px;
+  transform: translate(-50%, -50%) scale(var(--fn-pv-scale));
+}
+
+.fn-preview__shot .fn-preview__stage.is-portrait {
+  width: 1080px;
+  height: 1920px;
+  transform: translate(-50%, -50%) scale(var(--fn-pv-scale-portrait));
 }
 
 .fn-preview__caption {
@@ -188,6 +215,34 @@
   justify-content: space-between;
   padding: 0.5rem 0.75rem;
   font-size: var(--jsini-fs-md);
+}
+
+/* 걸린 음원·영상·사진. 안 걸린 것도 자리를 지키고 흐리게만 둔다 — 칸이 사라지면 카드끼리 줄이 어긋난다. */
+.fn-preview__uses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  padding: 0 0.75rem 0.5rem;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-preview__use {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.fn-preview__use > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-preview__use.is-off {
+  color: var(--jsini-text-muted);
+  opacity: 0.55;
 }
 
 /* ── 환경설정 ───────────────────────────────────────────── */

@@ -616,7 +616,39 @@ public sealed class DevicePreview
     public string? BuildingName { get; set; }
     public bool IsOnline { get; set; }
     public DateTime? LastConnectedAt { get; set; }
-    public string PreviewUrl { get; set; } = string.Empty;
+    public string? BuildingShortName { get; set; }
+    public string? FloorShortName { get; set; }
+
+    // ── 화면 모형을 그릴 자료 ────────────────────────────────
+    // 재생 장비가 설치형이라 실제 화면을 끌어올 주소가 없다. 설정으로 「이렇게 보일 것이다」를 그린다.
+
+    public DeviceAttribute? Attribute { get; set; }
+    public List<DeviceRibbon> Ribbons { get; set; } = [];
+    public List<DeviceTextOverlay> Overlays { get; set; } = [];
+    public DeceasedDetail? Deceased { get; set; }
+    public List<EntranceGuideRoom> GuideRooms { get; set; } = [];
+
+    /// <summary>걸린 음원·영상의 짧은 이름. 꺼져 있거나 안 걸렸으면 null.</summary>
+    public string? MusicShortName { get; set; }
+
+    public string? VideoShortName { get; set; }
+
+    /// <summary>모형을 그릴 때 쓸 장비. 화면 부품이 Device 를 받으므로 목록 줄에서 떠낸다.</summary>
+    public Device ToDevice() => new()
+    {
+        Id = Id,
+        Name = Name,
+        Code = DeviceCode ?? string.Empty,
+        DeviceType = DeviceType ?? string.Empty,
+        BuildingId = BuildingId,
+        RoomId = RoomId,
+        BuildingName = BuildingName,
+        RoomName = RoomName,
+        BuildingShortName = BuildingShortName,
+        FloorShortName = FloorShortName,
+        Status = IsOnline ? "ONLINE" : "OFFLINE",
+        LastSeenAt = LastConnectedAt,
+    };
 }
 
 // ── 통계 ────────────────────────────────────────────────────────

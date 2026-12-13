@@ -8,18 +8,15 @@ namespace funeralv2Api.Services;
 /// <inheritdoc cref="IInfoService"/>
 public class InfoService : IInfoService
 {
-    /// <summary>
-    /// 장비 화면을 웹으로 열 주소 서식. {code} 자리에 장비 인증 코드가 들어간다. 기본값은 두지 않는다 — 재생 장비가 설치형이라 웹 주소가 아직 없다.
-    /// </summary>
-    public const string PreviewUrlTemplateKey = "Device:PreviewUrlTemplate";
-
     private readonly AppDbContext _dbContext;
-    private readonly IConfiguration _configuration;
 
-    public InfoService(AppDbContext dbContext, IConfiguration configuration)
+    // 고인·호실 점유 판정은 이쪽이 정본이다. 미리보기 모형도 같은 눈으로 봐야 플레이어와 어긋나지 않는다.
+    private readonly IDeceasedService _deceasedService;
+
+    public InfoService(AppDbContext dbContext, IDeceasedService deceasedService)
     {
         _dbContext = dbContext;
-        _configuration = configuration;
+        _deceasedService = deceasedService;
     }
 
     // ── 호실 히스토리 ───────────────────────────────────────────
@@ -324,38 +321,147 @@ public class InfoService : IInfoService
         }
 
         var rooms = await _dbContext.Rooms.AsNoTracking().ToDictionaryAsync(r => r.Id, r => r.Name);
-        var buildings = await _dbContext.Buildings.AsNoTracking().ToDictionaryAsync(b => b.Id, b => b.Name);
+        var buildings = await _dbContext.Buildings.AsNoTracking()
+            .ToDictionaryAsync(b => b.Id, b => new { b.Name, b.ShortName });
+        var floors = await _dbContext.Floors.AsNoTracking()
+            .ToDictionaryAsync(f => f.Id, f => f.Name);
 
-        var template = _configuration[PreviewUrlTemplateKey];
+        var deviceIds = devices.Select(d => d.Id).ToList();
 
-        return devices.Select(d => new DevicePreviewDto
+        var attributes = await _dbContext.DeviceAttributes.AsNoTracking()
+            .Where(a => deviceIds.Contains(a.DeviceId))
+            .ToDictionaryAsync(a => a.DeviceId);
+
+        var ribbons = await _dbContext.DeviceRibbons.AsNoTracking()
+            .Where(r => deviceIds.Contains(r.DeviceId) && !r.IsDeleted)
+            .OrderBy(r => r.SortOrder)
+            .ToListAsync();
+
+        var overlays = await _dbContext.DeviceTextOverlays.AsNoTracking()
+            .Where(o => deviceIds.Contains(o.DeviceId) && !o.IsDeleted)
+            .OrderBy(o => o.SortOrder)
+            .ToListAsync();
+
+        // 장식 그림 주소와 음원·영상 약어를 한 번에 푼다.
+        var mediaIds = ribbons.Select(r => r.MediaSourceId)
+            .Concat(attributes.Values.Select(a => a.MusicId).OfType<string>())
+            .Concat(attributes.Values.Select(a => a.VideoId).OfType<string>())
+            .Distinct()
+            .ToList();
+
+        var media = await _dbContext.MediaSources.AsNoTracking()
+            .Where(m => mediaIds.Contains(m.Id))
+            .ToDictionaryAsync(m => m.Id);
+
+        var ribbonsByDevice = ribbons.GroupBy(r => r.DeviceId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+        var overlaysByDevice = overlays.GroupBy(o => o.DeviceId)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var result = new List<DevicePreviewDto>(devices.Count);
+
+        foreach (var d in devices)
         {
-            Id = d.Id,
-            Name = d.Name,
-            DeviceCode = d.Code,
-            DeviceType = d.DeviceType,
-            RoomId = d.RoomId,
-            RoomName = d.RoomId != null && rooms.TryGetValue(d.RoomId, out var rn) ? rn : null,
-            BuildingId = d.BuildingId,
-            BuildingName = d.BuildingId != null && buildings.TryGetValue(d.BuildingId, out var bn) ? bn : null,
-            IsOnline = d.Status == "ONLINE",
-            LastConnectedAt = d.LastSeenAt,
+            attributes.TryGetValue(d.Id, out var attr);
 
-            PreviewUrl = BuildPreviewUrl(template, d.Code),
-        }).ToList();
-    }
+            var dto = new DevicePreviewDto
+            {
+                Id = d.Id,
+                Name = d.Name,
+                DeviceCode = d.Code,
+                DeviceType = d.DeviceType,
+                RoomId = d.RoomId,
+                RoomName = d.RoomId != null && rooms.TryGetValue(d.RoomId, out var rn) ? rn : null,
+                BuildingId = d.BuildingId,
+                BuildingName = d.BuildingId != null && buildings.TryGetValue(d.BuildingId, out var b) ? b.Name : null,
+                BuildingShortName = d.BuildingId != null && buildings.TryGetValue(d.BuildingId, out var b2) ? (b2.ShortName ?? b2.Name) : null,
+                FloorShortName = d.FloorId != null && floors.TryGetValue(d.FloorId, out var fn) ? fn : null,
+                IsOnline = d.Status == "ONLINE",
+                LastConnectedAt = d.LastSeenAt,
 
-    /// <summary>
-    /// 설정된 서식에 장비 코드를 끼워 미리보기 주소를 만든다.
-    /// 서식이 없거나 코드가 없으면 빈 문자열이다 — 화면이 그때 버튼을 잠근다.
-    /// </summary>
-    internal static string BuildPreviewUrl(string? template, string? code)
-    {
-        if (string.IsNullOrWhiteSpace(template) || string.IsNullOrWhiteSpace(code))
-        {
-            return string.Empty;
+                Attribute = attr is null ? null : DeviceAttributeService.MapToDto(attr),
+                Ribbons = ribbonsByDevice.TryGetValue(d.Id, out var rl)
+                    ? rl.Select(r => ToRibbonDto(r, media)).ToList()
+                    : [],
+                Overlays = overlaysByDevice.TryGetValue(d.Id, out var ol)
+                    ? ol.Select(ToOverlayDto).ToList()
+                    : [],
+
+                MusicShortName = ShortNameOf(attr?.IsMusicEnabled == true ? attr.MusicId : null, media),
+                VideoShortName = ShortNameOf(attr?.IsVideoEnabled == true ? attr.VideoId : null, media),
+            };
+
+            // 모형에 실을 실제 자료. 장비 종류마다 플레이어가 읽는 것이 다르다.
+            // 장비마다 한 번씩 묻는다 — 점유 판정을 여기서 다시 쓰면 플레이어와 어긋날 자리가 하나 더 생긴다.
+            // 그 값으로 장비 열 대에 질의 140여 개다(한 대에 열넷). 장비가 수십이 되면 조건으로 좁혀 보아야 한다.
+            if (!string.IsNullOrWhiteSpace(d.Code))
+            {
+                if (string.Equals(d.DeviceType, "ENTRANCE_GUIDE", StringComparison.OrdinalIgnoreCase))
+                {
+                    dto.GuideRooms = await _deceasedService.GetEntranceGuideRoomsByDeviceCodeAsync(d.Code);
+                }
+                else if (string.Equals(d.DeviceType, "KIOSK", StringComparison.OrdinalIgnoreCase))
+                {
+                    dto.GuideRooms = (await _deceasedService.GetKioskRoomsByDeviceCodeAsync(d.Code)).Rooms;
+                }
+                else
+                {
+                    dto.Deceased = await _deceasedService.GetDeceasedDetailByDeviceCodeAsync(d.Code);
+                }
+            }
+
+            result.Add(dto);
         }
 
-        return template.Replace("{code}", Uri.EscapeDataString(code), StringComparison.OrdinalIgnoreCase);
+        return result;
+    }
+
+    private static string? ShortNameOf(string? mediaId, IReadOnlyDictionary<string, MediaSource> media)
+    {
+        if (string.IsNullOrWhiteSpace(mediaId) || !media.TryGetValue(mediaId, out var m))
+        {
+            return null;
+        }
+
+        return string.IsNullOrWhiteSpace(m.ShortName) ? m.Name : m.ShortName;
+    }
+
+    private static DeviceTextOverlayDto ToOverlayDto(DeviceTextOverlay o) => new()
+    {
+        Id = o.Id,
+        DeviceId = o.DeviceId,
+        TextContent = o.TextContent,
+        FontSize = o.FontSize,
+        FontColor = o.FontColor,
+        BackgroundColor = o.BackgroundColor,
+        TextAlign = o.TextAlign,
+        FontWeight = o.FontWeight,
+        PositionLeft = o.PositionLeft,
+        PositionTop = o.PositionTop,
+        Width = o.Width,
+        Height = o.Height,
+        SortOrder = o.SortOrder,
+        Remark = o.Remark,
+    };
+
+    private static DeviceRibbonDto ToRibbonDto(DeviceRibbon r, IReadOnlyDictionary<string, MediaSource> media)
+    {
+        media.TryGetValue(r.MediaSourceId, out var m);
+
+        return new DeviceRibbonDto
+        {
+            Id = r.Id,
+            DeviceId = r.DeviceId,
+            MediaSourceId = r.MediaSourceId,
+            MediaSourceName = m?.Name,
+            MediaSourceUrl = m?.Url,
+            MediaSourceThumbnailUrl = m?.ThumbnailUrl,
+            PositionLeft = r.PositionLeft,
+            PositionTop = r.PositionTop,
+            Width = r.Width,
+            Height = r.Height,
+            SortOrder = r.SortOrder,
+            Remark = r.Remark,
+        };
     }
 }

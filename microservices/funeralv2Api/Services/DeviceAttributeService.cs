@@ -155,7 +155,8 @@ public class DeviceAttributeService : IDeviceAttributeService
     // private helper
     // ────────────────────────────────────────────────────────
 
-    private static DeviceAttributeDto MapToDto(DeviceAttribute a) => new()
+    /// <summary>엔티티 → DTO. 미리보기 목록(InfoService)도 같은 변환을 쓴다 — 두 벌로 두면 칸이 늘 때 한쪽만 채워진다.</summary>
+    internal static DeviceAttributeDto MapToDto(DeviceAttribute a) => new()
     {
         Id = a.Id,
         DeviceId = a.DeviceId,

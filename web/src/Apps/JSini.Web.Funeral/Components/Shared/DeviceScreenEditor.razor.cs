@@ -22,8 +22,6 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         @"(?:^|\s)rotation:(\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly string[] KoreanWeekdays = ["일", "월", "화", "수", "목", "금", "토"];
-
     private sealed record Option(string Code, string Name);
     private sealed record RotationOption(int Degrees, string Name);
     private sealed record AlignPreset(string Key, string Label, string Symbol);
@@ -1002,97 +1000,18 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         await OnDirtyChanged.InvokeAsync(dirty);
     }
 
-    // ── 실제 화면 렌더링용 스타일 계산 (Flutter 플레이어와 동일) ──
+    // ── 실제 화면 렌더링용 스타일 계산 ──
+    // 셈은 DeviceScreenView 한 곳에 있다. 두 벌로 두면 편집기에서 맞춘 자리가 카드에서 어긋난다.
 
-    private string? BackgroundImageUrl()
-    {
-        if (Attribute is not { IsBackgroundImageEnabled: true, BackgroundImageId: { Length: > 0 } bgId })
-        {
-            return null;
-        }
+    private string DisplayPaddingStyle() => DeviceScreenView.DisplayPaddingStyle(Attribute);
 
-        var bg = Backgrounds.FirstOrDefault(b => string.Equals(b.Id, bgId, StringComparison.Ordinal));
-        var url = bg?.Url ?? bg?.ThumbnailUrl;
-        return string.IsNullOrWhiteSpace(url) ? null : FileDownload.RelayUrl(url);
-    }
+    private string RibbonItemStyle(DeviceRibbon r) => DeviceScreenView.RibbonItemStyle(r, Attribute);
 
-    private MediaSource? ActiveVideo()
-    {
-        if (Attribute is not { IsVideoEnabled: true, VideoId: { Length: > 0 } videoId })
-        {
-            return null;
-        }
+    private string OverlayItemStyle(DeviceTextOverlay o) =>
+        DeviceScreenView.OverlayItemStyle(o, Attribute, DesignWidth);
 
-        return Videos.FirstOrDefault(v => string.Equals(v.Id, videoId, StringComparison.Ordinal));
-    }
-
-    private string? ActiveVideoPosterUrl()
-    {
-        var video = ActiveVideo();
-        if (video is null)
-        {
-            return null;
-        }
-
-        return string.IsNullOrWhiteSpace(video.ThumbnailUrl)
-            ? null
-            : FileDownload.RelayUrl(video.ThumbnailUrl);
-    }
-
-    private string? ActiveVideoStreamUrl()
-    {
-        var video = ActiveVideo();
-        if (video is null)
-        {
-            return null;
-        }
-
-        var raw = video.HasWebm && !string.IsNullOrWhiteSpace(video.WebmUrl)
-            ? video.WebmUrl
-            : video.Url;
-
-        return string.IsNullOrWhiteSpace(raw) ? null : FileDownload.RelayUrl(raw);
-    }
-
-    private string? DeceasedPhotoUrl(DeceasedDetail? deceased)
-    {
-        if (deceased is null)
-        {
-            return null;
-        }
-
-        var raw = !string.IsNullOrWhiteSpace(deceased.MemorialEditedPhotoUrl)
-            ? deceased.MemorialEditedPhotoUrl
-            : deceased.MemorialPhotoUrl;
-
-        return string.IsNullOrWhiteSpace(raw) ? null : FileDownload.RelayUrl(raw);
-    }
-
-    private string? MultimediaPhotoUrl()
-    {
-        var deceased = EffectiveDeceased;
-        if (deceased?.FamilyPhotos is { Count: > 0 } photos)
-        {
-            return FileDownload.RelayUrl(photos[0]);
-        }
-
-        return DeceasedPhotoUrl(deceased);
-    }
-
-    private string? RibbonImageUrl(DeviceRibbon ribbon)
-    {
-        var raw = !string.IsNullOrWhiteSpace(ribbon.MediaSourceUrl)
-            ? ribbon.MediaSourceUrl
-            : ribbon.MediaSourceThumbnailUrl;
-
-        if (string.IsNullOrWhiteSpace(raw))
-        {
-            var src = _decorations.FirstOrDefault(m => string.Equals(m.Id, ribbon.MediaSourceId, StringComparison.Ordinal));
-            raw = src?.Url ?? src?.ThumbnailUrl;
-        }
-
-        return string.IsNullOrWhiteSpace(raw) ? null : FileDownload.RelayUrl(raw);
-    }
+    private string? RibbonImageUrl(DeviceRibbon ribbon) =>
+        DeviceScreenView.RibbonImageUrl(ribbon, _decorations);
 
     private string DecorationThumbUrl(MediaSource media)
     {
@@ -1100,234 +1019,10 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         return FileDownload.RelayUrl(raw) ?? string.Empty;
     }
 
-    private string DisplayPaddingStyle()
-    {
-        if (Attribute is null)
-        {
-            return "padding: 0;";
-        }
-
-        return string.Format(
-            CultureInfo.InvariantCulture,
-            "padding: {0}% {1}% {2}% {3}%;",
-            Attribute.DisplayPaddingTop,
-            Attribute.DisplayPaddingRight,
-            Attribute.DisplayPaddingBottom,
-            Attribute.DisplayPaddingLeft);
-    }
-
-    private string MemorialPaddingStyle()
-    {
-        if (Attribute is null)
-        {
-            return "padding: 0;";
-        }
-
-        return string.Format(
-            CultureInfo.InvariantCulture,
-            "padding: {0}% {1}% {2}% {3}%;",
-            Attribute.MemorialPaddingTop,
-            Attribute.MemorialPaddingRight,
-            Attribute.MemorialPaddingBottom,
-            Attribute.MemorialPaddingLeft);
-    }
-
-    private string MemorialImageStyle()
-    {
-        var fit = Attribute?.IsMemorialPhotoKeepAspectRatio == true ? "contain" : "fill";
-        var hPos = (Attribute?.PhotoHorizontalAlignment ?? "CENTER").ToUpperInvariant() switch
-        {
-            "LEFT" => "left",
-            "RIGHT" => "right",
-            _ => "center",
-        };
-        var vPos = (Attribute?.PhotoVerticalAlignment ?? "TOP").ToUpperInvariant() switch
-        {
-            "CENTER" => "center",
-            "BOTTOM" => "bottom",
-            _ => "top",
-        };
-        var deg = OrientationDegrees(Attribute?.PortraitOrientation);
-        var transform = deg == 0 ? string.Empty : $" transform: rotate({deg}deg);";
-
-        return $"object-fit: {fit}; object-position: {hPos} {vPos};{transform}";
-    }
-
-    private string BackgroundImageStyle()
-    {
-        var deg = OrientationDegrees(Attribute?.BackgroundOrientation);
-        return deg == 0 ? string.Empty : $"transform: rotate({deg}deg);";
-    }
-
-    private string VideoLayerStyle()
-    {
-        var deg = VideoRotationDegrees(Attribute?.DisplayOrientation, Attribute?.VideoOrientation);
-        return deg == 0 ? string.Empty : $"transform: rotate({deg}deg);";
-    }
-
-    private string RibbonItemStyle(DeviceRibbon r)
-    {
-        var itemDeg = ParseRotation(r.Remark);
-        var deviceDeg = OrientationDegrees(Attribute?.PortraitOrientation);
-        var finalDeg = (itemDeg + deviceDeg) % 360;
-
-        return string.Format(
-            CultureInfo.InvariantCulture,
-            "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg;",
-            r.PositionLeft,
-            r.PositionTop,
-            r.Width,
-            r.Height,
-            20 + r.SortOrder,
-            finalDeg);
-    }
-
-    private string OverlayItemStyle(DeviceTextOverlay o)
-    {
-        var itemDeg = ParseRotation(o.Remark);
-        var deviceDeg = OrientationDegrees(Attribute?.PortraitOrientation);
-        var finalDeg = (itemDeg + deviceDeg) % 360;
-        var fontPx = Math.Max(8, DesignWidth * (o.FontSize / 100.0));
-        var justify = (o.TextAlign ?? "center").ToLowerInvariant() switch
-        {
-            "left" => "flex-start",
-            "right" => "flex-end",
-            _ => "center",
-        };
-        var bg = string.Equals(o.BackgroundColor, "transparent", StringComparison.OrdinalIgnoreCase)
-            ? "transparent"
-            : o.BackgroundColor;
-        var shadow = TextShadowForColor(o.FontColor);
-
-        return string.Format(
-            CultureInfo.InvariantCulture,
-            "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg; font-size: {6:0.##}px; color: {7}; background-color: {8}; justify-content: {9}; text-align: {10}; font-weight: {11}; text-shadow: {12};",
-            o.PositionLeft,
-            o.PositionTop,
-            o.Width,
-            o.Height,
-            40 + o.SortOrder,
-            finalDeg,
-            fontPx,
-            o.FontColor,
-            bg,
-            justify,
-            o.TextAlign,
-            o.FontWeight,
-            shadow);
-    }
-
-    private static string TextShadowForColor(string? color)
-    {
-        var light = IsLightHexColor(color);
-        return light
-            ? "2px 2px 4px rgba(0, 0, 0, 0.8)"
-            : "2px 2px 4px rgba(255, 255, 255, 0.8)";
-    }
-
-    private static bool IsLightHexColor(string? color)
-    {
-        if (string.IsNullOrWhiteSpace(color))
-        {
-            return true;
-        }
-
-        var hex = color.Trim().TrimStart('#');
-        if (hex.Length != 6
-            || !int.TryParse(hex[..2], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r)
-            || !int.TryParse(hex[2..4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var g)
-            || !int.TryParse(hex[4..6], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var b))
-        {
-            return true;
-        }
-
-        var luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255.0;
-        return luminance > 0.5;
-    }
-
-    private static string FormatKoreanDate(DateTime? utc)
-    {
-        if (utc is null)
-        {
-            return "-";
-        }
-
-        var kst = AppTime.ToKorea(utc.Value);
-        return $"{kst.Year}년 {kst.Month:D2}월 {kst.Day:D2}일";
-    }
-
-    private static string CurrentClockDate()
-    {
-        var kst = AppTime.ToKorea(AppTime.UtcNow);
-        var day = KoreanWeekdays[(int)kst.DayOfWeek];
-        return $"{kst.Year}년 {kst.Month:D2}월 {kst.Day:D2}일 ({day})";
-    }
-
-    private static string CurrentClockTime() => AppTime.ToKorea(AppTime.UtcNow).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
-
-    private static string FormatMourners(DeceasedDetail? dec)
-    {
-        if (dec is null)
-        {
-            return "-";
-        }
-
-        if (dec.Mourners is { Count: > 0 })
-        {
-            var grouped = dec.Mourners
-                .Where(m => !string.IsNullOrWhiteSpace(m.Name))
-                .GroupBy(m => string.IsNullOrWhiteSpace(m.RelationName) ? m.Relation : m.RelationName!)
-                .Select(g => $"{g.Key}: {string.Join(", ", g.Select(m => m.IsChief ? $"[상주] {m.Name}" : m.Name))}")
-                .ToList();
-
-            if (grouped.Count > 0)
-            {
-                return string.Join("\n", grouped);
-            }
-        }
-
-        return string.IsNullOrWhiteSpace(dec.ChiefMourner) ? "-" : dec.ChiefMourner;
-    }
-
-    private static string GenderLabel(string? gender) =>
-        string.Equals(gender, "MALE", StringComparison.OrdinalIgnoreCase)
-        || string.Equals(gender, "M", StringComparison.OrdinalIgnoreCase)
-            ? "남"
-            : "여";
-
-    private string EntranceLocationTitle()
-    {
-        if (!string.IsNullOrWhiteSpace(Device.FloorShortName))
-        {
-            return Device.FloorShortName;
-        }
-
-        if (!string.IsNullOrWhiteSpace(Device.BuildingShortName))
-        {
-            return Device.BuildingShortName;
-        }
-
-        return Device.Name;
-    }
-
     // ── 순수 계산 도우미 (단위 테스트 대상) ──────────────────
 
-    /// <summary>remark 문자열에서 <c>rotation:90</c> 형식의 회전 각도를 꺼낸다. 플레이어 파서와 같은 규칙이다.</summary>
-    internal static int ParseRotation(string? remark)
-    {
-        if (string.IsNullOrWhiteSpace(remark))
-        {
-            return 0;
-        }
-
-        var m = RotationPattern.Match(remark);
-        if (!m.Success || !int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var deg))
-        {
-            return 0;
-        }
-
-        return ((deg % 360) + 360) % 360;
-    }
+    /// <inheritdoc cref="DeviceScreenView.ParseRotation"/>
+    internal static int ParseRotation(string? remark) => DeviceScreenView.ParseRotation(remark);
 
     /// <summary>기존 remark 안의 다른 메모는 남기고 <c>rotation:N</c> 표식만 갱신하거나 제거한다.</summary>
     internal static string SetRotationInRemark(string? remark, int degrees)
@@ -1378,40 +1073,6 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             "bc" => (midL, Round3(maxT)),
             "br" => (Round3(maxL), Round3(maxT)),
             _ => (midL, midT),
-        };
-    }
-
-    internal static int OrientationDegrees(string? orientation) =>
-        (orientation ?? string.Empty).ToUpperInvariant() switch
-        {
-            "VERTICAL_LEFT" => 270,
-            "VERTICAL_RIGHT" => 90,
-            "INVERTED" => 180,
-            _ => 0,
-        };
-
-    internal static int VideoRotationDegrees(string? displayOrientation, string? videoOrientation)
-    {
-        var isPortrait = string.Equals(displayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
-        var v = (videoOrientation ?? string.Empty).ToUpperInvariant();
-
-        if (isPortrait)
-        {
-            return v switch
-            {
-                "HORIZONTAL" => 270,
-                "VERTICAL_RIGHT" => 180,
-                "INVERTED" => 90,
-                _ => 0,
-            };
-        }
-
-        return v switch
-        {
-            "VERTICAL" or "VERTICAL_LEFT" => 90,
-            "VERTICAL_RIGHT" => 270,
-            "INVERTED" => 180,
-            _ => 0,
         };
     }
 

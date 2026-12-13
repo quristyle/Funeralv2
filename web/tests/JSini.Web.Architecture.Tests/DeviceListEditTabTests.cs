@@ -28,6 +28,12 @@ public sealed class DeviceListEditTabTests
     private static string EditorRazorPath => Path.Combine(
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceScreenEditor.razor");
 
+    private static string ScreenViewRazorPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceScreenView.razor");
+
+    private static string PreviewRazorPath => Path.Combine(
+        SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "DevicePreviewList.razor");
+
     private static string EditorJsPath => Path.Combine(
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "js", "device-screen-editor.js");
 
@@ -63,11 +69,20 @@ public sealed class DeviceListEditTabTests
     {
         var razor = File.ReadAllText(EditorRazorPath);
 
-        Assert.Contains("PortraitScreen()", razor);
-        Assert.Contains("RoomGuideScreen()", razor);
-        Assert.Contains("EntranceGuideScreen()", razor);
-        Assert.Contains("KioskScreen()", razor);
-        Assert.Contains("MultimediaScreen()", razor);
+        // 종류별 화면 본문은 DeviceScreenView 한 벌이고 편집기·미리보기 카드가 나눠 쓴다.
+        // 편집기가 제 것을 따로 그리기 시작하면 한쪽만 고쳐지는 날이 온다.
+        var view = File.ReadAllText(ScreenViewRazorPath);
+        Assert.Contains("PortraitScreen()", view);
+        Assert.Contains("RoomGuideScreen()", view);
+        Assert.Contains("EntranceGuideScreen()", view);
+        Assert.Contains("KioskScreen()", view);
+        Assert.Contains("MultimediaScreen()", view);
+
+        Assert.Contains("<DeviceScreenView", razor);
+        Assert.Contains("<DeviceScreenView", File.ReadAllText(PreviewRazorPath));
+
+        // 편집기는 손잡이 달린 제 장식·문구를 그려야 하므로 부품의 몫을 끈다.
+        Assert.Contains("Items=\"false\"", razor);
 
         Assert.Contains("data-scred-source-id=", razor);
         Assert.Contains("data-scred-item=\"true\"", razor);

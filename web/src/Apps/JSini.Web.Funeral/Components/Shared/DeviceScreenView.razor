@@ -1,0 +1,343 @@
+@* [장비 화면 모형] — 장비에 설정된 자료로 플레이어 화면을 그대로 그린다.
+화면 편집기(DeviceScreenEditor)와 미리보기 카드(DevicePreviewList)가 이 한 벌을 나눠 쓴다.
+바깥 무대·여백 상자는 쓰는 쪽이 세우고, 여기서는 그 안의 레이어만 그린다. *@
+
+@using System.Globalization
+
+@* [레이어 1] 배경 영상 — 카드에서는 포스터만 쓴다(열 장이면 영상 열 개가 함께 돈다) *@
+@{
+    var videoUrl = PlayVideo ? ActiveVideoStreamUrl(Attribute, Videos) : null;
+    var videoPoster = ActiveVideoPosterUrl(Attribute, Videos);
+}
+@if (!string.IsNullOrEmpty(videoUrl) || !string.IsNullOrEmpty(videoPoster))
+{
+    <div class="fn-scred__layer-fill fn-scred__layer-video" style="@VideoLayerStyle(Attribute)">
+        @if (!string.IsNullOrEmpty(videoUrl))
+        {
+            <video src="@videoUrl" poster="@videoPoster" autoplay loop muted playsinline></video>
+        }
+        else if (!string.IsNullOrEmpty(videoPoster))
+        {
+            <img src="@videoPoster" alt="" draggable="false" />
+        }
+    </div>
+}
+
+@* [장비 유형별 실제 플레이어 화면 본문] *@
+@switch (Device.DeviceType)
+{
+    case "FUNERAL_PORTRAIT":
+        @PortraitScreen()
+        break;
+    case "ROOM_GUIDE":
+        @RoomGuideScreen()
+        break;
+    case "ENTRANCE_GUIDE":
+        @EntranceGuideScreen()
+        break;
+    case "KIOSK":
+        @KioskScreen()
+        break;
+    default:
+        @MultimediaScreen()
+        break;
+}
+
+@* [장식·문구] 편집기는 손잡이 달린 제 것을 그리므로 Items 를 끈다 *@
+@if (Items)
+{
+    @foreach (var ribbon in Ribbons)
+    {
+        var imgUrl = RibbonImageUrl(ribbon, Decorations);
+        <div class="fn-scred__item fn-scred__item--ribbon" style="@RibbonItemStyle(ribbon, Attribute)">
+            <div class="fn-scred__item-inner">
+                @if (!string.IsNullOrEmpty(imgUrl))
+                {
+                    <img src="@imgUrl" alt="" draggable="false" />
+                }
+            </div>
+        </div>
+    }
+
+    @foreach (var overlay in Overlays)
+    {
+        <div class="fn-scred__item fn-scred__item--overlay" style="@OverlayItemStyle(overlay, Attribute, DesignWidth)">
+            <div class="fn-scred__item-inner fn-scred__overlay-inner">
+                <span>@overlay.TextContent</span>
+            </div>
+        </div>
+    }
+}
+
+@code {
+    /// <summary>영정사진(FUNERAL_PORTRAIT) 실제 화면 본문 — Flutter PortraitContent 와 동일한 레이어 구성.</summary>
+    private RenderFragment PortraitScreen() => __builder =>
+    {
+        var bgUrl = BackgroundImageUrl(Attribute, Backgrounds);
+        var dec = Deceased;
+        var photoUrl = DeceasedPhotoUrl(dec);
+        var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
+        var showName = Attribute?.IsDeceasedNameVisible ?? true;
+        var showFamily = Attribute?.IsFamilyContactVisible ?? false;
+
+        @* [레이어 0] 배경 스킨 이미지 *@
+        @if (!string.IsNullOrEmpty(bgUrl))
+        {
+            <div class="fn-scred__layer-fill fn-scred__layer-bg" style="@BackgroundImageStyle(Attribute)">
+                <img src="@bgUrl" alt="" draggable="false" />
+            </div>
+        }
+
+        @* [레이어 1] 영정사진 *@
+        @if (showPhoto)
+        {
+            <div class="fn-scred__layer-fill fn-scred__portrait-photo" style="@MemorialPaddingStyle(Attribute)">
+                @if (!string.IsNullOrEmpty(photoUrl))
+                {
+                    <img src="@photoUrl" alt="" style="@MemorialImageStyle(Attribute)" draggable="false" />
+                }
+                else
+                {
+                    <div class="fn-scred__photo-placeholder" style="@MemorialImageStyle(Attribute)">
+                        <span class="jsini-icon-user" aria-hidden="true"></span>
+                        <span>영정사진 영역</span>
+                    </div>
+                }
+            </div>
+        }
+
+        @* [레이어 3] 고인 성함 및 상주 명단 *@
+        @if (dec is not null && (showName || (showFamily && !string.IsNullOrWhiteSpace(dec.ChiefMourner))))
+        {
+            <div class="fn-scred__portrait-ui @(IsPortrait ? "is-vertical" : "is-horizontal")">
+                @if (IsPortrait)
+                {
+                    <div class="fn-scred__portrait-vgap"></div>
+                    <div class="fn-scred__portrait-spacer-v"></div>
+                }
+                else
+                {
+                    <div class="fn-scred__portrait-spacer-h"></div>
+                }
+                <div class="fn-scred__portrait-info">
+                    @if (showName)
+                    {
+                        <div class="fn-scred__portrait-name">故 @dec.Name 魂靈</div>
+                    }
+                    @if (showFamily && !string.IsNullOrWhiteSpace(dec.ChiefMourner))
+                    {
+                        <div class="fn-scred__portrait-mourner">상주 : @dec.ChiefMourner</div>
+                    }
+                </div>
+            </div>
+        }
+    };
+
+    /// <summary>호실·층별 안내(ROOM_GUIDE) 실제 화면 본문 — Flutter RoomGuideContent 와 동일한 구성.</summary>
+    private RenderFragment RoomGuideScreen() => __builder =>
+    {
+        var dec = Deceased;
+        var photoUrl = DeceasedPhotoUrl(dec);
+        var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
+
+        <div class="fn-scred__roomguide @(IsPortrait ? "is-vertical" : "is-horizontal")">
+            @if (dec is null)
+            {
+                <div class="fn-scred__roomguide-empty">빈소 준비 중입니다.</div>
+            }
+            else
+            {
+                <div class="fn-scred__rg-pill">@(string.IsNullOrWhiteSpace(Device.RoomName) ? Device.Name : Device.RoomName)</div>
+                <div class="fn-scred__rg-body">
+                    @if (showPhoto)
+                    {
+                        <div class="fn-scred__rg-photo">
+                            @if (!string.IsNullOrEmpty(photoUrl))
+                            {
+                                <img src="@photoUrl" alt="" draggable="false" />
+                            }
+                            else
+                            {
+                                <span class="jsini-icon-user" aria-hidden="true"></span>
+                            }
+                        </div>
+                    }
+                    <div class="fn-scred__rg-detail">
+                        <div class="fn-scred__rg-name">故 @dec.Name 님</div>
+                        <div class="fn-scred__rg-sub">
+                            @GenderLabel(dec.Gender) / 향년 @(dec.Age)세@((!string.IsNullOrWhiteSpace(dec.Religion) && dec.Religion != "NONE") ? $" / {dec.Religion}" : string.Empty)
+                        </div>
+                        <div class="fn-scred__rg-divider"></div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">상 주</span>
+                            <span class="fn-scred__rg-val">@FormatMourners(dec)</span>
+                        </div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">발 인</span>
+                            <span class="fn-scred__rg-val">@FormatKoreanDate(dec.FuneralDate)</span>
+                        </div>
+                        <div class="fn-scred__rg-row">
+                            <span class="fn-scred__rg-label">장 지</span>
+                            <span class="fn-scred__rg-val">@(string.IsNullOrWhiteSpace(dec.BurialPlot) ? FormatKoreanDate(dec.BurialDate) : dec.BurialPlot)</span>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>입구 종합 안내(ENTRANCE_GUIDE) 실제 화면 본문 — Flutter EntranceGuideContent 와 동일한 구성.</summary>
+    private RenderFragment EntranceGuideScreen() => __builder =>
+    {
+        var rooms = GuideRooms;
+        <div class="fn-scred__entrance">
+            <div class="fn-scred__ent-head">
+                <div class="fn-scred__ent-title">
+                    <span class="fn-scred__ent-bar"></span>
+                    <span>@EntranceLocationTitle(Device) 안내</span>
+                </div>
+                <div class="fn-scred__ent-clock">
+                    <span>@CurrentClockDate()</span>
+                    <strong>@CurrentClockTime()</strong>
+                </div>
+            </div>
+
+            @if (rooms.Count == 0)
+            {
+                <div class="fn-scred__roomguide-empty">안내할 호실 정보가 없습니다.</div>
+            }
+            else
+            {
+                <div class="fn-scred__ent-grid @(IsPortrait ? "is-portrait" : "is-landscape")">
+                    @foreach (var room in rooms.Take(IsPortrait ? 6 : 8))
+                    {
+                        var dec = room.DeceasedDetail;
+                        var occupied = dec is not null;
+                        var pUrl = DeceasedPhotoUrl(dec);
+                        <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
+                            <div class="fn-scred__ent-card-head">
+                                <span>@room.RoomName</span>
+                                <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "빈 소")</span>
+                            </div>
+                            <div class="fn-scred__ent-card-body">
+                                @if (occupied && dec is not null)
+                                {
+                                    <div class="fn-scred__ent-photo">
+                                        @if (!string.IsNullOrEmpty(pUrl))
+                                        {
+                                            <img src="@pUrl" alt="" draggable="false" />
+                                        }
+                                        else
+                                        {
+                                            <span class="jsini-icon-user" aria-hidden="true"></span>
+                                        }
+                                    </div>
+                                    <div class="fn-scred__ent-info">
+                                        <div class="fn-scred__ent-name">
+                                            故 @dec.Name <small>(@(dec.Age)세/@GenderLabel(dec.Gender))</small>
+                                        </div>
+                                        <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
+                                        @if (dec.FuneralDate is not null)
+                                        {
+                                            <div class="fn-scred__ent-date"><em>발인</em> @FormatKoreanDate(dec.FuneralDate)</div>
+                                        }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fn-scred__ent-empty">사용 가능한 장례가 없습니다.</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    };
+
+    /// <summary>종합 안내 키오스크(KIOSK) 실제 화면 본문 — Flutter KioskContent 와 동일한 구성.</summary>
+    private RenderFragment KioskScreen() => __builder =>
+    {
+        var rooms = GuideRooms;
+        var floors = rooms
+            .Select(r => r.FloorName)
+            .Where(f => !string.IsNullOrWhiteSpace(f))
+            .Distinct()
+            .OrderBy(f => f)
+            .Prepend("전체")
+            .ToList();
+
+        <div class="fn-scred__kiosk">
+            <div class="fn-scred__kiosk-head">
+                <div>
+                    <div class="fn-scred__kiosk-title">@(string.IsNullOrWhiteSpace(Device.BuildingShortName) ? Device.Name : Device.BuildingShortName)</div>
+                    <div class="fn-scred__kiosk-sub">종합 안내 키오스크</div>
+                </div>
+                <div class="fn-scred__kiosk-tabs">
+                    <span class="is-on">호실안내(검색)</span>
+                    <span>주차안내</span>
+                </div>
+            </div>
+            <div class="fn-scred__kiosk-main @(IsPortrait ? "is-portrait" : "is-landscape")">
+                <div class="fn-scred__kiosk-floors">
+                    <span class="fn-scred__kiosk-flabel">층별 안내</span>
+                    @foreach (var fl in floors.Take(6))
+                    {
+                        <span class="fn-scred__kiosk-fbtn @(fl == "전체" ? "is-on" : string.Empty)">@fl</span>
+                    }
+                </div>
+                <div class="fn-scred__ent-grid @(IsPortrait ? "is-portrait" : "is-landscape")">
+                    @foreach (var room in rooms.Take(6))
+                    {
+                        var dec = room.DeceasedDetail;
+                        var occupied = dec is not null;
+                        <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
+                            <div class="fn-scred__ent-card-head">
+                                <span>@room.RoomName</span>
+                                <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "준비 중")</span>
+                            </div>
+                            <div class="fn-scred__ent-card-body">
+                                @if (occupied && dec is not null)
+                                {
+                                    <div class="fn-scred__ent-info">
+                                        <div class="fn-scred__ent-name">故 @dec.Name</div>
+                                        <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fn-scred__ent-empty">준비 중</div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    };
+
+    /// <summary>멀티미디어·DID 실제 화면 본문 — 배경 이미지 + 추모 사진 슬라이드.</summary>
+    private RenderFragment MultimediaScreen() => __builder =>
+    {
+        var bgUrl = BackgroundImageUrl(Attribute, Backgrounds);
+        var photoUrl = MultimediaPhotoUrl(Deceased);
+
+        @if (!string.IsNullOrEmpty(bgUrl))
+        {
+            <div class="fn-scred__layer-fill fn-scred__layer-bg" style="@BackgroundImageStyle(Attribute)">
+                <img src="@bgUrl" alt="" draggable="false" />
+            </div>
+        }
+
+        <div class="fn-scred__multimedia">
+            @if (!string.IsNullOrEmpty(photoUrl))
+            {
+                <img src="@photoUrl" alt="" draggable="false" />
+            }
+            else if (ActiveVideo(Attribute, Videos) is null && string.IsNullOrEmpty(bgUrl))
+            {
+                <div class="fn-scred__roomguide-empty">추모 사진이 없습니다.</div>
+            }
+        </div>
+    };
+}
