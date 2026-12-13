@@ -83,8 +83,8 @@
 | /status/funeral-info | /funeral/status/funeral-info | funeral/status/funeral-info/index |
 | /status/funeral-status | /funeral/status/funeral-status | funeral/status/funeral-status/index |
 | /status/deceased-status | /funeral/status/deceased-status | funeral/status/deceased-status/index |
-| /status/simple | /funeral/status/simple | funeral/status/simple/index |
-| /status/mobile | /funeral/status/mobile | funeral/status/mobile/index |
+| ~~/status/simple~~ | (지움 — 간편 현황 화면·메뉴 제거) | funeral/status/simple/index |
+| ~~/status/mobile~~ | (지움 — 모바일 현황 화면·메뉴 제거) | funeral/status/mobile/index |
 | /help/qna | /funeral/help/qna | funeral/help/qna/index |
 | /help/faq | /funeral/help/faq | funeral/help/faq/index |
 | /help/archive | /funeral/help/archive | funeral/help/archive/index |

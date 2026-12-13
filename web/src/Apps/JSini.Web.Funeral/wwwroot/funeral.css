@@ -123,33 +123,6 @@
 .fn-board-empty [class*='jsini-icon-'] { width: 1.75rem; height: 1.75rem; opacity: 0.65; }
 .fn-board-empty strong { color: var(--jsini-text); }
 
-/* ── 모바일 현황 ────────────────────────────────────────── */
-
-.fn-mobile {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.fn-mobile__card {
-  border: 1px solid var(--jsini-border);
-  padding: 0.75rem 0.9rem;
-}
-
-.fn-mobile__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.fn-mobile__room { font-weight: 700; }
-.fn-mobile__name { margin-top: 0.4rem; font-size: var(--jsini-fs-xl); }
-
-.fn-mobile__meta {
-  margin-top: 0.2rem;
-  font-size: var(--jsini-fs-sm);
-  color: var(--jsini-text-muted);
-}
-
 /* ── 미리보기 ───────────────────────────────────────────── */
 
 /* 카드 폭을 못 박는다. 모형은 1920px 짜리 무대를 통째로 줄여 넣는 것이라 줄이는 배수가 숫자여야 하는데,
