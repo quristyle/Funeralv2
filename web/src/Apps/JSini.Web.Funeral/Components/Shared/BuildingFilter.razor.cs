@@ -69,6 +69,7 @@ public partial class BuildingFilter
     protected override async Task OnParametersSetAsync()
     {
         if (!ShowFloor && !ShowRoom) return;
+        if (!_buildingsLoaded) return;
 
         var buildingChanged = !_hasLoaded || _loadedBuildingId != BuildingId;
         var floorChanged = !_hasLoaded || _loadedFloorId != FloorId;

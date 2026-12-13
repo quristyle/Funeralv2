@@ -50,6 +50,11 @@ public class BuildingUserService : IBuildingUserService
     /// <inheritdoc />
     public async Task<List<string>> GetBuildingIdsForUserAsync(string userId, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return [];
+        }
+
         return await (
             from bu in _dbContext.BuildingUsers.AsNoTracking()
             join b in _dbContext.Buildings.AsNoTracking() on bu.BuildingId equals b.Id

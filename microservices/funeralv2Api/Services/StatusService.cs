@@ -18,9 +18,11 @@ public class StatusService : IStatusService
     }
 
     /// <inheritdoc />
-    public async Task<FuneralStatusBoardDto> GetBoardAsync(string? buildingId, string? floorId, bool onlyInUse)
+    public async Task<FuneralStatusBoardDto> GetBoardAsync(
+        string? buildingId, string? floorId, bool onlyInUse,
+        IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
-        var rows = await BuildAsync(buildingId, floorId, null);
+        var rows = await BuildAsync(buildingId, floorId, null, allowedBuildingIds: allowedBuildingIds);
 
         if (onlyInUse)
         {
@@ -42,21 +44,34 @@ public class StatusService : IStatusService
     }
 
     /// <inheritdoc />
-    public async Task<FuneralStatusDto?> GetRoomStatusAsync(string roomId)
+    public async Task<FuneralStatusDto?> GetRoomStatusAsync(
+        string roomId,
+        IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
-        var rows = await BuildAsync(null, null, roomId);
+        var rows = await BuildAsync(null, null, roomId, allowedBuildingIds: allowedBuildingIds);
         return rows.FirstOrDefault();
     }
 
     /// <inheritdoc />
-    public async Task<RoomBoardDto> GetRoomBoardAsync(RoomBoardQueryDto query)
+    public async Task<RoomBoardDto> GetRoomBoardAsync(
+        RoomBoardQueryDto query,
+        IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
+        var allowed = NormalizeAllowedBuildingIds(allowedBuildingIds);
+        if (allowed is not null
+            && (allowed.Count == 0
+                || (!string.IsNullOrWhiteSpace(query.BuildingId)
+                    && !allowed.Contains(query.BuildingId, StringComparer.Ordinal))))
+        {
+            return new RoomBoardDto();
+        }
+
         var summaryOnly = string.Equals(query.Detail, "summary", StringComparison.OrdinalIgnoreCase);
-        var rows = await BuildAsync(query.BuildingId, query.FloorId, null, query, summaryOnly);
+        var rows = await BuildAsync(query.BuildingId, query.FloorId, null, query, summaryOnly, allowed);
 
         // 요약 숫자는 살아 있는 장비로만 센다. 장비 서비스는 soft-delete 를 거르지 않으므로(다른 화면과의 계약) 여기서 거른다.
         // 안 거르면 지운 장비가 배너에 '오프라인'으로 남는다.
-        var live = await LoadScopedDeviceStatesAsync(query);
+        var live = await LoadScopedDeviceStatesAsync(query, allowed);
 
         if (summaryOnly)
         {
@@ -85,15 +100,23 @@ public class StatusService : IStatusService
         }
 
         // 이름·미디어 합성은 장비 서비스에 있어 거기서 받는다. GetByFilterAsync 는 필터가 전부 비면 빈 목록을 주므로 '회사 전체'는 전체 목록으로 받는다.
-        var hasDeviceFilter = !string.IsNullOrWhiteSpace(query.CompanyId)
-            || !string.IsNullOrWhiteSpace(query.BuildingId)
-            || !string.IsNullOrWhiteSpace(query.FloorId);
-        var devices = hasDeviceFilter
-            ? await _deviceService.GetByFilterAsync(query.CompanyId, query.BuildingId, query.FloorId, null)
-            : await _deviceService.GetAllAsync();
-
         var liveIds = live.Select(d => d.Id).ToHashSet();
-        devices = devices.Where(d => liveIds.Contains(d.Id)).ToList();
+        List<DeviceDto> devices;
+        if (liveIds.Count == 0)
+        {
+            devices = new List<DeviceDto>();
+        }
+        else
+        {
+            var hasDeviceFilter = !string.IsNullOrWhiteSpace(query.CompanyId)
+                || !string.IsNullOrWhiteSpace(query.BuildingId)
+                || !string.IsNullOrWhiteSpace(query.FloorId);
+            devices = hasDeviceFilter
+                ? await _deviceService.GetByFilterAsync(query.CompanyId, query.BuildingId, query.FloorId, null)
+                : await _deviceService.GetAllAsync();
+
+            devices = devices.Where(d => liveIds.Contains(d.Id)).ToList();
+        }
 
         var byRoom = devices
             .Where(d => !string.IsNullOrEmpty(d.RoomId))
@@ -133,9 +156,20 @@ public class StatusService : IStatusService
     /// (호실 &gt; 층 &gt; 건물 &gt; 회사), 다만 여기서는 조건이 전부 비면 전량이다 —
     /// 대시보드의 '회사 전체' 가 그 경우다.
     /// </summary>
-    private async Task<List<DeviceStateRow>> LoadScopedDeviceStatesAsync(RoomBoardQueryDto query)
+    private async Task<List<DeviceStateRow>> LoadScopedDeviceStatesAsync(
+        RoomBoardQueryDto query, List<string>? allowedBuildingIds = null)
     {
+        if (allowedBuildingIds is { Count: 0 })
+        {
+            return [];
+        }
+
         var q = _dbContext.Devices.Where(d => !d.IsDeleted);
+
+        if (allowedBuildingIds is not null)
+        {
+            q = q.Where(d => d.BuildingId != null && allowedBuildingIds.Contains(d.BuildingId));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.FloorId))
         {
@@ -172,9 +206,23 @@ public class StatusService : IStatusService
     /// <summary>호실 축으로 배정과 장비 수를 붙인다. 한 번에 엮으면 행이 불어 같은 고인을 여러 번 세므로 조회를 나눠 메모리에서 맞춘다.</summary>
     private async Task<List<FuneralStatusDto>> BuildAsync(
         string? buildingId, string? floorId, string? roomId, RoomBoardQueryDto? board = null,
-        bool summaryOnly = false)
+        bool summaryOnly = false, IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
+        var allowed = NormalizeAllowedBuildingIds(allowedBuildingIds);
+        if (allowed is not null
+            && (allowed.Count == 0
+                || (!string.IsNullOrWhiteSpace(buildingId)
+                    && !allowed.Contains(buildingId, StringComparer.Ordinal))))
+        {
+            return new List<FuneralStatusDto>();
+        }
+
         var roomQuery = _dbContext.Rooms.Where(r => !r.IsDeleted);
+
+        if (allowed is not null)
+        {
+            roomQuery = roomQuery.Where(r => allowed.Contains(r.BuildingId));
+        }
 
         if (!string.IsNullOrWhiteSpace(roomId))
         {
@@ -430,5 +478,18 @@ public class StatusService : IStatusService
 
         var days = (int)Math.Ceiling((last - first).TotalDays);
         return days <= 0 ? 1 : days;
+    }
+
+    private static List<string>? NormalizeAllowedBuildingIds(IReadOnlyCollection<string>? allowedBuildingIds)
+    {
+        if (allowedBuildingIds is null)
+        {
+            return null;
+        }
+
+        return allowedBuildingIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 }

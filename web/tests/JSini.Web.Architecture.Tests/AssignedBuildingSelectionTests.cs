@@ -111,5 +111,32 @@ public sealed class AssignedBuildingSelectionTests
 
         Assert.Contains("Api.GetMyBuildingsAsync()", deceasedCs, StringComparison.Ordinal);
         Assert.Contains("assignedBuildingIds.Contains(r.BuildingId)", deceasedCs, StringComparison.Ordinal);
+        Assert.Contains("if (!_buildingsLoaded) return;", filterCs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 빈소현황_화면과_현황_API는_로그인_사용자에게_할당된_건물만_표시한다()
+    {
+        var roomStatusRazor = RazorSource.Read(Path.Combine(FuneralRoot, "Components", "Pages", "RoomStatus.razor"));
+        var roomStatusCs = File.ReadAllText(Path.Combine(FuneralRoot, "Components", "Pages", "RoomStatus.razor.cs"));
+        var statusEndpoints = File.ReadAllText(Path.Combine(ApiRoot, "Endpoints", "StatusEndpoints.cs"));
+        var statusService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "StatusService.cs"));
+
+        // /funeral/room-status 화면은 공용 BuildingFilter(할당 건물 전용)를 사용하고 전체 건물 목록을 직접 조회하지 않는다.
+        Assert.Contains("@page \"/funeral/room-status\"", roomStatusRazor, StringComparison.Ordinal);
+        Assert.Contains("<BuildingFilter", roomStatusRazor, StringComparison.Ordinal);
+        Assert.DoesNotContain("Api.GetBuildingsAsync(", roomStatusCs, StringComparison.Ordinal);
+
+        // /status/room-board 및 현황 API는 로그인 사용자의 할당 건물 아이디로 범위를 강제한다.
+        Assert.Contains("group.MapGet(\"/room-board\"", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("Results.Unauthorized()", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsForUserAsync(user.UserId", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetRoomBoardAsync(query, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetRoomStatusAsync(roomId, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
+
+        Assert.Contains("allowedBuildingIds", statusService, StringComparison.Ordinal);
+        Assert.Contains("allowed.Contains(r.BuildingId)", statusService, StringComparison.Ordinal);
+        Assert.Contains("allowedBuildingIds.Contains(d.BuildingId)", statusService, StringComparison.Ordinal);
     }
 }

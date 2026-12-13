@@ -21,9 +21,19 @@ public static class StatusEndpoints
             [FromQuery] string? floorId,
             // bool 은 값이 없으면 바인딩이 실패해 400 이 난다. nullable 로 받고 기본값을 준다.
             [FromQuery] bool? onlyInUse,
-            [FromServices] IStatusService service) =>
+            UserContext? user,
+            [FromServices] IStatusService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            return await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var board = await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds);
+            return Results.Ok(board);
         })
         .WithName("GetFuneralStatusBoard");
 
@@ -32,27 +42,56 @@ public static class StatusEndpoints
             [FromQuery] string? buildingId,
             [FromQuery] string? floorId,
             [FromQuery] bool? onlyInUse,
-            [FromServices] IStatusService service) =>
+            UserContext? user,
+            [FromServices] IStatusService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            var board = await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false);
-            return board.Rooms;
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var board = await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds);
+            return Results.Ok(board.Rooms);
         })
         .WithName("GetFuneralStatuses");
 
         // 빈소현황 대시보드 — 호실·고인·장비를 서버에서 붙여 한 번에 준다.
+        // 로그인 사용자에게 배정된 건물 범위 안의 호실·장비만 돌려준다.
         group.MapGet("/room-board", async (
             [AsParameters] RoomBoardQueryDto query,
-            [FromServices] IStatusService service) =>
+            UserContext? user,
+            [FromServices] IStatusService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            return await service.GetRoomBoardAsync(query);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var board = await service.GetRoomBoardAsync(query, assignedBuildingIds);
+            return Results.Ok(board);
         })
         .WithName("GetRoomBoard");
 
         group.MapGet("/funeral-status/{roomId}", async (
             string roomId,
-            [FromServices] IStatusService service) =>
+            UserContext? user,
+            [FromServices] IStatusService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            var result = await service.GetRoomStatusAsync(roomId);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var result = await service.GetRoomStatusAsync(roomId, assignedBuildingIds);
             if (result == null)
             {
                 return Results.NotFound(ApiResponse<FuneralStatusDto>.Fail("호실 현황을 찾을 수 없습니다."));
