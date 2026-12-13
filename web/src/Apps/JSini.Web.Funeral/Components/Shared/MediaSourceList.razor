@@ -28,38 +28,6 @@
 </CommSch>
 
 <CommCont>
-    @* 올리기 자리. 권한이 없으면 통째로 감춘다. *@
-    <PermissionView Action="MenuAction.Create">
-        <div class="fn-upload">
-            <FilePicker @ref="_picker"
-                        MaxFiles="1"
-                        MaxBytes="@MaxBytes"
-                        Accept="@Accept"
-                        ShowHint="false"
-                        FilesChanged="@OnPickedAsync" />
-
-            @if (_picked is not null)
-            {
-                <div class="jsini-toolbar">
-                    <DxTextBox @bind-Text="_uploadName" NullText="목록에 보일 이름" Style="width: 240px" />
-                    @if (EnableTags)
-                    {
-                        <DxTagBox Data="@AllTagNames"
-                                  @bind-Values="_uploadTagNames"
-                                  AllowCustomTags="true"
-                                  NullText="태그 선택 또는 입력…"
-                                  Style="min-width: 240px; max-width: 380px"
-                                  ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-                    }
-                    <DxButton Text="@(_uploading ? "올리는 중…" : "올리기")"
-                              RenderStyle="ButtonRenderStyle.Primary"
-                              Enabled="@(!_uploading)"
-                              Click="@UploadAsync" />
-                </div>
-            }
-        </div>
-    </PermissionView>
-
     @if (EnableTags)
     {
         <div class="fn-tagbar">

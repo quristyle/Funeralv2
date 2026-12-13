@@ -78,14 +78,6 @@ public partial class MediaSourceList
 
     private bool _previewing;
 
-    // ── 올리기 ──────────────────────────────────────────
-
-    private FilePicker? _picker;
-    private PickedFile? _picked;
-    private string? _uploadName;
-    private IEnumerable<string> _uploadTagNames = [];
-    private bool _uploading;
-
     // ── 팝업 편집(신규 등록 · 이미지 교체) ────────────────
     private PickedFile? _editPicked;
     private bool _editIsNew;
@@ -315,6 +307,7 @@ public partial class MediaSourceList
         {
             var uploaded = await UploadFileOrThrowAsync(_editPicked);
             ApplyUploadedFile(item, uploaded, _editPicked.Size);
+            _editPicked = null;
         }
 
         if (e.IsNew)
@@ -330,95 +323,11 @@ public partial class MediaSourceList
         {
             await Api.UpdateMediaSourceAsync(item.Id, item);
         }
-
-        _editPicked = null;
     }
 
     private Task DeleteAsync(MediaSource m) => Api.DeleteMediaSourceAsync(m.Id);
 
-    // ── 올리기 ──────────────────────────────────────────
-
-    /// <summary>파일을 고르면 이름 칸을 파일 이름(확장자 뺀)으로 미리 채운다. 비워 두고 시작하지 않는다 — 이름 없이 올라가면 목록이 「(이름 없음)」으로 찬다.</summary>
-    private void OnPickedAsync(IReadOnlyList<PickedFile> files)
-    {
-        _picked = files.Count > 0 ? files[0] : null;
-
-        if (_picked is not null && string.IsNullOrWhiteSpace(_uploadName))
-        {
-            _uploadName = Path.GetFileNameWithoutExtension(_picked.Name);
-        }
-    }
-
-    /// <summary>파일을 올리고 자료로 매단다. 두 단계라 중간에서 끊길 수 있다(머리말 참고).</summary>
-    private async Task UploadAsync()
-    {
-        if (_picked is null || _uploading)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(_uploadName))
-        {
-            Say("목록에 보일 이름을 적어 주십시오.", NoticeTone.Warning);
-            return;
-        }
-
-        _uploading = true;
-        try
-        {
-            UploadedFile? uploaded = null;
-
-            // ① 파일을 FileServer 로. 실패하면 여기서 끝난다 — 자료를 만들지 않는다.
-            var sent = await RunAsync(async () =>
-            {
-                uploaded = await UploadFileOrThrowAsync(_picked);
-            }, string.Empty, "파일을 올리지 못했습니다");
-
-            if (!sent || uploaded is null)
-            {
-                return;
-            }
-
-            // ② 자료로 매단다. 여기서 실패하면 파일은 이미 올라가 있으니 그 사실을 알린다.
-            // 「등록 실패」만 보이면 같은 파일을 다시 올려 주인 없는 파일이 쌓인다.
-            var created = new MediaSource
-            {
-                Name = _uploadName!.Trim(),
-                SourceType = SourceType,
-                TagNames = EnableTags ? CleanTagNames(_uploadTagNames) : null,
-            };
-            ApplyUploadedFile(created, uploaded, _picked.Size);
-
-            var linked = await RunAsync(
-                () => Api.CreateMediaSourceAsync(created),
-                string.Empty,
-                "파일은 올라갔지만 목록에 매달지 못했습니다");
-
-            if (!linked)
-            {
-                return;
-            }
-
-            _picked = null;
-            _uploadName = null;
-            _uploadTagNames = [];
-            if (_picker is not null)
-            {
-                await _picker.ClearAsync();
-            }
-
-            // **다시 읽는 것이 먼저다.** ReloadAsync 가 시작할 때 안내 줄을
-            // 비우므로, 성공 문구를 먼저 적으면 그 자리에서 지워진다.
-            await ReloadAsync();
-            Say(Retries.Count > 0
-                ? $"{Title} 을(를) 올렸습니다. 변환은 잠시 뒤 끝납니다."
-                : $"{Title} 을(를) 올렸습니다.");
-        }
-        finally
-        {
-            _uploading = false;
-        }
-    }
+    // ── 파일 업로드 보조 ──────────────────────────────────
 
     private async Task<UploadedFile> UploadFileOrThrowAsync(PickedFile picked)
     {

@@ -202,4 +202,25 @@ public sealed class DecorationListTests
         Assert.Contains("cursor: zoom-in;", css);
         Assert.Contains(".fn-preview__player--deco {\n  object-fit: contain;\n  background: transparent;\n}", css.Replace("\r\n", "\n"));
     }
+
+    [Fact]
+    public void 자료목록_그리드_상단에는_중복_파일고르기_버튼이_없고_편집팝업에서만_파일을_고른다()
+    {
+        var razor = File.ReadAllText(MediaSourceRazorPath);
+        var cs = File.ReadAllText(MediaSourceCsPath);
+
+        var gridIndex = razor.IndexOf("<CommGrd", StringComparison.Ordinal);
+        var editFormIndex = razor.IndexOf("<EditFormTemplate", StringComparison.Ordinal);
+        Assert.True(gridIndex > 0, "MediaSourceList.razor 에 <CommGrd 가 있어야 합니다.");
+        Assert.True(editFormIndex > gridIndex, "MediaSourceList.razor 에 <EditFormTemplate 이 있어야 합니다.");
+
+        var beforeGrid = razor[..gridIndex];
+        var inEditForm = razor[editFormIndex..];
+
+        Assert.DoesNotContain("<FilePicker", beforeGrid);
+        Assert.DoesNotContain("OnPickedAsync", razor);
+        Assert.DoesNotContain("private async Task UploadAsync", cs);
+        Assert.Contains("<FilePicker", inEditForm);
+        Assert.Contains("OnEditPicked(files, m)", inEditForm);
+    }
 }
