@@ -516,7 +516,9 @@ public class UserService : IUserService
         var emailsToSave = dto.Emails?.ToList() ?? new List<string>();
         if (!string.IsNullOrEmpty(dto.Email) && !emailsToSave.Contains(dto.Email))
             emailsToSave.Insert(0, dto.Email);
-            
+
+        var emailPrimary = PickPrimary(dto.Email, emailsToSave, null);
+
         foreach (var em in emailsToSave)
         {
             if (!string.IsNullOrWhiteSpace(em))
@@ -526,7 +528,7 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Email",
                     Content = em,
-                    IsPrimary = em == emailsToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+                    IsPrimary = em == emailPrimary
                 });
             }
         }
@@ -534,7 +536,9 @@ public class UserService : IUserService
         var phonesToSave = dto.Phones?.ToList() ?? new List<string>();
         if (!string.IsNullOrEmpty(dto.Phone) && !phonesToSave.Contains(dto.Phone))
             phonesToSave.Insert(0, dto.Phone);
-            
+
+        var phonePrimary = PickPrimary(dto.Phone, phonesToSave, null);
+
         foreach (var ph in phonesToSave)
         {
             if (!string.IsNullOrWhiteSpace(ph))
@@ -544,7 +548,7 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Phone",
                     Content = ph,
-                    IsPrimary = ph == phonesToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
+                    IsPrimary = ph == phonePrimary
                 });
             }
         }
@@ -622,6 +626,28 @@ public class UserService : IUserService
         };
     }
 
+    /// <summary>이메일 · 연락처 여럿 가운데 대표 한 줄을 고른다.</summary>
+    /// <remarks>
+    /// 화면이 고른 값(<paramref name="picked"/> — DTO 의 Email · Phone)이 먼저다. 그 값이 안 실려 오면
+    /// <b>원래 대표를 지킨다</b> — 대표를 모르는 호출이 이름 한 글자만 고쳐 보내도 그 사람의 알림과
+    /// 보고서 메일이 말없이 다른 주소로 옮겨 가지 않게 한다.
+    /// </remarks>
+    private static string? PickPrimary(string? picked, List<string> values, List<AccountProfileDetail>? existing)
+    {
+        if (!string.IsNullOrWhiteSpace(picked) && values.Contains(picked))
+        {
+            return picked;
+        }
+
+        var kept = existing?.FirstOrDefault(d => d.IsPrimary)?.Content;
+        if (!string.IsNullOrWhiteSpace(kept) && values.Contains(kept))
+        {
+            return kept;
+        }
+
+        return values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
+    }
+
     /// <summary>기존 계정 정보를 수정한다.</summary>
     public async Task<bool> UpdateAccountAsync(string id, UpdateAccountDto dto)
     {
@@ -683,11 +709,7 @@ public class UserService : IUserService
         if (!string.IsNullOrEmpty(dto.Email) && !emailsToSave.Contains(dto.Email))
             emailsToSave.Insert(0, dto.Email);
 
-        // 대표는 원래 대표를 지킨다. 「받은 목록의 첫 줄」로 정하면 이름 한 글자만 고쳐 저장해도
-        // 대표가 다른 주소로 옮겨 가고, 그 사람의 알림·보고서 메일이 말없이 그쪽으로 간다.
-        var emailPrimary = existingEmails.FirstOrDefault(e => e.IsPrimary)?.Content;
-        if (string.IsNullOrWhiteSpace(emailPrimary) || !emailsToSave.Contains(emailPrimary))
-            emailPrimary = emailsToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+        var emailPrimary = PickPrimary(dto.Email, emailsToSave, existingEmails);
 
         foreach (var em in emailsToSave)
         {
@@ -710,9 +732,7 @@ public class UserService : IUserService
         if (!string.IsNullOrEmpty(dto.Phone) && !phonesToSave.Contains(dto.Phone))
             phonesToSave.Insert(0, dto.Phone);
 
-        var phonePrimary = existingPhones.FirstOrDefault(e => e.IsPrimary)?.Content;
-        if (string.IsNullOrWhiteSpace(phonePrimary) || !phonesToSave.Contains(phonePrimary))
-            phonePrimary = phonesToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+        var phonePrimary = PickPrimary(dto.Phone, phonesToSave, existingPhones);
 
         foreach (var ph in phonesToSave)
         {

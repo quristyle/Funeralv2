@@ -9,14 +9,18 @@
     @foreach (var row in _rows)
     {
         <div class="ad-contact-edit__row" @key="row">
-            <DxTextBox @bind-Text="row.Value"
-                       @bind-Text:after="CommitAsync"
-                       CssClass="ad-contact-edit__value" />
+            @* 라디오가 곧 저장되는 대표다 — 보여 주기만 하는 표시가 아니다. 빈 줄은 고를 수 없다. *@
+            <label class="ad-contact-edit__pick @(row.IsPrimary ? "ad-contact-edit__pick--on" : null)">
+                <input type="radio" name="@_group"
+                       checked="@row.IsPrimary"
+                       disabled="@(string.IsNullOrWhiteSpace(row.Value))"
+                       @onchange="@(() => PickAsync(row))" />
+                <span>대표</span>
+            </label>
 
-            @if (row.IsPrimary)
-            {
-                <span class="jsini-badge jsini-badge--info">대표</span>
-            }
+            <DxTextBox @bind-Text="row.Value"
+                       @bind-Text:after="ChangedAsync"
+                       CssClass="ad-contact-edit__value" />
 
             <DxButton IconCssClass="jsini-icon-trash"
                       Title="지우기"

@@ -1227,7 +1227,7 @@
   font-size: var(--jsini-fs-sm, 0.875rem);
   font-weight: 500;
   margin-left: 0.2rem;
-  color: var(--jsini-text-muted, #6c757d);
+  color: var(--jsini-text-muted);
 }
 
 .ad-image-strip__actions {
@@ -1841,9 +1841,28 @@
 
 .ad-contact-edit__value { flex: 1 1 auto; min-width: 0; }
 
-.ad-contact-edit__row > .jsini-badge { flex: 0 0 auto; }
-
 .ad-contact-edit__add { align-self: flex-start; }
+
+/* 대표를 고르는 라디오. 칸이 아니라 글칸 왼쪽에 서므로 폭을 못 박는다 —
+   줄마다 다르면 글칸의 왼쪽 끝이 들쭉날쭉해진다. */
+.ad-contact-edit__pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+  min-width: 3.25rem;
+  cursor: pointer;
+  font-size: var(--jsini-fs-sm);
+  color: var(--jsini-text-muted);
+}
+
+.ad-contact-edit__pick--on { color: inherit; font-weight: 500; }
+
+.ad-contact-edit__pick input { cursor: pointer; margin: 0; }
+
+.ad-contact-edit__pick:has(input:disabled) { cursor: default; opacity: 0.5; }
+
+.ad-contact-edit__pick:has(input:disabled) input { cursor: default; }
 
 /* ── 고정탭 관리 ──────────────────────────────────────────
 
