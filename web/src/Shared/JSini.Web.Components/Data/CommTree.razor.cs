@@ -308,6 +308,12 @@ public partial class CommTree<TItem>
             + "없으면 DxTreeList 가 말없이 평평한 목록을 그립니다.");
     }
 
+    /// <summary>나무의 편집 창에 붙는 클래스. DxTreeList 의 PopupEditForm 도 표와 같은 마크업(.dxbl-grid-edit-form-buttons)을 그리므로 CommGrd 와 같은 클래스를 쓴다 — 높이 가둠·본문만 구르기·바닥 단추 붙박음이 한 벌로 걸린다.</summary>
+    private string PopupClass =>
+        Read("PopupEditFormCssClass") is string extra && extra.Length > 0
+            ? $"jsini-gridpopup {extra}"
+            : "jsini-gridpopup";
+
     /// <summary>splat 으로 들어온 값 하나를 이름으로 찾는다.</summary>
     private object? Read(string name)
     {

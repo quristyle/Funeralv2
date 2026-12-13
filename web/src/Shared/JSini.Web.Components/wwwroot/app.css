@@ -7520,6 +7520,19 @@ a.jsini-social__btn:focus-visible {
   min-height: 0;
 }
 
+/* 저장·닫기는 바닥 칸이 아니라 **본문 맨 끝**에 있다(DevExpress 가 PopupEditForm 에 .dxbl-modal-footer 를 두지 않는다). 그대로 두면 폼이 길수록 아래로 밀려, 칸 서른짜리 창은 휴대폰에서 1,900px 을 굴러야 단추에 닿는다. 굴림 상자 바닥에 붙여 늘 보이게 한다. 그림자는 본문 아래 여백만큼을 같은 색으로 덮는 띠다 — 붙는 자리를 제 containing block(FORM)이 content box 에서 끊어 그만큼 뒤가 비친다. */
+.jsini-gridpopup .dxbl-grid-edit-form-buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-left: calc(-1 * var(--dxbl-popup-body-padding-x, 1rem));
+  margin-right: calc(-1 * var(--dxbl-popup-body-padding-x, 1rem));
+  padding: 0.75rem var(--dxbl-popup-body-padding-x, 1rem);
+  background: var(--jsini-surface-raised);
+  border-top: 1px solid var(--jsini-border);
+  box-shadow: 0 var(--dxbl-popup-body-padding-y, 1.25rem) 0 var(--jsini-surface-raised);
+}
+
 /* 손 모양은 jsini-drag-head 와 같은 값이다(머리를 DevExpress 가 그려 클래스를 못 붙인다). DevExpress 가 머리에 cursor 를 더 세게 걸어 두어 !important 가 필요하다. */
 .jsini-gridpopup .dxbl-modal-header {
   cursor: move !important;
