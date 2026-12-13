@@ -20,6 +20,7 @@ public partial class DeviceInfoForm
     private Device? _boundTo;
 
     private IReadOnlyList<Building> _buildings = [];
+    private bool _buildingsLoaded;
     private IReadOnlyList<Floor> _floors = [];
     private IReadOnlyList<Room> _rooms = [];
 
@@ -103,18 +104,25 @@ public partial class DeviceInfoForm
 
         await LoadAsync(async () =>
         {
-            if (_buildings.Count == 0)
+            if (!_buildingsLoaded)
             {
-                _buildings = await Api.GetBuildingsAsync();
+                _buildings = await Api.GetMyBuildingsAsync();
+                _buildingsLoaded = true;
             }
 
             // 고른 기기가 이미 붙어 있는 자리에 맞춰 아래 목록을 채운다.
-            await LoadFloorsAsync(form.BuildingId);
-            await LoadRoomsAsync(form.BuildingId, form.FloorId);
+            // 할당된 건물에 속한 경우에만 층·호실 선택 목록을 채운다.
+            var assignedBuildingId = IsAssignedBuilding(form.BuildingId) ? form.BuildingId : null;
+            await LoadFloorsAsync(assignedBuildingId);
+            await LoadRoomsAsync(assignedBuildingId, assignedBuildingId is not null ? form.FloorId : null);
 
             return 1;
         }, string.Empty, "기기 자료를 읽지 못했습니다");
     }
+
+    private bool IsAssignedBuilding(string? buildingId) =>
+        !string.IsNullOrWhiteSpace(buildingId)
+        && _buildings.Any(b => string.Equals(b.Id, buildingId, StringComparison.Ordinal));
 
     private async Task LoadFloorsAsync(string? buildingId)
     {
@@ -147,6 +155,11 @@ public partial class DeviceInfoForm
 
     private async Task PickBuildingAsync(string? buildingId)
     {
+        if (!string.IsNullOrWhiteSpace(buildingId) && !IsAssignedBuilding(buildingId))
+        {
+            return;
+        }
+
         Form!.BuildingId = buildingId;
 
         // 위를 바꾸면 아래를 푼다. 남겨 두면 다른 건물의 층·호실에 기기가 붙는다.

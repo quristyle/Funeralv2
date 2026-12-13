@@ -130,15 +130,20 @@ public partial class DeceasedList
         Put(query, "funeralStartDate", _funeralFrom);
         Put(query, "funeralEndDate", _funeralTo);
 
-        // 목록·빈 호실·장비 목록을 나란히 읽는다. 호실 툴팁이 호버 즉시 연결 장비를 띄울 수 있게 미리 쥔다.
+        // 목록·빈 호실·장비·할당 건물 목록을 나란히 읽는다. 호실 툴팁이 호버 즉시 연결 장비를 띄우고, 호실 이동·첫 호실 고르개는 할당된 건물의 호실만 보여 준다.
+        var myBuildings = Api.GetMyBuildingsAsync();
         var rows = Api.GetDeceasedListAsync(query);
         var rooms = Api.GetAvailableRoomsAsync();
         var devices = Api.GetDevicesAsync();
 
-        await Task.WhenAll(rows, rooms, devices);
+        await Task.WhenAll(myBuildings, rows, rooms, devices);
+
+        var assignedBuildingIds = myBuildings.Result
+            .Select(b => b.Id)
+            .ToHashSet(StringComparer.Ordinal);
 
         _rows = rows.Result;
-        _available = rooms.Result;
+        _available = [.. rooms.Result.Where(r => r.BuildingId is not null && assignedBuildingIds.Contains(r.BuildingId))];
         _devices = devices.Result;
         _targets.Clear();
 

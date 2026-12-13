@@ -22,6 +22,23 @@ public static class BuildingEndpoints
         })
         .WithName("GetBuildings");
 
+        // 로그인 사용자에게 할당된 건물 목록 조회 (하위 메뉴 건물 선택 콤보박스용)
+        group.MapGet("/mine", async (
+            [FromQuery] string? companyId,
+            UserContext? user,
+            [FromServices] IBuildingService buildingService,
+            CancellationToken ct) =>
+        {
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var list = await buildingService.GetAssignedBuildingsAsync(user.UserId, companyId, ct);
+            return Results.Ok(list);
+        })
+        .WithName("GetMyBuildings");
+
         // 건물 상세 조회
         group.MapGet("/{id}", async (string id, [FromServices] IBuildingService buildingService) =>
         {

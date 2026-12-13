@@ -8,6 +8,7 @@ GetRoomsAsync 의 첫 인자는 companyId 다. 자리로 넘기면 건물을 고
                         Value="@BuildingId"
                         ValueChanged="@((string? v) => OnBuildingChangedAsync(v))"
                         TextFieldName="@nameof(Building.Name)" ValueFieldName="@nameof(Building.Id)"
+                        NullText="@(_buildingsLoaded && _buildings.Count == 0 ? "할당된 건물 없음" : null)"
                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
                         Style="width: 180px" />
         </CommSchItem>

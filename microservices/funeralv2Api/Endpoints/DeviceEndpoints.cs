@@ -59,15 +59,57 @@ public static class DeviceEndpoints
         }).WithName("GetDeviceByCode");
 
         // 장비 생성
-        group.MapPost("/", async ([FromBody] DeviceCreateDto dto, [FromServices] IDeviceService service) =>
+        group.MapPost("/", async (
+            [FromBody] DeviceCreateDto dto,
+            UserContext? user,
+            [FromServices] IDeviceService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
+            if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
+            {
+                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
+                {
+                    return Results.Json(
+                        ApiResponse<DeviceDto>.Fail("할당된 건물만 사용할 수 있습니다.", "ERR_FORBIDDEN"),
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+
             var newDevice = await service.CreateAsync(dto);
             return Results.Ok(newDevice);
         }).WithName("CreateDevice");
 
         // 장비 수정
-        group.MapPut("/{id}", async (string id, [FromBody] DeviceUpdateDto dto, [FromServices] IDeviceService service) =>
+        group.MapPut("/{id}", async (
+            string id,
+            [FromBody] DeviceUpdateDto dto,
+            UserContext? user,
+            [FromServices] IDeviceService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
+            if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
+            {
+                var existing = await service.GetByIdAsync(id);
+                if (existing is null)
+                {
+                    return Results.NotFound(ApiResponse<DeviceDto>.Fail("수정할 장비 정보를 찾을 수 없습니다."));
+                }
+
+                if (!string.Equals(existing.BuildingId, dto.BuildingId, StringComparison.Ordinal))
+                {
+                    var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                    if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
+                    {
+                        return Results.Json(
+                            ApiResponse<DeviceDto>.Fail("할당된 건물만 사용할 수 있습니다.", "ERR_FORBIDDEN"),
+                            statusCode: StatusCodes.Status403Forbidden);
+                    }
+                }
+            }
+
             var updatedDevice = await service.UpdateAsync(id, dto);
             if (updatedDevice == null)
             {

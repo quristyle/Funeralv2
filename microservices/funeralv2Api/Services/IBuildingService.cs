@@ -13,6 +13,11 @@ public interface IBuildingService
     Task<List<BuildingDto>> GetBuildingsAsync(string? companyId);
 
     /// <summary>
+    /// 로그인 사용자에게 할당된 건물 목록 조회
+    /// </summary>
+    Task<List<BuildingDto>> GetAssignedBuildingsAsync(string userId, string? companyId = null, CancellationToken ct = default);
+
+    /// <summary>
     /// 단일 건물 상세 조회
     /// </summary>
     Task<BuildingDto?> GetBuildingByIdAsync(string id);

@@ -53,7 +53,8 @@
                         <DxFormLayoutItem Caption="건물" ColSpanMd="12">
                             <DxComboBox Data="@_buildings" @bind-Value="f.BuildingId"
                                         TextFieldName="@nameof(Building.Name)"
-                                        ValueFieldName="@nameof(Building.Id)" />
+                                        ValueFieldName="@nameof(Building.Id)"
+                                        NullText="@(_buildings.Count == 0 ? "할당된 건물 없음" : null)" />
                         </DxFormLayoutItem>
 
                         <DxFormLayoutItem Caption="층 이름" ColSpanMd="8">

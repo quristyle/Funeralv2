@@ -50,15 +50,48 @@ public static class RoomEndpoints
         .WithName("GetRoomById");
 
         // 호실 생성
-        group.MapPost("/", async ([FromBody] RoomCreateDto dto, [FromServices] IRoomService roomService) =>
+        group.MapPost("/", async (
+            [FromBody] RoomCreateDto dto,
+            UserContext? user,
+            [FromServices] IRoomService roomService,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            return await roomService.CreateRoomAsync(dto);
+            if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
+            {
+                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
+                {
+                    return Results.Json(
+                        ApiResponse<RoomDto>.Fail("할당된 건물만 사용할 수 있습니다.", "ERR_FORBIDDEN"),
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+
+            return Results.Ok(await roomService.CreateRoomAsync(dto));
         })
         .WithName("CreateRoom");
 
         // 호실 수정
-        group.MapPut("/{id}", async (string id, [FromBody] RoomUpdateDto dto, [FromServices] IRoomService roomService) =>
+        group.MapPut("/{id}", async (
+            string id,
+            [FromBody] RoomUpdateDto dto,
+            UserContext? user,
+            [FromServices] IRoomService roomService,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
+            if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
+            {
+                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
+                {
+                    return Results.Json(
+                        ApiResponse<RoomDto>.Fail("할당된 건물만 사용할 수 있습니다.", "ERR_FORBIDDEN"),
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+
             var result = await roomService.UpdateRoomAsync(id, dto);
             if (result == null)
             {

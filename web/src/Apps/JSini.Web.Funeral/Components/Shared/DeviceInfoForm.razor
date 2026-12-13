@@ -51,6 +51,7 @@ else
                         ValueFieldName="@nameof(Building.Id)"
                         Value="@Form.BuildingId"
                         ValueChanged="@((string? v) => PickBuildingAsync(v))"
+                        NullText="@(_buildingsLoaded && _buildings.Count == 0 ? "할당된 건물 없음" : null)"
                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
         </DeviceField>
 

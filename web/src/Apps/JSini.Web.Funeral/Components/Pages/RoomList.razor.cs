@@ -74,8 +74,8 @@ public partial class RoomList
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        // 넷을 나란히 부른다. 조건(_buildingId · _floorId)은 화면에 있는 값이라 앞의 조회 결과가 필요 없다.
-        var buildings = Api.GetBuildingsAsync();
+        // 넷을 나란히 부른다. 건물 목록은 로그인 사용자에게 할당된 건물만 받아 편집 폼 고르개에 쓴다.
+        var buildings = Api.GetMyBuildingsAsync();
         var floors = Api.GetFloorsAsync();
         var types = Codes.GetAsync("ROOM_TYPE");
         var rooms = Api.GetRoomsAsync(buildingId: _buildingId, floorId: _floorId);
@@ -190,11 +190,11 @@ public partial class RoomList
     private static string DeviceTypeName(string? code) =>
         code is not null && DeviceTypeNames.TryGetValue(code, out var name) ? name : code ?? string.Empty;
 
-    /// <summary>고른 건물의 층만. 건물을 안 골랐으면 전부.</summary>
+    /// <summary>고른 건물의 층만. 건물을 안 골랐으면 할당된 건물의 층만.</summary>
     private IReadOnlyList<Floor> FloorsOf(string? buildingId) =>
         string.IsNullOrEmpty(buildingId)
-            ? _floors
-            : [.. _floors.Where(f => f.BuildingId == buildingId)];
+            ? [.. _floors.Where(f => _buildings.Any(b => string.Equals(b.Id, f.BuildingId, StringComparison.Ordinal)))]
+            : [.. _floors.Where(f => string.Equals(f.BuildingId, buildingId, StringComparison.Ordinal))];
 
     private void FillNew(Room r)
     {
@@ -210,6 +210,12 @@ public partial class RoomList
 
     private Task SaveAsync((Room Item, bool IsNew) e)
     {
+        if (string.IsNullOrWhiteSpace(e.Item.BuildingId)
+            || !_buildings.Any(b => string.Equals(b.Id, e.Item.BuildingId, StringComparison.Ordinal)))
+        {
+            throw new ApiException("할당된 건물을 고르십시오.");
+        }
+
         if (string.IsNullOrWhiteSpace(e.Item.FloorId))
         {
             throw new ApiException("층을 고르십시오. 층이 없으면 목록에 나오지 않습니다.");

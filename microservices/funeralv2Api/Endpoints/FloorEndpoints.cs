@@ -35,9 +35,25 @@ public static class FloorEndpoints
         .WithName("GetFloorById");
 
         // 층 생성
-        group.MapPost("/", async ([FromBody] FloorCreateDto dto, [FromServices] IFloorService floorService) =>
+        group.MapPost("/", async (
+            [FromBody] FloorCreateDto dto,
+            UserContext? user,
+            [FromServices] IFloorService floorService,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            return await floorService.CreateFloorAsync(dto);
+            if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
+            {
+                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
+                {
+                    return Results.Json(
+                        ApiResponse<FloorDto>.Fail("할당된 건물만 사용할 수 있습니다.", "ERR_FORBIDDEN"),
+                        statusCode: StatusCodes.Status403Forbidden);
+                }
+            }
+
+            return Results.Ok(await floorService.CreateFloorAsync(dto));
         })
         .WithName("CreateFloor");
 

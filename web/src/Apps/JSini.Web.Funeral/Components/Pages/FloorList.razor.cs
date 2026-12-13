@@ -34,8 +34,8 @@ public partial class FloorList
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        // 넷을 나란히 받는다. 건물 목록은 편집 폼 고르개가, 구분 코드는 오른쪽 호실 표가 쓴다.
-        var buildings = Api.GetBuildingsAsync();
+        // 넷을 나란히 받는다. 건물 목록은 로그인 사용자에게 할당된 건물만 편집 폼 고르개에 넣고, 구분 코드는 오른쪽 호실 표가 쓴다.
+        var buildings = Api.GetMyBuildingsAsync();
         var floors = Api.GetFloorsAsync(_buildingId);
         var roomsTask = Api.GetRoomsAsync(buildingId: _buildingId);
         var types = Codes.GetAsync("ROOM_TYPE");
@@ -134,6 +134,11 @@ public partial class FloorList
         if (string.IsNullOrWhiteSpace(e.Item.BuildingId))
         {
             throw new ApiException("건물을 고르십시오.");
+        }
+
+        if (!_buildings.Any(b => string.Equals(b.Id, e.Item.BuildingId, StringComparison.Ordinal)))
+        {
+            throw new ApiException("할당된 건물만 사용할 수 있습니다.");
         }
 
         return e.IsNew

@@ -73,6 +73,54 @@ public class BuildingService : IBuildingService
     }
 
     /// <summary>
+    /// 로그인 사용자에게 할당된 건물 목록 조회 (건물 선택 콤보박스용)
+    /// </summary>
+    public async Task<List<BuildingDto>> GetAssignedBuildingsAsync(
+        string userId, string? companyId = null, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return [];
+        }
+
+        _logger.LogInformation(
+            "Retrieving assigned buildings list for UserId: {UserId}, CompanyId: {CompanyId}",
+            userId, companyId);
+
+        var query =
+            from bu in _context.BuildingUsers.AsNoTracking()
+            join b in _context.Buildings.AsNoTracking() on bu.BuildingId equals b.Id
+            where bu.UserId == userId && !bu.IsDeleted && !b.IsDeleted
+            select b;
+
+        if (!string.IsNullOrEmpty(companyId))
+        {
+            query = query.Where(b => b.CompanyId == companyId);
+        }
+
+        var list = await query
+            .OrderBy(b => b.SortOrder)
+            .ThenBy(b => b.Name)
+            .ToListAsync(ct);
+
+        return list.Select(b => new BuildingDto
+        {
+            Id = b.Id,
+            CompanyId = b.CompanyId,
+            Name = b.Name,
+            ShortName = b.ShortName,
+            Abbreviation = b.Abbreviation,
+            Address = b.Address,
+            ZipCode = b.ZipCode,
+            AddressDetail = b.AddressDetail,
+            Remark = b.Remark,
+            BuildingPhotoGroupId = b.BuildingPhotoGroupId,
+            ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+            CreatedAt = b.CreatedAt
+        }).ToList();
+    }
+
+    /// <summary>
     /// 단일 건물 상세 조회
     /// </summary>
     public async Task<BuildingDto?> GetBuildingByIdAsync(string id)

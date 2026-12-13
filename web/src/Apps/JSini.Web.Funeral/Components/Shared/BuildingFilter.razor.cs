@@ -40,6 +40,8 @@ public partial class BuildingFilter
         SummaryExtra);
 
     private IReadOnlyList<Building> _buildings = [];
+    private HashSet<string> _assignedBuildingIds = new(StringComparer.Ordinal);
+    private bool _buildingsLoaded;
     private IReadOnlyList<Floor> _floors = [];
     private IReadOnlyList<Room> _rooms = [];
 
@@ -48,7 +50,20 @@ public partial class BuildingFilter
     private string? _loadedFloorId;
 
     protected override async Task OnInitializedAsync()
-        => _buildings = await Api.GetBuildingsAsync();
+    {
+        _buildings = await Api.GetMyBuildingsAsync();
+        _assignedBuildingIds = _buildings
+            .Select(b => b.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        _buildingsLoaded = true;
+
+        // 할당되지 않은 건물 값이 넘어왔으면 비운다 — 사용자가 할당된 건물만 고르게 한다.
+        if (!string.IsNullOrEmpty(BuildingId) && !_assignedBuildingIds.Contains(BuildingId))
+        {
+            BuildingId = null;
+            await BuildingIdChanged.InvokeAsync(null);
+        }
+    }
 
     /// <summary>건물이 바뀌면 층·호실을 다시 읽는다. _loadedBuildingId 로 한 번만 읽는다. OnParametersSetAsync 는 부모가 그릴 때마다 불려 그냥 두면 게이트웨이로 계속 나간다.</summary>
     protected override async Task OnParametersSetAsync()
@@ -74,6 +89,11 @@ public partial class BuildingFilter
 
     private async Task OnBuildingChangedAsync(string? value)
     {
+        if (!string.IsNullOrEmpty(value) && !_assignedBuildingIds.Contains(value))
+        {
+            return;
+        }
+
         if (BuildingId == value) return;
 
         BuildingId = value;
@@ -126,6 +146,14 @@ public partial class BuildingFilter
         _loadedBuildingId = BuildingId;
         _loadedFloorId = FloorId;
 
+        if (_assignedBuildingIds.Count == 0
+            || (!string.IsNullOrEmpty(BuildingId) && !_assignedBuildingIds.Contains(BuildingId)))
+        {
+            _floors = [];
+            _rooms = [];
+            return;
+        }
+
         var floorsTask = ShowFloor ? Api.GetFloorsAsync(BuildingId) : null;
         var roomsTask = ShowRoom
             ? Api.GetRoomsAsync(buildingId: BuildingId, floorId: FloorId)
@@ -133,13 +161,29 @@ public partial class BuildingFilter
 
         await Task.WhenAll(new Task?[] { floorsTask, roomsTask }.OfType<Task>());
 
-        if (floorsTask is not null) _floors = floorsTask.Result;
-        if (roomsTask is not null) _rooms = roomsTask.Result;
+        if (floorsTask is not null)
+        {
+            _floors = [.. floorsTask.Result.Where(f => _assignedBuildingIds.Contains(f.BuildingId))];
+        }
+
+        if (roomsTask is not null)
+        {
+            _rooms = [.. roomsTask.Result.Where(r => r.BuildingId is not null && _assignedBuildingIds.Contains(r.BuildingId))];
+        }
     }
 
     private async Task LoadRoomsAsync()
     {
         _loadedFloorId = FloorId;
-        _rooms = await Api.GetRoomsAsync(buildingId: BuildingId, floorId: FloorId);
+
+        if (_assignedBuildingIds.Count == 0
+            || (!string.IsNullOrEmpty(BuildingId) && !_assignedBuildingIds.Contains(BuildingId)))
+        {
+            _rooms = [];
+            return;
+        }
+
+        var rooms = await Api.GetRoomsAsync(buildingId: BuildingId, floorId: FloorId);
+        _rooms = [.. rooms.Where(r => r.BuildingId is not null && _assignedBuildingIds.Contains(r.BuildingId))];
     }
 }

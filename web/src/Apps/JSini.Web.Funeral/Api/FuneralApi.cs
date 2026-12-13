@@ -10,6 +10,10 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task<IReadOnlyList<Building>> GetBuildingsAsync(string? companyId = null, CancellationToken ct = default)
         => gateway.GetListAsync<Building>("funeral/building/info/list" + Query(("companyId", companyId)), ct);
 
+    /// <summary>로그인 사용자에게 할당된 건물 목록. 장례식장 하위 메뉴의 건물 콤보박스가 쓴다.</summary>
+    public Task<IReadOnlyList<Building>> GetMyBuildingsAsync(string? companyId = null, CancellationToken ct = default)
+        => gateway.GetListAsync<Building>("funeral/building/info/mine" + Query(("companyId", companyId)), ct);
+
     public Task CreateBuildingAsync(Building data, CancellationToken ct = default)
         => gateway.PostAsync("funeral/building/info", data, ct);
 
