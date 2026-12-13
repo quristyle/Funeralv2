@@ -146,8 +146,10 @@ public class UserService : IUserService
         if (account == null) return null;
 
         var introduction = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "Introduction")?.Content;
-        var phone = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "Phone")?.Content;
-        var email = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "Email")?.Content;
+        // 대표 한 줄을 뽑을 때는 is_primary 를 먼저 본다. 안 보면 EF 가 실어 온 차례(물리 순서도
+        // 등록 순서도 아니다)의 첫 줄이 나와, 알림이 실제로 가는 주소와 화면에 보이는 주소가 갈린다.
+        var phone = account.ProfileDetails?.Where(p => p.DetailType == "Phone").OrderByDescending(p => p.IsPrimary).FirstOrDefault()?.Content;
+        var email = account.ProfileDetails?.Where(p => p.DetailType == "Email").OrderByDescending(p => p.IsPrimary).FirstOrDefault()?.Content;
         var homePath = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "HomePath")?.Content;
         var avatar = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "Avatar")?.Content;
         var avatarGroupId = account.AvatarGroupId;
@@ -174,8 +176,8 @@ public class UserService : IUserService
         var todoTask = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "TodoTask")?.Content == "true";
         var accountPasswordNotify = account.ProfileDetails?.FirstOrDefault(p => p.DetailType == "AccountPasswordNotify")?.Content == "true";
 
-        var emailDetails = account.ProfileDetails?.Where(p => p.DetailType == "Email").Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
-        var phoneDetails = account.ProfileDetails?.Where(p => p.DetailType == "Phone").Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
+        var emailDetails = account.ProfileDetails?.Where(p => p.DetailType == "Email").OrderByDescending(p => p.IsPrimary).Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
+        var phoneDetails = account.ProfileDetails?.Where(p => p.DetailType == "Phone").OrderByDescending(p => p.IsPrimary).Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
 
         var accountSocials = await _db.AccountSocialLogins
             .Where(l => l.AccountId == account.Id && !l.IsDeleted)
@@ -356,8 +358,9 @@ public class UserService : IUserService
             );
 
         return accounts.Select(a => {
-            var emailDetails = a.ProfileDetails?.Where(p => p.DetailType == "Email").Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
-            var phoneDetails = a.ProfileDetails?.Where(p => p.DetailType == "Phone").Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
+            // 대표(is_primary)를 맨 앞에 세운다 — 아래에서 첫 줄을 그대로 대표 칸에 담는다.
+            var emailDetails = a.ProfileDetails?.Where(p => p.DetailType == "Email").OrderByDescending(p => p.IsPrimary).Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
+            var phoneDetails = a.ProfileDetails?.Where(p => p.DetailType == "Phone").OrderByDescending(p => p.IsPrimary).Select(p => p.Content).Where(c => c != null).ToList() ?? new List<string>();
 
             socialMap.TryGetValue(a.Id, out var accountSocials);
             var providers = accountSocials?
@@ -523,7 +526,7 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Email",
                     Content = em,
-                    IsPrimary = em == emailsToSave.First()
+                    IsPrimary = em == emailsToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
                 });
             }
         }
@@ -541,7 +544,7 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Phone",
                     Content = ph,
-                    IsPrimary = ph == phonesToSave.First()
+                    IsPrimary = ph == phonesToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))
                 });
             }
         }
@@ -675,11 +678,17 @@ public class UserService : IUserService
 
         var existingEmails = account.ProfileDetails?.Where(p => p.DetailType == "Email").ToList() ?? new List<AccountProfileDetail>();
         foreach (var e in existingEmails) _db.AccountProfileDetails.Remove(e);
-        
+
         var emailsToSave = dto.Emails?.ToList() ?? new List<string>();
         if (!string.IsNullOrEmpty(dto.Email) && !emailsToSave.Contains(dto.Email))
             emailsToSave.Insert(0, dto.Email);
-            
+
+        // 대표는 원래 대표를 지킨다. 「받은 목록의 첫 줄」로 정하면 이름 한 글자만 고쳐 저장해도
+        // 대표가 다른 주소로 옮겨 가고, 그 사람의 알림·보고서 메일이 말없이 그쪽으로 간다.
+        var emailPrimary = existingEmails.FirstOrDefault(e => e.IsPrimary)?.Content;
+        if (string.IsNullOrWhiteSpace(emailPrimary) || !emailsToSave.Contains(emailPrimary))
+            emailPrimary = emailsToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
         foreach (var em in emailsToSave)
         {
             if (!string.IsNullOrWhiteSpace(em))
@@ -689,18 +698,22 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Email",
                     Content = em,
-                    IsPrimary = em == emailsToSave.First()
+                    IsPrimary = em == emailPrimary
                 });
             }
         }
 
         var existingPhones = account.ProfileDetails?.Where(p => p.DetailType == "Phone").ToList() ?? new List<AccountProfileDetail>();
         foreach (var p in existingPhones) _db.AccountProfileDetails.Remove(p);
-        
+
         var phonesToSave = dto.Phones?.ToList() ?? new List<string>();
         if (!string.IsNullOrEmpty(dto.Phone) && !phonesToSave.Contains(dto.Phone))
             phonesToSave.Insert(0, dto.Phone);
-            
+
+        var phonePrimary = existingPhones.FirstOrDefault(e => e.IsPrimary)?.Content;
+        if (string.IsNullOrWhiteSpace(phonePrimary) || !phonesToSave.Contains(phonePrimary))
+            phonePrimary = phonesToSave.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x));
+
         foreach (var ph in phonesToSave)
         {
             if (!string.IsNullOrWhiteSpace(ph))
@@ -710,7 +723,7 @@ public class UserService : IUserService
                     AccountId = account.Id,
                     DetailType = "Phone",
                     Content = ph,
-                    IsPrimary = ph == phonesToSave.First()
+                    IsPrimary = ph == phonePrimary
                 });
             }
         }

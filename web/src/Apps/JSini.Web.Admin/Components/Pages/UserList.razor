@@ -282,14 +282,17 @@
                     <DxTextBox @bind-Text="a.UserName" />
                 </DxFormLayoutItem>
 
+                @* Data 를 Values 와 같은 목록으로 준다. 빈 목록을 주면 DxTagBox 가
+                   이미 들어 있는 주소를 한 장도 안 그려서, 칸이 비어 보인 자리에
+                   새로 쳐 넣은 한 줄이 나머지 주소를 통째로 덮어쓴다. *@
                 <DxFormLayoutItem Caption="이메일" ColSpanMd="6">
-                    <DxTagBox Data="@(new List<string>())"
+                    <DxTagBox Data="@a.Emails"
                               @bind-Values="a.EmailValues"
                               AllowCustomTags="true" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="연락처" ColSpanMd="6">
-                    <DxTagBox Data="@(new List<string>())"
+                    <DxTagBox Data="@a.Phones"
                               @bind-Values="a.PhoneValues"
                               AllowCustomTags="true" />
                 </DxFormLayoutItem>
