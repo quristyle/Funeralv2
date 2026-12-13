@@ -22,7 +22,7 @@ public sealed class RouteAliasTests
     [InlineData("/building/info")]
     [InlineData("/device/background")]
     [InlineData("/system/player-download")]
-    [InlineData("/status/funeral-info")]
+    [InlineData("/info/room-history")]
     [InlineData("/portal/notice")]
     [InlineData("/system/role-map")]
 

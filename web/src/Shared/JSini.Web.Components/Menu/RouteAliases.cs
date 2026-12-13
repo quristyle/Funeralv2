@@ -31,7 +31,6 @@ public static class RouteAliases
         ["/stat/billing"] = "/funeral/stat/billing",
         ["/stat/room-usage"] = "/funeral/stat/room-usage",
         ["/status"] = "/funeral/status",
-        ["/status/funeral-info"] = "/funeral/status/funeral-info",
         ["/help"] = "/funeral/help",
         ["/help/qna"] = "/funeral/help/qna",
         ["/help/faq"] = "/funeral/help/faq",
