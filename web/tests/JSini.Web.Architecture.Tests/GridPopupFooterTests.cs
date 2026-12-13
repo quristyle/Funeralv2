@@ -70,6 +70,18 @@ public sealed class GridPopupFooterTests
     }
 
     [Fact]
+    public void 창을_담는_판은_구르지_않는다()
+    {
+        var css = File.ReadAllText(AppCssPath()).Replace("\r\n", "\n");
+
+        // 판이 구르면 구르는 것이 본문이 아니라 창 전체라, 머리와 바닥까지 함께 올라간다.
+        Assert.Contains(".dxbl-modal > .dxbl-modal-root:has(> .dxbl-popup.jsini-gridpopup) {\n  overflow: hidden;\n}", css);
+
+        // 인라인 max-height 가 남으면 속이 창보다 길어져 그 판이 구를 자리가 생긴다.
+        Assert.Contains("max-height: inherit !important", css);
+    }
+
+    [Fact]
     public void 저장_닫기_단추는_굴림_상자_바닥에_붙는다()
     {
         var css = File.ReadAllText(AppCssPath()).Replace("\r\n", "\n");

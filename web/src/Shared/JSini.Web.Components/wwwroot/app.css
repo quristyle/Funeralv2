@@ -7509,8 +7509,17 @@ a.jsini-social__btn:focus-visible {
   max-height: 86vh;
 }
 
+/* 창을 담는 판은 구르지 않는다. 창이 어떤 까닭으로든 화면보다 커지면 구르는 것이
+   본문이 아니라 이 판이 되고, 그때는 머리와 바닥까지 통째로 올라가 저장·닫기가
+   화면 밖으로 나간다 — 「끝까지 굴려야 단추가 보인다」가 그 꼴이다. */
+.dxbl-modal > .dxbl-modal-root:has(> .dxbl-popup.jsini-gridpopup) {
+  overflow: hidden;
+}
+
+/* `!important` 는 DevExpress 가 인라인으로 적는 max-height 를 이기려는 것이다 —
+   인라인이 남으면 속이 창보다 길어져 위의 판이 구를 자리가 생긴다. */
 .jsini-gridpopup .dxbl-modal-content {
-  max-height: inherit;
+  max-height: inherit !important;
   overflow: hidden;
 }
 
@@ -7518,6 +7527,7 @@ a.jsini-social__btn:focus-visible {
 .jsini-gridpopup .dxbl-modal-body {
   overflow: auto;
   min-height: 0;
+  flex: 1 1 auto;
 }
 
 /* 저장·닫기는 바닥 칸이 아니라 **본문 맨 끝**에 있다(DevExpress 가 PopupEditForm 에 .dxbl-modal-footer 를 두지 않는다). 그대로 두면 폼이 길수록 아래로 밀려, 칸 서른짜리 창은 휴대폰에서 1,900px 을 굴러야 단추에 닿는다. 굴림 상자 바닥에 붙여 늘 보이게 한다. 그림자는 본문 아래 여백만큼을 같은 색으로 덮는 띠다 — 붙는 자리를 제 containing block(FORM)이 content box 에서 끊어 그만큼 뒤가 비친다. */
