@@ -374,14 +374,14 @@
   outline-offset: 1px;
 }
 
-/* ── 고인 관리 표 — 영정사진 썸네일이 셀을 빈틈없이 채운다 (`.fn-deceased-grid`) ── */
+/* ── 썸네일을 셀에 꽉 채우는 표 (`.fn-thumb-grid`) ── 고인 관리·호실 사용 이력이 함께 쓴다. */
 /* 자료 줄(`data-visible-index`)에만 높이를 준다 — 빈 줄(`.dxbl-grid-empty-row`)까지 키우면 세로 스크롤 막대가 깜박인다. */
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
   height: 80px;
 }
 
 /* 사진 칸의 안쪽 여백을 걷어내고, 행 높이나 칸 폭이 바뀌어도 썸네일이 셀을 꽉 채우도록 배치 기준을 잡는다. */
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb--portrait) {
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb) {
   --dxbl-grid-text-cell-padding-x: 0;
   --dxbl-grid-text-cell-padding-y: 0;
   padding: 0 !important;
@@ -389,8 +389,8 @@
   line-height: 0;
 }
 
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn,
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--portrait {
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn,
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb {
   position: absolute;
   inset: 0;
   display: block;
@@ -399,7 +399,7 @@
   border-radius: 0;
 }
 
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb--portrait {
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb {
   display: block;
   width: 100%;
   height: 100%;
@@ -408,7 +408,7 @@
   border-radius: 0;
 }
 
-.fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
+.fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -416,24 +416,24 @@
   line-height: normal;
 }
 
-.fn-deceased-grid .fn-thumb-btn:hover .fn-thumb,
-.fn-deceased-grid .fn-thumb-btn:focus-visible .fn-thumb {
+.fn-thumb-grid .fn-thumb-btn:hover .fn-thumb,
+.fn-thumb-grid .fn-thumb-btn:focus-visible .fn-thumb {
   outline-offset: -2px;
 }
 
 /* 휴대폰 카드 모드(≤767px, .commgrd--cards)에서는 칸 하나가 카드 안의 한 줄이므로 고정 높이와 셀 가득 채움을 푼다. */
 @media (max-width: 767px) {
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td {
     height: auto;
   }
 
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb--portrait) {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td:has(> .fn-thumb-btn, > .fn-thumb) {
     position: static;
     padding: 0.1rem 0 0.25rem !important;
     line-height: normal;
   }
 
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn {
     position: static;
     inset: auto;
     display: inline-block;
@@ -442,16 +442,22 @@
     border-radius: 0.2rem;
   }
 
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--portrait,
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb--portrait {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb,
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb {
     position: static;
     inset: auto;
-    width: 42px;
-    height: 56px;
+    width: 64px;
+    height: 36px;
     border-radius: 0.2rem;
   }
 
-  .commgrd--cards .fn-deceased-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--portrait,
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn > .fn-thumb--portrait {
+    width: 42px;
+    height: 56px;
+  }
+
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb--none {
     display: inline-flex;
     border: 1px dashed var(--jsini-border);
   }

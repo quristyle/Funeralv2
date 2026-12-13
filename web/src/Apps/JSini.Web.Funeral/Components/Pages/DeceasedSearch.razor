@@ -15,10 +15,10 @@
 </BuildingFilter>
 
 <CommCont>
-    <CommGrd TItem="DeceasedLookup" Data="@_rows" PageSize="20">
+    <CommGrd TItem="DeceasedLookup" Data="@_rows" PageSize="20" CssClass="fn-thumb-grid">
         <Columns>
             @* 사진. 이름이 같은 분이 있을 때 사람이 얼굴로 가려야 해서 둔다. *@
-            <DxGridDataColumn Caption="" Width="60" AllowSort="false">
+            <DxGridDataColumn Caption="" Width="72" MinWidth="60" AllowSort="false">
                 <CellDisplayTemplate Context="cell">
                     @{
                         var d = (DeceasedLookup)cell.DataItem;
@@ -28,7 +28,11 @@
                     }
                     @if (!string.IsNullOrWhiteSpace(photo))
                     {
-                        <img class="fn-thumb" src="@photo" alt="" loading="lazy" />
+                        <img class="fn-thumb fn-thumb--portrait" src="@photo" alt="@($"故 {d.Name} 영정사진")" loading="lazy" />
+                    }
+                    else
+                    {
+                        <span class="fn-thumb fn-thumb--portrait fn-thumb--none">없음</span>
                     }
                 </CellDisplayTemplate>
             </DxGridDataColumn>
