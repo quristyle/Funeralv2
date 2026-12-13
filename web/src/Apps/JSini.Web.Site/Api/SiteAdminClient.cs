@@ -17,6 +17,11 @@ public sealed class SiteAdminClient(GatewayClient gateway)
                 ? string.Empty
                 : $"?status={Uri.EscapeDataString(status)}"), ct);
 
+    /// <summary>상태가 그것인 문의의 건수. 사이드바 빼지·대시보드 카드가 쓴다.</summary>
+    public async Task<int> CountInquiriesAsync(string status, CancellationToken ct = default)
+        => await gateway.GetOneAsync<int>(
+            $"site/admin/inquiries/count?status={Uri.EscapeDataString(status)}", ct);
+
     /// <summary>문의 처리 상태를 바꾼다.</summary>
     public Task SetStatusAsync(Guid id, string status, CancellationToken ct = default)
         => gateway.PutAsync($"site/admin/inquiries/{id}/status", new { status }, ct);

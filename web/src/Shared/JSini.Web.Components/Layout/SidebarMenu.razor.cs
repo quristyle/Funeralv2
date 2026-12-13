@@ -15,6 +15,7 @@ public partial class SidebarMenu
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private Toasts Toasts { get; set; } = default!;
+    [Inject] private MenuBadges Badges { get; set; } = default!;
 
     /// <summary>그릴 메뉴들. **이미 걸러진 것**이어야 한다.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<MenuNode> Nodes { get; set; } = [];
@@ -62,6 +63,67 @@ public partial class SidebarMenu
 
     /// <summary>마지막으로 좁힐 때 쓴 메뉴 목록. 참조를 그대로 든다 — 화면을 옮길 때마다 같은 값이 다시 들어와도 좁히면 트리가 새로 지어져 펼침이 풀린다.</summary>
     private IReadOnlyList<MenuNode>? _builtFrom;
+
+    /// <summary>빼지를 다시 세는 간격. 문의는 하루 몇 건이라 1분이면 놓치지 않는다.</summary>
+    private static readonly TimeSpan BadgeInterval = TimeSpan.FromMinutes(1);
+
+    /// <summary>빼지 시계를 멈춘다. 회로가 붙은 뒤에만 건다 — 프리렌더에서 걸면 그 요청이 끝날 때까지 헛돈다.</summary>
+    private CancellationTokenSource? _badgeCts;
+
+    /// <summary>지금 트리에 보이는 메뉴 열쇠. 이것만 센다.</summary>
+    private IReadOnlySet<string> _badgeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+    private static IReadOnlySet<string> CollectKeys(IReadOnlyList<MenuNode> nodes)
+    {
+        var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void Walk(IReadOnlyList<MenuNode> list)
+        {
+            foreach (var node in list)
+            {
+                if (!string.IsNullOrWhiteSpace(node.RouteKey))
+                {
+                    keys.Add(node.RouteKey);
+                }
+
+                Walk(node.Children);
+            }
+        }
+
+        Walk(nodes);
+        return keys;
+    }
+
+    /// <summary>그 메뉴 줄의 빼지 숫자. 묶음은 아래 것을 더한다 — 접힌 묶음 안에 숨은 문의를 놓치지 않게.</summary>
+    private int BadgeOf(MenuNode? node)
+    {
+        if (node is null || !Badges.Any)
+        {
+            return 0;
+        }
+
+        var own = Badges.CountOf(node.RouteKey);
+        return own > 0 ? own : node.Children.Sum(BadgeOf);
+    }
+
+    private async Task PollBadgesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Badges.RefreshAsync(_badgeKeys, ct);
+
+            using var timer = new PeriodicTimer(BadgeInterval);
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await Badges.RefreshAsync(ct);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private void OnBadgesChanged() => InvokeAsync(StateHasChanged);
 
     private void RebuildFavorites()
     {
@@ -141,6 +203,12 @@ public partial class SidebarMenu
     /// <summary>즐겨찾기 트리는 펼쳐서 연다. 접힌 채로 열면 담은 화면 하나를 누르는 데 묶음을 두 번 펴야 해서 담을 이유가 없다. 메뉴 탭은 179개라 다 펴면 오히려 못 찾으므로 접힌 채 둔다. 한 번만 편다 — 렌더마다 펴면 접어 둔 묶음이 되살아난다.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        if (firstRender && Badges.HasSources)
+        {
+            _badgeCts = new CancellationTokenSource();
+            _ = PollBadgesAsync(_badgeCts.Token);
+        }
+
         if (_expandFavorites && _tree is not null)
         {
             _expandFavorites = false;
@@ -197,6 +265,7 @@ public partial class SidebarMenu
     protected override void OnInitialized()
     {
         Favorites.Changed += OnFavoritesChanged;
+        Badges.Changed += OnBadgesChanged;
         Reveal.Requested += OnRevealRequested;
         Navigation.LocationChanged += OnLocationChanged;
     }
@@ -257,6 +326,13 @@ public partial class SidebarMenu
         if (!ReferenceEquals(_builtFrom, Nodes))
         {
             RebuildFavorites();
+
+            // 권한이 바뀌어 메뉴가 늘고 줄면 세는 대상도 따라 바꾼다. 시계가 아직 안 섰으면 첫 셈이 이 값을 쓴다.
+            _badgeKeys = CollectKeys(Nodes);
+            if (_badgeCts is { IsCancellationRequested: false } cts)
+            {
+                _ = RefreshBadgesAsync(cts.Token);
+            }
         }
 
         // 사이드바가 방금 펴졌거나 화면이 바뀌었으면 지금 메뉴를 짚어 준다.
@@ -271,8 +347,22 @@ public partial class SidebarMenu
         StateHasChanged();
     });
 
+    private async Task RefreshBadgesAsync(CancellationToken ct)
+    {
+        try
+        {
+            await Badges.RefreshAsync(_badgeKeys, ct);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     public void Dispose()
     {
+        _badgeCts?.Cancel();
+        _badgeCts?.Dispose();
+        Badges.Changed -= OnBadgesChanged;
         Favorites.Changed -= OnFavoritesChanged;
         Reveal.Requested -= OnRevealRequested;
         Navigation.LocationChanged -= OnLocationChanged;

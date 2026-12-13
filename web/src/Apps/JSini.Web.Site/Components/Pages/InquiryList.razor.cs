@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
+using JSini.Web.Components.Menu;
 using JSini.Web.Site.Api;
 
 namespace JSini.Web.Site.Components.Pages;
@@ -8,6 +9,7 @@ namespace JSini.Web.Site.Components.Pages;
 public partial class InquiryList
 {
     [Inject] private SiteAdminClient Api { get; set; } = default!;
+    [Inject] private MenuBadges Badges { get; set; } = default!;
 
     private ConfirmDialog? _confirm;
 
@@ -30,6 +32,9 @@ public partial class InquiryList
     {
         _rows = await Api.GetInquiriesAsync(_status);
         _picked = [];
+
+        // 상태를 바꾸고 다시 읽는 길도 여기를 지난다. 사이드바 빼지가 1분 시계를 기다리지 않게 한다.
+        _ = Badges.RefreshAsync();
         return _rows.Count;
     }, "조건에 맞는 문의가 없습니다.", "문의내역을 읽지 못했습니다");
 

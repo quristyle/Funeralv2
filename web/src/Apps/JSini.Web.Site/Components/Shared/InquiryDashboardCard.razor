@@ -1,0 +1,27 @@
+@implements IDisposable
+
+@*
+    대시보드의 「사이트 문의 접수」 카드. 대시보드가 문의내역 메뉴 권한을 보고 얹는다(SiteModule 의 DashboardCard 등록).
+*@
+
+<a class="jsini-stat site-dash-card @(_count > 0 ? "site-dash-card--alert" : "")" href="@SiteInquiryMenu.PagePath">
+    <div class="jsini-stat__label">사이트 문의 접수</div>
+    <div class="jsini-stat__value">
+        @if (_failed)
+        {
+            <span class="site-dash-card__err">-</span>
+        }
+        else if (_count is null)
+        {
+            <span class="site-dash-card__wait">…</span>
+        }
+        else
+        {
+            @(_count)<span class="site-dash-card__unit">건</span>
+        }
+    </div>
+    @if (_failed)
+    {
+        <div class="jsini-hint">건수를 읽지 못했습니다.</div>
+    }
+</a>

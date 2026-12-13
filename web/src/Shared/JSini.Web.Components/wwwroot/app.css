@@ -1091,6 +1091,29 @@ body {
   min-width: 0;
 }
 
+/* 메뉴 빼지(처리할 건수). 줄을 끝까지 채워야 빼지가 화살표 앞 오른쪽 끝에 붙는다. */
+.jsini-sidebar__node:has(> .jsini-sidebar__badge) {
+  flex: 1 1 auto;
+}
+
+.jsini-sidebar__node-title {
+  min-width: 0;
+}
+
+.jsini-sidebar__badge {
+  flex-shrink: 0;   /* 긴 제목에 밀려 사라지지 않는다 */
+  margin-left: auto;
+  min-width: 1.5em;
+  padding: 0 0.45em;
+  border-radius: 999px;
+  background: #d63939;
+  color: #fff;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+}
+
 /* 아이콘은 제목보다 한 톤 옅게 둔다. 같은 진하기면 목록을 훑을 때 그림과 글자가 서로를 가린다. */
 .jsini-sidebar__node > .jsini-mi {
   opacity: 0.65;

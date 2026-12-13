@@ -82,3 +82,25 @@
   min-height: 0;
 }
 
+
+/* 대시보드의 문의 접수 카드. 누르면 문의내역으로 간다. */
+.site-dash-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.site-dash-card:hover {
+  border-color: var(--jsini-accent, #206bc4);
+}
+
+.site-dash-card--alert .jsini-stat__value {
+  color: #d63939;
+}
+
+.site-dash-card__unit {
+  margin-left: 0.2em;
+  font-size: var(--jsini-fs-sm);
+  font-weight: 400;
+  color: var(--jsini-text-muted);
+}

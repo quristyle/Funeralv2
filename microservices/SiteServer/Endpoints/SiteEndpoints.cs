@@ -231,6 +231,25 @@ public static class SiteEndpoints
         })
         .WithName("AdminListInquiries");
 
+        // 사이드바 빼지·대시보드 카드가 1분마다 묻는다. 목록(최대 500건 본문째)을 받아 세지 않게 건수만 준다.
+        admin.MapGet("/inquiries/count", async (
+            UserContext? user, [FromQuery] string? status,
+            [FromServices] Data.SiteDbContext db) =>
+        {
+            if (user is null) return Unauthorized();
+            if (!IsAdmin(user)) return Forbidden();
+
+            var q = db.Inquiries.Where(x => !x.IsDeleted);
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                q = q.Where(x => x.Status == status);
+            }
+
+            var count = await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(q);
+            return Results.Ok(ApiResponse<int>.Ok(count));
+        })
+        .WithName("AdminCountInquiries");
+
         admin.MapPut("/inquiries/{id:guid}/status", async (
             Guid id, [FromBody] InquiryStatusUpdateDto request, UserContext? user,
             [FromServices] Data.SiteDbContext db) =>

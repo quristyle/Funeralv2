@@ -138,5 +138,9 @@
         @<span class="jsini-sidebar__node">
             <span class="@MenuIcons.CssClass((node.DataItem as MenuNode)?.Icon)" aria-hidden="true"></span>
             <span class="jsini-sidebar__node-title">@node.Text</span>
+            @if (BadgeOf(node.DataItem as MenuNode) is > 0 and var badge)
+            {
+                <span class="jsini-sidebar__badge" title="@($"처리할 것 {badge}건")">@(badge > 99 ? "99+" : badge.ToString())</span>
+            }
         </span>;
 }

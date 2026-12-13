@@ -1,0 +1,27 @@
+@page "/admin/dashboard"
+@attribute [RouteKey("admin.dashboard")]
+
+@*
+    [대시보드] — 모든 사용자의 첫 판. 카드는 업무 모듈이 DashboardCard 로 등록하고, 그 카드가 가리키는 메뉴를 볼 수 있는 사람에게만 선다.
+*@
+
+@inherits BasePage
+@implements IDisposable
+
+<PageTitle>대시보드 · 포털관리</PageTitle>
+
+@if (_cards.Count == 0)
+{
+    <PageNotice Text="볼 수 있는 현황 카드가 없습니다." />
+}
+else
+{
+    <DashboardSection Title="처리할 일">
+        <div class="jsini-stats">
+            @foreach (var card in _cards)
+            {
+                <DynamicComponent @key="card.Component" Type="@card.Component" />
+            }
+        </div>
+    </DashboardSection>
+}

@@ -223,6 +223,9 @@ public static class JSiniWebApp
         // ── 셸 상태 ──────────────────────────────────────────────
         // scoped: 회로 하나가 사용자 한 명의 창이다. 싱글턴이면 탭과 즐겨찾기가 모두에게 공유된다.
         services.AddScoped<MenuFavorites>();
+
+        // 사이드바 메뉴 빼지 건수(MenuBadges). 세는 법은 업무 모듈이 IMenuBadgeSource 로 등록한다.
+        services.AddScoped<MenuBadges>();
         services.AddScoped<PortalTabs>();
 
         // 화면을 옮기는 동안의 표시. 레이아웃이 켜고 `DataPage` 가 끈다.
