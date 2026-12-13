@@ -96,9 +96,13 @@ public partial class Downloads
     // DB(site.downloads)에도 조각에도 그림 칸이 없다. 그래서 **자료마다**가 아니라
     // **프로그램마다** 한 장을 두고, 조각의 key(없으면 분류)로 고른다.
     //
-    // 파일은 그 프로그램의 실제 아이콘이다 — 안드로이드 적응형 아이콘의 앞면을
-    // 브랜드 바탕에 얹은 것과 플레이어의 창 아이콘. quriCapture 는 저쪽 저장소에
-    // 받아 올 그림이 없어 같은 색판으로 그렸다.
+    // 파일은 셋 다 그 프로그램의 실제 아이콘이고, 네 귀퉁이를 브랜드 바탕(#0a0a0a)으로
+    // 메워 네모로 굳혔다 — 둥근 타일 하나가 섞이면 40px 짜리 줄에서 그 줄만 작아 보인다.
+    // 메우는 색이 그림 자신의 바탕색이라 마크는 한 점도 건드리지 않는다.
+    //
+    //   jsini-portal.png   android-app 적응형 아이콘의 앞면
+    //   quricapture.png    quriCaptures/docs/favicon_quri_capture.ico (저쪽 저장소의 정본)
+    //   player.png         플레이어의 창 아이콘
 
     private const string IconDir = "assets/downloads";
     private const string FallbackIcon = "file.svg";
@@ -130,7 +134,7 @@ public partial class Downloads
 
     private static string IconFileFor(string key) =>
         key.StartsWith("android", StringComparison.Ordinal) ? "jsini-portal.png"
-        : key.StartsWith("quricapture", StringComparison.Ordinal) ? "quricapture.svg"
+        : key.StartsWith("quricapture", StringComparison.Ordinal) ? "quricapture.png"
         : FallbackIcon;
 
     private string? PlayerIcon => IconUrl("player.png");

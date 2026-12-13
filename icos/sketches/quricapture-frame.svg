@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img">
-  <title>quriCapture 아이콘</title>
-  <desc>저 프로그램에는 받아 올 아이콘 파일이 없어 같은 색판으로 그린 것이다. 잡아 둘 자리를 가리키는 네 귀퉁이.</desc>
+  <title>화면 캡처 — 네 귀퉁이 그림(손그림)</title>
+  <desc>소개 사이트 자료실의 「화면 캡처」 자리에 쓰려고 그렸던 것이다. 잡아 둘 자리를 가리키는 네 귀퉁이. make_icon.py 가 구운 것이 아니라 JS 마크가 없다 — 보관만 한다.</desc>
   <rect width="64" height="64" fill="#0a0a0a"/>
   <g fill="#e6e8ea">
     <rect x="12" y="12" width="16" height="4"/>
