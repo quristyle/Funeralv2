@@ -272,9 +272,12 @@ public sealed class FuneralApi(GatewayClient gateway)
         => gateway.GetOneAsync<MyInfo>("funeral/info/my-info", ct);
 
     public Task<IReadOnlyList<DevicePreview>> GetDevicePreviewsAsync(
-        string? buildingId = null, string? roomId = null, CancellationToken ct = default)
+        string? buildingId = null, string? floorId = null, string? roomId = null,
+        string? deviceType = null, CancellationToken ct = default)
         => gateway.GetListAsync<DevicePreview>(
-            "funeral/info/preview/list" + Query(("buildingId", buildingId), ("roomId", roomId)), ct);
+            "funeral/info/preview/list" + Query(
+                ("buildingId", buildingId), ("floorId", floorId), ("roomId", roomId),
+                ("deviceType", deviceType)), ct);
 
     // ── 통계 ────────────────────────────────────────────────────
 

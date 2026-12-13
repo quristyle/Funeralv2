@@ -61,10 +61,13 @@ public static class InfoEndpoints
 
         group.MapGet("/preview/list", async (
             [FromQuery] string? buildingId,
+            [FromQuery] string? floorId,
             [FromQuery] string? roomId,
+            // 장비 종류. smfr.devices.device_type 은 제약 없는 문자열이라 목록 밖의 값도 그대로 받아 거른다.
+            [FromQuery] string? deviceType,
             [FromServices] IInfoService service) =>
         {
-            return await service.GetDevicePreviewsAsync(buildingId, roomId);
+            return await service.GetDevicePreviewsAsync(buildingId, floorId, roomId, deviceType);
         })
         .WithName("GetDevicePreviews");
     }

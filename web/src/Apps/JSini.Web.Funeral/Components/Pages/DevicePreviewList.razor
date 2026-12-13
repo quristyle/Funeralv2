@@ -7,7 +7,14 @@
 
 <PageTitle>미리보기 · 장례식장</PageTitle>
 
-<BuildingFilter @bind-BuildingId="_buildingId" @bind-RoomId="_roomId" ShowRoom="true" Search="@ReloadAsync" />
+<BuildingFilter @bind-BuildingId="_buildingId" @bind-FloorId="_floorId" @bind-RoomId="_roomId"
+                ShowFloor="true" ShowRoom="true" Search="@ReloadAsync" SummaryExtra="@ConditionSummary">
+    <CommSchItem Label="장비 종류">
+        <DxComboBox Data="@DeviceTypes" TextFieldName="@nameof(SchOption.Text)" ValueFieldName="@nameof(SchOption.Value)"
+                    @bind-Value="_deviceType" Style="width: 140px"
+                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+    </CommSchItem>
+</BuildingFilter>
 
 <div class="fn-preview">
     @foreach (var p in _rows)
@@ -32,7 +39,7 @@
             <div class="fn-preview__meta">
                 <span>@p.Name</span>
                 <span>@(p.DeviceCode ?? "코드 없음")</span>
-                <span>@(p.DeviceType ?? "종류 미지정")</span>
+                <span>@TypeName(p.DeviceType)</span>
                 <span>최근 @(p.LastConnectedAt?.ToString("MM-dd HH:mm") ?? "-")</span>
 
                 @if (!string.IsNullOrWhiteSpace(p.PreviewUrl))

@@ -28,5 +28,5 @@ public interface IInfoService
     // ── 미리보기 ────────────────────────────────────────────────
 
     /// <summary>미리볼 수 있는 장비 목록</summary>
-    Task<List<DevicePreviewDto>> GetDevicePreviewsAsync(string? buildingId, string? roomId);
+    Task<List<DevicePreviewDto>> GetDevicePreviewsAsync(string? buildingId, string? floorId, string? roomId, string? deviceType);
 }

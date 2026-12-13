@@ -286,7 +286,8 @@ public class InfoService : IInfoService
     // ── 미리보기 ────────────────────────────────────────────────
 
     /// <inheritdoc />
-    public async Task<List<DevicePreviewDto>> GetDevicePreviewsAsync(string? buildingId, string? roomId)
+    public async Task<List<DevicePreviewDto>> GetDevicePreviewsAsync(
+        string? buildingId, string? floorId, string? roomId, string? deviceType)
     {
         var query = _dbContext.Devices.Where(d => !d.IsDeleted);
 
@@ -295,9 +296,20 @@ public class InfoService : IInfoService
             query = query.Where(d => d.BuildingId == buildingId);
         }
 
+        // 층은 장비에 직접 배정되기도 하고 호실을 통해 붙기도 한다. 장비의 floor_id 만 보면 호실에 든 장비가 통째로 빠진다(DeviceService.GetByFilterAsync 와 같은 판정).
+        if (!string.IsNullOrWhiteSpace(floorId))
+        {
+            query = query.Where(d => d.FloorId == floorId || (d.Room != null && d.Room.FloorId == floorId));
+        }
+
         if (!string.IsNullOrWhiteSpace(roomId))
         {
             query = query.Where(d => d.RoomId == roomId);
+        }
+
+        if (!string.IsNullOrWhiteSpace(deviceType))
+        {
+            query = query.Where(d => d.DeviceType == deviceType);
         }
 
         var devices = await query
