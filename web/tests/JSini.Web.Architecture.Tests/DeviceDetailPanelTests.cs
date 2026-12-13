@@ -141,6 +141,78 @@ public sealed class DeviceDetailPanelTests
     }
 
     [Fact]
+    public void 화면표시_칸은_고치는_즉시_저장한다()
+    {
+        var razor = File.ReadAllText(PanelRazor);
+        var sectionBlock = razor[razor.IndexOf("private RenderFragment SectionBlock", StringComparison.Ordinal)..];
+
+        // @bind- 로만 묶여 있으면 저장 단추를 누르기 전까지 반영되지 않는다.
+        Assert.DoesNotContain("@bind-Value=", sectionBlock);
+        Assert.DoesNotContain("@bind-Checked=", sectionBlock);
+        Assert.DoesNotContain("@bind-Text=", sectionBlock);
+
+        // 글칸은 포커스가 빠질 때 한 번 저장한다.
+        foreach (var box in Regex.Matches(sectionBlock, @"<DxTextBox\b[^>]*>").Select(m => m.Value))
+        {
+            Assert.Contains("BindValueMode.OnLostFocus", box);
+        }
+
+        Assert.Contains("SetAttributeAsync(", sectionBlock);
+        Assert.Contains("PickVideoAsync(", sectionBlock);
+        Assert.Contains("PickMusicAsync(", sectionBlock);
+        Assert.Contains("PickBackgroundAsync(", sectionBlock);
+
+        var code = File.ReadAllText(PanelCode);
+        var commit = code[code.IndexOf("private async Task CommitAttributeAsync()", StringComparison.Ordinal)..];
+        commit = commit[..commit.IndexOf("// ── 화면 편집", StringComparison.Ordinal)];
+
+        Assert.Contains("UpsertDeviceAttributeAsync", commit);
+        Assert.Contains("SaveState.Failed", commit);
+        Assert.Contains("catch (ApiException", commit);
+        Assert.DoesNotContain("SetAttribute(", commit);
+    }
+
+    [Fact]
+    public void 동작장식과_편집_탭도_변경_즉시_저장하고_상태를_머리줄에_알린다()
+    {
+        var panelRazor = File.ReadAllText(PanelRazor);
+        Assert.Equal(4, Regex.Matches(panelRazor, @"OnSaveStateChanged=""@OnChildSaveStateChanged""").Count);
+
+        var configRazor = File.ReadAllText(FuneralPath("Components", "Shared", "DeviceConfigEditor.razor"));
+        Assert.DoesNotContain("@bind-Value=", configRazor);
+        Assert.DoesNotContain("@bind-Checked=", configRazor);
+        Assert.DoesNotContain("@bind-Text=", configRazor);
+        foreach (var box in Regex.Matches(configRazor, @"<DxTextBox\b[^>]*>").Select(m => m.Value))
+        {
+            Assert.Contains("BindValueMode.OnLostFocus", box);
+        }
+        Assert.Contains("CommitAsync()", File.ReadAllText(FuneralPath("Components", "Shared", "DeviceConfigEditor.razor.cs")));
+
+        var ribbonRazor = File.ReadAllText(FuneralPath("Components", "Shared", "DeviceRibbonEditor.razor"));
+        Assert.Contains("Click=\"@AddAsync\"", ribbonRazor);
+        Assert.Contains("RemoveAsync(r)", ribbonRazor);
+        Assert.Contains("SetAsync(", ribbonRazor);
+        Assert.Contains("CommitAsync()", File.ReadAllText(FuneralPath("Components", "Shared", "DeviceRibbonEditor.razor.cs")));
+
+        var overlayRazor = File.ReadAllText(FuneralPath("Components", "Shared", "DeviceOverlayEditor.razor"));
+        Assert.Contains("RemoveAsync(overlay)", overlayRazor);
+        Assert.Contains("SetAsync(", overlayRazor);
+        foreach (var box in Regex.Matches(overlayRazor, @"<DxTextBox\b[^>]*>").Select(m => m.Value))
+        {
+            Assert.Contains("BindValueMode.OnLostFocus", box);
+        }
+        Assert.Contains("CommitAsync()", File.ReadAllText(FuneralPath("Components", "Shared", "DeviceOverlayEditor.razor.cs")));
+
+        var screenCode = File.ReadAllText(ScreenEditorCode);
+        Assert.Contains("CommitChangeAsync(", screenCode);
+        var autoSave = screenCode[screenCode.IndexOf("private async Task CommitAutoSaveAsync()", StringComparison.Ordinal)..];
+        autoSave = autoSave[..autoSave.IndexOf("// ── JS 상호작용 콜백", StringComparison.Ordinal)];
+        Assert.Contains("BulkSaveDeviceRibbonsAsync", autoSave);
+        Assert.Contains("BulkSaveDeviceTextOverlaysAsync", autoSave);
+        Assert.DoesNotContain("ReloadAllAsync(", autoSave);
+    }
+
+    [Fact]
     public void 쓰지_않는_묶음은_접히되_있다는_것은_드러난다()
     {
         // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 접되 펼 수 있어야 한다.

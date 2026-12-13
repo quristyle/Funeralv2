@@ -1,5 +1,5 @@
 @* [기기 동작 설정] — 음량·밝기·재부팅·자동 전원. 화면 표시 설정(device-attribute)이 무엇을 그릴지 정한다면 이쪽은 기기가 어떻게 굴지 정한다. 저장 경로도 달라(device-config) 부품과 저장 단추를 갈라 둔다.
-시각은 글자(03:00)로 받는다. 기기도 글자로 읽고, 비워 두기(자동 전원 안 씀)를 고르개로는 표현하기 어렵다. *@
+칸이 확정될 때마다 즉시 저장한다. 시각은 글자(03:00)로 받는다. 기기도 글자로 읽고, 비워 두기(자동 전원 안 씀)를 고르개로는 표현하기 어렵다. *@
 
 @inherits DataPage
 
@@ -21,28 +21,39 @@
     <div class="fn-devsec is-on">
         <div class="fn-devsec__body">
             <DeviceField Label="음량">
-                <DxSpinEdit @bind-Value="_form.Volume" MinValue="0" MaxValue="100" />
+                <DxSpinEdit Value="@_form.Volume"
+                            ValueChanged="@((int v) => SetAsync(f => f.Volume = v))"
+                            MinValue="0" MaxValue="100" />
             </DeviceField>
 
             <DeviceField Label="밝기">
-                <DxSpinEdit @bind-Value="_form.Brightness" MinValue="0" MaxValue="100" />
+                <DxSpinEdit Value="@_form.Brightness"
+                            ValueChanged="@((int v) => SetAsync(f => f.Brightness = v))"
+                            MinValue="0" MaxValue="100" />
             </DeviceField>
 
             <DeviceField Label="자동 재부팅">
                 @* 비우면 안 한다. 「0시」와 「안 함」은 다른 값이라 숫자로 두면 구분할 수 없다. *@
-                <DxTextBox @bind-Text="_form.RebootTime" />
+                <DxTextBox Text="@_form.RebootTime"
+                           BindValueMode="BindValueMode.OnLostFocus"
+                           TextChanged="@((string? v) => SetAsync(f => f.RebootTime = v))" />
             </DeviceField>
 
             <DeviceField Label="자동 전원">
-                <DxCheckBox @bind-Checked="_form.IsAutoPower">켬</DxCheckBox>
+                <DxCheckBox Checked="@_form.IsAutoPower"
+                            CheckedChanged="@((bool v) => SetAsync(f => f.IsAutoPower = v))">켬</DxCheckBox>
             </DeviceField>
 
             <DeviceField Label="켜는 시각">
-                <DxTextBox @bind-Text="_form.PowerOnTime" />
+                <DxTextBox Text="@_form.PowerOnTime"
+                           BindValueMode="BindValueMode.OnLostFocus"
+                           TextChanged="@((string? v) => SetAsync(f => f.PowerOnTime = v))" />
             </DeviceField>
 
             <DeviceField Label="끄는 시각">
-                <DxTextBox @bind-Text="_form.PowerOffTime" />
+                <DxTextBox Text="@_form.PowerOffTime"
+                           BindValueMode="BindValueMode.OnLostFocus"
+                           TextChanged="@((string? v) => SetAsync(f => f.PowerOffTime = v))" />
             </DeviceField>
         </div>
     </div>

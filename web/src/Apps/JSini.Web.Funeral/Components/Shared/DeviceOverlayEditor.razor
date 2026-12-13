@@ -1,4 +1,5 @@
-@* [문구(텍스트 오버레이)] — 기기 화면 위의 글자. 장식과 같은 방식으로 저장한다. 서버가 전부 지우고 보낸 목록으로 다시 만든다. *@
+@* [문구(텍스트 오버레이)] — 기기 화면 위의 글자. 칸 변경·빼기마다 즉시 저장한다.
+새 문구는 내용을 적고 확정하는 순간 저장된다. 서버가 전부 지우고 보낸 목록으로 다시 만든다. *@
 
 @inherits DataPage
 
@@ -26,59 +27,62 @@ else
             <div class="fn-devsec__body">
                 <DeviceField Label="문구" Wide="true">
                     <DxTextBox Text="@overlay.TextContent"
-                               TextChanged="@((string v) => overlay.TextContent = v)" />
+                               BindValueMode="BindValueMode.OnLostFocus"
+                               TextChanged="@((string? v) => SetAsync(() => overlay.TextContent = v ?? string.Empty))" />
                 </DeviceField>
 
                 <DeviceField Label="글자 크기 (%)">
-                    <DxSpinEdit Value="@overlay.FontSize" ValueChanged="@((double v) => overlay.FontSize = v)"
+                    <DxSpinEdit Value="@overlay.FontSize" ValueChanged="@((double v) => SetAsync(() => overlay.FontSize = v))"
                                 MinValue="0.5" MaxValue="50" Increment="0.5" />
                 </DeviceField>
 
                 <DeviceField Label="글자 색">
                     @* 색은 CSS 색 문자열을 그대로 받는다. 고르개를 얹으면 transparent 같은 값을 못 넣어 오히려 좁아진다. *@
                     <DxTextBox Text="@overlay.FontColor"
-                               TextChanged="@((string v) => overlay.FontColor = v)" />
+                               BindValueMode="BindValueMode.OnLostFocus"
+                               TextChanged="@((string? v) => SetAsync(() => overlay.FontColor = v ?? string.Empty))" />
                 </DeviceField>
 
                 <DeviceField Label="배경 색">
                     <DxTextBox Text="@overlay.BackgroundColor"
-                               TextChanged="@((string v) => overlay.BackgroundColor = v)" />
+                               BindValueMode="BindValueMode.OnLostFocus"
+                               TextChanged="@((string? v) => SetAsync(() => overlay.BackgroundColor = v ?? string.Empty))" />
                 </DeviceField>
 
                 <DeviceField Label="정렬">
                     <DxComboBox Data="@Aligns" TextFieldName="Name" ValueFieldName="Code"
                                 Value="@overlay.TextAlign"
-                                ValueChanged="@((string? v) => overlay.TextAlign = v ?? "center")" />
+                                ValueChanged="@((string? v) => SetAsync(() => overlay.TextAlign = v ?? "center"))" />
                 </DeviceField>
 
                 <DeviceField Label="굵기">
                     <DxComboBox Data="@Weights" TextFieldName="Name" ValueFieldName="Code"
                                 Value="@overlay.FontWeight"
-                                ValueChanged="@((string? v) => overlay.FontWeight = v ?? "normal")" />
+                                ValueChanged="@((string? v) => SetAsync(() => overlay.FontWeight = v ?? "normal"))" />
                 </DeviceField>
 
                 <DeviceField Label="위치 (왼쪽·위 %)">
                     <div class="fn-quad">
                         <DxSpinEdit Value="@overlay.PositionLeft"
-                                    ValueChanged="@((double v) => overlay.PositionLeft = v)"
+                                    ValueChanged="@((double v) => SetAsync(() => overlay.PositionLeft = v))"
                                     MinValue="0" MaxValue="100" Increment="0.5" />
                         <DxSpinEdit Value="@overlay.PositionTop"
-                                    ValueChanged="@((double v) => overlay.PositionTop = v)"
+                                    ValueChanged="@((double v) => SetAsync(() => overlay.PositionTop = v))"
                                     MinValue="0" MaxValue="100" Increment="0.5" />
                     </div>
                 </DeviceField>
 
                 <DeviceField Label="크기 (너비·높이 %)">
                     <div class="fn-quad">
-                        <DxSpinEdit Value="@overlay.Width" ValueChanged="@((double v) => overlay.Width = v)"
+                        <DxSpinEdit Value="@overlay.Width" ValueChanged="@((double v) => SetAsync(() => overlay.Width = v))"
                                     MinValue="0" MaxValue="100" Increment="0.5" />
-                        <DxSpinEdit Value="@overlay.Height" ValueChanged="@((double v) => overlay.Height = v)"
+                        <DxSpinEdit Value="@overlay.Height" ValueChanged="@((double v) => SetAsync(() => overlay.Height = v))"
                                     MinValue="0" MaxValue="100" Increment="0.5" />
                     </div>
                 </DeviceField>
 
                 <DeviceField Label="순서">
-                    <DxSpinEdit Value="@overlay.SortOrder" ValueChanged="@((int v) => overlay.SortOrder = v)"
+                    <DxSpinEdit Value="@overlay.SortOrder" ValueChanged="@((int v) => SetAsync(() => overlay.SortOrder = v))"
                                 MinValue="0" />
                 </DeviceField>
 
@@ -86,7 +90,7 @@ else
                     <PermissionView Action="MenuAction.Update" Path="@DeviceDetailPanel.MenuPath">
                         <DxButton Text="빼기"
                                   RenderStyle="ButtonRenderStyle.Secondary"
-                                  Click="@(() => Remove(overlay))" />
+                                  Click="@(() => RemoveAsync(overlay))" />
                     </PermissionView>
                 </DeviceField>
             </div>

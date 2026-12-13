@@ -1,5 +1,8 @@
-using Microsoft.AspNetCore.Components;
+using System.Text.Json;
+using JSini.Web.Abstractions;
 using JSini.Web.Components.Layout;
+using JSini.Web.Http;
+using Microsoft.AspNetCore.Components;
 using JSini.Web.Funeral.Api;
 
 namespace JSini.Web.Funeral.Components.Shared;
@@ -32,9 +35,21 @@ public partial class DeviceOverlayEditor
     /// <summary>저장이 끝났을 때 부모 화면에 알려 다른 탭을 맞춘다.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
+    /// <summary>즉시 저장 진행 상태를 상위 머리줄에 알린다.</summary>
+    [Parameter] public EventCallback<DeviceDetailPanel.SaveState> OnSaveStateChanged { get; set; }
+
     private string? _loadedFor;
     private int _loadedSyncVersion;
     private List<DeviceTextOverlay> _overlays = [];
+    private string? _snapshot;
+    private bool _saving;
+    private bool _saveQueued;
+
+    private bool CanUpdate => Permissions.Can(DeviceDetailPanel.MenuPath, MenuAction.Update);
+
+    private bool IsDirty =>
+        _snapshot is not null
+        && !string.Equals(BuildSnapshot(_overlays), _snapshot, StringComparison.Ordinal);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -46,6 +61,7 @@ public partial class DeviceOverlayEditor
 
         _loadedFor = DeviceId;
         _loadedSyncVersion = SyncVersion;
+        _saveQueued = false;
         await ReloadAsync();
     }
 
@@ -54,11 +70,13 @@ public partial class DeviceOverlayEditor
         if (string.IsNullOrEmpty(DeviceId))
         {
             _overlays = [];
+            _snapshot = BuildSnapshot(_overlays);
             return -1;
         }
 
         var loaded = await Api.GetDeviceTextOverlaysAsync(DeviceId);
         _overlays = [.. loaded];
+        _snapshot = BuildSnapshot(_overlays);
 
         return -1;
     }, string.Empty, "문구를 읽지 못했습니다");
@@ -75,7 +93,100 @@ public partial class DeviceOverlayEditor
         SortOrder = _overlays.Count,
     });
 
-    private void Remove(DeviceTextOverlay overlay) => _overlays.Remove(overlay);
+    private Task RemoveAsync(DeviceTextOverlay overlay)
+    {
+        if (!CanUpdate)
+        {
+            return Task.CompletedTask;
+        }
+
+        _overlays.Remove(overlay);
+        return CommitAsync();
+    }
+
+    private Task SetAsync(Action assign)
+    {
+        if (!CanUpdate)
+        {
+            return Task.CompletedTask;
+        }
+
+        assign();
+        return CommitAsync();
+    }
+
+    private async Task CommitAsync()
+    {
+        if (!CanUpdate || string.IsNullOrEmpty(DeviceId) || !IsDirty)
+        {
+            return;
+        }
+
+        if (_saving)
+        {
+            _saveQueued = true;
+            return;
+        }
+
+        _saving = true;
+        try
+        {
+            do
+            {
+                _saveQueued = false;
+
+                if (string.IsNullOrEmpty(DeviceId) || !IsDirty)
+                {
+                    break;
+                }
+
+                // 새로 추가한 빈 문구는 내용을 채워 확정할 때까지 기다린다 — 추가 직후 경고 토스트가 뜨지 않게.
+                if (_overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+                {
+                    break;
+                }
+
+                var deviceId = DeviceId;
+                var payload = BuildPayload(deviceId);
+                var sentSnapshot = BuildSnapshot(_overlays);
+
+                await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saving);
+
+                try
+                {
+                    await Api.BulkSaveDeviceTextOverlaysAsync(deviceId, payload);
+                }
+                catch (ApiException ex)
+                {
+                    if (string.Equals(_loadedFor, deviceId, StringComparison.Ordinal))
+                    {
+                        await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Failed);
+                    }
+
+                    Say($"문구를 저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                    break;
+                }
+
+                if (!string.Equals(_loadedFor, deviceId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                _snapshot = sentSnapshot;
+                await OnSaved.InvokeAsync();
+
+                if (!_saveQueued)
+                {
+                    await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saved);
+                }
+            }
+            while (_saveQueued);
+        }
+        finally
+        {
+            _saving = false;
+        }
+    }
 
     private async Task SaveAsync()
     {
@@ -85,17 +196,53 @@ public partial class DeviceOverlayEditor
             return;
         }
 
-        foreach (var overlay in _overlays)
-        {
-            overlay.DeviceId = DeviceId;
-        }
+        var payload = BuildPayload(DeviceId);
 
         if (await RunAsync(
-                () => Api.BulkSaveDeviceTextOverlaysAsync(DeviceId, _overlays),
+                () => Api.BulkSaveDeviceTextOverlaysAsync(DeviceId, payload),
                 "저장했습니다.", "문구를 저장하지 못했습니다"))
         {
             await ReloadAsync();
             await OnSaved.InvokeAsync();
+            await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saved);
         }
     }
+
+    private List<DeviceTextOverlay> BuildPayload(string deviceId) =>
+        _overlays
+            .Select(o => new DeviceTextOverlay
+            {
+                Id = o.Id,
+                DeviceId = deviceId,
+                TextContent = o.TextContent,
+                FontSize = o.FontSize,
+                FontColor = o.FontColor,
+                BackgroundColor = o.BackgroundColor,
+                TextAlign = o.TextAlign,
+                FontWeight = o.FontWeight,
+                PositionLeft = o.PositionLeft,
+                PositionTop = o.PositionTop,
+                Width = o.Width,
+                Height = o.Height,
+                SortOrder = o.SortOrder,
+                Remark = o.Remark,
+            })
+            .ToList();
+
+    private static string BuildSnapshot(IReadOnlyList<DeviceTextOverlay> overlays) => JsonSerializer.Serialize(
+        overlays.Select(o => new
+        {
+            TextContent = o.TextContent ?? string.Empty,
+            o.FontSize,
+            FontColor = o.FontColor ?? string.Empty,
+            BackgroundColor = o.BackgroundColor ?? string.Empty,
+            TextAlign = o.TextAlign ?? string.Empty,
+            FontWeight = o.FontWeight ?? string.Empty,
+            o.PositionLeft,
+            o.PositionTop,
+            o.Width,
+            o.Height,
+            o.SortOrder,
+            Remark = o.Remark ?? string.Empty,
+        }));
 }

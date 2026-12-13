@@ -5,6 +5,7 @@ using JSini.Web.Abstractions;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
+using JSini.Web.Http;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -84,6 +85,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     /// <summary>저장하지 않은 변경 여부가 바뀔 때 상위 화면에 알린다.</summary>
     [Parameter] public EventCallback<bool> OnDirtyChanged { get; set; }
 
+    /// <summary>즉시 저장 진행 상태를 상위 머리줄에 알린다.</summary>
+    [Parameter] public EventCallback<DeviceDetailPanel.SaveState> OnSaveStateChanged { get; set; }
+
     private ElementReference _rootRef;
     private IJSObjectReference? _jsModule;
     private DotNetObjectReference<DeviceScreenEditor>? _dotNetRef;
@@ -97,8 +101,13 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     private List<DeviceTextOverlay> _overlays = [];
     private IReadOnlyList<MediaSource> _decorations = [];
 
-    private string? _savedSnapshot;
+    private string? _savedRibbonsSnapshot;
+    private string? _savedOverlaysSnapshot;
     private bool _lastDirtyNotified;
+    private bool _autoSaving;
+    private bool _autoSaveQueued;
+    private CancellationTokenSource? _autoSaveDebounceCts;
+    private bool _disposed;
 
     // 실제 플레이어가 보여 주는 데이터(배정된 고인 · 입구안내/키오스크 호실 목록)
     private DeceasedDetail? _liveDeceased;
@@ -128,8 +137,10 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     /// <summary>저장하지 않은 변경이 있는가.</summary>
     public bool IsDirty =>
-        _savedSnapshot is not null
-        && !string.Equals(BuildSnapshot(), _savedSnapshot, StringComparison.Ordinal);
+        (_savedRibbonsSnapshot is not null
+         && !string.Equals(BuildRibbonsSnapshot(), _savedRibbonsSnapshot, StringComparison.Ordinal))
+        || (_savedOverlaysSnapshot is not null
+            && !string.Equals(BuildOverlaysSnapshot(), _savedOverlaysSnapshot, StringComparison.Ordinal));
 
     private DeviceRibbon? SelectedRibbon =>
         _selectedType == "ribbon"
@@ -258,6 +269,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
         _loadedDeviceId = Device.Id;
         _loadedSyncVersion = SyncVersion;
+        CancelAutoSaveDebounce();
+        _autoSaveQueued = false;
 
         if (deviceChanged)
         {
@@ -416,40 +429,11 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             return;
         }
 
-        var deviceId = Device.Id;
-        var ribbonPayload = _ribbons
-            .Select((r, idx) => new DeviceRibbonUpsert
-            {
-                DeviceId = deviceId,
-                MediaSourceId = r.MediaSourceId,
-                PositionLeft = Round3(Math.Clamp(r.PositionLeft, 0, 100)),
-                PositionTop = Round3(Math.Clamp(r.PositionTop, 0, 100)),
-                Width = Round3(Math.Clamp(r.Width, 1, 100)),
-                Height = Round3(Math.Clamp(r.Height, 1, 100)),
-                SortOrder = idx,
-                Remark = r.Remark,
-            })
-            .ToList();
+        CancelAutoSaveDebounce();
 
-        var overlayPayload = _overlays
-            .Select((o, idx) => new DeviceTextOverlay
-            {
-                Id = o.Id,
-                DeviceId = deviceId,
-                TextContent = o.TextContent,
-                FontSize = Round3(Math.Clamp(o.FontSize, 0.5, 50)),
-                FontColor = string.IsNullOrWhiteSpace(o.FontColor) ? "#FFFFFF" : o.FontColor,
-                BackgroundColor = string.IsNullOrWhiteSpace(o.BackgroundColor) ? "transparent" : o.BackgroundColor,
-                TextAlign = string.IsNullOrWhiteSpace(o.TextAlign) ? "center" : o.TextAlign,
-                FontWeight = string.IsNullOrWhiteSpace(o.FontWeight) ? "normal" : o.FontWeight,
-                PositionLeft = Round3(Math.Clamp(o.PositionLeft, 0, 100)),
-                PositionTop = Round3(Math.Clamp(o.PositionTop, 0, 100)),
-                Width = Round3(Math.Clamp(o.Width, 1, 100)),
-                Height = Round3(Math.Clamp(o.Height, 1, 100)),
-                SortOrder = idx,
-                Remark = o.Remark,
-            })
-            .ToList();
+        var deviceId = Device.Id;
+        var ribbonPayload = BuildRibbonPayload(deviceId);
+        var overlayPayload = BuildOverlayPayload(deviceId);
 
         var prevType = _selectedType;
         var prevIndex = prevType == "ribbon"
@@ -486,6 +470,231 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
 
         await OnSaved.InvokeAsync();
+        await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saved);
+    }
+
+    private List<DeviceRibbonUpsert> BuildRibbonPayload(string deviceId) =>
+        _ribbons
+            .Select((r, idx) => new DeviceRibbonUpsert
+            {
+                DeviceId = deviceId,
+                MediaSourceId = r.MediaSourceId,
+                PositionLeft = Round3(Math.Clamp(r.PositionLeft, 0, 100)),
+                PositionTop = Round3(Math.Clamp(r.PositionTop, 0, 100)),
+                Width = Round3(Math.Clamp(r.Width, 1, 100)),
+                Height = Round3(Math.Clamp(r.Height, 1, 100)),
+                SortOrder = idx,
+                Remark = r.Remark,
+            })
+            .ToList();
+
+    private List<DeviceTextOverlay> BuildOverlayPayload(string deviceId) =>
+        _overlays
+            .Select((o, idx) => new DeviceTextOverlay
+            {
+                Id = o.Id,
+                DeviceId = deviceId,
+                TextContent = o.TextContent,
+                FontSize = Round3(Math.Clamp(o.FontSize, 0.5, 50)),
+                FontColor = string.IsNullOrWhiteSpace(o.FontColor) ? "#FFFFFF" : o.FontColor,
+                BackgroundColor = string.IsNullOrWhiteSpace(o.BackgroundColor) ? "transparent" : o.BackgroundColor,
+                TextAlign = string.IsNullOrWhiteSpace(o.TextAlign) ? "center" : o.TextAlign,
+                FontWeight = string.IsNullOrWhiteSpace(o.FontWeight) ? "normal" : o.FontWeight,
+                PositionLeft = Round3(Math.Clamp(o.PositionLeft, 0, 100)),
+                PositionTop = Round3(Math.Clamp(o.PositionTop, 0, 100)),
+                Width = Round3(Math.Clamp(o.Width, 1, 100)),
+                Height = Round3(Math.Clamp(o.Height, 1, 100)),
+                SortOrder = idx,
+                Remark = o.Remark,
+            })
+            .ToList();
+
+    /// <summary>편집 변경을 기록하고 즉시(연속 입력·방향키는 짧은 지연 뒤) 서버에 저장한다.</summary>
+    private async Task CommitChangeAsync(bool debounce = false)
+    {
+        await NotifyDirtyAsync();
+
+        if (!CanUpdate || !IsDirty)
+        {
+            return;
+        }
+
+        if (debounce)
+        {
+            CancelAutoSaveDebounce();
+            var cts = new CancellationTokenSource();
+            _autoSaveDebounceCts = cts;
+            _ = RunDebouncedAutoSaveAsync(cts, Device.Id);
+            return;
+        }
+
+        CancelAutoSaveDebounce();
+        await CommitAutoSaveAsync();
+    }
+
+    private async Task RunDebouncedAutoSaveAsync(CancellationTokenSource cts, string deviceId)
+    {
+        try
+        {
+            await Task.Delay(350, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_disposed || cts.IsCancellationRequested || !string.Equals(_loadedDeviceId, deviceId, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        try
+        {
+            await InvokeAsync(async () =>
+            {
+                if (_disposed || cts.IsCancellationRequested || !string.Equals(_loadedDeviceId, deviceId, StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                await CommitAutoSaveAsync();
+                StateHasChanged();
+            });
+        }
+        catch (ObjectDisposedException)
+        {
+            // 회로 종료 중 무시
+        }
+    }
+
+    private void CancelAutoSaveDebounce()
+    {
+        if (_autoSaveDebounceCts is null)
+        {
+            return;
+        }
+
+        _autoSaveDebounceCts.Cancel();
+        _autoSaveDebounceCts.Dispose();
+        _autoSaveDebounceCts = null;
+    }
+
+    /// <summary>바뀐 묶음(장식·문구)만 즉시 저장한다. 현재 편집 중인 목록과 선택 상태를 갈아 끼우지 않아 입력 포커스가 끊기지 않는다.</summary>
+    private async Task CommitAutoSaveAsync()
+    {
+        if (!CanUpdate || string.IsNullOrEmpty(Device.Id) || !IsDirty)
+        {
+            return;
+        }
+
+        if (_autoSaving)
+        {
+            _autoSaveQueued = true;
+            return;
+        }
+
+        _autoSaving = true;
+        try
+        {
+            do
+            {
+                _autoSaveQueued = false;
+
+                if (string.IsNullOrEmpty(Device.Id))
+                {
+                    break;
+                }
+
+                var deviceId = Device.Id;
+                var curRibbonsSnap = BuildRibbonsSnapshot();
+                var curOverlaysSnap = BuildOverlaysSnapshot();
+                var ribbonsDirty = _savedRibbonsSnapshot is not null
+                    && !string.Equals(curRibbonsSnap, _savedRibbonsSnapshot, StringComparison.Ordinal);
+                var overlaysDirty = _savedOverlaysSnapshot is not null
+                    && !string.Equals(curOverlaysSnap, _savedOverlaysSnapshot, StringComparison.Ordinal);
+
+                if (!ribbonsDirty && !overlaysDirty)
+                {
+                    break;
+                }
+
+                if (ribbonsDirty && _ribbons.Any(r => string.IsNullOrWhiteSpace(r.MediaSourceId)))
+                {
+                    ribbonsDirty = false;
+                }
+
+                if (overlaysDirty && _overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+                {
+                    overlaysDirty = false;
+                }
+
+                if (!ribbonsDirty && !overlaysDirty)
+                {
+                    break;
+                }
+
+                var ribbonPayload = ribbonsDirty ? BuildRibbonPayload(deviceId) : null;
+                var overlayPayload = overlaysDirty ? BuildOverlayPayload(deviceId) : null;
+
+                await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saving);
+
+                try
+                {
+                    if (ribbonPayload is not null && overlayPayload is not null)
+                    {
+                        await Task.WhenAll(
+                            Api.BulkSaveDeviceRibbonsAsync(deviceId, ribbonPayload),
+                            Api.BulkSaveDeviceTextOverlaysAsync(deviceId, overlayPayload));
+                    }
+                    else if (ribbonPayload is not null)
+                    {
+                        await Api.BulkSaveDeviceRibbonsAsync(deviceId, ribbonPayload);
+                    }
+                    else if (overlayPayload is not null)
+                    {
+                        await Api.BulkSaveDeviceTextOverlaysAsync(deviceId, overlayPayload);
+                    }
+                }
+                catch (ApiException ex)
+                {
+                    if (string.Equals(_loadedDeviceId, deviceId, StringComparison.Ordinal))
+                    {
+                        await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Failed);
+                    }
+
+                    Say($"편집 내용을 저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                    break;
+                }
+
+                if (!string.Equals(_loadedDeviceId, deviceId, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (ribbonPayload is not null)
+                {
+                    _savedRibbonsSnapshot = curRibbonsSnap;
+                }
+
+                if (overlayPayload is not null)
+                {
+                    _savedOverlaysSnapshot = curOverlaysSnap;
+                }
+
+                await NotifyDirtyAsync();
+                await OnSaved.InvokeAsync();
+
+                if (!_autoSaveQueued)
+                {
+                    await OnSaveStateChanged.InvokeAsync(DeviceDetailPanel.SaveState.Saved);
+                }
+            }
+            while (_autoSaveQueued);
+        }
+        finally
+        {
+            _autoSaving = false;
+        }
     }
 
     // ── JS 상호작용 콜백 ──────────────────────────────────────
@@ -525,7 +734,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             overlay.Height = g.Height;
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
         StateHasChanged();
     }
 
@@ -561,14 +770,14 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         {
             ribbon.PositionLeft = Round3(Math.Clamp(ribbon.PositionLeft + dx, 0, 100 - ribbon.Width));
             ribbon.PositionTop = Round3(Math.Clamp(ribbon.PositionTop + dy, 0, 100 - ribbon.Height));
-            await NotifyDirtyAsync();
+            await CommitChangeAsync(debounce: true);
             StateHasChanged();
         }
         else if (_selectedType == "overlay" && SelectedOverlay is { } overlay)
         {
             overlay.PositionLeft = Round3(Math.Clamp(overlay.PositionLeft + dx, 0, 100 - overlay.Width));
             overlay.PositionTop = Round3(Math.Clamp(overlay.PositionTop + dy, 0, 100 - overlay.Height));
-            await NotifyDirtyAsync();
+            await CommitChangeAsync(debounce: true);
             StateHasChanged();
         }
     }
@@ -637,7 +846,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         _ribbons.Add(ribbon);
         ReindexOrders();
         SelectItem("ribbon", ribbon.Id);
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task AddTextOverlayAsync()
@@ -677,7 +886,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         ReindexOrders();
         _newTextContent = string.Empty;
         SelectItem("overlay", overlay.Id);
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task RemoveRibbonAsync(DeviceRibbon ribbon)
@@ -695,7 +904,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             ClearSelection();
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task RemoveOverlayAsync(DeviceTextOverlay overlay)
@@ -713,7 +922,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             ClearSelection();
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task DuplicateSelectedAsync()
@@ -744,7 +953,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             _ribbons.Add(copy);
             ReindexOrders();
             SelectItem("ribbon", copy.Id);
-            await NotifyDirtyAsync();
+            await CommitChangeAsync();
         }
         else if (SelectedOverlay is { } o)
         {
@@ -769,7 +978,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             _overlays.Add(copy);
             ReindexOrders();
             SelectItem("overlay", copy.Id);
-            await NotifyDirtyAsync();
+            await CommitChangeAsync();
         }
     }
 
@@ -784,7 +993,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
         (_ribbons[idx], _ribbons[next]) = (_ribbons[next], _ribbons[idx]);
         ReindexOrders();
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task MoveOverlayOrderAsync(DeviceTextOverlay overlay, int delta)
@@ -798,7 +1007,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
         (_overlays[idx], _overlays[next]) = (_overlays[next], _overlays[idx]);
         ReindexOrders();
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task SwapRibbonMediaAsync(DeviceRibbon ribbon, string? mediaSourceId)
@@ -817,7 +1026,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             ribbon.MediaSourceThumbnailUrl = source.ThumbnailUrl;
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task ApplyAlignPresetAsync(string preset)
@@ -832,14 +1041,14 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             var (left, top) = AlignBox(preset, r.Width, r.Height);
             r.PositionLeft = left;
             r.PositionTop = top;
-            await NotifyDirtyAsync();
+            await CommitChangeAsync();
         }
         else if (SelectedOverlay is { } o)
         {
             var (left, top) = AlignBox(preset, o.Width, o.Height);
             o.PositionLeft = left;
             o.PositionTop = top;
-            await NotifyDirtyAsync();
+            await CommitChangeAsync();
         }
     }
 
@@ -862,13 +1071,13 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 break;
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task SetRibbonRotationAsync(DeviceRibbon ribbon, int degrees)
     {
         ribbon.Remark = SetRotationInRemark(ribbon.Remark, degrees);
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task SetOverlayNumberAsync(DeviceTextOverlay overlay, string field, double value)
@@ -893,13 +1102,13 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 break;
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task SetOverlayRotationAsync(DeviceTextOverlay overlay, int degrees)
     {
         overlay.Remark = SetRotationInRemark(overlay.Remark, degrees);
-        await NotifyDirtyAsync();
+        await CommitChangeAsync();
     }
 
     private async Task SetOverlayStringAsync(DeviceTextOverlay overlay, string field, string? value)
@@ -923,7 +1132,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 break;
         }
 
-        await NotifyDirtyAsync();
+        await CommitChangeAsync(debounce: field == "text");
     }
 
     private void SelectItem(string type, string id)
@@ -960,11 +1169,14 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
     }
 
-    private void CaptureSnapshot() => _savedSnapshot = BuildSnapshot();
-
-    private string BuildSnapshot() => JsonSerializer.Serialize(new
+    private void CaptureSnapshot()
     {
-        Ribbons = _ribbons.Select(r => new
+        _savedRibbonsSnapshot = BuildRibbonsSnapshot();
+        _savedOverlaysSnapshot = BuildOverlaysSnapshot();
+    }
+
+    private string BuildRibbonsSnapshot() => JsonSerializer.Serialize(
+        _ribbons.Select(r => new
         {
             r.MediaSourceId,
             r.PositionLeft,
@@ -973,8 +1185,10 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             r.Height,
             r.SortOrder,
             Remark = r.Remark ?? string.Empty,
-        }),
-        Overlays = _overlays.Select(o => new
+        }));
+
+    private string BuildOverlaysSnapshot() => JsonSerializer.Serialize(
+        _overlays.Select(o => new
         {
             o.TextContent,
             o.FontSize,
@@ -988,8 +1202,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             o.Height,
             o.SortOrder,
             Remark = o.Remark ?? string.Empty,
-        }),
-    });
+        }));
 
     private async Task NotifyDirtyAsync()
     {
@@ -1083,6 +1296,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
+        CancelAutoSaveDebounce();
+
         if (_jsModule is not null)
         {
             try

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using JSini.Web.Abstractions;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Http;
@@ -100,8 +101,8 @@ public partial class DeviceDetailPanel : IDisposable
     private static readonly Dictionary<string, string> TypeNames =
         TypeOptions.ToDictionary(t => t.Code, t => t.Name, StringComparer.Ordinal);
 
-    /// <summary>즉시 저장이 지금 어디까지 왔는가. 머리줄에 한마디로 선다.</summary>
-    private enum SaveState { None, Saving, Saved, Failed }
+    /// <summary>즉시 저장이 지금 어디까지 왔는가. 머리줄에 한마디로 선다. 하위 탭 부품도 같은 상태로 보고한다.</summary>
+    public enum SaveState { None, Saving, Saved, Failed }
 
     // 탭 차례. 머리줄의 저장 단추가 이 값으로 갈린다.
     private const int TabInfo = 0;
@@ -158,14 +159,21 @@ public partial class DeviceDetailPanel : IDisposable
             new(m.Id, string.IsNullOrWhiteSpace(m.ShortName) ? m.Name : m.ShortName.Trim(), m.Name);
     }
 
-    /// <summary>머리줄에서 이름 옆에 옅게 붙는 한마디. 코드가 앞, 종류가 뒤다 — 원격 명령이 코드를 열쇠로 쓰므로 어느 장비를 고치고 있는지는 코드로 가린다.</summary>
-    private SaveState _infoSave;
+    /// <summary>머리줄에서 이름 옆에 옅게 붙는 한마디. 어느 탭에서든 즉시 저장 상태를 여기서 말한다.</summary>
+    private SaveState _saveState;
+    private bool _infoSaving;
+    private bool _infoSaveQueued;
+    private bool _attributeSaving;
+    private bool _attributeSaveQueued;
 
     /// <summary>이 유형이 쓰지 않는 묶음을 펴 두었는가.</summary>
     private bool _showOtherSections;
 
+    /// <summary>수정 권한. 상세 화면 주소는 권한표에 없어 목록 화면 경로로 따진다.</summary>
+    private bool CanUpdate => Permissions.Can(MenuPath, MenuAction.Update);
+
     /// <summary>머리줄에 보일 즉시 저장 상태. 성공은 조용히 여기서만 말하고, 실패는 토스트로도 알린다 — 칸마다 토스트를 띄우면 건물·층·호실을 고르는 동안 세 번 뜬다.</summary>
-    private string? SaveNote => _infoSave switch
+    private string? SaveNote => _saveState switch
     {
         SaveState.Saving => "저장 중 …",
         SaveState.Saved => "저장됨",
@@ -202,7 +210,7 @@ public partial class DeviceDetailPanel : IDisposable
 
     private bool IsAttributeDirty =>
         _attribute is not null && _attributeSnapshot is not null
-        && !string.Equals(JsonSerializer.Serialize(_attribute), _attributeSnapshot, StringComparison.Ordinal);
+        && !string.Equals(AttributeSnapshot(_attribute), _attributeSnapshot, StringComparison.Ordinal);
 
     protected override void OnInitialized() => _statusWatch = StatusRelay.Subscribe(OnStatusChanged);
 
@@ -313,13 +321,28 @@ public partial class DeviceDetailPanel : IDisposable
     {
         _isNewAttribute = saved is null;
         _attribute = saved ?? Defaults(deviceId);
-        _attributeSnapshot = JsonSerializer.Serialize(_attribute);
+        _attributeSnapshot = AttributeSnapshot(_attribute);
     }
+
+    /// <summary>화면 표시 설정 비교용 스냅샷. 서버가 채우는 Id 와 null/빈 글자 차이를 없애 포커스 이동만으로 불필요한 저장이 나가지 않게 한다.</summary>
+    private static string AttributeSnapshot(DeviceAttribute attr)
+    {
+        var copy = CloneAttribute(attr);
+        copy.Id = string.Empty;
+        copy.EntranceGreeting ??= string.Empty;
+        copy.Remark ??= string.Empty;
+        return JsonSerializer.Serialize(copy);
+    }
+
+    private static DeviceAttribute CloneAttribute(DeviceAttribute attr) =>
+        JsonSerializer.Deserialize<DeviceAttribute>(JsonSerializer.Serialize(attr))!;
 
     private void Clear()
     {
         _device = null;
-        _infoSave = SaveState.None;
+        _saveState = SaveState.None;
+        _infoSaveQueued = false;
+        _attributeSaveQueued = false;
         _showOtherSections = false;
         _notFound = false;
         _form = null;
@@ -359,7 +382,7 @@ public partial class DeviceDetailPanel : IDisposable
             return;
         }
 
-        _infoSave = SaveState.Saved;
+        _saveState = SaveState.Saved;
 
         await LoadAsync(
             () => RefreshInfoAsync(id, form, keepForm: false, syncDeceased: true),
@@ -373,41 +396,73 @@ public partial class DeviceDetailPanel : IDisposable
     /// 막힌 값이거나 보내기에 실패해도 고친 값은 그대로 둔다. 되돌리면 방금 친 것이 말없이 사라지고, 탭 이름의 <c>*</c> 가 아직 안 들어갔음을 말해 준다.</summary>
     private async Task CommitInfoAsync()
     {
-        if (_form is null || _device is null || !IsInfoDirty)
+        if (!CanUpdate || _form is null || _device is null || !IsInfoDirty)
         {
             return;
         }
 
-        if (DeviceInfoForm.Validate(_form, isNew: false) is { } problem)
+        if (_infoSaving)
         {
-            _infoSave = SaveState.Failed;
-            Say(problem, NoticeTone.Warning);
+            _infoSaveQueued = true;
             return;
         }
 
-        var id = _device.Id;
-        var form = _form;
-        var movedRoom = !string.Equals(_device.RoomId, form.RoomId, StringComparison.Ordinal);
-
-        _infoSave = SaveState.Saving;
-        StateHasChanged();
-
+        _infoSaving = true;
         try
         {
-            await Api.UpdateDeviceAsync(id, form);
+            do
+            {
+                _infoSaveQueued = false;
+
+                if (_form is null || _device is null || !IsInfoDirty)
+                {
+                    break;
+                }
+
+                if (DeviceInfoForm.Validate(_form, isNew: false) is { } problem)
+                {
+                    _saveState = SaveState.Failed;
+                    Say(problem, NoticeTone.Warning);
+                    break;
+                }
+
+                var id = _device.Id;
+                var form = DeviceInfoForm.Copy(_form);
+                var movedRoom = !string.Equals(_device.RoomId, form.RoomId, StringComparison.Ordinal);
+
+                _saveState = SaveState.Saving;
+                StateHasChanged();
+
+                try
+                {
+                    await Api.UpdateDeviceAsync(id, form);
+                }
+                catch (ApiException ex)
+                {
+                    if (string.Equals(_loadedFor, id, StringComparison.Ordinal))
+                    {
+                        _saveState = SaveState.Failed;
+                    }
+
+                    Say($"저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                    break;
+                }
+
+                if (string.Equals(_loadedFor, id, StringComparison.Ordinal))
+                {
+                    _saveState = SaveState.Saved;
+                }
+
+                await RefreshInfoAsync(id, form, keepForm: true, syncDeceased: movedRoom);
+
+                await OnDeviceSaved.InvokeAsync();
+            }
+            while (_infoSaveQueued);
         }
-        catch (ApiException ex)
+        finally
         {
-            _infoSave = SaveState.Failed;
-            Say($"저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
-            return;
+            _infoSaving = false;
         }
-
-        _infoSave = SaveState.Saved;
-
-        await RefreshInfoAsync(id, form, keepForm: true, syncDeceased: movedRoom);
-
-        await OnDeviceSaved.InvokeAsync();
     }
 
     /// <summary>저장한 뒤 서버 값으로 다시 맞춘다. 되돌릴 기준(_formOriginal)이 여기서 갱신되므로 이것을 건너뛰면 저장한 뒤에도 탭 이름에 <c>*</c> 가 남는다.
@@ -513,11 +568,103 @@ public partial class DeviceDetailPanel : IDisposable
 
         if (saved)
         {
+            _saveState = SaveState.Saved;
             await ReloadAttributeAsync();
         }
     }
 
+    /// <summary>화면 표시 칸 하나를 고치고 그 자리에서 저장한다. 체크박스·고르개는 누른 즉시, 글칸은 포커스가 빠질 때다.</summary>
+    private Task SetAttributeAsync(Action<DeviceAttribute> assign)
+    {
+        if (!CanUpdate || _attribute is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        assign(_attribute);
+        return CommitAttributeAsync();
+    }
+
+    /// <summary>화면 표시 설정을 저장 단추 없이 즉시 보낸다. 연속 변경은 직렬로 묶어 앞선 요청이 뒤의 값을 덮지 않게 하고,
+    /// 저장 뒤에도 현재 편집 객체는 갈아 끼우지 않는다.</summary>
+    private async Task CommitAttributeAsync()
+    {
+        if (!CanUpdate || _attribute is null || _device is null || !IsAttributeDirty)
+        {
+            return;
+        }
+
+        if (_attributeSaving)
+        {
+            _attributeSaveQueued = true;
+            return;
+        }
+
+        _attributeSaving = true;
+        try
+        {
+            do
+            {
+                _attributeSaveQueued = false;
+
+                if (_attribute is null || _device is null || !IsAttributeDirty)
+                {
+                    break;
+                }
+
+                var id = _device.Id;
+                var payload = CloneAttribute(_attribute);
+                payload.DeviceId = id;
+                var sentSnapshot = AttributeSnapshot(payload);
+
+                _saveState = SaveState.Saving;
+                StateHasChanged();
+
+                DeviceAttribute? saved;
+                try
+                {
+                    saved = await Api.UpsertDeviceAttributeAsync(payload);
+                }
+                catch (ApiException ex)
+                {
+                    if (string.Equals(_loadedFor, id, StringComparison.Ordinal))
+                    {
+                        _saveState = SaveState.Failed;
+                    }
+
+                    Say($"설정을 저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                    break;
+                }
+
+                if (!string.Equals(_loadedFor, id, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (_attribute is not null && saved is not null && string.IsNullOrEmpty(_attribute.Id))
+                {
+                    _attribute.Id = saved.Id;
+                }
+
+                _isNewAttribute = false;
+                _attributeSnapshot = sentSnapshot;
+
+                if (!_attributeSaveQueued)
+                {
+                    _saveState = SaveState.Saved;
+                }
+            }
+            while (_attributeSaveQueued);
+        }
+        finally
+        {
+            _attributeSaving = false;
+        }
+    }
+
     // ── 화면 편집(장식·문구 배치) ──────────────────────────
+
+    private void OnChildSaveStateChanged(SaveState state) => _saveState = state;
 
     private void OnEditDirtyChanged(bool dirty) => _isEditDirty = dirty;
 
@@ -548,23 +695,23 @@ public partial class DeviceDetailPanel : IDisposable
     // ── 자료를 고르면 켜고, 지우면 끈다 ─────────────────────
     // 「켬」 스위치와 「무엇을」이 따로 놀면 켜 둔 채 빈 화면이 나온다.
 
-    private void PickVideo(string? id)
+    private Task PickVideoAsync(string? id) => SetAttributeAsync(a =>
     {
-        _attribute!.VideoId = id;
-        _attribute.IsVideoEnabled = !string.IsNullOrEmpty(id);
-    }
+        a.VideoId = id;
+        a.IsVideoEnabled = !string.IsNullOrEmpty(id);
+    });
 
-    private void PickMusic(string? id)
+    private Task PickMusicAsync(string? id) => SetAttributeAsync(a =>
     {
-        _attribute!.MusicId = id;
-        _attribute.IsMusicEnabled = !string.IsNullOrEmpty(id);
-    }
+        a.MusicId = id;
+        a.IsMusicEnabled = !string.IsNullOrEmpty(id);
+    });
 
-    private void PickBackground(string? id)
+    private Task PickBackgroundAsync(string? id) => SetAttributeAsync(a =>
     {
-        _attribute!.BackgroundImageId = id;
-        _attribute.IsBackgroundImageEnabled = !string.IsNullOrEmpty(id);
-    }
+        a.BackgroundImageId = id;
+        a.IsBackgroundImageEnabled = !string.IsNullOrEmpty(id);
+    });
 
     /// <summary>이 유형이 쓰는 묶음. 화면에 그대로 펴진다.</summary>
     private List<AttributeSection> RelevantSections => Sections(_device?.DeviceType, relevant: true);
