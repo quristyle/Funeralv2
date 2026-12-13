@@ -44,10 +44,13 @@ public class BuildingService : IBuildingService
             .OrderBy(b => b.Name)
             .ToListAsync();
 
-        var dtoList = new List<BuildingDto>();
-        foreach (var b in list)
+        var dtoList = await Task.WhenAll(list.Select(async b =>
         {
-            var dto = new BuildingDto
+            var buildingPhotosTask = GetThumbnailUrlsFromGroupAsync(b.BuildingPhotoGroupId);
+            var parkingPhotosTask = GetThumbnailUrlsFromGroupAsync(b.ParkingPhotoGroupId);
+            await Task.WhenAll(buildingPhotosTask, parkingPhotosTask);
+
+            return new BuildingDto
             {
                 Id = b.Id,
                 CompanyId = b.CompanyId,
@@ -60,16 +63,13 @@ public class BuildingService : IBuildingService
                 Remark = b.Remark,
                 BuildingPhotoGroupId = b.BuildingPhotoGroupId,
                 ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+                BuildingPhotos = buildingPhotosTask.Result,
+                ParkingPhotos = parkingPhotosTask.Result,
                 CreatedAt = b.CreatedAt
             };
+        }));
 
-            dto.BuildingPhotos = await GetThumbnailUrlsFromGroupAsync(b.BuildingPhotoGroupId);
-            dto.ParkingPhotos = await GetThumbnailUrlsFromGroupAsync(b.ParkingPhotoGroupId);
-
-            dtoList.Add(dto);
-        }
-
-        return dtoList;
+        return dtoList.ToList();
     }
 
     /// <summary>
@@ -262,6 +262,18 @@ public class BuildingService : IBuildingService
         return true;
     }
 
+    private string ResolveFileServerUrl()
+    {
+        var configured = _configuration["Services:FileServer"];
+        if (!string.IsNullOrWhiteSpace(configured))
+        {
+            return configured;
+        }
+
+        configured = _configuration["FileServer:BaseUrl"];
+        return string.IsNullOrWhiteSpace(configured) ? "http://localhost:5350" : configured;
+    }
+
     private async Task<List<string>> GetThumbnailUrlsFromGroupAsync(string? groupId)
     {
         var urls = new List<string>();
@@ -270,38 +282,69 @@ public class BuildingService : IBuildingService
             return urls;
         }
 
-        var fileServerUrl = _configuration["Services:FileServer"] ?? "http://localhost:5350";
+        var fileServerUrl = ResolveFileServerUrl();
         var requestUrl = $"{fileServerUrl.TrimEnd('/')}/group/{groupId}";
 
         var client = _httpClientFactory.CreateClient();
         try
         {
             var response = await client.GetAsync(requestUrl);
-            if (response.IsSuccessStatusCode)
+            if (!response.IsSuccessStatusCode)
             {
-                var body = await response.Content.ReadAsStringAsync();
-                var jsonNode = System.Text.Json.Nodes.JsonNode.Parse(body);
-                var success = jsonNode?["success"]?.GetValue<bool>() ?? false;
-                if (success)
+                _logger.LogWarning(
+                    "FileServer returned {StatusCode} when fetching thumbnail urls for groupId: {GroupId} ({RequestUrl})",
+                    (int)response.StatusCode, groupId, requestUrl);
+                return urls;
+            }
+
+            var body = await response.Content.ReadAsStringAsync();
+            var jsonNode = System.Text.Json.Nodes.JsonNode.Parse(body);
+            var success = jsonNode?["success"]?.GetValue<bool>() ?? false;
+            if (!success)
+            {
+                return urls;
+            }
+
+            var dataArray = jsonNode?["data"] switch
+            {
+                System.Text.Json.Nodes.JsonObject dataObj => dataObj["result"] as System.Text.Json.Nodes.JsonArray,
+                System.Text.Json.Nodes.JsonArray arr => arr,
+                _ => null
+            };
+
+            if (dataArray == null)
+            {
+                return urls;
+            }
+
+            var representativeUrls = new List<string>();
+            var otherUrls = new List<string>();
+            foreach (var item in dataArray)
+            {
+                var fileId = item?["id"]?.GetValue<string>();
+                if (string.IsNullOrWhiteSpace(fileId))
                 {
-                    var dataArray = jsonNode?["data"]?["result"]?.AsArray() ?? jsonNode?["data"]?.AsArray();
-                    if (dataArray != null)
-                    {
-                        foreach (var item in dataArray)
-                        {
-                            var fileId = item?["id"]?.GetValue<string>();
-                            if (!string.IsNullOrEmpty(fileId))
-                            {
-                                urls.Add($"/api/file/thumbnail/{fileId}");
-                            }
-                        }
-                    }
+                    continue;
+                }
+
+                var thumbUrl = $"/api/file/thumbnail/{fileId.Trim()}";
+                var isRepresentative = item?["isRepresentative"]?.GetValue<bool>() ?? false;
+                if (isRepresentative)
+                {
+                    representativeUrls.Add(thumbUrl);
+                }
+                else
+                {
+                    otherUrls.Add(thumbUrl);
                 }
             }
+
+            urls.AddRange(representativeUrls);
+            urls.AddRange(otherUrls);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to fetch thumbnail urls for groupId: {GroupId}", groupId);
+            _logger.LogError(ex, "Failed to fetch thumbnail urls for groupId: {GroupId} ({RequestUrl})", groupId, requestUrl);
         }
 
         return urls;

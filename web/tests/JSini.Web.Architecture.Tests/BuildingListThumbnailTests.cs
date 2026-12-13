@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using JSini.Web.Funeral.Api;
 using JSini.Web.Funeral.Components.Pages;
+using JSini.Web.Http;
 using Xunit;
 
 namespace JSini.Web.Architecture.Tests;
@@ -28,6 +29,8 @@ public sealed class BuildingListThumbnailTests
 
     private static string FuneralCssPath => Path.Combine(
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
+
+    private static string RepoRoot() => Directory.GetParent(SolutionRoot())!.FullName;
 
     [Fact]
     public void 그리드_가장_앞_컬럼이_건물사진_썸네일을_표현한다()
@@ -87,5 +90,61 @@ public sealed class BuildingListThumbnailTests
         var empty = new Building();
         Assert.Null(BuildingList.ThumbnailUrlOf(empty));
         Assert.Null(BuildingList.OriginalUrlOf("   "));
+    }
+
+    [Fact]
+    public void 파일그룹_목록에서_대표사진을_우선으로_썸네일_경로를_만든다()
+    {
+        const string firstId = "11111111-1111-1111-1111-111111111111";
+        const string repId = "22222222-2222-2222-2222-222222222222";
+        const string thirdId = "33333333-3333-3333-3333-333333333333";
+
+        var urls = BuildingList.GroupFilesToThumbnailUrls(
+        [
+            new GroupFile { Id = thirdId, SortOrder = 3, IsRepresentative = false },
+            new GroupFile { Id = "   ", SortOrder = 0, IsRepresentative = true },
+            new GroupFile { Id = firstId, SortOrder = 1, IsRepresentative = false },
+            new GroupFile { Id = repId, SortOrder = 2, IsRepresentative = true },
+        ]);
+
+        Assert.Equal(
+        [
+            $"/api/file/thumbnail/{repId}",
+            $"/api/file/thumbnail/{firstId}",
+            $"/api/file/thumbnail/{thirdId}",
+        ], urls);
+
+        var building = new Building { BuildingPhotos = urls };
+        Assert.Equal($"/files/thumbnail/{repId}", BuildingList.ThumbnailUrlOf(building));
+        Assert.Empty(BuildingList.GroupFilesToThumbnailUrls(null));
+        Assert.Empty(BuildingList.GroupFilesToThumbnailUrls([]));
+    }
+
+    [Fact]
+    public void 운영_compose의_funeral_서비스가_FileServer_컨테이너망_주소를_지정하고_환경변수가_Local설정을_이긴다()
+    {
+        var composePath = Path.Combine(RepoRoot(), "deploy", "docker", "docker-compose.prod.yml");
+        var compose = File.ReadAllText(composePath).Replace("\r\n", "\n");
+
+        var funeralMatch = Regex.Match(compose, @"(?m)^  funeral:\n([\s\S]*?)(?=^  [a-z][a-z0-9_-]*:|\z)");
+        Assert.True(funeralMatch.Success, "docker-compose.prod.yml 에서 funeral 서비스 정의를 찾지 못했습니다.");
+
+        var funeralBlock = funeralMatch.Groups[1].Value;
+        Assert.Contains("Services__FileServer: http://file:8080", funeralBlock);
+        Assert.Contains("FileServer__BaseUrl: http://file:8080", funeralBlock);
+        Assert.Contains("Services__AuthServer: http://auth:8080", funeralBlock);
+
+        var programPath = Path.Combine(RepoRoot(), "microservices", "funeralv2Api", "Program.cs");
+        var program = File.ReadAllText(programPath);
+        var localJsonIdx = program.IndexOf("appsettings.Local.json", StringComparison.Ordinal);
+        var envVarsIdx = program.IndexOf("AddEnvironmentVariables()", StringComparison.Ordinal);
+        Assert.True(localJsonIdx >= 0, "funeralv2Api/Program.cs 에 appsettings.Local.json 등록이 없습니다.");
+        Assert.True(envVarsIdx > localJsonIdx, "funeralv2Api/Program.cs 에서 AddEnvironmentVariables() 가 appsettings.Local.json 뒤에 와야 합니다.");
+
+        var servicePath = Path.Combine(RepoRoot(), "microservices", "funeralv2Api", "Services", "BuildingService.cs");
+        var service = File.ReadAllText(servicePath);
+        Assert.Contains("Services:FileServer", service);
+        Assert.Contains("FileServer:BaseUrl", service);
+        Assert.Contains("isRepresentative", service);
     }
 }

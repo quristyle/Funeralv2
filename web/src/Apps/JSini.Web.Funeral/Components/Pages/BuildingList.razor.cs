@@ -9,6 +9,7 @@ namespace JSini.Web.Funeral.Components.Pages;
 public partial class BuildingList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
+    [Inject] private FileGroupClient Files { get; set; } = default!;
     [Inject] private ImagePreview ImgPreview { get; set; } = default!;
 
     private IReadOnlyList<Building> _all = [];
@@ -48,6 +49,7 @@ public partial class BuildingList
         await Task.WhenAll(buildings, floorsTask);
 
         _all = buildings.Result;
+        await PopulateMissingPhotoUrlsAsync(_all);
 
         var floors = floorsTask.Result;
         _floorCount = floors
@@ -67,6 +69,79 @@ public partial class BuildingList
     /// <summary>사진 칸에 적을 글자. 없으면 「미등록」이라고 말한다.</summary>
     private static string PhotoText(List<string>? photos) =>
         photos is { Count: > 0 } ? $"{photos.Count}장" : "미등록";
+
+    /// <summary>서버 목록 응답에 사진 URL 이 비어 있더라도 그룹 아이디가 있으면 파일 그룹 API 로 보완한다.</summary>
+    private async Task PopulateMissingPhotoUrlsAsync(IReadOnlyList<Building> buildings)
+    {
+        var groupIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var b in buildings)
+        {
+            if (b.BuildingPhotos is not { Count: > 0 } && !string.IsNullOrWhiteSpace(b.BuildingPhotoGroupId))
+            {
+                groupIds.Add(b.BuildingPhotoGroupId.Trim());
+            }
+
+            if (b.ParkingPhotos is not { Count: > 0 } && !string.IsNullOrWhiteSpace(b.ParkingPhotoGroupId))
+            {
+                groupIds.Add(b.ParkingPhotoGroupId.Trim());
+            }
+        }
+
+        if (groupIds.Count == 0)
+        {
+            return;
+        }
+
+        var fetched = await Task.WhenAll(groupIds.Select(async groupId =>
+        {
+            try
+            {
+                var files = await Files.ListAsync(groupId);
+                return (GroupId: groupId, Urls: GroupFilesToThumbnailUrls(files));
+            }
+            catch (ApiException)
+            {
+                return (GroupId: groupId, Urls: new List<string>());
+            }
+        }));
+
+        var byGroup = fetched.ToDictionary(x => x.GroupId, x => x.Urls, StringComparer.Ordinal);
+
+        foreach (var b in buildings)
+        {
+            if (b.BuildingPhotos is not { Count: > 0 }
+                && !string.IsNullOrWhiteSpace(b.BuildingPhotoGroupId)
+                && byGroup.TryGetValue(b.BuildingPhotoGroupId.Trim(), out var buildingUrls)
+                && buildingUrls.Count > 0)
+            {
+                b.BuildingPhotos = [.. buildingUrls];
+            }
+
+            if (b.ParkingPhotos is not { Count: > 0 }
+                && !string.IsNullOrWhiteSpace(b.ParkingPhotoGroupId)
+                && byGroup.TryGetValue(b.ParkingPhotoGroupId.Trim(), out var parkingUrls)
+                && parkingUrls.Count > 0)
+            {
+                b.ParkingPhotos = [.. parkingUrls];
+            }
+        }
+    }
+
+    /// <summary>파일 그룹 목록을 썸네일 API 경로 목록으로 바꾼다. 대표 사진을 맨 앞에 둔다.</summary>
+    internal static List<string> GroupFilesToThumbnailUrls(IReadOnlyList<GroupFile>? files)
+    {
+        if (files is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        return files
+            .Where(f => !string.IsNullOrWhiteSpace(f.Id))
+            .OrderByDescending(f => f.IsRepresentative)
+            .ThenBy(f => f.SortOrder)
+            .Select(f => $"/api/file/thumbnail/{f.Id.Trim()}")
+            .ToList();
+    }
 
     /// <summary>그리드 건물사진 썸네일 주소. 첫 번째 전경 사진을 150x150 썸네일 중계 경로로 돌려준다.</summary>
     internal static string? ThumbnailUrlOf(Building b)

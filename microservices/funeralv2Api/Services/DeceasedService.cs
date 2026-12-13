@@ -1175,7 +1175,11 @@ public class DeceasedService : IDeceasedService
             return urls;
         }
 
-        var fileServerUrl = _configuration["Services:FileServer"] ?? "http://localhost:5350";
+        var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+            ? _configuration["Services:FileServer"]!
+            : !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+                ? _configuration["FileServer:BaseUrl"]!
+                : "http://localhost:5350";
         var requestUrl = $"{fileServerUrl.TrimEnd('/')}/group/{groupId}";
 
         // 호출마다 new HttpClient() 를 만들면 소켓이 TIME_WAIT 로 쌓여 결국 고갈된다.
@@ -1191,7 +1195,12 @@ public class DeceasedService : IDeceasedService
                 var success = jsonNode?["success"]?.GetValue<bool>() ?? false;
                 if (success)
                 {
-                    var dataArray = jsonNode?["data"]?["result"]?.AsArray() ?? jsonNode?["data"]?.AsArray();
+                    var dataArray = jsonNode?["data"] switch
+                    {
+                        System.Text.Json.Nodes.JsonObject dataObj => dataObj["result"] as System.Text.Json.Nodes.JsonArray,
+                        System.Text.Json.Nodes.JsonArray arr => arr,
+                        _ => null
+                    };
                     if (dataArray != null)
                     {
                         foreach (var item in dataArray)
@@ -1208,7 +1217,7 @@ public class DeceasedService : IDeceasedService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to fetch file urls for groupId: {GroupId}", groupId);
+            _logger.LogError(ex, "Failed to fetch file urls for groupId: {GroupId} ({RequestUrl})", groupId, requestUrl);
         }
 
         return urls;

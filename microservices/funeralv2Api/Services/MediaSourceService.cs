@@ -358,7 +358,11 @@ public class MediaSourceService : IMediaSourceService
             {
                 try
                 {
-                    var fileServerUrl = _configuration["FileServer:BaseUrl"] ?? "http://localhost:5350";
+                    var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+                    ? _configuration["FileServer:BaseUrl"]!
+                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+                        ? _configuration["Services:FileServer"]!
+                        : "http://localhost:5350";
                     var client = _httpClientFactory.CreateClient();
                     
                     // 비디오 소스인 경우 썸네일은 이미 업로드 시점에 생성되었으므로 WebM 변환만 트리거
@@ -551,7 +555,11 @@ public class MediaSourceService : IMediaSourceService
         {
             try
             {
-                var fileServerUrl = _configuration["FileServer:BaseUrl"] ?? "http://localhost:5350";
+                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+                    ? _configuration["FileServer:BaseUrl"]!
+                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+                        ? _configuration["Services:FileServer"]!
+                        : "http://localhost:5350";
                 var client = _httpClientFactory.CreateClient();
                 var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/thumbnail/{fileId}";
                 _logger.LogInformation("Triggering media thumbnail extraction at FileServer: {Url}", triggerUrl);
@@ -598,7 +606,11 @@ public class MediaSourceService : IMediaSourceService
         {
             try
             {
-                var fileServerUrl = _configuration["FileServer:BaseUrl"] ?? "http://localhost:5350";
+                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+                    ? _configuration["FileServer:BaseUrl"]!
+                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+                        ? _configuration["Services:FileServer"]!
+                        : "http://localhost:5350";
                 var client = _httpClientFactory.CreateClient();
                 var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/webm/{fileId}";
                 _logger.LogInformation("Triggering media webm transcoding at FileServer: {Url}", triggerUrl);
@@ -646,7 +658,11 @@ public class MediaSourceService : IMediaSourceService
         {
             try
             {
-                var fileServerUrl = _configuration["FileServer:BaseUrl"] ?? "http://localhost:5350";
+                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+                    ? _configuration["FileServer:BaseUrl"]!
+                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+                        ? _configuration["Services:FileServer"]!
+                        : "http://localhost:5350";
                 var client = _httpClientFactory.CreateClient();
                 var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/{fileId}";
                 _logger.LogInformation("Triggering media audio transcoding at FileServer: {Url}", triggerUrl);

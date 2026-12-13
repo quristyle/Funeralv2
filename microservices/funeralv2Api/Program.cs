@@ -33,6 +33,9 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Features.FormOptions>(optio
 // 로컬 개별 설정을 위한 appsettings.Local.json 추가 (Git 제외)
 builder.Configuration.AddJsonFile("appsettings.Local.json", optional: true, reloadOnChange: true);
 
+// 환경변수는 맨 뒤에 둔다. Local.json 이 환경변수를 덮으면 compose 의 컨테이너망 주소가 무시된다.
+builder.Configuration.AddEnvironmentVariables();
+
 
 // ============================================================
 // 1. Serilog 구성 (로깅)
