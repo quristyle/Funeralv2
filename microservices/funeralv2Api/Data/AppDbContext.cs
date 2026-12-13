@@ -99,6 +99,11 @@ public class AppDbContext : DbContext
     public DbSet<BuildingMusic> BuildingMusics { get; set; } = null!;
 
     /// <summary>
+    /// 건물-사용자 다대다 배정 DbSet
+    /// </summary>
+    public DbSet<BuildingUser> BuildingUsers { get; set; } = null!;
+
+    /// <summary>
     /// 미디어 소스(장식 등) 태그 DbSet
     /// </summary>
     public DbSet<MediaSourceTag> MediaSourceTags { get; set; } = null!;
@@ -145,6 +150,20 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<BuildingMusic>()
             .HasIndex(m => new { m.BuildingId, m.MediaSourceId })
             .IsUnique();
+
+        // 같은 건물에 같은 사용자를 두 번 배정하지 않는다.
+        modelBuilder.Entity<BuildingUser>()
+            .HasIndex(u => new { u.BuildingId, u.UserId })
+            .IsUnique();
+
+        modelBuilder.Entity<BuildingUser>()
+            .HasIndex(u => u.UserId);
+
+        modelBuilder.Entity<BuildingUser>()
+            .HasOne(u => u.Building)
+            .WithMany()
+            .HasForeignKey(u => u.BuildingId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         // 같은 유형 안에서 활성 태그 이름은 유일하다.
         modelBuilder.Entity<MediaSourceTag>()

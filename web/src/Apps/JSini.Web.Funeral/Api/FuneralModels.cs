@@ -724,6 +724,42 @@ public sealed class BuildingMusicMapping
     public string? MappingId { get; set; }
 }
 
+// ── 건물-사용자 배정 ─────────────────────────────────────────────
+
+/// <summary>건물-사용자 배정 한 건 (<c>funeralv2Api</c> 의 <c>BuildingUserMappingDto</c> 와 짝이다).</summary>
+public sealed class BuildingUserLink
+{
+    public string Id { get; set; } = string.Empty;
+    public string BuildingId { get; set; } = string.Empty;
+    public string BuildingName { get; set; } = string.Empty;
+    public string? BuildingShortName { get; set; }
+    public string UserId { get; set; } = string.Empty;
+    public DateTime CreatedAt { get; set; }
+    public string? CreatedBy { get; set; }
+}
+
+/// <summary>건물-사용자 증분 배정 처리 결과.</summary>
+public sealed class BuildingUserBatchResult
+{
+    public int Added { get; set; }
+    public int Removed { get; set; }
+}
+
+/// <summary>포털 계정 요약 한 줄 (AuthServer <c>/system/account/list</c>).</summary>
+public sealed class PortalAccount
+{
+    public string Id { get; set; } = string.Empty;
+    public string LoginId { get; set; } = string.Empty;
+    public string UserName { get; set; } = string.Empty;
+    public string? Email { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? CompanyId { get; set; }
+    public string? CompanyName { get; set; }
+    public string? DeptId { get; set; }
+    public string? DeptName { get; set; }
+    public List<string> RoleNames { get; set; } = [];
+}
+
 // ── 파일 업로드 ─────────────────────────────────────────────────
 
 /// <summary>FileServer 업로드 결과 한 건 (봉투의 result[0])</summary>

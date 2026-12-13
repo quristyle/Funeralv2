@@ -77,6 +77,7 @@ builder.Services.AddScoped<IStatService, StatService>();
 builder.Services.AddScoped<IStatusService, StatusService>();
 builder.Services.AddScoped<ISettingService, SettingService>();
 builder.Services.AddScoped<IBuildingMusicService, BuildingMusicService>();
+builder.Services.AddScoped<IBuildingUserService, BuildingUserService>();
 builder.Services.AddScoped<IDeviceHubSender, DeviceHubSender>();
 
 // 장비 상태 자동 정리 백그라운드 서비스 등록
@@ -178,6 +179,7 @@ app.MapStatEndpoints();
 app.MapStatusEndpoints();
 app.MapSettingEndpoints();
 app.MapBuildingMusicEndpoints();
+app.MapBuildingUserEndpoints();
 
 app.MapHub<funeralv2Api.Hubs.DeviceHub>("/hubs/device");
 

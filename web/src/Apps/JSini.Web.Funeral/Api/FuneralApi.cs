@@ -324,6 +324,34 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task<IReadOnlyList<string>> GetMusicIdsForBuildingAsync(string buildingId, CancellationToken ct = default)
         => gateway.GetListAsync<string>($"funeral/building/music/building/{buildingId}", ct);
 
+    // ── 건물-사용자 배정 ────────────────────────────────────────
+
+    /// <summary>포털 계정 목록. 건물-사용자 배정 화면이 사용자 후보를 읽을 때 쓴다.</summary>
+    public Task<IReadOnlyList<PortalAccount>> GetPortalAccountsAsync(CancellationToken ct = default)
+        => gateway.GetListAsync<PortalAccount>("auth/system/account/list", ct);
+
+    /// <summary>활성 건물-사용자 배정 전체.</summary>
+    public Task<IReadOnlyList<BuildingUserLink>> GetBuildingUsersAsync(CancellationToken ct = default)
+        => gateway.GetListAsync<BuildingUserLink>("funeral/building/user/list", ct);
+
+    /// <summary>건물 또는 사용자 한쪽을 기준으로 배정을 증분 추가·해제한다.</summary>
+    public Task<BuildingUserBatchResult?> ApplyBuildingUsersAsync(
+        string? buildingId, string? userId,
+        IReadOnlyList<string> add, IReadOnlyList<string> remove,
+        CancellationToken ct = default)
+        => gateway.PostAsync<BuildingUserBatchResult>(
+            "funeral/building/user/batch",
+            new { buildingId, userId, add, remove },
+            ct);
+
+    /// <summary>건물 하나에 배정할 사용자 목록을 통째로 저장한다.</summary>
+    public Task SaveUsersForBuildingAsync(string buildingId, IReadOnlyList<string> userIds, CancellationToken ct = default)
+        => gateway.PutAsync($"funeral/building/user/building/{Uri.EscapeDataString(buildingId)}", new { userIds }, ct);
+
+    /// <summary>사용자 한 명에게 배정할 건물 목록을 통째로 저장한다.</summary>
+    public Task SaveBuildingsForUserAsync(string userId, IReadOnlyList<string> buildingIds, CancellationToken ct = default)
+        => gateway.PutAsync($"funeral/building/user/user/{Uri.EscapeDataString(userId)}", new { buildingIds }, ct);
+
     // ── 내부 도우미 ─────────────────────────────────────────────
 
     /// <summary>PUT 인데 응답이 목록인 경우(bulk-save). PutAsync&lt;T&gt; 는 첫 칸만 꺼내므로 이 우회를 쓴다.</summary>

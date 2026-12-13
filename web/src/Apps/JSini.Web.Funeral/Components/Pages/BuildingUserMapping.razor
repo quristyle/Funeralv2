@@ -1,0 +1,272 @@
+@page "/funeral/building/user"
+@attribute [RouteKey("funeral.building.user")]
+
+@* [건물별 사용자] — DB 메뉴 `/funeral/building/user`.
+건물 기준으로 사용자를 배정하거나, 사용자 기준으로 건물을 배정한다.
+건물·사용자·배정 목록을 한 번에 읽어 두어 축을 뒤집을 때 추가 조회가 없고,
+체크 즉시 화면에 반영한 뒤 뒤에서 묶어 저장한다. *@
+
+@inherits DataPage
+
+<PageTitle>건물별 사용자 · 장례식장</PageTitle>
+
+<CommSch Foldable="false" OnSearch="@ReloadAsync" MobileSummary="@ConditionSummary">
+    <Fields>
+        <CommSchItem Label="배정 기준">
+            <div class="fn-axis" role="group" aria-label="배정 기준">
+                <button type="button" class="fn-axis__btn"
+                        aria-pressed="@(ByBuilding ? "true" : "false")"
+                        @onclick="@(() => SetAxisAsync(AssignAxis.Building))">건물별 사용자</button>
+                <button type="button" class="fn-axis__btn"
+                        aria-pressed="@(ByBuilding ? "false" : "true")"
+                        @onclick="@(() => SetAxisAsync(AssignAxis.User))">사용자별 건물</button>
+            </div>
+        </CommSchItem>
+    </Fields>
+
+    <Actions>
+        <div class="fn-bu-summary">
+            <span class="jsini-badge">건물 <b>@_buildings.Count</b></span>
+            <span class="jsini-badge">사용자 <b>@_accounts.Count</b></span>
+            <span class="jsini-badge jsini-badge--on">배정 <b>@_pairs.Count</b></span>
+        </div>
+    </Actions>
+</CommSch>
+
+<DxSplitter CssClass="fn-vsplit fn-bu-board" Orientation="Orientation.Horizontal" SeparatorSize="2">
+    <Panes>
+
+    <DxSplitterPane Size="42%" MinSize="300px" MaxSize="60%">
+        <CommCont Title="@LeftTitle" CssClass="fn-vsplit__pane fn-vsplit__pane--left">
+            <Actions>
+                <DxTextBox Text="@_leftQuery"
+                           TextChanged="@((string? text) => LeftQuery = text ?? string.Empty)"
+                           BindValueMode="BindValueMode.OnInput"
+                           InputDelay="200"
+                           NullText="@LeftSearchHint"
+                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                           Style="width: 12rem" />
+            </Actions>
+            <ChildContent>
+                <CommGrd TItem="AssignRow"
+                         Data="@_left"
+                         KeyFieldName="@nameof(AssignRow.Key)"
+                         SelectedItem="@_picked"
+                         SelectedItemChanged="@PickAsync"
+                         ExportName="@LeftTitle"
+                         Unit="@LeftUnit"
+                         PageSize="20"
+                         EmptyText="@LeftEmptyText"
+                         Reload="@ReloadAsync">
+                    <Columns>
+                        @if (ByBuilding)
+                        {
+                            <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="건물명" MinWidth="150"
+                                              TextAlignment="GridTextAlignment.Left" />
+                            <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="약칭 · 주소" MinWidth="150"
+                                              TextAlignment="GridTextAlignment.Left" />
+                        }
+                        else
+                        {
+                            <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="사용자" MinWidth="170"
+                                              TextAlignment="GridTextAlignment.Left">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var row = (AssignRow)cell.DataItem;
+                                    }
+                                    <span class="fn-bu-user">
+                                        <UserAvatar LoginId="@row.Key" Name="@row.Name" Card="false" CssClass="fn-bu-user__face" />
+                                        <span class="fn-bu-user__text">
+                                            <span>@row.Name</span>
+                                            <span class="fn-bu-user__id">@row.Key</span>
+                                        </span>
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                            <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="소속" MinWidth="130"
+                                              TextAlignment="GridTextAlignment.Left" />
+                        }
+
+                        <DxGridDataColumn FieldName="@nameof(AssignRow.Count)" Caption="@LeftCountCaption" Width="80">
+                            <CellDisplayTemplate Context="cell">
+                                @{
+                                    var row = (AssignRow)cell.DataItem;
+                                }
+                                <span class="jsini-badge @(row.Count > 0 ? "jsini-badge--on" : "jsini-badge--off")">
+                                    @row.Count
+                                </span>
+                            </CellDisplayTemplate>
+                        </DxGridDataColumn>
+                    </Columns>
+                </CommGrd>
+            </ChildContent>
+        </CommCont>
+    </DxSplitterPane>
+
+    <DxSplitterPane>
+        @if (_picked is null)
+        {
+            <CommCont Title="@RightEmptyTitle" CssClass="fn-vsplit__pane fn-vsplit__pane--right fn-vsplit__pane--empty">
+                <div class="fn-board-empty" role="status">
+                    <span class="jsini-icon-search" aria-hidden="true"></span>
+                    <strong>@RightEmptyPrompt</strong>
+                    <span>@RightEmptySub</span>
+                </div>
+            </CommCont>
+        }
+        else
+        {
+            <CommCont Title="@RightTitle"
+                      Hint="@RightHint"
+                      CssClass="fn-vsplit__pane fn-vsplit__pane--right">
+                <Actions>
+                    <div class="fn-axis fn-axis--compact" role="group" aria-label="배정 상태 걸름">
+                        <button type="button" class="fn-axis__btn"
+                                aria-pressed="@(_filter == AssignFilter.All ? "true" : "false")"
+                                @onclick="@(() => SetFilter(AssignFilter.All))">전체</button>
+                        <button type="button" class="fn-axis__btn"
+                                aria-pressed="@(_filter == AssignFilter.Assigned ? "true" : "false")"
+                                @onclick="@(() => SetFilter(AssignFilter.Assigned))">배정</button>
+                        <button type="button" class="fn-axis__btn"
+                                aria-pressed="@(_filter == AssignFilter.Unassigned ? "true" : "false")"
+                                @onclick="@(() => SetFilter(AssignFilter.Unassigned))">미배정</button>
+                    </div>
+
+                    <DxTextBox Text="@_rightQuery"
+                               TextChanged="@((string? text) => RightQuery = text ?? string.Empty)"
+                               BindValueMode="BindValueMode.OnInput"
+                               InputDelay="200"
+                               NullText="@RightSearchHint"
+                               ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                               Style="width: 12rem" />
+
+                    <PermissionView Action="MenuAction.Update">
+                        <DxButton Text="전체 배정"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  IconCssClass="jsini-icon-check"
+                                  Enabled="@(Addable > 0 && !_sending)"
+                                  Click="@(() => BulkAsync(true))" />
+                        <DxButton Text="전체 해제"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  IconCssClass="jsini-icon-close-circle"
+                                  Enabled="@(Removable > 0 && !_sending)"
+                                  Click="@(() => BulkAsync(false))" />
+                        @if (_undo is not null)
+                        {
+                            <DxButton Text="되돌리기"
+                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                      IconCssClass="jsini-icon-undo"
+                                      Enabled="@(!_sending)"
+                                      Click="@UndoAsync" />
+                        }
+                    </PermissionView>
+                </Actions>
+                <ChildContent>
+                    <CommGrd TItem="AssignRow"
+                             Data="@_right"
+                             KeyFieldName="@nameof(AssignRow.Key)"
+                             ExportName="@RightExportName"
+                             Unit="@RightUnit"
+                             PageSize="20"
+                             AutoSelectFirstRow="false"
+                             EmptyText="@RightEmptyText"
+                             Reload="@ReloadAsync"
+                             RowActions="@DrillButton">
+                        <ContextMenuItems>
+                            <PermissionView Action="MenuAction.Update">
+                                <CommMenuItem Text="@($"보이는 항목 모두 배정 ({Addable})")"
+                                              IconCssClass="jsini-icon-check"
+                                              Enabled="@(Addable > 0 && !_sending)"
+                                              Click="@(() => BulkAsync(true))" />
+                                <CommMenuItem Text="@($"보이는 항목 모두 해제 ({Removable})")"
+                                              IconCssClass="jsini-icon-close-circle"
+                                              Enabled="@(Removable > 0 && !_sending)"
+                                              Click="@(() => BulkAsync(false))" />
+                                <CommMenuItem Text="되돌리기"
+                                              IconCssClass="jsini-icon-undo"
+                                              BeginGroup="true"
+                                              Enabled="@(_undo is not null && !_sending)"
+                                              Click="@UndoAsync" />
+                            </PermissionView>
+                        </ContextMenuItems>
+                        <Columns>
+                            <DxGridDataColumn Caption="배정" Width="68" AllowSort="false">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var row = (AssignRow)cell.DataItem;
+                                    }
+                                    <span @onmousedown="@(e => _shift = e.ShiftKey)">
+                                        <PermissionView Action="MenuAction.Update">
+                                            <ChildContent>
+                                                <DxCheckBox Checked="@row.On"
+                                                            Enabled="@(!row.Saving)"
+                                                            CheckedChanged="@((bool on) => ToggleAsync(row, on))" />
+                                            </ChildContent>
+                                            <NotAllowed>
+                                                <span class="jsini-badge @(row.On ? "jsini-badge--on" : "jsini-badge--off")">
+                                                    @(row.On ? "배정" : "미배정")
+                                                </span>
+                                            </NotAllowed>
+                                        </PermissionView>
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+
+                            @if (ByBuilding)
+                            {
+                                <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="사용자" MinWidth="170"
+                                                  TextAlignment="GridTextAlignment.Left">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var row = (AssignRow)cell.DataItem;
+                                        }
+                                        <span class="fn-bu-user">
+                                            <UserAvatar LoginId="@row.Key" Name="@row.Name" Card="false" CssClass="fn-bu-user__face" />
+                                            <span class="fn-bu-user__text">
+                                                <span>@row.Name</span>
+                                                <span class="fn-bu-user__id">@row.Key</span>
+                                            </span>
+                                        </span>
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+                                <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="소속" MinWidth="150"
+                                                  TextAlignment="GridTextAlignment.Left" />
+                            }
+                            else
+                            {
+                                <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="건물명" MinWidth="170"
+                                                  TextAlignment="GridTextAlignment.Left" />
+                                <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="약칭 · 주소" MinWidth="180"
+                                                  TextAlignment="GridTextAlignment.Left" />
+                            }
+
+                            <DxGridDataColumn FieldName="@nameof(AssignRow.Count)" Caption="@OtherCountCaption" Width="90">
+                                <CellDisplayTemplate Context="cell">
+                                    @{
+                                        var row = (AssignRow)cell.DataItem;
+                                    }
+                                    <span class="jsini-badge @(row.Count > 0 ? "jsini-badge--on" : "jsini-badge--off")">
+                                        @row.Count
+                                    </span>
+                                </CellDisplayTemplate>
+                            </DxGridDataColumn>
+                        </Columns>
+                    </CommGrd>
+                </ChildContent>
+            </CommCont>
+        }
+    </DxSplitterPane>
+
+    </Panes>
+</DxSplitter>
+
+@code {
+    /// <summary>오른쪽 줄을 기준 자리로 올리며 축을 뒤집는다 — 이 사용자(건물)의 전체 배정을 한 번에 확인한다.</summary>
+    private RenderFragment<AssignRow> DrillButton => row => __builder =>
+    {
+        <DxButton IconCssClass="jsini-icon-eye"
+                  Title="@($"{row.Name} 기준으로 보기")"
+                  RenderStyle="ButtonRenderStyle.Link"
+                  Click="@(() => DrillAsync(row))" />
+    };
+}

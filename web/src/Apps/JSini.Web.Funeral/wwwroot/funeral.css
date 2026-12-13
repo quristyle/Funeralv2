@@ -3426,3 +3426,90 @@
     margin-left: 0;
   }
 }
+
+/* ── 건물별 사용자 배정 (`fn-axis`, `fn-bu-*`) ── */
+
+.fn-axis {
+  display: inline-flex;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.fn-axis__btn {
+  appearance: none;
+  border: 0;
+  background: var(--jsini-bg);
+  color: var(--jsini-text-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-sm);
+  padding: 0.3rem 0.9rem;
+  cursor: pointer;
+}
+
+.fn-axis__btn + .fn-axis__btn {
+  border-left: 1px solid var(--jsini-border);
+}
+
+.fn-axis__btn:hover {
+  background: color-mix(in srgb, currentcolor 7%, transparent);
+  color: var(--jsini-text);
+}
+
+.fn-axis__btn[aria-pressed='true'] {
+  background: var(--jsini-accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.fn-axis__btn:focus-visible {
+  outline: 2px solid var(--jsini-accent);
+  outline-offset: -2px;
+}
+
+.fn-axis--compact .fn-axis__btn {
+  font-size: var(--jsini-fs-xs);
+  padding: 0.22rem 0.6rem;
+}
+
+.fn-bu-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fn-bu-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.fn-bu-user__face {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.fn-bu-user__text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.fn-bu-user__id {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-bu-board .commgrd .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+  height: calc(2rem + var(--dxbl-grid-text-cell-padding-y, 0.625rem) * 2 + var(--dxbl-grid-border-width, 0px));
+}
+
+@media (max-width: 767px) {
+  .fn-bu-board .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index] > td {
+    height: auto;
+  }
+}
