@@ -171,7 +171,7 @@
     'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', Roboto, 'Helvetica Neue', sans-serif;
 
   --tb-control-h: 2.5rem;          /* 40px */
-  --tb-control-py: 0.5625rem;      /* 9px — 글자 20px + 위아래 9px + 테두리 1px */
+  --tb-control-py: 0.0625rem; /*0.5625rem; */     /* 9px — 글자 20px + 위아래 9px + 테두리 1px */
   --tb-control-px: 0.75rem;
 
   --tb-space-card: 1.25rem;        /* 카드 안쪽 20px */
