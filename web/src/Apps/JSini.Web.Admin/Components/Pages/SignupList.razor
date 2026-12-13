@@ -1,9 +1,8 @@
 @page "/admin/system/signup"
 @attribute [RouteKey("admin.system.signup")]
-@attribute [ScreenAccess("admin.system.account")]
 
 @*
-    [가입 신청] 로그인 화면의 「가입 신청」으로 들어온 것을 승인하거나 거절한다. DB 메뉴에 없어 사이드바에 뜨지 않고 계정 관리의 단추로 들어온다 — 라우트는 /admin/system/signup 이다.
+    [가입현황] 로그인 화면의 「가입 신청」으로 들어온 것을 승인하거나 거절한다. 사이드바(포털관리 › 시스템관리)와 계정 관리의 단추, 두 길로 들어온다.
     승인은 상태를 PENDING 에서 ACTIVE 로 바꾸는 일이고, 거절은 지운다 — REJECTED 로 두면 아이디가 묶여 다시 신청할 수 없다. 소속과 역할은 신청서에 없어 승인 뒤 계정 관리에서 붙인다.
 *@
 
