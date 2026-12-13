@@ -103,10 +103,32 @@ public partial class RoleList
         var assignedIds = _users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
         _orgTree = BuildOrgTree(_orgCompanies, _orgDepts, _orgAccounts, assignedIds);
 
-        if (_pickedNode is { IsUser: true } picked && assignedIds.Contains(picked.Id))
+        if (_pickedNode is not null)
         {
-            _pickedNode = null;
+            _pickedNode = FindOrgNode(_orgTree, _pickedNode.Id);
         }
+    }
+
+    private static OrgNode? FindOrgNode(IEnumerable<OrgNode> nodes, string id)
+    {
+        foreach (var node in nodes)
+        {
+            if (string.Equals(node.Id, id, StringComparison.Ordinal))
+            {
+                return node;
+            }
+
+            if (node.Children.Count > 0)
+            {
+                var found = FindOrgNode(node.Children, id);
+                if (found is not null)
+                {
+                    return found;
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>선택된 역할에 지정되지 않은 전체 사용자를 회사·부서(하위 부서 포함)·미소속부서·미소속 사용자 트리로 구성한다.</summary>
@@ -315,29 +337,132 @@ public partial class RoleList
         return roots;
     }
 
-    private Task OnGridItemsDroppedAsync(DevExpress.Blazor.GridItemsDroppedEventArgs e) =>
-        e.DroppedItems.FirstOrDefault() is OrgNode node ? AddNodeAsync(node) : Task.CompletedTask;
+    /// <summary>
+    /// 조직도 노드(사용자 · 부서 · 하위 부서 · 회사 · 미소속 묶음)에서
+    /// 이미 지정된 사용자를 제외하고 역할에 추가할 사용자 목록을 중복 없이(트리 순서대로) 모은다.
+    /// </summary>
+    public static IReadOnlyList<OrgNode> CollectAssignableUsers(
+        IEnumerable<OrgNode> nodes,
+        IReadOnlyCollection<string> assignedUserIds)
+    {
+        var assigned = assignedUserIds is HashSet<string> set
+            ? set
+            : new HashSet<string>(assignedUserIds, StringComparer.Ordinal);
+
+        var result = new List<OrgNode>();
+        var seenUsers = new HashSet<string>(StringComparer.Ordinal);
+        var visitedBranches = new HashSet<OrgNode>(ReferenceEqualityComparer.Instance);
+
+        void Walk(OrgNode node)
+        {
+            if (node.IsUser)
+            {
+                if (!string.IsNullOrWhiteSpace(node.Id)
+                    && !assigned.Contains(node.Id)
+                    && seenUsers.Add(node.Id))
+                {
+                    result.Add(node);
+                }
+
+                return;
+            }
+
+            if (!visitedBranches.Add(node))
+            {
+                return;
+            }
+
+            foreach (var child in node.Children)
+            {
+                Walk(child);
+            }
+        }
+
+        foreach (var node in nodes)
+        {
+            Walk(node);
+        }
+
+        return result;
+    }
+
+    /// <summary>지정 완료 안내 문구를 만든다. 단일 사용자·부서(그룹) 일괄·복수 드롭을 구분한다.</summary>
+    public static string FormatAssignMessage(
+        IReadOnlyList<OrgNode> sourceNodes,
+        IReadOnlyList<OrgNode> assignedUsers,
+        string roleName)
+    {
+        if (sourceNodes.Count == 1)
+        {
+            var source = sourceNodes[0];
+            if (source.IsUser && assignedUsers.Count == 1)
+            {
+                return $"{assignedUsers[0].Name}에게 「{roleName}」 을(를) 걸었습니다.";
+            }
+
+            if (!source.IsUser)
+            {
+                return $"{source.Name}의 사용자 {assignedUsers.Count}명에게 「{roleName}」 을(를) 걸었습니다.";
+            }
+        }
+
+        return $"{assignedUsers.Count}명에게 「{roleName}」 을(를) 걸었습니다.";
+    }
+
+    private Task OnGridItemsDroppedAsync(DevExpress.Blazor.GridItemsDroppedEventArgs e)
+    {
+        var nodes = e.DroppedItems.OfType<OrgNode>().ToList();
+        return nodes.Count > 0 ? AddNodesAsync(nodes) : Task.CompletedTask;
+    }
 
     /// <summary>위 표에서 고른 사람(빼기 단추).</summary>
     private RoleUserDto? _pickedUser;
 
-    /// <summary>아래 조직도에서 고른 줄(넣기 단추). 부서 줄일 수도 있다.</summary>
+    /// <summary>아래 조직도에서 고른 줄(넣기 단추). 부서·회사 줄일 수도 있다.</summary>
     private OrgNode? _pickedNode;
 
-    private bool CanAddPicked =>
-        _pickedNode is { IsUser: true } n && _users.All(u => u.Id != n.Id);
-
-    /// <summary>조직도의 사람 하나에게 이 역할을 건다 — 끌어 놓기 · 두 번 누르기 · 넣기 단추가 같이 쓴다. 부서 줄과 이미 지정된 사람은 조용히 건너뛴다.</summary>
-    private async Task AddNodeAsync(OrgNode node)
+    private bool CanAddPicked
     {
-        if (_role is null || !_canEdit || !node.IsUser || _users.Any(u => u.Id == node.Id))
+        get
+        {
+            if (_pickedNode is null)
+            {
+                return false;
+            }
+
+            var assignedIds = _users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+            return CollectAssignableUsers([_pickedNode], assignedIds).Count > 0;
+        }
+    }
+
+    /// <summary>조직도 두 번 누르기 — 사용자 줄만 즉시 지정한다(부서 줄 두 번 누르기는 트리 펼침 손짓과 겹친다).</summary>
+    private Task OnTreeRowDoubleClickAsync(OrgNode node) =>
+        node.IsUser ? AddNodeAsync(node) : Task.CompletedTask;
+
+    /// <summary>조직도의 사용자 하나 또는 부서(하위 부서 포함)·회사 묶음의 모든 미지정 사용자에게 이 역할을 건다.</summary>
+    private Task AddNodeAsync(OrgNode node) => AddNodesAsync([node]);
+
+    /// <summary>조직도에서 끌어 놓은 노드들(사용자·부서·회사)의 미지정 사용자를 모두 이 역할에 지정한다.</summary>
+    private async Task AddNodesAsync(IReadOnlyList<OrgNode> nodes)
+    {
+        if (_role is null || !_canEdit || nodes.Count == 0)
         {
             return;
         }
 
+        var assignedIds = _users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+        var targets = CollectAssignableUsers(nodes, assignedIds);
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        var accountIds = targets.Select(u => u.Id).ToList();
+        var message = FormatAssignMessage(nodes, targets, _role.Name);
+
         var ok = await RunAsync(
-            () => Api.AssignRoleUsersAsync(_role.Id, [node.Id]),
-            $"{node.Name}에게 「{_role.Name}」 을(를) 걸었습니다.",
+            () => Api.AssignRoleUsersAsync(_role.Id, accountIds),
+            message,
             "사용자를 지정하지 못했습니다");
 
         if (ok)
@@ -351,12 +476,7 @@ public partial class RoleList
     {
         if (e.DroppedItems.FirstOrDefault() is RoleUserDto user)
         {
-            if (_role is null) return;
-            var ok = await RunAsync(
-                () => Api.RemoveRoleUserAsync(_role.Id, user.Id),
-                $"{user.UserName} 에게서 「{_role.Name}」 을(를) 뗐습니다.",
-                "역할을 떼지 못했습니다");
-            if (ok) await LoadUsersAsync();
+            await RemoveUserAsync(user);
         }
     }
 

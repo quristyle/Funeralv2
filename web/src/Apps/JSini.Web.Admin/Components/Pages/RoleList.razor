@@ -177,13 +177,13 @@
                                 </DxSplitterPane>
 
                                 <DxSplitterPane>
-                                    @* 위아래로 쌓이는 좁은 화면에서만 선다 — 위 표에서 고른 사람을 빼고 아래 조직도에서 고른 사람을 넣는다. *@
+                                    @* 위아래로 쌓이는 좁은 화면에서만 선다 — 위 표에서 고른 사람을 빼고 아래 조직도에서 고른 사용자 또는 부서를 넣는다. *@
                                     <PermissionView Action="MenuAction.Update">
                                         <div class="ad-roleshift">
                                             <DxButton Text="넣기" IconCssClass="jsini-icon-arrow-up"
                                                       RenderStyle="ButtonRenderStyle.Primary"
                                                       RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                      Title="아래 조직도에서 고른 사람에게 이 역할을 겁니다"
+                                                      Title="아래 조직도에서 고른 사용자 또는 부서의 모든 사용자에게 이 역할을 겁니다"
                                                       Enabled="@CanAddPicked"
                                                       Click="@(() => AddNodeAsync(_pickedNode!))" />
                                             <DxButton Text="빼기" IconCssClass="jsini-icon-arrow-up ad-roleshift__down"
@@ -201,7 +201,7 @@
                                               Reload="@ReloadOrgTreeAsync"
                                               SelectedItem="@_pickedNode"
                                               SelectedItemChanged="@((OrgNode? n) => _pickedNode = n)"
-                                              OnRowDoubleClick="@AddNodeAsync"
+                                              OnRowDoubleClick="@OnTreeRowDoubleClickAsync"
                                               AllowDragRows="true"
                                               AllowedDropTarget="DevExpress.Blazor.TreeListAllowedDropTarget.External"
                                               ItemsDropped="@OnTreeItemsDroppedAsync">

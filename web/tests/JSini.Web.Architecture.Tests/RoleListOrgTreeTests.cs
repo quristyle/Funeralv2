@@ -165,5 +165,92 @@ public sealed class RoleListOrgTreeTests
         Assert.Contains("Reload=\"@ReloadOrgTreeAsync\"", razor);
         Assert.Contains("ad-orgnode--virtual", razor);
         Assert.Contains("지정되지 않은 사용자가 없습니다.", razor);
+        Assert.Contains("OnRowDoubleClick=\"@OnTreeRowDoubleClickAsync\"", razor);
+    }
+
+    [Fact]
+    public void CollectAssignableUsers_부서_하위부서_회사_미소속부서_드롭시_모든_미지정_사용자를_중복없이_수집한다()
+    {
+        IReadOnlyList<CompanyDto> companies =
+        [
+            new() { Id = "c1", Name = "미르포토" },
+        ];
+
+        IReadOnlyList<DeptDto> depts =
+        [
+            new()
+            {
+                Id = "d1",
+                Name = "본부",
+                CompanyId = "c1",
+                Children =
+                [
+                    new() { Id = "d1-1", Pid = "d1", Name = "운영팀", CompanyId = "c1" },
+                    new() { Id = "d1-2", Pid = "d1", Name = "디자인팀", CompanyId = "c1" },
+                ],
+            },
+            new() { Id = "d2", Name = "사장실", CompanyId = "c1" },
+        ];
+
+        IReadOnlyList<AccountDto> accounts =
+        [
+            new() { Id = "u1", LoginId = "op1", UserName = "운영1", CompanyId = "c1", DeptId = "d1-1" },
+            new() { Id = "u2", LoginId = "op2", UserName = "운영2", CompanyId = "c1", DeptId = "d1-1" },
+            new() { Id = "u3", LoginId = "des1", UserName = "디자인1", CompanyId = "c1", DeptId = "d1-2" },
+            new() { Id = "u4", LoginId = "hq1", UserName = "본부장", CompanyId = "c1", DeptId = "d1" },
+            new() { Id = "u5", LoginId = "ceo", UserName = "사장", CompanyId = "c1", DeptId = "d2" },
+            new() { Id = "u6", LoginId = "nodept", UserName = "미소속1", CompanyId = "c1", DeptId = null },
+            new() { Id = "u7", LoginId = "free", UserName = "외부1", CompanyId = null, DeptId = null },
+        ];
+
+        var tree = RoleList.BuildOrgTree(companies, depts, accounts, []);
+        var company = tree[0];
+        var hqDept = company.Children.Single(n => n.Id == "d1");
+        var opTeam = hqDept.Children.Single(n => n.Id == "d1-1");
+        var noDept = company.Children.Single(n => n.Id == RoleList.NoDeptIdPrefix + "c1");
+        var unassignedRoot = tree.Single(n => n.Id == RoleList.UnassignedCompanyId);
+        var singleUser = opTeam.Children.Single(n => n.Id == "u1");
+
+        // 1) 단일 사용자 드롭
+        Assert.Equal(["u1"], RoleList.CollectAssignableUsers([singleUser], []).Select(u => u.Id));
+        Assert.Empty(RoleList.CollectAssignableUsers([singleUser], ["u1"]));
+
+        // 2) 단일 부서(운영팀) 드롭 -> 해당 부서의 모든 미지정 사용자
+        Assert.Equal(["u1", "u2"], RoleList.CollectAssignableUsers([opTeam], []).Select(u => u.Id));
+
+        // 3) 상위 부서(본부) 드롭 -> 하위 부서(운영팀·디자인팀) + 본부 직속 사용자 모두 포함, 이미 지정된 u2 는 제외
+        Assert.Equal(["u1", "u3", "u4"], RoleList.CollectAssignableUsers([hqDept], ["u2"]).Select(u => u.Id));
+
+        // 4) 가상 부서(미소속부서) · 회사 미소속 사용자 노드 드롭
+        Assert.Equal(["u6"], RoleList.CollectAssignableUsers([noDept], []).Select(u => u.Id));
+        Assert.Equal(["u7"], RoleList.CollectAssignableUsers([unassignedRoot], []).Select(u => u.Id));
+
+        // 5) 회사 노드(미르포토) 드롭 -> 회사 아래 모든 부서·미소속부서 사용자 전체
+        Assert.Equal(
+            ["u1", "u2", "u3", "u4", "u5", "u6"],
+            RoleList.CollectAssignableUsers([company], []).Select(u => u.Id));
+
+        // 6) 부서와 그 하위 사용자가 함께 드롭되어도 중복 없이 한 번씩만 수집
+        Assert.Equal(["u1", "u2"], RoleList.CollectAssignableUsers([opTeam, singleUser], []).Select(u => u.Id));
+    }
+
+    [Fact]
+    public void FormatAssignMessage_사용자_단일_부서_일괄_복수_노드_안내문구를_구분한다()
+    {
+        var user1 = new OrgNode { Id = "u1", Name = "미르", IsUser = true };
+        var user2 = new OrgNode { Id = "u2", Name = "미러포토공통", IsUser = true };
+        var dept = new OrgNode { Id = "d1", Name = "운영팀", IsUser = false, Children = [user1, user2] };
+
+        Assert.Equal(
+            "미르에게 「장례 사진 관리자」 을(를) 걸었습니다.",
+            RoleList.FormatAssignMessage([user1], [user1], "장례 사진 관리자"));
+
+        Assert.Equal(
+            "운영팀의 사용자 2명에게 「장례 사진 관리자」 을(를) 걸었습니다.",
+            RoleList.FormatAssignMessage([dept], [user1, user2], "장례 사진 관리자"));
+
+        Assert.Equal(
+            "2명에게 「장례 사진 관리자」 을(를) 걸었습니다.",
+            RoleList.FormatAssignMessage([user1, user2], [user1, user2], "장례 사진 관리자"));
     }
 }
