@@ -5,6 +5,7 @@ using AuthServer.Entities;
 using AuthServer.Services;
 using AuthServer.DTOs;
 using JSini.Shared.DTOs;
+using JSini.Shared.Infrastructure.Captcha;
 
 namespace AuthServer.Endpoints;
 
@@ -253,11 +254,82 @@ public static class UserEndpoints
         })
         .WithName("VerifyEmailCode");
 
+        // 비밀번호 변경 화면의 캡차 문제. 정답은 서버에 남지 않고 토큰의 서명 안에만 있다(CaptchaService 머리말).
+        // 로그인한 사람만 받아 간다 — 게이트웨이가 /api/auth/** 를 익명으로 넘기므로 여기서 스스로 막는다.
+        // 가려 두면 같은 그림이 되살아나므로 캐시를 끈다.
+        group.MapGet("/password/captcha", (UserContext? user, HttpContext http,
+            [FromServices] ICaptchaService captcha) =>
+        {
+            if (user is null)
+            {
+                return Results.Json(ApiResponse<object>.Fail("인증 정보가 없습니다.", "401"), statusCode: 401);
+            }
+
+            http.Response.Headers.CacheControl = "no-store";
+            var c = captcha.Issue();
+            return Results.Ok(ApiResponse<PasswordCaptchaDto>.Ok(new PasswordCaptchaDto
+            {
+                Token = c.Token,
+                Image = "data:image/png;base64," + Convert.ToBase64String(c.Png),
+            }));
+        })
+        .WithName("GetPasswordCaptcha");
+
+        // 「다음에 변경」으로 얼마나 더 미룰 수 있나. 화면이 단추를 세울지 가르는 값이다.
+        group.MapGet("/password/defer", async (UserContext? user,
+            [FromServices] AppDbContext db, [FromServices] PasswordDeferService defer, CancellationToken ct) =>
+        {
+            if (user is null)
+            {
+                return Results.Json(ApiResponse<object>.Fail("인증 정보가 없습니다.", "401"), statusCode: 401);
+            }
+
+            var account = await db.Accounts.AsNoTracking()
+                .FirstOrDefaultAsync(a => a.UserId == user.UserId || a.Id == user.UserId, ct);
+            if (account is null)
+            {
+                return Results.Json(ApiResponse<object>.Fail("계정을 찾을 수 없습니다.", "404"), statusCode: 404);
+            }
+
+            return Results.Ok(ApiResponse<PasswordDeferDto>.Ok(ToDto(await defer.GetStatusAsync(account, ct))));
+        })
+        .WithName("GetPasswordDefer");
+
+        // 한 번 미룬다. 세션은 닫지 않는다 — 비밀번호가 바뀐 것이 아니다.
+        // 미룬 기한은 토큰 클레임으로 나가므로 부르는 쪽은 이 뒤에 토큰을 한 번 갱신해야 실제로 풀린다.
+        group.MapPost("/password/defer", async (UserContext? user, HttpContext http,
+            [FromServices] PasswordDeferService defer, CancellationToken ct) =>
+        {
+            if (user is null)
+            {
+                return Results.Json(ApiResponse<object>.Fail("인증 정보가 없습니다.", "401"), statusCode: 401);
+            }
+
+            var (result, status) = await defer.DeferAsync(
+                user.UserId, LoginCompletion.ResolveClientIp(http), ct);
+
+            if (result != DeferPasswordResult.Success)
+            {
+                var (message, code, http4xx) = result switch
+                {
+                    DeferPasswordResult.AccountNotFound => ("계정을 찾을 수 없습니다.", "404", 404),
+                    DeferPasswordResult.Disabled => ("비밀번호 변경을 미룰 수 없습니다.", "400", 400),
+                    _ => ($"더 미룰 수 없습니다. 미루기는 {status.MaxCount}번까지입니다.", "400", 400),
+                };
+
+                return Results.Json(ApiResponse<object>.Fail(message, code), statusCode: http4xx);
+            }
+
+            return Results.Ok(ApiResponse<PasswordDeferDto>.Ok(ToDto(status)));
+        })
+        .WithName("DeferPasswordChange");
+
         group.MapPost("/change-password", async (UserContext? user, [FromBody] ChangePasswordDto request,
             [FromServices] IUserService userService, [FromServices] LoginThrottle throttle,
-            [FromServices] ILoginLogService loginLog, HttpContext http) =>
+            [FromServices] ILoginLogService loginLog, [FromServices] ICaptchaService captcha,
+            HttpContext http) =>
         {
-            if (user is null) 
+            if (user is null)
             {
                 return Results.Json(ApiResponse<object>.Fail("인증 정보가 없습니다.", "401"), statusCode: 401);
             }
@@ -266,6 +338,15 @@ public static class UserEndpoints
             if (await throttle.RemainingLockAsync(user.UserId) is { } remaining)
             {
                 return Results.Json(ApiResponse<object>.Fail(LoginThrottle.Message(remaining), "429"), statusCode: 429);
+            }
+
+            // 캡차가 먼저다. 비밀번호를 보기 전에 끊어야 이 경로가 비밀번호를 맞춰 보는 기계의 길이 되지 않는다.
+            // 코드를 "CAPTCHA" 로 따로 둔다 — 비밀번호를 틀린 것과 구분되어 보여야 한다.
+            if (captcha.Verify(request.CaptchaToken, request.CaptchaAnswer) != CaptchaVerdict.Passed)
+            {
+                return Results.Json(
+                    ApiResponse<object>.Fail("보안 문자가 맞지 않습니다. 새 그림의 글자를 입력해 주세요.", "CAPTCHA"),
+                    statusCode: 400);
             }
 
             // 90일 만료로 온 사용자에게는 이유를 구분해 돌려준다 — 뭉뚱그리면 무엇을 고칠지 알 수 없다.
@@ -443,4 +524,15 @@ public static class UserEndpoints
     /// <summary>비어 있지 않은 첫 값. 셋 다 비면 빈 글자다.</summary>
     private static string FirstFilled(params string?[] candidates)
         => candidates.FirstOrDefault(c => !string.IsNullOrWhiteSpace(c)) ?? string.Empty;
+
+    /// <summary>미루기 상태를 화면이 받는 모양으로. 남은 횟수는 여기서 한 번만 센다.</summary>
+    private static PasswordDeferDto ToDto(PasswordDeferStatus status) => new()
+    {
+        MaxCount = status.MaxCount,
+        UsedCount = status.UsedCount,
+        RemainingCount = status.RemainingCount,
+        Days = status.Days,
+        CanDefer = status.CanDefer,
+        DeferredUntil = status.DeferredUntil,
+    };
 }

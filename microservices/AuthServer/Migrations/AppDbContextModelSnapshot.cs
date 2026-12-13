@@ -1804,6 +1804,65 @@ namespace AuthServer.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AuthServer.Entities.PasswordChangeDeferral", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id")
+                        .HasComment("줄 번호");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("account_id")
+                        .HasComment("계정 식별자 (scom.accounts.id)");
+
+                    b.Property<string>("ClientIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("client_ip")
+                        .HasComment("미룬 사람의 접속 주소");
+
+                    b.Property<DateTime?>("CycleAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cycle_at")
+                        .HasComment("미룰 때의 accounts.password_changed_at. 주기를 가르는 열쇠다. 모르면 null");
+
+                    b.Property<DateTime>("DeferredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deferred_at")
+                        .HasComment("미룬 때 (UTC)");
+
+                    b.Property<DateTime>("DeferredUntil")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deferred_until")
+                        .HasComment("이때까지는 묻지 않는다 (UTC). 게이트웨이가 토큰의 PwdDeferUntil 로 본다");
+
+                    b.Property<string>("LoginId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("login_id")
+                        .HasComment("로그인 아이디. 조회할 때 계정 표를 타지 않으려고 베껴 둔다");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer")
+                        .HasColumnName("seq")
+                        .HasComment("이번 주기의 몇 번째인가. 1 부터 센다");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "CycleAt");
+
+                    b.ToTable("password_change_deferrals", "scom", t =>
+                        {
+                            t.HasComment("비밀번호 변경을 한 번 미룬 기록.");
+                        });
+                });
+
             modelBuilder.Entity("AuthServer.Entities.PasswordResetToken", b =>
                 {
                     b.Property<string>("Id")

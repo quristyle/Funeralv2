@@ -3,11 +3,13 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
-namespace SiteServer.Services;
+namespace JSini.Shared.Infrastructure.Captcha;
 
 /// <summary>
-/// 문의 폼의 자체 캡차. 그림은 여기서 PNG 로 만들고
+/// 자체 캡차. 그림은 여기서 PNG 로 만들고
 /// 정답은 어디에도 저장하지 않는다. 토큰에 <c>HMAC(열쇠, 발급정보+정답)</c> 만 실어,
 /// 맞는 답을 가진 사람만 같은 서명을 다시 만들 수 있다. 한 토큰은 맞든 틀리든 한 번만 검사한다.
 /// </summary>
@@ -87,7 +89,7 @@ public sealed class CaptchaService : ICaptchaService
         var verdict = VerifyCore(token, answer);
         if (verdict != CaptchaVerdict.Passed)
         {
-            _logger.LogInformation("문의 캡차 불통과: {Verdict}", verdict);
+            _logger.LogInformation("캡차 불통과: {Verdict}", verdict);
         }
         return verdict;
     }

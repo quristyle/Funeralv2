@@ -1,4 +1,5 @@
 using System.Reflection;
+using JSini.Shared.Infrastructure.Captcha;
 using JSini.Shared.Infrastructure.Middleware;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;

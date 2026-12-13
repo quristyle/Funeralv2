@@ -178,7 +178,9 @@ public static class SocialLoginFlow
 
             // 비밀번호가 만료된 계정은 게이트웨이가 다른 경로를 모두 403 으로 막는다. 비밀번호·패스키 로그인과 같은 판단이다.
             return Results.Redirect(
-                result.PasswordExpired ? "/password/change" : SafeReturnUrl(returnUrl));
+                result.PasswordExpired
+                    ? LocalReturnUrl.PasswordChangeUrl(returnUrl)
+                    : SafeReturnUrl(returnUrl));
         })
         .AllowAnonymous()
         .WithName("SocialLoginCallback");

@@ -86,6 +86,9 @@ public class AppDbContext : DbContext
     /// <summary>내부 서버 Ping 감시 대상 장비 목록</summary>
     public DbSet<ServerPingTarget> ServerPingTargets { get; set; }
 
+    /// <summary>비밀번호 변경을 미룬 기록. 몇 번까지 미룰 수 있는지를 여기서 센다 — 엔티티 주석 참고.</summary>
+    public DbSet<PasswordChangeDeferral> PasswordChangeDeferrals { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -255,6 +258,11 @@ public class AppDbContext : DbContext
         // 화면별 집계가 묶는 열쇠다(`route_key`, 없으면 주소).
         modelBuilder.Entity<BlockedAccessLog>()
             .HasIndex(e => e.RouteKey);
+
+        // ── 비밀번호 변경 미루기 ─────────────────────────────
+        // 묻는 것은 늘 「이 계정이 이번 주기에 몇 번 미뤘나」 하나다. 주기는 cycle_at 이 가른다.
+        modelBuilder.Entity<PasswordChangeDeferral>()
+            .HasIndex(e => new { e.AccountId, e.CycleAt });
 
         // ── 보고서 메일 배치 ─────────────────────────────────
         // 자식 둘은 배치를 지우면 함께 지운다(Cascade). 화면의 삭제는 깃발만 세우므로 실제로 끊기는 것은 DB 에서 줄을 지울 때다.

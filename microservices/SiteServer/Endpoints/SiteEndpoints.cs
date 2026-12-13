@@ -1,3 +1,4 @@
+using JSini.Shared.Infrastructure.Captcha;
 using JSini.Shared.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using SiteServer.DTOs;

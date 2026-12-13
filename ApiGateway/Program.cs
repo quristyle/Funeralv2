@@ -503,7 +503,10 @@ var passwordExpiryAllowList = new[]
 {
     "/api/auth/login",                   // 익명 경로지만 명시해 둔다
     "/api/auth/logout",                  // 잠긴 상태에서 나갈 길은 항상 열려 있어야 한다
-    "/api/auth/user/change-password",    // 이 차단을 푸는 유일한 방법
+    "/api/auth/user/change-password",    // 이 차단을 푸는 길
+    "/api/auth/user/password/captcha",   // 그 화면의 캡차 그림 — 못 받으면 비밀번호를 바꿀 수 없다
+    "/api/auth/user/password/defer",     // 「다음에 변경」. 이 차단을 뒤로 미루는 길
+    "/api/auth/refresh",                 // 미룬 직후 새 클레임을 받는 길
     "/api/auth/password",                // 비밀번호 찾기(익명 경로지만, 로그인한 채로 열 수 있다)
     "/api/auth/user/verify-password",    // 잠금화면을 푸는 길은 잠긴 상태에서도 열려 있어야 한다
     "/api/auth/webauthn/verify",         // 같은 잠금화면을 지문으로 푸는 길 (…/verify · …/verify/options)
@@ -546,6 +549,21 @@ if (passwordExpiryDays > 0)
         }
 
         if (DateTimeOffset.UtcNow < changedAt.AddDays(passwordExpiryDays))
+        {
+            await next();
+            return;
+        }
+
+        // 「다음에 변경」으로 미뤄 둔 사람은 그 기한까지 통과시킨다. 기한은 AuthServer 가 토큰에 싣고
+        // (PasswordDeferService), 한도를 다 쓰면 클레임이 더는 늘지 않으므로 그때부터 다시 막힌다.
+        var deferRaw = user.FindFirst("PwdDeferUntil")?.Value;
+        if (!string.IsNullOrWhiteSpace(deferRaw)
+            && DateTimeOffset.TryParse(
+                deferRaw,
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.RoundtripKind,
+                out var deferUntil)
+            && DateTimeOffset.UtcNow < deferUntil)
         {
             await next();
             return;

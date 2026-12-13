@@ -3706,6 +3706,59 @@ a.jsini-social__btn:focus-visible {
 
 .jsini-password__back:hover { color: var(--jsini-auth-ink); }
 
+/* 「다음에 변경」도 같은 조용한 줄이지만 링크가 아니라 단추다(서버를 부른다). 단추 기본 생김새를 걷는다. */
+.jsini-password__defer {
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+}
+
+.jsini-password__defer:disabled { cursor: default; opacity: 0.6; }
+
+/* 한도를 다 쓴 뒤 그 자리에 서는 한 줄. 단추와 같은 자리라 여백도 같다. */
+.jsini-password__defer-done { margin-top: 0.9rem; text-align: center; }
+
+/* 보안 문자 — 그림과 「새 그림」을 한 줄에 두고 답 칸은 그 아래 보통 입력칸으로 둔다. */
+.jsini-captcha__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.5rem;
+}
+
+/* 180×60 으로 그려 보내는 PNG 다. 좁은 화면에서는 줄어들되 비율은 지킨다. */
+.jsini-captcha__image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--jsini-auth-line);
+  border-radius: 4px;
+}
+
+.jsini-captcha__missing {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--jsini-auth-muted);
+}
+
+.jsini-captcha__refresh {
+  flex: 0 0 auto;
+  padding: 0.25rem 0.6rem;
+  font-size: 0.8125rem;
+  color: var(--jsini-auth-muted);
+  background: transparent;
+  border: 1px solid var(--jsini-auth-line);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.jsini-captcha__refresh:hover:not(:disabled) { color: var(--jsini-auth-ink); }
+
+.jsini-captcha__refresh:disabled { cursor: default; opacity: 0.6; }
+
 /* 카드 안의 곁들이는 한 줄도 같은 이유로 고정한다. */
 .jsini-login__card .jsini-hint {
   font-size: 0.8125rem;

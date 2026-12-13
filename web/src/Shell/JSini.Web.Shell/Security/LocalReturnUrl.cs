@@ -26,4 +26,16 @@ public static class LocalReturnUrl
 
         return returnUrl;
     }
+
+    /// <summary>
+    /// 비밀번호가 만료된 사람을 보낼 곳. 가려던 주소를 함께 실어, 「다음에 변경」으로 넘어간 사람이
+    /// 첫 화면이 아니라 제가 가려던 곳에 닿게 한다.
+    /// </summary>
+    public static string PasswordChangeUrl(string? returnUrl)
+    {
+        var safe = Sanitize(returnUrl);
+        return safe == "/"
+            ? "/password/change"
+            : $"/password/change?returnUrl={Uri.EscapeDataString(safe)}";
+    }
 }

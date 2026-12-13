@@ -31,7 +31,8 @@ public sealed record RefreshGrant(Account Account, string SessionId);
 public sealed class AccessTokenFactory(
     AppDbContext db,
     IConfiguration config,
-    IRoleAssignmentService roleAssignmentService)
+    IRoleAssignmentService roleAssignmentService,
+    PasswordDeferService passwordDefer)
 {
     /// <summary>토큰을 발급하는 쪽. 게이트웨이·각 서비스의 <c>ValidIssuer</c> 와 같아야 한다.</summary>
     public const string Issuer = "funeralv2-auth";
@@ -149,6 +150,15 @@ public sealed class AccessTokenFactory(
         if (PasswordStamp(account) is { } stamp)
         {
             claims.Add(new Claim("PwdChangedAt", stamp));
+        }
+
+        // 「다음에 변경」으로 미뤄 둔 기한. 게이트웨이는 만료된 사람이라도 이 시각 전이면 통과시킨다.
+        // 갱신 토큰에는 싣지 않는다 — 갱신할 때마다 DB 에서 다시 읽으므로, 실으면 늘어난 한도가 30일 따라다닌다.
+        if (await passwordDefer.ActiveUntilAsync(account, issuedAt) is { } deferUntil)
+        {
+            claims.Add(new Claim(
+                "PwdDeferUntil",
+                deferUntil.ToString("o", System.Globalization.CultureInfo.InvariantCulture)));
         }
 
         foreach (var roleId in effective.RoleIds)

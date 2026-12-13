@@ -162,7 +162,7 @@ public partial class Login
             "개발 자동 로그인: {LoginId}. 끄려면 appsettings.Local.json 의 DevLogin:Auto 를 false 로 두십시오.", id);
 
         Navigation.NavigateTo(
-            result.PasswordExpired ? "/password/change" : SafeReturnUrl(),
+            result.PasswordExpired ? PasswordChangeUrl() : SafeReturnUrl(),
             forceLoad: true);
     }
 
@@ -190,7 +190,7 @@ public partial class Login
             return;
         }
 
-        var destination = result.PasswordExpired ? "/password/change" : SafeReturnUrl();
+        var destination = result.PasswordExpired ? PasswordChangeUrl() : SafeReturnUrl();
         Navigation.NavigateTo(destination, forceLoad: true);
     }
 
@@ -221,7 +221,7 @@ public partial class Login
 
         // 비밀번호 만료 계정은 다른 경로가 모두 403 이므로 곧바로 변경 화면으로 안내한다.
         var destination = result.PasswordExpired
-            ? "/password/change"
+            ? PasswordChangeUrl()
             : SafeReturnUrl();
 
         // forceLoad: 방금 구운 쿠키를 브라우저가 다시 들고 들어와야 인증된 회로가 만들어진다.
@@ -230,4 +230,7 @@ public partial class Login
     }
 
     private string SafeReturnUrl() => LocalReturnUrl.Sanitize(ReturnUrl);
+
+    /// <summary>비밀번호가 만료된 사람이 갈 곳. 가려던 주소를 실어 보낸다 — 「다음에 변경」이 그리로 돌려보낸다.</summary>
+    private string PasswordChangeUrl() => LocalReturnUrl.PasswordChangeUrl(ReturnUrl);
 }
