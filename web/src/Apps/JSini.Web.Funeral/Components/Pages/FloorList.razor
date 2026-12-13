@@ -111,13 +111,14 @@
                              EmptyText="이 층에 소속된 호실이 없습니다."
                              Reload="@ReloadRoomsAsync">
                         <Columns>
-                            <DxGridDataColumn Caption="고인사진" Width="78" MinWidth="64" AllowSort="false" AllowGroup="false"
+                            <DxGridDataColumn Name="deceased-thumb" Caption="고인" Width="84" MinWidth="68" AllowSort="false" AllowGroup="false"
                                               FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
                                 <CellDisplayTemplate Context="cell">
                                     @{
                                         var room = (Room)cell.DataItem;
                                         var status = RoomStatusOf(room.Id);
                                         var thumb = ThumbnailUrlOf(status);
+                                        var deceasedName = DeceasedNameOf(status);
                                         var deceasedLabel = DeceasedLabelOf(status);
                                     }
                                     @if (!string.IsNullOrWhiteSpace(thumb))
@@ -129,7 +130,16 @@
                                                 @onclick:stopPropagation="true"
                                                 @onclick="@(() => OpenPortraitPreview(room))">
                                             <img class="fn-thumb fn-thumb--portrait" src="@thumb" alt="@($"{deceasedLabel} 영정사진")" loading="lazy" />
+                                            @if (!string.IsNullOrWhiteSpace(deceasedName))
+                                            {
+                                                <span class="fn-thumb-name">@deceasedName</span>
+                                            }
                                         </button>
+                                    }
+                                    else if (!string.IsNullOrWhiteSpace(deceasedName))
+                                    {
+                                        <span class="fn-thumb fn-thumb--portrait fn-thumb--none fn-thumb--text"
+                                              title="@($"{deceasedLabel} (영정사진 없음)")">@deceasedName</span>
                                     }
                                     else
                                     {

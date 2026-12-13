@@ -41,7 +41,7 @@ public partial class FloorList
     private Dictionary<string, int> _roomCount = [];
 
     /// <summary>호실별 현재 빈소 현황. 오른쪽 호실 표의 고인 영정사진 썸네일과 미리보기가 쓴다.</summary>
-    private Dictionary<string, FuneralStatus> _roomStatuses = new(StringComparer.Ordinal);
+    private Dictionary<string, FuneralStatus> _roomStatuses = new(StringComparer.OrdinalIgnoreCase);
 
     private Floor? _selected;
     private IReadOnlyList<Room> _selectedRooms = [];
@@ -131,8 +131,8 @@ public partial class FloorList
         _roomStatuses = statusesTask.Result
             .Where(s => !string.IsNullOrWhiteSpace(s.RoomId)
                         && (s.BuildingId is null || assignedBuildingIds.Contains(s.BuildingId)))
-            .GroupBy(s => s.RoomId, StringComparer.Ordinal)
-            .ToDictionary(g => g.Key, g => g.First(), StringComparer.Ordinal);
+            .GroupBy(s => s.RoomId.Trim(), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
         // 고른 층이 목록에 남아 있으면 새 줄로 갈아 끼우고, 사라졌으면 첫 층으로 옮긴다.
         if (_selected is not null)
@@ -233,7 +233,7 @@ public partial class FloorList
 
         foreach (var roomId in scopedRoomIds)
         {
-            _roomStatuses.Remove(roomId);
+            _roomStatuses.Remove(roomId.Trim());
         }
 
         foreach (var status in statusesTask.Result)
@@ -241,7 +241,7 @@ public partial class FloorList
             if (!string.IsNullOrWhiteSpace(status.RoomId)
                 && (status.BuildingId is null || assignedBuildingIds.Contains(status.BuildingId)))
             {
-                _roomStatuses[status.RoomId] = status;
+                _roomStatuses[status.RoomId.Trim()] = status;
             }
         }
     }
@@ -282,12 +282,19 @@ public partial class FloorList
 
     // ── 고인 영정사진 썸네일 ─────────────────────────────────
 
-    private FuneralStatus? RoomStatusOf(string roomId) =>
-        _roomStatuses.TryGetValue(roomId, out var status) ? status : null;
+    private FuneralStatus? RoomStatusOf(string? roomId) =>
+        !string.IsNullOrWhiteSpace(roomId) && _roomStatuses.TryGetValue(roomId.Trim(), out var status)
+            ? status
+            : null;
+
+    internal static string? DeceasedNameOf(FuneralStatus? status) =>
+        status is { Occupied: true } && !string.IsNullOrWhiteSpace(status.DeceasedName)
+            ? status.DeceasedName.Trim()
+            : null;
 
     private static string DeceasedLabelOf(FuneralStatus? status) =>
-        !string.IsNullOrWhiteSpace(status?.DeceasedName)
-            ? $"故 {status.DeceasedName.Trim()}"
+        DeceasedNameOf(status) is { } name
+            ? $"故 {name}"
             : "고인";
 
     /// <summary>호실에 모셔진 고인의 그리드 썸네일 주소. 빈 호실이거나 영정사진이 없으면 <c>null</c>.</summary>
@@ -329,7 +336,10 @@ public partial class FloorList
 
         if (!string.IsNullOrWhiteSpace(status.PhotoUrl))
         {
-            return FileDownload.RelayUrl(status.PhotoUrl.Trim());
+            var photoUrl = status.PhotoUrl.Trim();
+            return FileDownload.FileIdOf(photoUrl) is { Length: > 0 } id
+                ? FileDownload.UrlFor(id)
+                : FileDownload.RelayUrl(photoUrl);
         }
 
         return null;

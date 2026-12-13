@@ -561,9 +561,38 @@
 }
 
 @media (max-width: 767px) {
-  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn:has(> .fn-thumb-badge) {
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn:has(> .fn-thumb-badge),
+  .commgrd--cards .fn-thumb-grid .dxbl-grid-table > tbody > tr[data-visible-index] > td > .fn-thumb-btn:has(> .fn-thumb-name) {
     position: relative;
   }
+}
+
+/* 고인 썸네일 하단에 얹는 성함 표시. 얼굴이 위쪽에 잡히므로 아래 가장자리에 한 줄로 둔다. */
+.fn-thumb-name {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 2px 4px;
+  background: linear-gradient(transparent, rgb(15 23 42 / 78%));
+  color: #fff;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.fn-thumb--text {
+  padding: 0 4px;
+  opacity: 0.9;
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  color: var(--jsini-text);
+  text-align: center;
+  word-break: keep-all;
 }
 
 /* ── 빈소 카드: 고인 줄 ── 사진이 없는 고인이 흔하므로 없는 것이 기본으로 보이게 빈자리를 남기지 않는다. */

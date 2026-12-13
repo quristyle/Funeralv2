@@ -1,6 +1,13 @@
 using System.Text.RegularExpressions;
+using DevExpress.Blazor;
 using JSini.Web.Funeral.Api;
 using JSini.Web.Funeral.Components.Pages;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
 using Xunit;
 
 namespace JSini.Web.Architecture.Tests;
@@ -52,10 +59,14 @@ public sealed class FloorListRoomTooltipAndThumbnailTests
             @"<DxGridDataColumn\b[^>]*/>|<DxGridDataColumn\b[^>]*>[\s\S]*?</DxGridDataColumn>");
         Assert.True(columns.Count >= 2, "소속 호실 그리드 컬럼이 충분하지 않습니다.");
 
-        // 첫 번째 컬럼은 고인 영정사진 썸네일
+        // 첫 번째 컬럼은 고인 컬럼(고인 영정사진 썸네일 + 성함)
         var thumbColumn = columns[0].Value;
+        Assert.Contains("Caption=\"고인\"", thumbColumn, StringComparison.Ordinal);
+        Assert.Contains("Name=\"deceased-thumb\"", thumbColumn, StringComparison.Ordinal);
         Assert.Contains("ThumbnailUrlOf(status)", thumbColumn, StringComparison.Ordinal);
+        Assert.Contains("DeceasedNameOf(status)", thumbColumn, StringComparison.Ordinal);
         Assert.Contains("fn-thumb--portrait", thumbColumn, StringComparison.Ordinal);
+        Assert.Contains("fn-thumb-name", thumbColumn, StringComparison.Ordinal);
         Assert.Contains("OpenPortraitPreview(room)", thumbColumn, StringComparison.Ordinal);
         Assert.Contains("fn-thumb--none", thumbColumn, StringComparison.Ordinal);
 
@@ -90,6 +101,8 @@ public sealed class FloorListRoomTooltipAndThumbnailTests
         var css = File.ReadAllText(FuneralCssPath);
         Assert.Contains(".fn-dev-room", css, StringComparison.Ordinal);
         Assert.Contains(".fn-room-tip", css, StringComparison.Ordinal);
+        Assert.Contains(".fn-thumb-name", css, StringComparison.Ordinal);
+        Assert.Contains(".fn-thumb--text", css, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -203,6 +216,17 @@ public sealed class FloorListRoomTooltipAndThumbnailTests
         Assert.Equal($"/files/thumbnail/{urlFileId}", FloorList.ThumbnailUrlOf(withApiUrl));
         Assert.Equal($"/files/{urlFileId}", FloorList.PortraitUrlOf(withApiUrl));
 
+        var absoluteApiUrl = new FuneralStatus
+        {
+            RoomId = "r-2b",
+            DeceasedId = "d-2b",
+            DeceasedName = "  이영희  ",
+            PhotoUrl = $"https://portal.jsini.co.kr/api/file/download/{urlFileId}",
+        };
+        Assert.Equal($"/files/thumbnail/{urlFileId}", FloorList.ThumbnailUrlOf(absoluteApiUrl));
+        Assert.Equal($"/files/{urlFileId}", FloorList.PortraitUrlOf(absoluteApiUrl));
+        Assert.Equal("이영희", FloorList.DeceasedNameOf(absoluteApiUrl));
+
         var external = new FuneralStatus
         {
             RoomId = "r-3",
@@ -212,15 +236,159 @@ public sealed class FloorListRoomTooltipAndThumbnailTests
         Assert.Equal("https://cdn.example.com/portrait.jpg", FloorList.ThumbnailUrlOf(external));
         Assert.Equal("https://cdn.example.com/portrait.jpg", FloorList.PortraitUrlOf(external));
 
-        // 빈 호실(고인 미배정)은 사진이 남아 있더라도 썸네일을 표시하지 않는다.
+        // 빈 호실(고인 미배정)은 사진이 남아 있더라도 썸네일과 고인명을 표시하지 않는다.
         var emptyRoom = new FuneralStatus
         {
             RoomId = "r-4",
             DeceasedId = null,
+            DeceasedName = "이전고인",
             PhotoFileId = fileId,
         };
         Assert.Null(FloorList.ThumbnailUrlOf(emptyRoom));
         Assert.Null(FloorList.PortraitUrlOf(emptyRoom));
+        Assert.Null(FloorList.DeceasedNameOf(emptyRoom));
         Assert.Null(FloorList.ThumbnailUrlOf(null));
+    }
+
+    [Fact]
+    public async Task 실제_DxGrid에서_고인_컬럼과_고인_썸네일이_정상_렌더링된다()
+    {
+        const string fileId = "11111111-1111-1111-1111-111111111111";
+
+        var rooms = new[]
+        {
+            new Room { Id = "r-1", Name = "특실 1호", Status = "ACTIVE" },
+            new Room { Id = "r-2", Name = "일반 2호", Status = "ACTIVE" },
+            new Room { Id = "r-3", Name = "일반 3호", Status = "ACTIVE" },
+        };
+        var statuses = new Dictionary<string, FuneralStatus>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["r-1"] = new FuneralStatus
+            {
+                RoomId = "r-1",
+                DeceasedId = "d-1",
+                DeceasedName = "홍길동",
+                PhotoFileId = fileId,
+            },
+            ["r-2"] = new FuneralStatus
+            {
+                RoomId = "r-2",
+                DeceasedId = "d-2",
+                DeceasedName = "김철수",
+            },
+        };
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDevExpressBlazor();
+        services.AddSingleton<IJSRuntime, NoJs>();
+        services.AddSingleton<NavigationManager, Nav>();
+
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<DeceasedColumnGridHost>(ParameterView.FromDictionary(
+                new Dictionary<string, object?>
+                {
+                    [nameof(DeceasedColumnGridHost.Rooms)] = rooms,
+                    [nameof(DeceasedColumnGridHost.Statuses)] = statuses,
+                }));
+            await root.QuiescenceTask;
+            return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains(">고인<", html);
+        Assert.Contains($"/files/thumbnail/{fileId}", html);
+        Assert.Contains("fn-thumb fn-thumb--portrait", html);
+        Assert.Contains("홍길동", html);
+        Assert.Contains("김철수", html);
+        Assert.Contains("없음", html);
+        Assert.Contains("특실 1호", html);
+    }
+
+    private sealed class DeceasedColumnGridHost : ComponentBase
+    {
+        [Parameter] public IReadOnlyList<Room> Rooms { get; set; } = [];
+        [Parameter] public Dictionary<string, FuneralStatus> Statuses { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<DxGrid>(0);
+            builder.AddAttribute(1, nameof(DxGrid.Data), Rooms);
+            builder.AddAttribute(2, nameof(DxGrid.KeyFieldName), nameof(Room.Id));
+            builder.AddAttribute(3, nameof(DxGrid.CssClass), "fn-thumb-grid");
+            builder.AddAttribute(4, nameof(DxGrid.Columns), (RenderFragment)(cols =>
+            {
+                cols.OpenComponent<DxGridDataColumn>(0);
+                cols.AddAttribute(1, nameof(DxGridDataColumn.Name), "deceased-thumb");
+                cols.AddAttribute(2, nameof(DxGridDataColumn.Caption), "고인");
+                cols.AddAttribute(3, nameof(DxGridDataColumn.Width), "84");
+                cols.AddAttribute(4, nameof(DxGridDataColumn.MinWidth), 68);
+                cols.AddAttribute(5, nameof(DxGridDataColumn.AllowSort), false);
+                cols.AddAttribute(6, nameof(DxGridDataColumn.AllowGroup), false);
+                cols.AddAttribute(7, nameof(DxGridDataColumn.FilterRowEditorVisible), false);
+                cols.AddAttribute(8, nameof(DxGridDataColumn.TextAlignment), GridTextAlignment.Center);
+                cols.AddAttribute(9, nameof(DxGridDataColumn.CellDisplayTemplate),
+                    (RenderFragment<GridDataColumnCellDisplayTemplateContext>)(cell => b =>
+                    {
+                        var room = (Room)cell.DataItem;
+                        Statuses.TryGetValue(room.Id, out var status);
+                        var thumb = FloorList.ThumbnailUrlOf(status);
+                        var name = FloorList.DeceasedNameOf(status);
+                        if (!string.IsNullOrWhiteSpace(thumb))
+                        {
+                            b.OpenElement(0, "button");
+                            b.AddAttribute(1, "class", "fn-thumb-btn");
+                            b.OpenElement(2, "img");
+                            b.AddAttribute(3, "class", "fn-thumb fn-thumb--portrait");
+                            b.AddAttribute(4, "src", thumb);
+                            b.CloseElement();
+                            if (!string.IsNullOrWhiteSpace(name))
+                            {
+                                b.OpenElement(5, "span");
+                                b.AddAttribute(6, "class", "fn-thumb-name");
+                                b.AddContent(7, name);
+                                b.CloseElement();
+                            }
+                            b.CloseElement();
+                        }
+                        else if (!string.IsNullOrWhiteSpace(name))
+                        {
+                            b.OpenElement(8, "span");
+                            b.AddAttribute(9, "class", "fn-thumb fn-thumb--portrait fn-thumb--none fn-thumb--text");
+                            b.AddContent(10, name);
+                            b.CloseElement();
+                        }
+                        else
+                        {
+                            b.OpenElement(11, "span");
+                            b.AddAttribute(12, "class", "fn-thumb fn-thumb--portrait fn-thumb--none");
+                            b.AddContent(13, "없음");
+                            b.CloseElement();
+                        }
+                    }));
+                cols.CloseComponent();
+
+                cols.OpenComponent<DxGridDataColumn>(10);
+                cols.AddAttribute(11, nameof(DxGridDataColumn.FieldName), nameof(Room.Name));
+                cols.AddAttribute(12, nameof(DxGridDataColumn.Caption), "호실");
+                cols.CloseComponent();
+            }));
+            builder.CloseComponent();
+        }
+    }
+
+    private sealed class NoJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken ct, object?[]? args) => ValueTask.FromResult(default(TValue)!);
+    }
+
+    private sealed class Nav : NavigationManager
+    {
+        public Nav() => Initialize("https://test/", "https://test/funeral/building/floor");
+        protected override void NavigateToCore(string uri, bool forceLoad) { }
     }
 }
