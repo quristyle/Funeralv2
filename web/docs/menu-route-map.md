@@ -81,7 +81,7 @@
 | /stat/billing | /funeral/stat/billing | funeral/stat/billing/index |
 | /stat/room-usage | /funeral/stat/room-usage | funeral/stat/room-usage/index |
 | /status/funeral-info | /funeral/status/funeral-info | funeral/status/funeral-info/index |
-| /status/funeral-status | /funeral/status/funeral-status | funeral/status/funeral-status/index |
+| ~~/status/funeral-status~~ | (지움 — 빈소 현황 화면·메뉴 제거) | funeral/status/funeral-status/index |
 | ~~/status/deceased-status~~ | (지움 — 고인 현황 화면·메뉴 제거) | funeral/status/deceased-status/index |
 | ~~/status/simple~~ | (지움 — 간편 현황 화면·메뉴 제거) | funeral/status/simple/index |
 | ~~/status/mobile~~ | (지움 — 모바일 현황 화면·메뉴 제거) | funeral/status/mobile/index |
