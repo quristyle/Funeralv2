@@ -970,6 +970,7 @@
   display: flex;
   flex-direction: column;
   padding-top: 0.6rem;
+  overflow: hidden;
 }
 
 /* 표·나무가 남은 높이를 채운다. */
@@ -985,6 +986,81 @@
   min-height: 0;
   height: auto;
   max-height: none;
+}
+
+/* 지정 사용자 탭과 사용자 추가 창의 좌우 분할(`ad-hsplit`). */
+.jsini-shell .ad-hsplit.dxbl-splitter,
+.dxbl-modal-body .ad-hsplit.dxbl-splitter {
+  --dxbl-splitter-pane-padding-x: 0;
+  --dxbl-splitter-pane-padding-y: 0;
+}
+
+.ad-hsplit > .dxbl-splitter-separator {
+  background: var(--jsini-border);
+}
+
+.ad-hsplit > .dxbl-splitter-separator:hover {
+  background: color-mix(in srgb, var(--jsini-accent) 55%, transparent);
+}
+
+/* 조직도 가상 노드(미소속부서 · 미소속 사용자)는 실제 부서와 구분되게 옅게 기울여 적는다. */
+.ad-orgnode--virtual {
+  color: var(--jsini-text-muted);
+  font-style: italic;
+}
+
+@media (width >= 992px) {
+  .ad-hsplit > .dxbl-splitter-pane:first-of-type > .dxbl-splitter-pane-content {
+    padding-right: 0.6rem;
+  }
+
+  .ad-hsplit > .dxbl-splitter-pane:last-of-type > .dxbl-splitter-pane-content {
+    padding-left: 0.6rem;
+  }
+
+  /* 지정 사용자 탭 안의 좌우 판은 남은 높이를 끝까지 채우고, 표·나무가 판 밖으로 넘치지 않게 안에서만 구른다. */
+  .ad-roletabs__body > .ad-hsplit {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content {
+    flex: 1 1 0;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content > .commgrd,
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content > .commtree {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content > .commgrd > .dxbl-grid,
+  .ad-roletabs__body > .ad-hsplit > .dxbl-splitter-pane > .dxbl-splitter-pane-content > .commtree > .dxbl-grid {
+    flex: 1 1 0;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+  }
+
+  .ad-roletabs__body .commtree > .commgrd__foot {
+    flex: 0 0 auto;
+  }
 }
 
 /* 넣기·빼기 단추 줄은 좌우로 놓이는 넓은 화면에서는 감춘다 — 거기서는 끌어 놓는다. */
@@ -1043,7 +1119,8 @@
   /* 탭 상자들이 펴진 나무를 자르지 않게 한다 — 넓은 화면에서 판 높이에 묶으려고 건 `overflow: hidden` 이 여기서는 쪽 아래를 잘라 낼 뿐이다. */
   .ad-roletabs,
   .ad-roletabs > .dxbl-tabs-content-panel,
-  .ad-roletabs .dxbl-tabs-content {
+  .ad-roletabs .dxbl-tabs-content,
+  .ad-roletabs__body {
     overflow: visible;
   }
 

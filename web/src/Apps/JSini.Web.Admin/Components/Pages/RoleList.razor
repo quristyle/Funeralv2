@@ -196,9 +196,9 @@
                                     </PermissionView>
                                     <CommTree TItem="OrgNode" Data="@_orgTree"
                                               KeyFieldName="@nameof(OrgNode.Id)"
-                                              ParentKeyFieldName="@nameof(OrgNode.ParentId)"
                                               ChildrenFieldName="@nameof(OrgNode.Children)"
-                                              EmptyText="조직도를 불러오지 못했습니다."
+                                              EmptyText="지정되지 않은 사용자가 없습니다."
+                                              Reload="@ReloadOrgTreeAsync"
                                               SelectedItem="@_pickedNode"
                                               SelectedItemChanged="@((OrgNode? n) => _pickedNode = n)"
                                               OnRowDoubleClick="@AddNodeAsync"
@@ -211,8 +211,9 @@
                                                     @{
                                                         var n = (OrgNode)cell.DataItem;
                                                     }
-                                                    <span style="@(n.IsUser ? "color: var(--bs-primary);" : "")">
-                                                        @n.Name @(n.IsUser ? $"({n.LoginId})" : "")
+                                                    <span class="@(n.IsVirtual ? "ad-orgnode--virtual" : null)"
+                                                          style="@(n.IsUser ? "color: var(--bs-primary);" : null)">
+                                                        @n.Name @(n.IsUser && !string.IsNullOrWhiteSpace(n.LoginId) ? $"({n.LoginId})" : "")
                                                     </span>
                                                 </CellDisplayTemplate>
                                             </DxTreeListDataColumn>
@@ -359,9 +360,9 @@
                                 <DxSplitterPane>
                                     <CommTree TItem="OrgNode" Data="@_orgTree"
                                               KeyFieldName="@nameof(OrgNode.Id)"
-                                              ParentKeyFieldName="@nameof(OrgNode.ParentId)"
                                               ChildrenFieldName="@nameof(OrgNode.Children)"
-                                              EmptyText="조직도를 불러오지 못했습니다."
+                                              EmptyText="지정되지 않은 사용자가 없습니다."
+                                              Reload="@ReloadOrgTreeAsync"
                                               AllowDragRows="true"
                                               AllowedDropTarget="DevExpress.Blazor.TreeListAllowedDropTarget.External"
                                               ItemsDropped="@OnTreeItemsDroppedAsync">
@@ -371,8 +372,9 @@
                                                     @{
                                                         var n = (OrgNode)cell.DataItem;
                                                     }
-                                                    <span style="@(n.IsUser ? "color: var(--bs-primary);" : "")">
-                                                        @n.Name @(n.IsUser ? $"({n.LoginId})" : "")
+                                                    <span class="@(n.IsVirtual ? "ad-orgnode--virtual" : null)"
+                                                          style="@(n.IsUser ? "color: var(--bs-primary);" : null)">
+                                                        @n.Name @(n.IsUser && !string.IsNullOrWhiteSpace(n.LoginId) ? $"({n.LoginId})" : "")
                                                     </span>
                                                 </CellDisplayTemplate>
                                             </DxTreeListDataColumn>

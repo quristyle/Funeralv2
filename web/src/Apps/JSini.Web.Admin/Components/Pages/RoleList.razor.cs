@@ -46,57 +46,273 @@ public partial class RoleList
     private bool _roleEditOpen;
     private RoleDto _editRole = new();
 
+    /// <summary>회사 소속이지만 부서가 없는 사용자를 묶는 가상 부서 이름과 식별자 앞머리.</summary>
+    public const string NoDeptName = "미소속부서";
+
+    public const string NoDeptIdPrefix = "__NODEPT__:";
+
+    /// <summary>회사에도 소속되지 않은 사용자를 묶는 가상 최상위 노드.</summary>
+    public const string UnassignedCompanyId = "__NO_COMPANY__";
+
+    public const string UnassignedCompanyName = "미소속 사용자";
+
     // ── 지정 사용자 ────────────────────────────────────────
     private IReadOnlyList<RoleUserDto> _users = [];
 
+    private IReadOnlyList<CompanyDto> _orgCompanies = [];
+    private IReadOnlyList<DeptDto> _orgDepts = [];
+    private IReadOnlyList<AccountDto> _orgAccounts = [];
+    private bool _orgLoaded;
+
     private IReadOnlyList<OrgNode> _orgTree = Array.Empty<OrgNode>();
 
-    private async Task LoadOrgTreeAsync()
+    private async Task LoadOrgTreeAsync(bool force = false)
     {
-        if (_orgTree.Count > 0) return;
-        var companies = await Api.GetCompaniesAsync();
-        var nodes = new List<OrgNode>();
-        foreach (var c in companies)
+        if (_orgLoaded && !force) return;
+
+        try
         {
-            var companyNode = new OrgNode { Id = c.Id, Name = c.Name, IsUser = false };
-            nodes.Add(companyNode);
-            
-            var depts = await Api.GetDeptsAsync(c.Id);
-            var deptNodes = depts.ToDictionary(d => d.Id, d => new OrgNode { Id = d.Id, ParentId = d.Pid ?? c.Id, Name = d.Name, IsUser = false });
-            
-            foreach (var d in depts)
+            var companiesTask = Api.GetCompaniesAsync();
+            var deptsTask = Api.GetAllDeptsAsync();
+            var accountsTask = Api.GetAccountsAsync();
+
+            await Task.WhenAll(companiesTask, deptsTask, accountsTask);
+
+            _orgCompanies = companiesTask.Result;
+            _orgDepts = deptsTask.Result;
+            _orgAccounts = accountsTask.Result;
+            _orgLoaded = true;
+            RebuildOrgTree();
+        }
+        catch (ApiException ex)
+        {
+            Say($"조직도를 불러오지 못했습니다 — {ex.Message}", NoticeTone.Error);
+        }
+    }
+
+    private Task ReloadOrgTreeAsync() => LoadOrgTreeAsync(force: true);
+
+    private void RebuildOrgTree()
+    {
+        if (!_orgLoaded)
+        {
+            _orgTree = Array.Empty<OrgNode>();
+            return;
+        }
+
+        var assignedIds = _users.Select(u => u.Id).ToHashSet(StringComparer.Ordinal);
+        _orgTree = BuildOrgTree(_orgCompanies, _orgDepts, _orgAccounts, assignedIds);
+
+        if (_pickedNode is { IsUser: true } picked && assignedIds.Contains(picked.Id))
+        {
+            _pickedNode = null;
+        }
+    }
+
+    /// <summary>선택된 역할에 지정되지 않은 전체 사용자를 회사·부서(하위 부서 포함)·미소속부서·미소속 사용자 트리로 구성한다.</summary>
+    public static IReadOnlyList<OrgNode> BuildOrgTree(
+        IReadOnlyList<CompanyDto> companies,
+        IReadOnlyList<DeptDto> depts,
+        IReadOnlyList<AccountDto> accounts,
+        IReadOnlyCollection<string> assignedUserIds)
+    {
+        var assigned = assignedUserIds is HashSet<string> set
+            ? set
+            : new HashSet<string>(assignedUserIds, StringComparer.Ordinal);
+
+        var eligible = accounts
+            .Where(a => !string.IsNullOrEmpty(a.Id) && !assigned.Contains(a.Id))
+            .ToList();
+
+        var companyMap = companies.ToDictionary(c => c.Id, StringComparer.Ordinal);
+
+        var deptsByCompany = depts
+            .Where(d => !string.IsNullOrEmpty(d.CompanyId))
+            .GroupBy(d => d.CompanyId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+
+        var validDeptsByCompany = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var (cid, rootDepts) in deptsByCompany)
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            void CollectDeptIds(IEnumerable<DeptDto> list)
             {
-                var node = deptNodes[d.Id];
-                if (d.Pid != null && deptNodes.TryGetValue(d.Pid, out var parent))
+                foreach (var d in list)
                 {
-                    parent.Children.Add(node);
-                }
-                else
-                {
-                    companyNode.Children.Add(node);
+                    ids.Add(d.Id);
+                    if (d.Children is { Count: > 0 })
+                    {
+                        CollectDeptIds(d.Children);
+                    }
                 }
             }
-            
-            foreach (var d in depts)
+
+            CollectDeptIds(rootDepts);
+            validDeptsByCompany[cid] = ids;
+        }
+
+        var usersByDept = new Dictionary<string, List<AccountDto>>(StringComparer.Ordinal);
+        var noDeptUsersByCompany = new Dictionary<string, List<AccountDto>>(StringComparer.Ordinal);
+        var noCompanyUsers = new List<AccountDto>();
+
+        foreach (var u in eligible)
+        {
+            if (string.IsNullOrEmpty(u.CompanyId) || !companyMap.ContainsKey(u.CompanyId))
             {
-                var users = await Api.GetDeptUsersAsync(d.Id);
-                foreach (var u in users)
+                noCompanyUsers.Add(u);
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(u.DeptId)
+                && validDeptsByCompany.TryGetValue(u.CompanyId, out var companyDeptIds)
+                && companyDeptIds.Contains(u.DeptId))
+            {
+                if (!usersByDept.TryGetValue(u.DeptId, out var list))
                 {
-                    var userNode = new OrgNode 
-                    { 
-                        Id = u.Id,
-                        ParentId = d.Id,
-                        Name = u.UserName,
-                        LoginId = u.LoginId,
-                        CompanyName = c.Name,
-                        DeptName = d.Name,
-                        IsUser = true 
-                    };
-                    deptNodes[d.Id].Children.Add(userNode);
+                    list = [];
+                    usersByDept[u.DeptId] = list;
                 }
+                list.Add(u);
+            }
+            else
+            {
+                if (!noDeptUsersByCompany.TryGetValue(u.CompanyId, out var list))
+                {
+                    list = [];
+                    noDeptUsersByCompany[u.CompanyId] = list;
+                }
+                list.Add(u);
             }
         }
-        _orgTree = nodes;
+
+        static string DisplayUserName(AccountDto u) =>
+            string.IsNullOrWhiteSpace(u.UserName) ? u.LoginId : u.UserName;
+
+        static OrgNode CreateUserNode(AccountDto u, string parentId, string? companyName, string? deptName) =>
+            new()
+            {
+                Id = u.Id,
+                ParentId = parentId,
+                Name = DisplayUserName(u),
+                LoginId = u.LoginId,
+                CompanyName = companyName,
+                DeptName = deptName,
+                IsUser = true,
+            };
+
+        OrgNode? BuildDeptNode(DeptDto d, string parentId, string companyName)
+        {
+            var deptNode = new OrgNode
+            {
+                Id = d.Id,
+                ParentId = parentId,
+                Name = d.Name,
+                CompanyName = companyName,
+                DeptName = d.Name,
+                IsUser = false,
+            };
+
+            if (d.Children is { Count: > 0 })
+            {
+                foreach (var childDept in d.Children)
+                {
+                    var childNode = BuildDeptNode(childDept, d.Id, companyName);
+                    if (childNode is not null)
+                    {
+                        deptNode.Children.Add(childNode);
+                    }
+                }
+            }
+
+            if (usersByDept.TryGetValue(d.Id, out var deptUsers))
+            {
+                foreach (var u in deptUsers
+                    .OrderBy(DisplayUserName, StringComparer.Ordinal)
+                    .ThenBy(x => x.LoginId, StringComparer.Ordinal))
+                {
+                    deptNode.Children.Add(CreateUserNode(u, d.Id, companyName, d.Name));
+                }
+            }
+
+            return deptNode.Children.Count > 0 ? deptNode : null;
+        }
+
+        var roots = new List<OrgNode>();
+
+        foreach (var c in companies)
+        {
+            var companyNode = new OrgNode
+            {
+                Id = c.Id,
+                ParentId = null,
+                Name = c.Name,
+                CompanyName = c.Name,
+                IsUser = false,
+            };
+
+            if (deptsByCompany.TryGetValue(c.Id, out var companyDepts))
+            {
+                foreach (var d in companyDepts)
+                {
+                    var deptNode = BuildDeptNode(d, c.Id, c.Name);
+                    if (deptNode is not null)
+                    {
+                        companyNode.Children.Add(deptNode);
+                    }
+                }
+            }
+
+            if (noDeptUsersByCompany.TryGetValue(c.Id, out var noDeptUsers) && noDeptUsers.Count > 0)
+            {
+                var noDeptNode = new OrgNode
+                {
+                    Id = NoDeptIdPrefix + c.Id,
+                    ParentId = c.Id,
+                    Name = NoDeptName,
+                    CompanyName = c.Name,
+                    DeptName = NoDeptName,
+                    IsUser = false,
+                    IsVirtual = true,
+                };
+
+                foreach (var u in noDeptUsers
+                    .OrderBy(DisplayUserName, StringComparer.Ordinal)
+                    .ThenBy(x => x.LoginId, StringComparer.Ordinal))
+                {
+                    noDeptNode.Children.Add(CreateUserNode(u, noDeptNode.Id, c.Name, NoDeptName));
+                }
+
+                companyNode.Children.Add(noDeptNode);
+            }
+
+            if (companyNode.Children.Count > 0)
+            {
+                roots.Add(companyNode);
+            }
+        }
+
+        if (noCompanyUsers.Count > 0)
+        {
+            var unassignedNode = new OrgNode
+            {
+                Id = UnassignedCompanyId,
+                ParentId = null,
+                Name = UnassignedCompanyName,
+                IsUser = false,
+                IsVirtual = true,
+            };
+
+            foreach (var u in noCompanyUsers
+                .OrderBy(DisplayUserName, StringComparer.Ordinal)
+                .ThenBy(x => x.LoginId, StringComparer.Ordinal))
+            {
+                unassignedNode.Children.Add(CreateUserNode(u, unassignedNode.Id, null, NoDeptName));
+            }
+
+            roots.Add(unassignedNode);
+        }
+
+        return roots;
     }
 
     private Task OnGridItemsDroppedAsync(DevExpress.Blazor.GridItemsDroppedEventArgs e) =>
@@ -317,7 +533,7 @@ public partial class RoleList
 
         await ReloadAsync();
 
-        // 조직도는 역할 목록 뒤에 읽는다 — 회사마다 부서를 따로 묻느라 호출이 여러 번 나가서, 먼저 읽으면 왼쪽 목록이 늦게 뜬다.
+        // 조직도는 역할 목록 뒤에 읽는다 — 왼쪽 목록이 먼저 뜨게 한다.
         await LoadOrgTreeAsync();
     }
 
@@ -426,6 +642,8 @@ public partial class RoleList
             _users = await Api.GetRoleUsersAsync(role.Id);
             _menus = await Api.GetRoleMenusAsync(role.Id);
             _menuTree = BuildTree(_menus);
+            _pickedNode = null;
+            RebuildOrgTree();
 
             return _menus.Count;
         }, "이 역할에 걸 수 있는 메뉴가 없습니다.", "역할 권한을 읽지 못했습니다");
@@ -438,11 +656,14 @@ public partial class RoleList
         _menus = [];
         _menuTree = [];
         _selectedMenuRow = null;
+        _pickedNode = null;
+        RebuildOrgTree();
     }
 
     private Task LoadUsersAsync() => _role is null ? Task.CompletedTask : LoadAsync(async () =>
     {
         _users = await Api.GetRoleUsersAsync(_role.Id);
+        RebuildOrgTree();
         return _users.Count;
     }, "지정된 사용자가 없습니다.", "지정 사용자를 읽지 못했습니다");
 
