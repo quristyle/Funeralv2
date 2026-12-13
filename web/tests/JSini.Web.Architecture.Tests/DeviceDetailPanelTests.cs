@@ -38,14 +38,29 @@ public sealed class DeviceDetailPanelTests
     private static string LedCode => FuneralPath("Components", "Shared", "DeviceLed.razor.cs");
     private static string DeceasedRazor => FuneralPath("Components", "Shared", "DeviceDeceasedPanel.razor");
     private static string DeceasedCode => FuneralPath("Components", "Shared", "DeviceDeceasedPanel.razor.cs");
+    private static string ScreenEditorRazor => FuneralPath("Components", "Shared", "DeviceScreenEditor.razor");
+    private static string ScreenEditorCode => FuneralPath("Components", "Shared", "DeviceScreenEditor.razor.cs");
 
-    /// <summary>상세 판과 그 판이 그리는 「동작 · 장식」 부품들. 상세 화면 위에 함께 선다.</summary>
+    /// <summary>상세 판과 그 판이 그리는 부품들. 상세 화면 위에 함께 선다.</summary>
     private static string[] PanelAndParts =>
     [
         PanelRazor,
         FuneralPath("Components", "Shared", "DeviceConfigEditor.razor"),
         FuneralPath("Components", "Shared", "DeviceRibbonEditor.razor"),
         FuneralPath("Components", "Shared", "DeviceOverlayEditor.razor"),
+        ScreenEditorRazor,
+    ];
+
+    /// <summary>상세 판과 그 하위 부품의 코드 파일들. 상세 화면 주소는 권한표에 없어 <c>Can(MenuAction.*)</c> 를 바로 쓰면 편집·저장이 막힌다.</summary>
+    private static string[] PanelAndPartCodes =>
+    [
+        PanelCode,
+        InfoFormCode,
+        FuneralPath("Components", "Shared", "DeviceConfigEditor.razor.cs"),
+        FuneralPath("Components", "Shared", "DeviceRibbonEditor.razor.cs"),
+        FuneralPath("Components", "Shared", "DeviceOverlayEditor.razor.cs"),
+        ScreenEditorCode,
+        DeceasedCode,
     ];
 
     [Fact]
@@ -343,13 +358,31 @@ public sealed class DeviceDetailPanelTests
         // 판이 그리는 부품들도 그 화면 위에 함께 서므로 같은 경로를 들어야 한다.
         foreach (var file in PanelAndParts)
         {
-            var views = Regex.Matches(File.ReadAllText(file), @"<PermissionView\b[^>]*>");
+            var text = File.ReadAllText(file);
+            var views = Regex.Matches(text, @"<PermissionView\b[^>]*>");
 
             Assert.All(views, m => Assert.True(
                 m.Value.Contains("Path=\"@MenuPath\"", StringComparison.Ordinal)
                 || m.Value.Contains("Path=\"@DeviceDetailPanel.MenuPath\"", StringComparison.Ordinal),
                 $"{Path.GetFileName(file)}: PermissionView 에 경로가 없습니다 — {m.Value}"));
+
+            Assert.False(
+                Regex.IsMatch(text, @"(?<!\.)Can\s*\(\s*MenuAction\."),
+                $"{Path.GetFileName(file)}: 지금 주소로 따지는 Can(MenuAction.*) 대신 DeviceDetailPanel.MenuPath 로 따져야 합니다.");
         }
+
+        // 코드 파일에서도 BasePage.Can(MenuAction.*) 는 현재 주소(/funeral/building/device/{id})로 따져 상세 화면의 편집·이동이 통째로 막힌다.
+        foreach (var file in PanelAndPartCodes)
+        {
+            var text = File.ReadAllText(file);
+            Assert.False(
+                Regex.IsMatch(text, @"(?<!\.)Can\s*\(\s*MenuAction\."),
+                $"{Path.GetFileName(file)}: 지금 주소로 따지는 Can(MenuAction.*) 대신 Permissions.Can(DeviceDetailPanel.MenuPath, ...) 를 써야 합니다.");
+        }
+
+        // 편집 탭(DeviceScreenEditor)은 목록 경로로 수정 권한을 확인해야 상세 화면에서도 장식 이동·크기 조절·저장이 동작한다.
+        var screenEditor = File.ReadAllText(ScreenEditorCode);
+        Assert.Contains("Permissions.Can(DeviceDetailPanel.MenuPath, MenuAction.Update)", screenEditor);
     }
 
     [Fact]

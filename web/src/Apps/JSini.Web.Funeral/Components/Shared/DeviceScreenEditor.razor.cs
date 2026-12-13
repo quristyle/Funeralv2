@@ -115,7 +115,10 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     private bool _previewOnly;
     private bool _useSampleWhenEmpty = true;
 
-    private bool CanEdit => Can(MenuAction.Update) && !_previewOnly;
+    /// <summary>수정 권한. 상세 화면(/funeral/building/device/{id})은 권한표에 없어 목록 화면 경로로 따진다.</summary>
+    private bool CanUpdate => Permissions.Can(DeviceDetailPanel.MenuPath, MenuAction.Update);
+
+    private bool CanEdit => CanUpdate && !_previewOnly;
 
     private bool IsPortrait =>
         string.Equals(Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
@@ -395,7 +398,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     /// <summary>배치한 장식과 문구를 서버에 일괄 저장한다. 저장 후 플레이어에 실시간 반영된다.</summary>
     public async Task SaveAsync()
     {
-        if (!Can(MenuAction.Update))
+        if (!CanUpdate)
         {
             Say("수정 권한이 없습니다.", NoticeTone.Warning);
             return;
