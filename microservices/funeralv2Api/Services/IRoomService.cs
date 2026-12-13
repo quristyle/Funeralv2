@@ -8,9 +8,13 @@ namespace funeralv2Api.Services;
 public interface IRoomService
 {
     /// <summary>
-    /// 호실 목록 조회 (회사, 건물, 층 필터 적용)
+    /// 호실 목록 조회 (회사, 건물, 층 필터 및 허용 건물 범위 적용)
     /// </summary>
-    Task<List<RoomDto>> GetRoomsAsync(string? companyId, string? buildingId, string? floorId);
+    Task<List<RoomDto>> GetRoomsAsync(
+        string? companyId,
+        string? buildingId,
+        string? floorId,
+        IReadOnlyCollection<string>? allowedBuildingIds = null);
 
     /// <summary>
     /// 배정(이동) 가능한 호실 목록 — ACTIVE 이고 점유 중이 아닌 호실만.

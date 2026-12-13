@@ -139,4 +139,42 @@ public sealed class AssignedBuildingSelectionTests
         Assert.Contains("allowed.Contains(r.BuildingId)", statusService, StringComparison.Ordinal);
         Assert.Contains("allowedBuildingIds.Contains(d.BuildingId)", statusService, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void 층관리_화면과_층_호실_API는_로그인_사용자에게_할당된_건물만_조회한다()
+    {
+        var floorRazor = RazorSource.Read(Path.Combine(FuneralRoot, "Components", "Pages", "FloorList.razor"));
+        var floorCs = File.ReadAllText(Path.Combine(FuneralRoot, "Components", "Pages", "FloorList.razor.cs"));
+        var filterCs = File.ReadAllText(Path.Combine(FuneralRoot, "Components", "Shared", "BuildingFilter.razor.cs"));
+        var api = File.ReadAllText(Path.Combine(FuneralRoot, "Api", "FuneralApi.cs"));
+        var floorEndpoints = File.ReadAllText(Path.Combine(ApiRoot, "Endpoints", "FloorEndpoints.cs"));
+        var floorService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "FloorService.cs"));
+        var roomEndpoints = File.ReadAllText(Path.Combine(ApiRoot, "Endpoints", "RoomEndpoints.cs"));
+        var roomService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "RoomService.cs"));
+
+        // /funeral/building/floor 화면은 전체 층 목록이 아니라 할당 건물 전용 GetMyFloorsAsync 를 호출하고 방어 필터도 적용한다.
+        Assert.Contains("@page \"/funeral/building/floor\"", floorRazor, StringComparison.Ordinal);
+        Assert.Contains("Api.GetMyBuildingsAsync()", floorCs, StringComparison.Ordinal);
+        Assert.Contains("Api.GetMyFloorsAsync(_buildingId)", floorCs, StringComparison.Ordinal);
+        Assert.DoesNotContain("Api.GetFloorsAsync(", floorCs, StringComparison.Ordinal);
+        Assert.Contains("assignedBuildingIds.Contains(f.BuildingId)", floorCs, StringComparison.Ordinal);
+        Assert.Contains("assignedBuildingIds.Contains(r.BuildingId)", floorCs, StringComparison.Ordinal);
+
+        Assert.Contains("Api.GetMyFloorsAsync(BuildingId)", filterCs, StringComparison.Ordinal);
+        Assert.Contains("GetMyFloorsAsync(", api, StringComparison.Ordinal);
+        Assert.Contains("funeral/building/floor/mine", api, StringComparison.Ordinal);
+
+        // 백엔드 /building/floor/mine 및 /building/room/list 는 로그인 사용자의 할당 건물 범위만 반환한다.
+        Assert.Contains("group.MapGet(\"/mine\"", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("Results.Unauthorized()", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsForUserAsync(user.UserId", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("floorService.GetFloorsAsync(buildingId, assignedBuildingIds)", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("allowedBuildingIds", floorService, StringComparison.Ordinal);
+        Assert.Contains("allowed.Contains(f.BuildingId)", floorService, StringComparison.Ordinal);
+
+        Assert.Contains("Results.Unauthorized()", roomEndpoints, StringComparison.Ordinal);
+        Assert.Contains("roomService.GetRoomsAsync(companyId, buildingId, floorId, assignedBuildingIds)", roomEndpoints, StringComparison.Ordinal);
+        Assert.Contains("allowedBuildingIds", roomService, StringComparison.Ordinal);
+        Assert.Contains("allowed.Contains(r.BuildingId)", roomService, StringComparison.Ordinal);
+    }
 }

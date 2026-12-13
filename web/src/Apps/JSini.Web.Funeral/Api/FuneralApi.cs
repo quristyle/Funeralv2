@@ -28,6 +28,10 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task<IReadOnlyList<Floor>> GetFloorsAsync(string? buildingId = null, CancellationToken ct = default)
         => gateway.GetListAsync<Floor>("funeral/building/floor/list" + Query(("buildingId", buildingId)), ct);
 
+    /// <summary>로그인 사용자에게 할당된 건물의 층 목록. 층 관리 화면과 공용 건물 필터가 쓴다.</summary>
+    public Task<IReadOnlyList<Floor>> GetMyFloorsAsync(string? buildingId = null, CancellationToken ct = default)
+        => gateway.GetListAsync<Floor>("funeral/building/floor/mine" + Query(("buildingId", buildingId)), ct);
+
     public Task CreateFloorAsync(Floor data, CancellationToken ct = default)
         => gateway.PostAsync("funeral/building/floor", data, ct);
 

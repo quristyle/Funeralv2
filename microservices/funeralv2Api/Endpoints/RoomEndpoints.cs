@@ -15,14 +15,24 @@ public static class RoomEndpoints
     {
         var group = app.MapGroup("/building/room").AddApiResponseWrapper();
 
-        // 호실 목록 조회 (회사, 건물, 층 필터 적용)
+        // 호실 목록 조회 (회사, 건물, 층 필터 적용 — 로그인 사용자에게 할당된 건물 범위만 반환)
         group.MapGet("/list", async (
-            [FromQuery] string? companyId, 
-            [FromQuery] string? buildingId, 
-            [FromQuery] string? floorId, 
-            [FromServices] IRoomService roomService) =>
+            [FromQuery] string? companyId,
+            [FromQuery] string? buildingId,
+            [FromQuery] string? floorId,
+            UserContext? user,
+            [FromServices] IRoomService roomService,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            return await roomService.GetRoomsAsync(companyId, buildingId, floorId);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var list = await roomService.GetRoomsAsync(companyId, buildingId, floorId, assignedBuildingIds);
+            return Results.Ok(list);
         })
         .WithName("GetRooms");
 

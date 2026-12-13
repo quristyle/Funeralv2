@@ -8,9 +8,11 @@ namespace funeralv2Api.Services;
 public interface IFloorService
 {
     /// <summary>
-    /// 층 목록 조회 (건물 필터 적용)
+    /// 층 목록 조회 (건물 필터 및 허용 건물 범위 적용)
     /// </summary>
-    Task<List<FloorDto>> GetFloorsAsync(string? buildingId);
+    Task<List<FloorDto>> GetFloorsAsync(
+        string? buildingId,
+        IReadOnlyCollection<string>? allowedBuildingIds = null);
 
     /// <summary>
     /// 단일 층 상세 조회

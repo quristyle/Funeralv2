@@ -21,15 +21,33 @@ public class RoomService : IRoomService
     }
 
     /// <summary>
-    /// 호실 목록 조회 (회사, 건물, 층 필터 적용)
+    /// 호실 목록 조회 (회사, 건물, 층 필터 및 허용 건물 범위 적용)
     /// </summary>
-    public async Task<List<RoomDto>> GetRoomsAsync(string? companyId, string? buildingId, string? floorId)
+    public async Task<List<RoomDto>> GetRoomsAsync(
+        string? companyId,
+        string? buildingId,
+        string? floorId,
+        IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
         _logger.LogInformation("Retrieving rooms list. CompanyId: {CompanyId}, BuildingId: {BuildingId}, FloorId: {FloorId}", companyId, buildingId, floorId);
-        
+
+        var allowed = NormalizeAllowedBuildingIds(allowedBuildingIds);
+        if (allowed is not null
+            && (allowed.Count == 0
+                || (!string.IsNullOrWhiteSpace(buildingId)
+                    && !allowed.Contains(buildingId, StringComparer.Ordinal))))
+        {
+            return new List<RoomDto>();
+        }
+
         var query = _context.Rooms
             .Include(r => r.Floor)
             .Where(r => !r.IsDeleted);
+
+        if (allowed is not null)
+        {
+            query = query.Where(r => allowed.Contains(r.BuildingId));
+        }
 
         if (!string.IsNullOrEmpty(floorId))
         {
@@ -200,5 +218,18 @@ public class RoomService : IRoomService
 
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    private static List<string>? NormalizeAllowedBuildingIds(IReadOnlyCollection<string>? allowedBuildingIds)
+    {
+        if (allowedBuildingIds is null)
+        {
+            return null;
+        }
+
+        return allowedBuildingIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 }

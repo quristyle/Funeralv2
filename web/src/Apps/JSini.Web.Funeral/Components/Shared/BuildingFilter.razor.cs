@@ -155,7 +155,7 @@ public partial class BuildingFilter
             return;
         }
 
-        var floorsTask = ShowFloor ? Api.GetFloorsAsync(BuildingId) : null;
+        var floorsTask = ShowFloor ? Api.GetMyFloorsAsync(BuildingId) : null;
         var roomsTask = ShowRoom
             ? Api.GetRoomsAsync(buildingId: BuildingId, floorId: FloorId)
             : null;

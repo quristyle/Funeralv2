@@ -34,20 +34,31 @@ public partial class FloorList
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        // 넷을 나란히 받는다. 건물 목록은 로그인 사용자에게 할당된 건물만 편집 폼 고르개에 넣고, 구분 코드는 오른쪽 호실 표가 쓴다.
+        // 넷을 나란히 받는다. 건물·층 목록은 로그인 사용자에게 할당된 건물 범위만 조회하고, 구분 코드는 오른쪽 호실 표가 쓴다.
         var buildings = Api.GetMyBuildingsAsync();
-        var floors = Api.GetFloorsAsync(_buildingId);
+        var floors = Api.GetMyFloorsAsync(_buildingId);
         var roomsTask = Api.GetRoomsAsync(buildingId: _buildingId);
         var types = Codes.GetAsync("ROOM_TYPE");
 
         await Task.WhenAll(buildings, floors, roomsTask, types);
 
         _buildings = buildings.Result;
-        _floors = floors.Result;
+        var assignedBuildingIds = _buildings
+            .Select(b => b.Id)
+            .ToHashSet(StringComparer.Ordinal);
+
+        if (!string.IsNullOrEmpty(_buildingId) && !assignedBuildingIds.Contains(_buildingId))
+        {
+            _buildingId = null;
+        }
+
+        _floors = [.. floors.Result.Where(f => assignedBuildingIds.Contains(f.BuildingId))];
         _roomTypes = types.Result;
         _roomTypeLabel = CommonCodeClient.Labeler(_roomTypes);
 
-        var rooms = roomsTask.Result;
+        var rooms = roomsTask.Result
+            .Where(r => r.BuildingId is not null && assignedBuildingIds.Contains(r.BuildingId))
+            .ToList();
         _roomCount = rooms
             .Where(r => r.FloorId is not null)
             .GroupBy(r => r.FloorId!)
@@ -118,8 +129,15 @@ public partial class FloorList
             return;
         }
 
-        _selectedRooms = list;
-        _roomCount[targetId] = list.Count;
+        var assignedBuildingIds = _buildings
+            .Select(b => b.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var scoped = list
+            .Where(r => r.BuildingId is not null && assignedBuildingIds.Contains(r.BuildingId))
+            .ToList();
+
+        _selectedRooms = scoped;
+        _roomCount[targetId] = scoped.Count;
     }
 
     /// <summary>새 층의 기본값. 조건줄의 건물을 넣고(빼면 목록에서 사라진다), 정렬은 마지막 뒤에 붙인다(0 이면 맨 앞에 끼어든다).</summary>

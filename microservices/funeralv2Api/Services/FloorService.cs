@@ -21,15 +21,31 @@ public class FloorService : IFloorService
     }
 
     /// <summary>
-    /// 층 목록 조회 (건물 필터 적용)
+    /// 층 목록 조회 (건물 필터 및 허용 건물 범위 적용)
     /// </summary>
-    public async Task<List<FloorDto>> GetFloorsAsync(string? buildingId)
+    public async Task<List<FloorDto>> GetFloorsAsync(
+        string? buildingId,
+        IReadOnlyCollection<string>? allowedBuildingIds = null)
     {
         _logger.LogInformation("Retrieving floors list for BuildingId: {BuildingId}", buildingId);
-        
+
+        var allowed = NormalizeAllowedBuildingIds(allowedBuildingIds);
+        if (allowed is not null
+            && (allowed.Count == 0
+                || (!string.IsNullOrWhiteSpace(buildingId)
+                    && !allowed.Contains(buildingId, StringComparer.Ordinal))))
+        {
+            return new List<FloorDto>();
+        }
+
         var query = _context.Floors
             .Include(f => f.Building)
             .Where(f => !f.IsDeleted);
+
+        if (allowed is not null)
+        {
+            query = query.Where(f => allowed.Contains(f.BuildingId));
+        }
 
         if (!string.IsNullOrEmpty(buildingId))
         {
@@ -150,5 +166,18 @@ public class FloorService : IFloorService
 
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    private static List<string>? NormalizeAllowedBuildingIds(IReadOnlyCollection<string>? allowedBuildingIds)
+    {
+        if (allowedBuildingIds is null)
+        {
+            return null;
+        }
+
+        return allowedBuildingIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
     }
 }
