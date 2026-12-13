@@ -213,8 +213,24 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.4rem;
   padding: 0.5rem 0.75rem;
   font-size: var(--jsini-fs-md);
+}
+
+/* 호실·장비 이름이 길어도 딱지를 밀어내지 않는다 — 딱지가 카드 밖으로 나가면 종류를 못 읽는다. */
+.fn-preview__who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-preview__tags {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 /* 걸린 음원·영상·사진. 안 걸린 것도 자리를 지키고 흐리게만 둔다 — 칸이 사라지면 카드끼리 줄이 어긋난다. */

@@ -40,18 +40,21 @@
                 </div>
             </div>
 
-            @* 장비명·코드·유형·최근 접속도 함께 본다. 그림만 있으면 호실 없는 장비(입구 안내·키오스크)가 어느 것인지 알 수 없다. *@
+            @* 장비명·코드·최근 접속도 함께 본다. 그림만 있으면 호실 없는 장비(입구 안내·키오스크)가 어느 것인지 알 수 없다.
+               종류는 딱지로 올린다 — 모형의 생김새가 종류마다 다르므로 그림과 이름을 맞춰 보는 열쇠다. *@
             <figcaption class="fn-preview__caption">
-                <span>@(string.IsNullOrWhiteSpace(p.RoomName) ? p.Name : p.RoomName)</span>
-                <span class="jsini-badge @(p.IsOnline ? "jsini-badge--on" : "jsini-badge--off")">
-                    @(p.IsOnline ? "온라인" : "오프라인")
+                <span class="fn-preview__who">@(string.IsNullOrWhiteSpace(p.RoomName) ? p.Name : p.RoomName)</span>
+                <span class="fn-preview__tags">
+                    <span class="jsini-badge jsini-badge--info">@TypeName(p.DeviceType)</span>
+                    <span class="jsini-badge @(p.IsOnline ? "jsini-badge--on" : "jsini-badge--off")">
+                        @(p.IsOnline ? "온라인" : "오프라인")
+                    </span>
                 </span>
             </figcaption>
 
             <div class="fn-preview__meta">
                 <span>@p.Name</span>
                 <span>@(p.DeviceCode ?? "코드 없음")</span>
-                <span>@TypeName(p.DeviceType)</span>
                 <span>최근 @(p.LastConnectedAt?.Kst("MM-dd HH:mm") ?? "-")</span>
             </div>
 
