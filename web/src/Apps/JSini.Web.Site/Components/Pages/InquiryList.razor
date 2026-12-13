@@ -55,6 +55,13 @@
                 }
             </div>
         </Toolbar>
+        <ContextMenuItems>
+            <PermissionView Action="MenuAction.Delete">
+                <CommMenuItem Text="선택한 문의 삭제" IconCssClass="fa-solid fa-trash-can"
+                              Enabled="@(_picked.Count > 0)"
+                              Click="@DeletePickedAsync" />
+            </PermissionView>
+        </ContextMenuItems>
         <Columns>
             <DxGridSelectionColumn Width="50" />
             <DxGridDataColumn FieldName="@nameof(InquiryDto.CreatedAt)" Caption="접수" Width="150" DisplayFormat="yyyy-MM-dd HH:mm" />
