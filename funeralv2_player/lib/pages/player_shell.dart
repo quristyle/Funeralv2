@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import '../models/device_models.dart';
+import '../services/display/debug_overlay_service.dart';
 import '../services/player/media_player_service.dart';
 
 /// [플레이어 공통 셸 위젯]
@@ -67,7 +68,7 @@ class PlayerShell extends StatelessWidget {
                       // [레이어 2] 실제 콘텐츠 위젯 (영정사진, 호실 정보 테이블 등)
                       child,
 
-                      // [레이어 3] 투명 설정 버튼 및 우하단 디버그 로그 오버레이
+                      // [레이어 3] 투명 설정 버튼 및 우하단 디버그 로그 오버레이(환경설정에서 켠 동안만)
                       if (showSettingsIcon)
                         Positioned(
                           top: 20,
@@ -84,16 +85,34 @@ class PlayerShell extends StatelessWidget {
                       Positioned(
                         bottom: 10,
                         right: 10,
-                        child: GestureDetector(
-                          onTap: onOpenSettings, // 디버그 텍스트 탭 시에도 즉시 설정 진입 허용
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            color: Colors.black54,
-                            child: Text(
-                              'DEBUG: ${device.deviceType} | v:${device.isVideoEnabled} | m:${device.isMusicEnabled}${debugFileName != null ? " ($debugFileName)" : ""}',
-                              style: const TextStyle(color: Colors.yellow, fontSize: 10, fontWeight: FontWeight.bold),
-                            ),
-                          ),
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: DebugOverlayService.enabled,
+                          builder: (context, showDebug, _) {
+                            if (!showDebug) return const SizedBox.shrink();
+                            // 창이 작을 때 화면을 덮지 않도록 높이에 비례시킨다.
+                            final double fontSize =
+                                (constraints.maxHeight * 0.022).clamp(12.0, 26.0);
+                            return GestureDetector(
+                              onTap: onOpenSettings, // 디버그 텍스트 탭 시에도 즉시 설정 진입 허용
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: fontSize * 0.7,
+                                  vertical: fontSize * 0.35,
+                                ),
+                                color: Colors.black54,
+                                child: Text(
+                                  'DEBUG: ${device.code} | ${device.deviceType}'
+                                  ' | v:${device.isVideoEnabled} | m:${device.isMusicEnabled}'
+                                  '${debugFileName != null ? " ($debugFileName)" : ""}',
+                                  style: TextStyle(
+                                    color: Colors.yellow,
+                                    fontSize: fontSize,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
 

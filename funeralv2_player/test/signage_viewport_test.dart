@@ -11,6 +11,7 @@ import 'package:funeralv2_player/pages/portrait/portrait_view.dart';
 import 'package:funeralv2_player/pages/settings_screen.dart';
 import 'package:funeralv2_player/services/display/player_font_service.dart';
 import 'package:funeralv2_player/services/network/device_mac_service.dart';
+import 'package:funeralv2_player/services/display/debug_overlay_service.dart';
 import 'package:funeralv2_player/services/network/link_probe.dart';
 import 'package:funeralv2_player/services/update/update_service.dart';
 import 'package:funeralv2_player/widgets/signage_viewport.dart';
@@ -904,6 +905,7 @@ void main() {
           onRecheckLinks: () {},
           onOpenUpdateDialog: onOpenUpdate ?? () {},
           onSelectFont: onSelectFont ?? (_) {},
+          onToggleDebugOverlay: (_) {},
           onToggleWindowFreeMove: onToggleWindow ?? (_) {},
           onCancel: onCancel ?? () {},
           onSave: onSave ?? () {},
@@ -962,6 +964,11 @@ void main() {
     await tester.enterText(find.widgetWithText(TextFormField, 'JSI-06-0007'), 'JSI-99-0001');
     await tester.pump();
     expect(codeController.text, 'JSI-99-0001');
+    // debug 표시는 꺼진 것이 기본이라 글자가 없다. 켜면 입력한 장비코드가 따라 붙는다.
+    expect(find.textContaining('DEBUG:'), findsNothing);
+    DebugOverlayService.enabled.value = true;
+    addTearDown(() => DebugOverlayService.enabled.value = false);
+    await tester.pump();
     expect(find.textContaining('Code: JSI-99-0001'), findsOneWidget);
 
     await tester.tap(find.byTooltip('화면 회전'));
@@ -1032,6 +1039,7 @@ void main() {
           onRecheckLinks: () {},
           onOpenUpdateDialog: () {},
           onSelectFont: (_) {},
+          onToggleDebugOverlay: (_) {},
           onToggleWindowFreeMove: (_) {},
           onCancel: () {},
           onSave: () {},

@@ -12,6 +12,7 @@ import 'services/update/update_service.dart';
 import 'services/cache/cache_manager.dart';
 import 'widgets/auto_hide_cursor.dart';
 import 'services/display/window_mode_service.dart';
+import 'services/display/debug_overlay_service.dart';
 import 'services/display/player_font_service.dart';
 import 'services/network/device_mac_service.dart';
 import 'package:http/http.dart' as http;
@@ -38,6 +39,7 @@ void main() async {
   // 키를 실어야 하므로 여기서 한 번 읽는다. 키가 없으면 아무 영향이 없다.
   await DeviceAuth.load();
   await PlayerFontService.load();
+  await DebugOverlayService.load();
 
   if (Platform.isWindows) {
     try {

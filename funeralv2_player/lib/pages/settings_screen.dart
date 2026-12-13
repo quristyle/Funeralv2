@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth/device_auth.dart';
+import '../services/display/debug_overlay_service.dart';
 import '../services/display/player_font_service.dart';
 import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
@@ -388,6 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onRecheckLinks: _recheckLinks,
       onOpenUpdateDialog: _openUpdateDialog,
       onSelectFont: PlayerFontService.save,
+      onToggleDebugOverlay: DebugOverlayService.save,
       onToggleWindowFreeMove: _setWindowFreeMove,
       onCancel: widget.onCancel,
       onSave: () async {
@@ -439,6 +441,7 @@ class SettingsContent extends StatelessWidget {
   final VoidCallback onRecheckLinks;
   final VoidCallback onOpenUpdateDialog;
   final ValueChanged<PlayerFont> onSelectFont;
+  final ValueChanged<bool> onToggleDebugOverlay;
   final ValueChanged<bool> onToggleWindowFreeMove;
   final VoidCallback? onCancel;
   final VoidCallback onSave;
@@ -469,6 +472,7 @@ class SettingsContent extends StatelessWidget {
     required this.onRecheckLinks,
     required this.onOpenUpdateDialog,
     required this.onSelectFont,
+    required this.onToggleDebugOverlay,
     required this.onToggleWindowFreeMove,
     this.onCancel,
     required this.onSave,
@@ -718,6 +722,63 @@ class SettingsContent extends StatelessWidget {
             style: TextStyle(color: Colors.white38, fontSize: isPortrait ? 17 : 16),
           ),
         ],
+      ),
+    );
+  }
+
+  /// [debug 표시 영역] 켜는 즉시 저장되고, 표출 화면으로 돌아가면 다시 시작 없이 적용된다.
+  Widget _buildDebugSection({required bool isPortrait}) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: DebugOverlayService.enabled,
+      builder: (context, showDebug, _) => InkWell(
+        onTap: () => onToggleDebugOverlay(!showDebug),
+        borderRadius: BorderRadius.circular(10),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Transform.scale(
+                scale: 1.25,
+                child: Checkbox(
+                  value: showDebug,
+                  onChanged: (v) => onToggleDebugOverlay(v ?? false),
+                  activeColor: _gold,
+                  checkColor: Colors.black,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'debug 표시',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _gold,
+                        fontWeight: FontWeight.bold,
+                        fontSize: isPortrait ? 20 : 19,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '표출 화면 우하단에 장비코드와 재생 상태를 띄웁니다. 현장 화면에 글자가 보이므로 평소에는 꺼 둡니다.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white38,
+                        fontSize: isPortrait ? 17 : 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1098,12 +1159,16 @@ class SettingsContent extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 40),
-        // 오른쪽 열: 글꼴·창 모드 설정
+        // 오른쪽 열: 글꼴·debug 표시·창 모드 설정
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildFontSection(isPortrait: false),
+              const SizedBox(height: 20),
+              const Divider(color: Colors.white12, height: 1),
+              const SizedBox(height: 14),
+              _buildDebugSection(isPortrait: false),
               if (showWindowModeSection) ...[
                 const SizedBox(height: 20),
                 const Divider(color: Colors.white12, height: 1),
@@ -1134,6 +1199,8 @@ class SettingsContent extends StatelessWidget {
         const Divider(color: Colors.white12, height: 1),
         const SizedBox(height: 20),
         _buildFontSection(isPortrait: true),
+        const SizedBox(height: 18),
+        _buildDebugSection(isPortrait: true),
         if (showWindowModeSection) ...[
           const SizedBox(height: 18),
           _buildWindowModeSection(isPortrait: true),
@@ -1277,31 +1344,37 @@ class SettingsContent extends StatelessWidget {
                   },
                 ),
 
-                // 우하단 레이어: 디버그 모니터링 텍스트 오버레이 박스
+                // 우하단 레이어: 디버그 모니터링 텍스트 오버레이 박스(「debug 표시」를 켠 동안만)
                 Positioned(
                   left: 16,
                   right: 16,
                   bottom: 12,
                   child: Align(
                     alignment: Alignment.bottomRight,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      color: Colors.black54,
-                      child: AnimatedBuilder(
-                        animation: Listenable.merge([codeController, ipController]),
-                        builder: (context, _) {
-                          return Text(
-                            'DEBUG: settings_screen.dart | Code: ${codeController.text} | IP: ${ipController.text}',
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge(
+                          [codeController, ipController, DebugOverlayService.enabled]),
+                      builder: (context, _) {
+                        if (!DebugOverlayService.enabled.value) {
+                          return const SizedBox.shrink();
+                        }
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                          color: Colors.black54,
+                          child: Text(
+                            'DEBUG: settings_screen.dart'
+                            ' | Code: ${codeController.text}'
+                            ' | IP: ${ipController.text}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.yellow,
-                              fontSize: 13,
+                              fontSize: 22,
                               fontWeight: FontWeight.bold,
                             ),
-                          );
-                        },
-                      ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ),
