@@ -13,10 +13,10 @@ public static class SystemEndpoints
     {
         var group = app.MapGroup("/system");
 
-        // 사용자 계정(Account) 관리
-        group.MapGet("/account/list", async ([FromServices] IUserService userService) =>
+        // 사용자 계정(Account) 관리 — roleCategory 를 주면 해당 카테고리의 활성 역할을 가진 계정만 걸러 반환한다.
+        group.MapGet("/account/list", async ([FromQuery] string? roleCategory, [FromServices] IUserService userService) =>
         {
-            var accounts = await userService.GetAccountsAsync();
+            var accounts = await userService.GetAccountsAsync(roleCategory);
             return Results.Ok(ApiResponse<List<AccountDto>>.Ok(accounts));
         })
         .WithName("GetAccountList");

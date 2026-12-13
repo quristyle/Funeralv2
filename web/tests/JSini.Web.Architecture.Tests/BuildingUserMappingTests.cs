@@ -1,11 +1,13 @@
 using System.Text.RegularExpressions;
+using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Pages;
 using Xunit;
 
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
 /// 건물별 사용자 배정 화면(/funeral/building/user)이 건물→사용자 · 사용자→건물
-/// 양방향 배정과 메뉴·시스템관리자 권한 SQL을 갖추고 있는지 검증한다.
+/// 양방향 배정, 장례식장 역할 카테고리 필터링, 메뉴·시스템관리자 권한 SQL을 갖추고 있는지 검증한다.
 /// </summary>
 public sealed class BuildingUserMappingTests
 {
@@ -28,6 +30,12 @@ public sealed class BuildingUserMappingTests
 
     private static string PageCodeBehindPath => Path.Combine(
         WebRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Pages", "BuildingUserMapping.razor.cs");
+
+    private static string AuthEndpointsPath => Path.Combine(
+        RepoRoot(), "microservices", "AuthServer", "Endpoints", "SystemEndpoints.cs");
+
+    private static string AuthUserServicePath => Path.Combine(
+        RepoRoot(), "microservices", "AuthServer", "Services", "UserService.cs");
 
     private static string MenuSqlPath => Path.Combine(
         RepoRoot(), "deploy", "sql", "building-users-menu-2026-12-13.sql");
@@ -52,14 +60,51 @@ public sealed class BuildingUserMappingTests
     }
 
     [Fact]
-    public void 건물별_사용자_코드비하인드는_건물_사용자_배정목록을_함께_읽고_증분_저장한다()
+    public void 건물별_사용자_코드비하인드는_장례식장_카테고리_사용자만_조회하고_증분_저장한다()
     {
         var cs = File.ReadAllText(PageCodeBehindPath);
 
+        Assert.Equal("장례식장", BuildingUserMapping.TargetRoleCategory);
         Assert.Contains("Api.GetBuildingsAsync()", cs, StringComparison.Ordinal);
-        Assert.Contains("Api.GetPortalAccountsAsync()", cs, StringComparison.Ordinal);
+        Assert.Contains("Api.GetPortalAccountsAsync(TargetRoleCategory)", cs, StringComparison.Ordinal);
         Assert.Contains("Api.GetBuildingUsersAsync()", cs, StringComparison.Ordinal);
         Assert.Contains("Api.ApplyBuildingUsersAsync(", cs, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void FilterEligibleAccounts는_장례식장_카테고리_권한롤_보유_사용자만_추린다()
+    {
+        var accounts = new List<PortalAccount>
+        {
+            new() { LoginId = "f_active", UserName = "나장례", Status = "ACTIVE", RoleCategories = ["장례식장"] },
+            new() { LoginId = "f_multi", UserName = "가장례", Status = "ACTIVE", RoleCategories = ["공통", " 장례식장 "] },
+            new() { LoginId = "f_multi", UserName = "가장례중복", Status = "ACTIVE", RoleCategories = ["장례식장"] },
+            new() { LoginId = "f_inactive_assigned", UserName = "다퇴사", Status = "INACTIVE", RoleCategories = ["장례식장"] },
+            new() { LoginId = "f_inactive_unassigned", UserName = "라퇴사", Status = "INACTIVE", RoleCategories = ["장례식장"] },
+            new() { LoginId = "sys_admin", UserName = "관리자", Status = "ACTIVE", RoleCategories = ["시스템", "공통"] },
+            new() { LoginId = "sys_assigned", UserName = "배정된비장례", Status = "ACTIVE", RoleCategories = ["헬프데스크"] },
+            new() { LoginId = "no_cat", UserName = "무분류", Status = "ACTIVE", RoleCategories = [] },
+            new() { LoginId = " ", UserName = "공백아이디", Status = "ACTIVE", RoleCategories = ["장례식장"] },
+        };
+
+        var assigned = new HashSet<string>(StringComparer.Ordinal) { "f_inactive_assigned", "sys_assigned" };
+
+        var filtered = BuildingUserMapping.FilterEligibleAccounts(accounts, assigned);
+
+        Assert.Equal(["f_multi", "f_active", "f_inactive_assigned"], filtered.Select(a => a.LoginId));
+    }
+
+    [Fact]
+    public void AuthServer_계정목록_API는_역할_카테고리_필터와_카테고리_목록을_지원한다()
+    {
+        var endpoints = File.ReadAllText(AuthEndpointsPath);
+        var service = File.ReadAllText(AuthUserServicePath);
+
+        Assert.Contains("[FromQuery] string? roleCategory", endpoints, StringComparison.Ordinal);
+        Assert.Contains("GetAccountsAsync(roleCategory)", endpoints, StringComparison.Ordinal);
+        Assert.Contains("RoleCategories = roleCategories", service, StringComparison.Ordinal);
+        Assert.Contains("RoleCompanies", service, StringComparison.Ordinal);
+        Assert.Contains("RoleDepartments", service, StringComparison.Ordinal);
     }
 
     [Fact]

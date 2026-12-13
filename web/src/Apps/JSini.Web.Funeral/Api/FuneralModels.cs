@@ -757,7 +757,9 @@ public sealed class PortalAccount
     public string? CompanyName { get; set; }
     public string? DeptId { get; set; }
     public string? DeptName { get; set; }
+    public List<string> RoleIds { get; set; } = [];
     public List<string> RoleNames { get; set; } = [];
+    public List<string> RoleCategories { get; set; } = [];
 }
 
 // ── 파일 업로드 ─────────────────────────────────────────────────

@@ -15,9 +15,9 @@ public interface IUserService
     Task<UserInfoDto?> GetUserInfoAsync(string userIdOrKey);
 
     /// <summary>
-    /// 전체 계정 목록을 조회합니다.
+    /// 전체 계정 목록을 조회합니다. <paramref name="roleCategory"/> 를 지정하면 해당 카테고리의 활성 역할을 가진 계정만 걸러 반환합니다.
     /// </summary>
-    Task<List<AccountDto>> GetAccountsAsync();
+    Task<List<AccountDto>> GetAccountsAsync(string? roleCategory = null);
 
     /// <summary>
     /// 신규 계정을 생성합니다.

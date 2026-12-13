@@ -334,9 +334,9 @@ public sealed class FuneralApi(GatewayClient gateway)
 
     // ── 건물-사용자 배정 ────────────────────────────────────────
 
-    /// <summary>포털 계정 목록. 건물-사용자 배정 화면이 사용자 후보를 읽을 때 쓴다.</summary>
-    public Task<IReadOnlyList<PortalAccount>> GetPortalAccountsAsync(CancellationToken ct = default)
-        => gateway.GetListAsync<PortalAccount>("auth/system/account/list", ct);
+    /// <summary>포털 계정 목록. 건물-사용자 배정 화면이 사용자 후보를 읽을 때 쓴다. <paramref name="roleCategory"/> 를 주면 해당 카테고리의 권한 역할을 가진 계정만 조회한다.</summary>
+    public Task<IReadOnlyList<PortalAccount>> GetPortalAccountsAsync(string? roleCategory = null, CancellationToken ct = default)
+        => gateway.GetListAsync<PortalAccount>($"auth/system/account/list{Query(("roleCategory", roleCategory))}", ct);
 
     /// <summary>활성 건물-사용자 배정 전체.</summary>
     public Task<IReadOnlyList<BuildingUserLink>> GetBuildingUsersAsync(CancellationToken ct = default)

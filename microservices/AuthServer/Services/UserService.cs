@@ -322,8 +322,8 @@ public class UserService : IUserService
         };
     }
 
-    /// <summary>전체 계정 목록을 조회한다.</summary>
-    public async Task<List<AccountDto>> GetAccountsAsync()
+    /// <summary>전체 계정 목록을 조회한다. <paramref name="roleCategory"/> 가 주어지면 해당 카테고리의 활성 역할을 가진 계정만 반환한다.</summary>
+    public async Task<List<AccountDto>> GetAccountsAsync(string? roleCategory = null)
     {
         var accounts = await _db.Accounts
             .Include(a => a.Company)
@@ -334,6 +334,29 @@ public class UserService : IUserService
         var roleAccounts = await _db.RoleAccounts
             .Include(ra => ra.Role)
             .ToListAsync();
+
+        var activeRoleCategories = await _db.Roles.AsNoTracking()
+            .Where(r => !r.IsDeleted && r.Status == 1 && r.Category != null && r.Category != "")
+            .Select(r => new { r.Id, r.Category })
+            .ToDictionaryAsync(r => r.Id, r => r.Category!.Trim(), StringComparer.Ordinal);
+
+        var companyRoleMap = (await _db.RoleCompanies.AsNoTracking()
+            .Where(rc => !rc.IsDeleted)
+            .Select(rc => new { rc.CompanyId, rc.RoleId })
+            .ToListAsync())
+            .GroupBy(rc => rc.CompanyId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.RoleId).ToList(), StringComparer.Ordinal);
+
+        var deptRoleMap = (await _db.RoleDepartments.AsNoTracking()
+            .Where(rd => !rd.IsDeleted)
+            .Select(rd => new { rd.DepartmentId, rd.RoleId })
+            .ToListAsync())
+            .GroupBy(rd => rd.DepartmentId, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.RoleId).ToList(), StringComparer.Ordinal);
+
+        var deptParentMap = await _db.Departments.AsNoTracking()
+            .Where(d => !d.IsDeleted)
+            .ToDictionaryAsync(d => d.Id, d => d.ParentId, StringComparer.Ordinal);
 
         var socialLogins = await _db.AccountSocialLogins
             .Where(l => !l.IsDeleted)
@@ -347,7 +370,7 @@ public class UserService : IUserService
             );
 
         var roleMap = roleAccounts
-            .Where(ra => ra.Role != null)
+            .Where(ra => !ra.IsDeleted && ra.Role != null)
             .GroupBy(ra => ra.AccountId)
             .ToDictionary(
                 g => g.Key,
@@ -356,6 +379,53 @@ public class UserService : IUserService
                     RoleNames = g.Select(ra => ra.Role!.Name).ToList()
                 }
             );
+
+        List<string> ResolveRoleCategories(Account account, List<string>? directRoleIds)
+        {
+            var categories = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            void Collect(IEnumerable<string>? roleIds)
+            {
+                if (roleIds is null) return;
+                foreach (var roleId in roleIds)
+                {
+                    if (activeRoleCategories.TryGetValue(roleId, out var cat) && !string.IsNullOrWhiteSpace(cat))
+                    {
+                        categories.Add(cat);
+                    }
+                }
+            }
+
+            // 1) 회사 부여 역할
+            if (!string.IsNullOrEmpty(account.CompanyId)
+                && companyRoleMap.TryGetValue(account.CompanyId, out var compRoles))
+            {
+                Collect(compRoles);
+            }
+
+            // 2) 부서 부여 역할 (상위 부서 포함)
+            if (!string.IsNullOrEmpty(account.DepartmentId))
+            {
+                var seen = new HashSet<string>(StringComparer.Ordinal);
+                var cursor = account.DepartmentId;
+                while (!string.IsNullOrEmpty(cursor) && seen.Add(cursor))
+                {
+                    if (deptRoleMap.TryGetValue(cursor, out var dRoles))
+                    {
+                        Collect(dRoles);
+                    }
+
+                    cursor = deptParentMap.TryGetValue(cursor, out var parentId) ? parentId : null;
+                }
+            }
+
+            // 3) 계정 직접 부여 역할
+            Collect(directRoleIds);
+
+            return categories.OrderBy(c => c, StringComparer.Ordinal).ToList();
+        }
+
+        var categoryFilter = string.IsNullOrWhiteSpace(roleCategory) ? null : roleCategory.Trim();
 
         return accounts.Select(a => {
             // 대표(is_primary)를 맨 앞에 세운다 — 아래에서 첫 줄을 그대로 대표 칸에 담는다.
@@ -418,6 +488,7 @@ public class UserService : IUserService
             var avatarDetail = a.ProfileDetails?.FirstOrDefault(p => p.DetailType == "Avatar");
 
             roleMap.TryGetValue(a.Id, out var rolesInfo);
+            var roleCategories = ResolveRoleCategories(a, rolesInfo?.RoleIds);
 
             return new AccountDto
             {
@@ -450,6 +521,7 @@ public class UserService : IUserService
 
                 RoleIds = rolesInfo?.RoleIds ?? new List<string>(),
                 RoleNames = rolesInfo?.RoleNames ?? new List<string>(),
+                RoleCategories = roleCategories,
 
                 // ProfileDetails 는 위에서 Include 로 읽으므로 추가 조회가 없다.
                 Avatar = avatarDetail?.Content,
@@ -463,7 +535,10 @@ public class UserService : IUserService
                 // 개발 업무용 확장 속성 — ProfileDetails 를 이미 Include 로 읽으므로 추가 조회가 없다.
                 DevAttributes = DevAttributesOf(a),
             };
-        }).ToList();
+        })
+        .Where(dto => categoryFilter is null
+            || dto.RoleCategories.Contains(categoryFilter, StringComparer.OrdinalIgnoreCase))
+        .ToList();
     }
 
     /// <summary>신규 계정을 만든다. 비밀번호는 InitialPassword 가 정한 값을 해시로 저장하고, 평문은 이 응답에만 실어 보내며, 만료 시계를 지나게 해 첫 로그인에서 바꾸게 한다.</summary>

@@ -33,6 +33,9 @@ public class AccountDto
     public List<string> RoleIds { get; set; } = new();
     public List<string> RoleNames { get; set; } = new();
 
+    /// <summary>계정이 보유한 활성 역할(회사·부서·계정 부여 포함)의 카테고리 목록.</summary>
+    public List<string> RoleCategories { get; set; } = new();
+
     /// <summary>연결된 소셜 공급자 목록 (google, naver, kakao 등)</summary>
     public List<string> SocialProviders { get; set; } = new();
 
