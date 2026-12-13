@@ -33,7 +33,6 @@ public static class RouteAliases
         ["/status"] = "/funeral/status",
         ["/status/funeral-info"] = "/funeral/status/funeral-info",
         ["/status/funeral-status"] = "/funeral/status/funeral-status",
-        ["/status/deceased-status"] = "/funeral/status/deceased-status",
         ["/help"] = "/funeral/help",
         ["/help/qna"] = "/funeral/help/qna",
         ["/help/faq"] = "/funeral/help/faq",

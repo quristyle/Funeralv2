@@ -1,7 +1,7 @@
 @page "/funeral/deceased"
 @attribute [RouteKey("funeral.deceased")]
 
-@* [고인 관리] — DB 메뉴 `/building/deceased`. 인적 사항과 호실 배정을 다룬다. 진행 상태(출상)는 고인 현황 쪽이다.
+@* [고인 관리] — DB 메뉴 `/building/deceased`. 인적 사항·호실 배정과 진행 상태(출상)를 다룬다.
 호실 이동은 상세 저장과 따로 간다. 상세로 옮기면 그 사이 다른 사람이 고친 이름·나이를 덮는다(MoveDeceasedRoomAsync). 조회 조건 이름은 name 이다. keyword 로 보내면 조용히 무시되어 전체가 나온다. *@
 
 @inherits DataPage
