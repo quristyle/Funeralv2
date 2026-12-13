@@ -7530,7 +7530,42 @@ a.jsini-social__btn:focus-visible {
   flex: 1 1 auto;
 }
 
-/* 저장·닫기는 바닥 칸이 아니라 **본문 맨 끝**에 있다(DevExpress 가 PopupEditForm 에 .dxbl-modal-footer 를 두지 않는다). 그대로 두면 폼이 길수록 아래로 밀려, 칸 서른짜리 창은 휴대폰에서 1,900px 을 굴러야 단추에 닿는다. 굴림 상자 바닥에 붙여 늘 보이게 한다. 그림자는 본문 아래 여백만큼을 같은 색으로 덮는 띠다 — 붙는 자리를 제 containing block(FORM)이 content box 에서 끊어 그만큼 뒤가 비친다. */
+/* 저장·닫기(.dxbl-grid-edit-form-buttons)는 .dxbl-modal-footer 가 아니라 <form> 맨 끝에
+   그려지므로 .dxbl-modal-body 자체가 구르면 스크롤이 하단 버튼까지 영향을 준다.
+   DevExpress 기본(.dxbl-modal > ... > .dxbl-modal-body, 자릿수 0-5-0)보다 높은 자릿수로
+   바깥 틀의 패딩·스크롤을 걷고, 본문 래퍼(.jsini-gridpopup__body)만 구르게 분리한다. */
+.dxbl-modal > .dxbl-modal-root > .dxbl-popup.jsini-gridpopup > .dxbl-modal-content > .dxbl-modal-body:has(.jsini-gridpopup__body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+
+.jsini-gridpopup .dxbl-modal-body:has(.jsini-gridpopup__body) > :has(.jsini-gridpopup__body),
+.jsini-gridpopup .dxbl-modal-body:has(.jsini-gridpopup__body) form:has(> .jsini-gridpopup__body) {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.jsini-gridpopup .jsini-gridpopup__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: var(--dxbl-popup-body-padding-y, 1.25rem) var(--dxbl-popup-body-padding-x, 1.25rem);
+}
+
+.jsini-gridpopup .jsini-gridpopup__body > .dxbl-fl.dxbl-fl-with-paddings {
+  --dxbl-fl-padding-x: 0;
+  --dxbl-fl-padding-y: 0;
+}
+
+/* 저장·닫기는 바닥 칸이 아니라 **본문 맨 끝**에 있다(DevExpress 가 PopupEditForm 에 .dxbl-modal-footer 를 두지 않는다). 래퍼가 없는 경우를 위한 폴백이다. */
 .jsini-gridpopup .dxbl-grid-edit-form-buttons {
   position: sticky;
   bottom: 0;
@@ -7541,6 +7576,18 @@ a.jsini-social__btn:focus-visible {
   background: var(--jsini-surface-raised);
   border-top: 1px solid var(--jsini-border);
   box-shadow: 0 var(--dxbl-popup-body-padding-y, 1.25rem) 0 var(--jsini-surface-raised);
+}
+
+/* 본문 래퍼(.jsini-gridpopup__body)와 분리된 하단 버튼 줄은 스크롤 밖 바닥에 고정한다.
+   tabler.css(.dxbl-popup .dxbl-grid-edit-form-buttons, 0-2-0)보다 자릿수를 높여 여백 덮어쓰기를 막는다. */
+.jsini-gridpopup .dxbl-modal-body:has(.jsini-gridpopup__body) .dxbl-grid-edit-form-buttons {
+  flex: 0 0 auto;
+  position: static;
+  margin: 0;
+  padding: 0.75rem var(--dxbl-popup-footer-padding-x, var(--dxbl-popup-body-padding-x, 1.25rem));
+  background: var(--jsini-surface-raised);
+  border-top: 1px solid var(--jsini-border);
+  box-shadow: none;
 }
 
 /* 손 모양은 jsini-drag-head 와 같은 값이다(머리를 DevExpress 가 그려 클래스를 못 붙인다). DevExpress 가 머리에 cursor 를 더 세게 걸어 두어 !important 가 필요하다. */

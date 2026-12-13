@@ -98,4 +98,50 @@ public sealed class GridPopupFooterTests
         Assert.Contains("bottom: 0", body);
         Assert.Contains("background:", body);
     }
+
+    [Theory]
+    [InlineData("CommGrd.razor")]
+    [InlineData("CommTree.razor")]
+    public void 편집_폼_본문을_별도_스크롤_래퍼로_감싼다(string file)
+    {
+        var text = File.ReadAllText(DataPath(file));
+
+        Assert.Contains("<div class=\"jsini-gridpopup__body\">", text);
+        Assert.Contains("@EditFormTemplate?.Invoke(edit)", text);
+    }
+
+    [Fact]
+    public void 팝업_스크롤은_본문_래퍼에만_적용되고_하단_버튼은_바깥에_고정된다()
+    {
+        var css = File.ReadAllText(AppCssPath()).Replace("\r\n", "\n");
+
+        // 바깥 .dxbl-modal-body 는 스크롤과 패딩을 끄고 세로 flex 로 본문과 하단 버튼을 가른다.
+        var modalBodyStart = css.IndexOf(
+            ".dxbl-modal > .dxbl-modal-root > .dxbl-popup.jsini-gridpopup > .dxbl-modal-content > .dxbl-modal-body:has(.jsini-gridpopup__body) {",
+            StringComparison.Ordinal);
+        Assert.True(modalBodyStart >= 0, "본문 래퍼용 .dxbl-modal-body 규칙을 찾지 못했습니다.");
+        var modalBodyBlock = css[modalBodyStart..css.IndexOf('}', modalBodyStart)];
+        Assert.Contains("display: flex;", modalBodyBlock);
+        Assert.Contains("flex-direction: column;", modalBodyBlock);
+        Assert.Contains("overflow: hidden;", modalBodyBlock);
+        Assert.Contains("padding: 0;", modalBodyBlock);
+
+        // 실제 스크롤은 .jsini-gridpopup__body 에만 걸린다.
+        var bodyStart = css.IndexOf(".jsini-gridpopup .jsini-gridpopup__body {", StringComparison.Ordinal);
+        Assert.True(bodyStart >= 0, ".jsini-gridpopup__body 규칙을 찾지 못했습니다.");
+        var bodyBlock = css[bodyStart..css.IndexOf('}', bodyStart)];
+        Assert.Contains("flex: 1 1 auto;", bodyBlock);
+        Assert.Contains("min-height: 0;", bodyBlock);
+        Assert.Contains("overflow-y: auto;", bodyBlock);
+
+        // 하단 버튼은 스크롤 영역 바깥 바닥에 고정된다.
+        var footerStart = css.IndexOf(
+            ".jsini-gridpopup .dxbl-modal-body:has(.jsini-gridpopup__body) .dxbl-grid-edit-form-buttons {",
+            StringComparison.Ordinal);
+        Assert.True(footerStart >= 0, "분리된 하단 버튼 규칙을 찾지 못했습니다.");
+        var footerBlock = css[footerStart..css.IndexOf('}', footerStart)];
+        Assert.Contains("flex: 0 0 auto;", footerBlock);
+        Assert.Contains("position: static;", footerBlock);
+        Assert.Contains("margin: 0;", footerBlock);
+    }
 }

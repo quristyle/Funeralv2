@@ -164,7 +164,9 @@
         </EmptyDataAreaTemplate>
 
         <EditFormTemplate Context="edit">
-            @EditFormTemplate?.Invoke(edit)
+            <div class="jsini-gridpopup__body">
+                @EditFormTemplate?.Invoke(edit)
+            </div>
         </EditFormTemplate>
 
         <DetailRowTemplate Context="detail">

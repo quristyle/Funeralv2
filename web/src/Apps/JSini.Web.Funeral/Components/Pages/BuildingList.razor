@@ -20,6 +20,7 @@
 <CommCont>
     <CommGrd TItem="Building"
              Data="@Shown"
+             CssClass="fn-thumb-grid"
              EditFormTitle="건물"
              ExportName="건물"
              PageSize="20"
@@ -28,13 +29,41 @@
              OnDelete="@DeleteAsync"
              Reload="@ReloadAsync">
         <Columns>
+            <DxGridDataColumn Caption="건물사진" Width="112" MinWidth="96" AllowSort="false" AllowGroup="false"
+                              FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var b = (Building)cell.DataItem;
+                        var thumb = ThumbnailUrlOf(b);
+                    }
+                    @if (!string.IsNullOrWhiteSpace(thumb))
+                    {
+                        <button type="button"
+                                class="fn-thumb-btn"
+                                title="@($"{b.Name} 건물 사진 크게 보기")"
+                                aria-label="@($"{b.Name} 건물 사진 크게 보기")"
+                                @onclick:stopPropagation="true"
+                                @onclick="@(() => OpenBuildingPhotos(b))">
+                            <img class="fn-thumb fn-thumb--landscape" src="@thumb" alt="@($"{b.Name} 건물 사진")" loading="lazy" />
+                            @if (b.BuildingPhotos.Count > 1)
+                            {
+                                <span class="fn-thumb-badge">@b.BuildingPhotos.Count</span>
+                            }
+                        </button>
+                    }
+                    else
+                    {
+                        <span class="fn-thumb fn-thumb--landscape fn-thumb--none">없음</span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+
             <DxGridDataColumn FieldName="@nameof(Building.Name)" Caption="건물명" MinWidth="180" />
             <DxGridDataColumn FieldName="@nameof(Building.ShortName)" Caption="약칭" Width="110" />
             <DxGridDataColumn FieldName="@nameof(Building.Abbreviation)" Caption="약어" Width="80" />
             <DxGridDataColumn FieldName="@nameof(Building.Address)" Caption="주소" MinWidth="240" />
             <DxGridDataColumn FieldName="@nameof(Building.ZipCode)" Caption="우편번호" Width="100" />
 
-            @* 사진은 장수만 보여 준다. 그리드는 줄 높이가 고정이라 썸네일이 납작해진다. 보는 것은 편집 창에서 한다. *@
             <DxGridDataColumn Caption="전경" Width="70">
                 <CellDisplayTemplate Context="cell">
                     @PhotoText(((Building)cell.DataItem).BuildingPhotos)

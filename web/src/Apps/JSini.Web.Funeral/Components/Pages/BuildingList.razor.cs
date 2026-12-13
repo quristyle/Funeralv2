@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
 using JSini.Web.Http;
 using JSini.Web.Funeral.Api;
 
@@ -8,6 +9,7 @@ namespace JSini.Web.Funeral.Components.Pages;
 public partial class BuildingList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
+    [Inject] private ImagePreview ImgPreview { get; set; } = default!;
 
     private IReadOnlyList<Building> _all = [];
 
@@ -65,6 +67,72 @@ public partial class BuildingList
     /// <summary>사진 칸에 적을 글자. 없으면 「미등록」이라고 말한다.</summary>
     private static string PhotoText(List<string>? photos) =>
         photos is { Count: > 0 } ? $"{photos.Count}장" : "미등록";
+
+    /// <summary>그리드 건물사진 썸네일 주소. 첫 번째 전경 사진을 150x150 썸네일 중계 경로로 돌려준다.</summary>
+    internal static string? ThumbnailUrlOf(Building b)
+    {
+        if (b.BuildingPhotos is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        foreach (var raw in b.BuildingPhotos)
+        {
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                continue;
+            }
+
+            var trimmed = raw.Trim();
+            return FileDownload.FileIdOf(trimmed) is { Length: > 0 } id
+                ? FileDownload.ThumbnailUrlFor(id)
+                : FileDownload.RelayUrl(trimmed);
+        }
+
+        return null;
+    }
+
+    /// <summary>원본 건물사진 주소. 썸네일을 눌러 크게 볼 때 쓴다.</summary>
+    internal static string? OriginalUrlOf(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        var trimmed = rawUrl.Trim();
+        return FileDownload.FileIdOf(trimmed) is { Length: > 0 } id
+            ? FileDownload.UrlFor(id)
+            : FileDownload.RelayUrl(trimmed);
+    }
+
+    /// <summary>건물 전경 사진을 공통 미리보기 창으로 연다. 여러 장이면 이어서 넘겨 본다.</summary>
+    private void OpenBuildingPhotos(Building b)
+    {
+        if (b.BuildingPhotos is not { Count: > 0 })
+        {
+            return;
+        }
+
+        var urls = b.BuildingPhotos
+            .Select(OriginalUrlOf)
+            .Where(u => !string.IsNullOrWhiteSpace(u))
+            .Cast<string>()
+            .ToList();
+
+        if (urls.Count == 0)
+        {
+            return;
+        }
+
+        var items = urls
+            .Select((url, idx) => new ImagePreviewItem(
+                url,
+                urls.Count > 1 ? $"{b.Name} 건물 사진 ({idx + 1}/{urls.Count})" : $"{b.Name} 건물 사진"))
+            .ToList();
+
+        ImgPreview.OpenAll(items, 0);
+    }
 
     private void FillNew(Building b)
     {
