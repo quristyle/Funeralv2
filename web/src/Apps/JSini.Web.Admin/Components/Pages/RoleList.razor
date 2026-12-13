@@ -76,7 +76,7 @@
                  SelectedItemChanged="@SelectRoleAsync">
             <ContextMenuItems>
                 <PermissionView Action="MenuAction.Create">
-                    <CommMenuItem Text="역할 등록" IconCssClass="jsini-icon-plus" Click="@OpenNew" />
+                    <CommMenuItem Text="역할 등록" IconCssClass="jsini-icon-plus" GridIcon="add" Click="@OpenNew" />
                 </PermissionView>
             </ContextMenuItems>
 
@@ -160,7 +160,7 @@
                                  ItemsDropped="@OnGridItemsDroppedAsync">
                             <ContextMenuItems>
                                 <PermissionView Action="MenuAction.Update">
-                                    <CommMenuItem Text="사용자 추가" IconCssClass="jsini-icon-plus"
+                                    <CommMenuItem Text="사용자 추가" IconCssClass="jsini-icon-plus" GridIcon="add"
                                                      Click="@OpenPickerAsync" />
                                 </PermissionView>
                             </ContextMenuItems>

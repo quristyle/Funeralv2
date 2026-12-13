@@ -2551,6 +2551,25 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   height: 13px;
 }
 
+/* fa-sharp fa-solid fa-download — Sharp 는 Pro 전용이라 폰트를 싣지 않고, Font Awesome Free download(CC BY 4.0)
+   윤곽을 모서리만 각지게 옮긴 마스크로 그린다. 클래스 이름은 Pro 를 들이면 그대로 갈아 끼우도록 둔다. */
+.fa-sharp.fa-solid.fa-download {
+  display: inline-block;
+  font-style: normal;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath fill-rule='evenodd' d='M192 0h64v242.7l82.7-82.7 45.3 45.3-160 160-160-160 45.3-45.3 82.7 82.7V0zM0 320h110.9L224 433.1 337.1 320H448v160H0V320zM368 376a24 24 0 1 0 0 48 24 24 0 1 0 0-48z'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath fill-rule='evenodd' d='M192 0h64v242.7l82.7-82.7 45.3 45.3-160 160-160-160 45.3-45.3 82.7 82.7V0zM0 320h110.9L224 433.1 337.1 320H448v160H0V320zM368 376a24 24 0 1 0 0 48 24 24 0 1 0 0-48z'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+.commgrd__gicon.fa-sharp.fa-solid.fa-download {
+  width: 14px;
+  height: 14px;
+  vertical-align: 0;
+}
+
 /* 단추 폭(32·28·25·21px) 안에 그림이 가운데 서게 한다 — 좌우 여백을 두면 가장 좁은 단계에서 그림이 눌린다. */
 .commgrd__footer .dxbl-btn.commgrd__gbtn {
   --dxbl-btn-padding-x: 0;

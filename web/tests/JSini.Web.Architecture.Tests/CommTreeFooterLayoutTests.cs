@@ -48,22 +48,28 @@ public sealed class CommTreeFooterLayoutTests
     }
 
     [Fact]
-    public void 나무_아래띠_단추는_모두_GridIcon_으로_그린다()
+    public void 나무_아래띠_단추는_모두_GridIcon_과_엑셀_다운로드_아이콘으로_그린다()
     {
         var footer = TreeFooter();
 
-        foreach (var name in new[] { "add", "refresh", "expand-all", "collapse-all", "expand-children", "filter", "filter-off", "excel" })
+        foreach (var name in new[] { "add", "refresh", "expand-all", "collapse-all", "expand-children", "filter", "filter-off" })
         {
             Assert.Contains($"<GridIcon Name=\"{name}\" />", footer);
         }
+
+        Assert.Matches(
+            @"<i\b[^>]*class=""[^""]*\bfa-sharp\b[^""]*\bfa-solid\b[^""]*\bfa-download\b[^""]*\bcommgrd__gicon\b[^""]*""[^>]*aria-hidden=""true""[^>]*></i>",
+            footer);
 
         Assert.DoesNotMatch(
             @"IconCssClass=""jsini-icon-(plus|refresh|unfold|fold|child-unfold|filter|filter-off|excel)""",
             footer);
 
         // 단추 폭(32·28·25·21px) 단계와 그림 색은 commgrd__gbtn 이 받는다.
+        var iconCount = Regex.Matches(footer, "<GridIcon ").Count
+            + Regex.Matches(footer, @"fa-sharp fa-solid fa-download").Count;
         Assert.Equal(
-            Regex.Matches(footer, "<GridIcon ").Count,
+            iconCount,
             footer.Split('\n').Count(l => l.Contains("CssClass=", StringComparison.Ordinal) && l.Contains("commgrd__gbtn", StringComparison.Ordinal)));
     }
 

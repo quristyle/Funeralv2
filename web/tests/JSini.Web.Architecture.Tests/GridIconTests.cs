@@ -5,13 +5,14 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// 공통그리드 아래 띠 기본 단추 다섯은 <c>wwwroot/icons/grid</c> 의 SVG 를 인라인으로 그린다(<see cref="GridIcon"/>).
-/// 그 SVG 의 원본은 저장소 루트의 <c>icos/imgs</c> 이고 생성기(make_grid_icons.py)가 거기에 굽는다 —
+/// 공통그리드 아래 띠 기본 단추 중 등록·다시읽기·검색·검색지우기는 <c>wwwroot/icons/grid</c> 의 SVG 를 인라인으로 그린다(<see cref="GridIcon"/>).
+/// 엑셀 내려받기 단추는 Font Awesome Sharp Solid(<c>fa-sharp fa-solid fa-download</c>)로 그린다.
+/// SVG 원본은 저장소 루트의 <c>icos/imgs</c> 이고 생성기(make_grid_icons.py)가 거기에 굽는다 —
 /// 원본만 고치고 복사를 잊으면 화면은 옛 그림 그대로라 눈으로는 못 잡는다.
 /// </summary>
 public sealed class GridIconTests
 {
-    private static readonly string[] FooterIcons = ["add", "refresh", "filter", "filter-off", "excel"];
+    private static readonly string[] FooterIcons = ["add", "refresh", "filter", "filter-off"];
 
     /// <summary>나무(CommTree) 아래 띠에만 서는 단추 셋.</summary>
     private static readonly string[] TreeIcons = ["expand-all", "collapse-all", "expand-children"];
@@ -50,7 +51,7 @@ public sealed class GridIconTests
     }
 
     [Fact]
-    public void 아래띠_기본_단추_다섯은_GridIcon_으로_그린다()
+    public void 아래띠_기본_단추는_GridIcon_과_엑셀_다운로드_아이콘으로_그린다()
     {
         var footer = FooterActions();
 
@@ -59,7 +60,12 @@ public sealed class GridIconTests
             Assert.Contains($"<GridIcon Name=\"{name}\" />", footer);
         }
 
-        // 옛 마스크 아이콘이 되살아나면 강조색(검색 지우기 ×·엑셀 초록 머리)이 사라진다.
+        // 엑셀 내려받기 단추는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download) 아이콘을 쓴다.
+        Assert.Matches(
+            @"<i\b[^>]*class=""[^""]*\bfa-sharp\b[^""]*\bfa-solid\b[^""]*\bfa-download\b[^""]*\bcommgrd__gicon\b[^""]*""[^>]*aria-hidden=""true""[^>]*></i>",
+            footer);
+
+        // 옛 마스크 아이콘이 되살아나면 강조색(검색 지우기 ×)과 엑셀 다운로드 아이콘이 어긋난다.
         Assert.DoesNotMatch(
             @"IconCssClass=""jsini-icon-(plus|refresh|filter|filter-off|excel)""",
             footer);
@@ -72,6 +78,18 @@ public sealed class GridIconTests
 
         // 화면이 넘기는 확장 단추는 마스크 방식 그대로다.
         Assert.Contains("IconCssClass=\"@mine.IconCssClass\"", footer);
+    }
+
+    [Fact]
+    public void 엑셀_다운로드_아이콘_CSS_규칙이_로컬_마스크로_정의되어_있다()
+    {
+        var css = RazorSource.Read(Components("wwwroot", "app.css"));
+        var rule = Regex.Match(css, @"\.fa-sharp\.fa-solid\.fa-download\s*\{(?<body>[^}]*)\}");
+
+        Assert.True(rule.Success, "app.css 에 .fa-sharp.fa-solid.fa-download 규칙이 없습니다.");
+        Assert.Contains("background-color: currentColor", rule.Groups["body"].Value);
+        Assert.Contains("mask:", rule.Groups["body"].Value);
+        Assert.Matches(@"\.commgrd__gicon\.fa-sharp\.fa-solid\.fa-download\s*\{[^}]*width\s*:\s*14px\s*;[^}]*height\s*:\s*14px\s*;", css);
     }
 
     [Fact]

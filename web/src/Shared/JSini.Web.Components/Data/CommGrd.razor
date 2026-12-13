@@ -255,7 +255,7 @@
 
             @if (ShowFooterActions)
             {
-                @* 다섯 기본 단추는 강조색이 든 인라인 SVG(GridIcon)로 그린다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
+                @* 기본 단추는 인라인 SVG(GridIcon)로 그리고, 엑셀 내려받기는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download)를 쓴다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
                 @if (OnSave.HasDelegate)
                 {
                     <PermissionView Action="MenuAction.Create">
@@ -317,7 +317,7 @@
                         <DxButton Title="@($"{ExportName} 을(를) 엑셀로 내려받기")"
                                   RenderStyle="ButtonRenderStyle.Link"
                                   CssClass="commgrd__gbtn"
-                                  Click="@ExportAsync"><GridIcon Name="excel" /></DxButton>
+                                  Click="@ExportAsync"><i class="fa-sharp fa-solid fa-download commgrd__gicon commgrd__gicon--excel" aria-hidden="true"></i></DxButton>
                     </PermissionView>
                 }
             }
