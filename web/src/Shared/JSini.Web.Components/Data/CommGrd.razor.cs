@@ -4,6 +4,7 @@ using DevExpress.Blazor;
 using JSini.Web.Abstractions;
 using JSini.Web.Components.Layout;
 using Microsoft.JSInterop;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace JSini.Web.Components.Data;
 
@@ -15,6 +16,9 @@ public partial class CommGrd<TItem>
     [Inject] private ScreenState Screen { get; set; } = default!;
 
     [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    /// <summary>관리 칸 단추가 권한으로 가려졌는지 따질 때만 꺼낸다. 시험용 렌더러처럼 권한이 등록되지 않은 자리에서도 표는 그려져야 한다.</summary>
+    [Inject] private IServiceProvider Services { get; set; } = default!;
 
     /// <summary>표에 넣을 자료.</summary>
     [Parameter, EditorRequired] public object Data { get; set; } = default!;
@@ -340,8 +344,46 @@ public partial class CommGrd<TItem>
     private const int ActionsPixels = 48;
     private const int MobileActionsPixels = 32;
 
-    /// <summary>관리 칸을 세우는가 — 그 안의 판도 같은 조건이다.</summary>
-    private bool HasActions => RowActions is not null;
+    /// <summary>관리 칸을 세우는가 — 그 안의 판도 같은 조건이다. 어느 줄에도 보일 단추가 없으면(권한·조건으로 다 가려지면) 칸째 안 세운다.</summary>
+    private bool HasActions => RowActions is not null && _anyRowActions;
+
+    private bool _anyRowActions;
+
+    /// <summary>그 줄의 「⋮」 를 세우는가. 누르면 빈 판만 뜨는 「⋮」 는 두지 않는다.</summary>
+    private bool RowHasActions(object? item) =>
+        item is TItem row && RowActions is { } actions
+        && RowActionsProbe.HasContent(actions(row), Services.GetService<IPermissionContext>(), Services.GetService<NavigationManager>());
+
+    /// <summary>자료를 셀 수 없으면 칸을 세운다 — 있는 단추를 못 누르게 되는 쪽이 더 나쁘다.</summary>
+    private bool AnyRowHasActions()
+    {
+        if (RowActions is null)
+        {
+            return false;
+        }
+
+        System.Collections.IEnumerable? rows = Data switch
+        {
+            System.ComponentModel.IListSource source => source.GetList(),
+            System.Collections.IEnumerable list => list,
+            _ => null,
+        };
+
+        if (rows is null)
+        {
+            return true;
+        }
+
+        foreach (var row in rows)
+        {
+            if (RowHasActions(row))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>현재 화면 폭에 맞는 관리 칸 너비(px).</summary>
     private int ActionsColumnPixels => _isPhone ? MobileActionsPixels : ActionsPixels;
@@ -703,6 +745,9 @@ public partial class CommGrd<TItem>
 
         // 자료가 갈리면 관리 판을 닫는다(자동 갱신 화면 머리말).
         _more.ResetIfDataChanged(Data);
+
+        // 화면이 다시 그려질 때마다 따진다 — 줄의 상태(읽음 등)나 권한이 바뀌면 단추가 생기고 없어진다.
+        _anyRowActions = AnyRowHasActions();
 
         // 선택의 주인이 화면이면 그 값을 따르고, 아니면 표가 든 것을 그대로 둔다 — 안 준 값(null)으로 덮으면 강조가 풀린다.
         if (_selectionBound)

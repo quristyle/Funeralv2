@@ -3431,8 +3431,9 @@ DTO 에 하나 더 둔다(`AiDashboardRecent.StartedAtKst`).
 - **고치기는 줄 두 번 누르기다.** 팝업 편집 창(`OnSave` + `EditFormTemplate`)이
   있거나 `OnEditRow`(화면이 띄우는 창)를 주면, 수정 권한이 있을 때 두 번 누르기가
   그것을 연다 — `OnRowDoubleClick` 보다 앞선다. 관리 칸에 연필을 두지 않는다.
-- **관리 칸은 「⋮」 하나다**(제목 없음 · 폭 48px). `RowActions` 가 있을 때만 서고,
-  누르면 그 단추들이 그 왼쪽으로 판(`DxFlyout`)이 되어 펴지고, 판 안을 누르면
+- **관리 칸은 「⋮」 하나다**(제목 없음 · 폭 48px). `RowActions` 가 **어느 줄에서든 보일 단추를
+  그릴 때만** 서고(`PermissionView` 로 다 가려지거나 `@if` · `Visible="false"` 로 비면 칸째 없다 —
+  `RowActionsProbe`), 단추가 없는 줄에는 「⋮」를 두지 않는다. 누르면 그 단추들이 그 왼쪽으로 판(`DxFlyout`)이 되어 펴지고, 판 안을 누르면
   닫힌다. 폭을 정하는 `ActionsWidth` 는 걷었다 — 적으면 `DxGrid` 로 흘러 화면이
   죽는다(`CommGrdSplatTests`). 판을 **아래로 펴지 않는 것**은 다음 줄들의 「⋮」를
   덮어 다른 줄을 고르려던 누름이 판 속 삭제에 떨어지기 때문이고(재어 확인했다),

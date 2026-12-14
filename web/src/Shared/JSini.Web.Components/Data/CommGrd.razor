@@ -169,6 +169,8 @@
                     <CellDisplayTemplate Context="cell">
                         @* 누름이 줄로 번지지 않게 끊는다 — 번지면 「줄을 누르면 연다」
                            화면에서 판이 펴지자마자 상세로 넘어간다. *@
+                        @if (RowHasActions(cell.DataItem))
+                        {
                         <span class="commgrd__actions commgrd__more"
                               id="@_more.AnchorId(cell.VisibleIndex)"
                               @onclick:stopPropagation="true"
@@ -179,6 +181,7 @@
                                       RenderStyle="ButtonRenderStyle.Link"
                                       Click="@(() => _more.ToggleAsync(cell.VisibleIndex, cell.DataItem))" />
                         </span>
+                        }
                     </CellDisplayTemplate>
                 </DxGridDataColumn>
             }
