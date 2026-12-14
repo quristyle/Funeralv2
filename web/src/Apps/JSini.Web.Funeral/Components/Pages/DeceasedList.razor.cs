@@ -130,7 +130,7 @@ public partial class DeceasedList
         Put(query, "funeralStartDate", _funeralFrom);
         Put(query, "funeralEndDate", _funeralTo);
 
-        // 목록·빈 호실·장비·할당 건물 목록을 나란히 읽는다. 호실 툴팁이 호버 즉시 연결 장비를 띄우고, 호실 이동·첫 호실 고르개는 할당된 건물의 호실만 보여 준다.
+        // 목록·빈 호실·장비·할당 건물 목록을 나란히 읽는다. 호실 툴팁이 호버 즉시 연결 장비를 띄우고, 호실 이동 고르개는 할당된 건물의 호실만 보여 준다.
         var myBuildings = Api.GetMyBuildingsAsync();
         var rows = Api.GetDeceasedListAsync(query);
         var rooms = Api.GetAvailableRoomsAsync();

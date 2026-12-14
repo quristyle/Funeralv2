@@ -715,55 +715,59 @@ public class DeceasedService : IDeceasedService
             }
         }
 
-        // 6. 호실지정 이력 병합 (1:N)
-        var existingRooms = await _context.DeceasedRooms.Where(dr => dr.DeceasedId == id).ToListAsync();
-        var dtoRoomIds = dto.Rooms.Where(r => !string.IsNullOrEmpty(r.Id)).Select(r => r.Id).ToList();
-        // 삭제 처리
-        foreach (var er in existingRooms.Where(er => !er.IsDeleted && !dtoRoomIds.Contains(er.Id)))
+        // 6. 호실 배정. RoomId 가 비어 있으면 건드리지 않는다 — 화면은 바꾼 때만 보낸다.
+        // 열어 둔 사이 목록에서 옮긴 호실을 되돌리지 않으려는 것이다. 이력(Rooms)은 받지 않는다.
+        var now = DateTime.UtcNow;
+        var actives = await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == id && !dr.IsDeleted && (dr.EndTime == null || dr.EndTime > now))
+            .ToListAsync();
+        var roomIdsToNotify = new List<string>();
+
+        if (!string.IsNullOrWhiteSpace(dto.RoomId) && actives.All(a => a.RoomId != dto.RoomId))
         {
-            er.IsDeleted = true;
+            if (!DeceasedStatus.IsOccupying(deceased.Status))
+            {
+                throw new InvalidOperationException("장례 진행중인 고인만 호실을 정할 수 있습니다.");
+            }
+
+            await EnsureRoomAssignableAsync(dto.RoomId, id);
+
+            foreach (var assignment in actives)
+            {
+                assignment.EndTime = now;
+                assignment.IsDeleted = true;
+                roomIdsToNotify.Add(assignment.RoomId);
+            }
+
+            _context.DeceasedRooms.Add(new DeceasedRoom
+            {
+                Id = Guid.NewGuid().ToString(),
+                DeceasedId = id,
+                RoomId = dto.RoomId,
+                StartTime = now,
+                IsDeleted = false,
+            });
+            roomIdsToNotify.Add(dto.RoomId);
         }
-        // 추가 및 수정
-        foreach (var rDto in dto.Rooms)
+        else
         {
-            if (string.IsNullOrEmpty(rDto.Id))
-            {
-                var newRoom = new DeceasedRoom
-                {
-                    Id = Guid.NewGuid().ToString(),
-                    DeceasedId = id,
-                    RoomId = rDto.RoomId,
-                    StartTime = SpecifyUtc(rDto.StartTime),
-                    EndTime = SpecifyUtc(rDto.EndTime),
-                    IsDeleted = false
-                };
-                _context.DeceasedRooms.Add(newRoom);
-            }
-            else
-            {
-                var existing = existingRooms.FirstOrDefault(x => x.Id == rDto.Id);
-                if (existing != null)
-                {
-                    existing.RoomId = rDto.RoomId;
-                    existing.StartTime = SpecifyUtc(rDto.StartTime);
-                    existing.EndTime = SpecifyUtc(rDto.EndTime);
-                    existing.IsDeleted = false;
-                }
-            }
+            // 인적 사항·사진이 바뀌었을 수 있다 — 지금 호실의 화면은 다시 그리게 한다.
+            roomIdsToNotify.AddRange(actives.Select(a => a.RoomId));
         }
 
         await _context.SaveChangesAsync();
 
-        try
+        foreach (var rId in roomIdsToNotify.Distinct())
         {
-            var roomIdsToNotify = existingRooms.Select(x => x.RoomId).Distinct().ToList();
-            
-            foreach (var rId in roomIdsToNotify.Distinct())
+            try
             {
                 await _deviceHubSender.SendDeviceChangedByRoomIdAsync(rId);
             }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "SignalR 알림 전송 중 에러");
+            }
         }
-        catch (Exception ex) { _logger.LogError(ex, "SignalR 알림 전송 중 에러"); }
 
         return await GetDeceasedDetailAsync(id);
     }

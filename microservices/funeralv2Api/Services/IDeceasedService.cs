@@ -33,7 +33,7 @@ public interface IDeceasedService
     Task<DeceasedDetailDto?> GetDeceasedDetailAsync(string id);
 
     /// <summary>
-    /// 고인 종합 상세 정보 저장 및 일괄 갱신
+    /// 고인 종합 상세 정보 저장 및 일괄 갱신. RoomId 가 지금 배정과 다르면 호실을 옮긴다(비어 있으면 그대로 둔다).
     /// </summary>
     Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto);
 

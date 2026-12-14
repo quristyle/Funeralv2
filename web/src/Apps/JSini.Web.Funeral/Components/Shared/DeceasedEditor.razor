@@ -1,5 +1,5 @@
 @* [고인 등록 · 수정] — 인적 사항과 상주·계약자·담당자를 한 번에 저장한다(funeral/building/deceased/{id}/detail). 서버가 그 묶음을 통째로 받는다.
-호실은 여기서 정하지 않는다. 등록 때만 첫 호실을 고르고 이동은 목록의 호실 이동이 맡는다. 상세 저장으로 옮기면 그 사이 다른 사람의 값을 덮는다. 주민번호는 상세에서만 오므로 목록에는 흘리지 않는다. *@
+호실은 건물 → 층 → 호실로 좁혀 고른다. 수정에서는 바꾼 때만 보낸다 — 안 바꾼 값을 보내면 그 사이 목록에서 옮긴 호실을 되돌린다. 주민번호는 상세에서만 오므로 목록에는 흘리지 않는다. *@
 
 @inherits DataPage
 
@@ -49,19 +49,35 @@
                         <DxTextBox @bind-Text="_form.BurialPlot" />
                     </DeviceField>
 
-                    @if (IsNew)
+                    <DeviceField Label="건물">
+                        <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
+                                    ValueFieldName="@nameof(Building.Id)"
+                                    Value="@_pickBuildingId" ValueChanged="@((string? v) => PickBuilding(v))"
+                                    ValueExpression="@(() => _pickBuildingId)"
+                                    Enabled="@CanPickRoom" NullText="건물"
+                                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    </DeviceField>
+                    <DeviceField Label="층">
+                        <DxComboBox Data="@FloorChoices" TextFieldName="@nameof(Floor.Name)"
+                                    ValueFieldName="@nameof(Floor.Id)"
+                                    Value="@_pickFloorId" ValueChanged="@((string? v) => PickFloor(v))"
+                                    ValueExpression="@(() => _pickFloorId)"
+                                    Enabled="@CanPickRoom" NullText="층"
+                                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    </DeviceField>
+                    <DeviceField Label="호실">
+                        @* 빈 호실과 지금 호실만 나온다. 수정에서는 비우는 단추를 안 둔다 — 비우는 것은 발인이 한다. *@
+                        <DxComboBox Data="@RoomChoices" TextFieldName="@nameof(Room.Name)"
+                                    ValueFieldName="@nameof(Room.Id)"
+                                    Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoom(v))"
+                                    ValueExpression="@(() => _form.RoomId)"
+                                    Enabled="@CanPickRoom" NullText="@(RoomChoices.Count == 0 ? "빈 호실 없음" : "호실")"
+                                    ClearButtonDisplayMode="@(IsNew ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
+                    </DeviceField>
+                    @if (!CanPickRoom)
                     {
-                        <DeviceField Label="첫 호실">
-                            <DxComboBox Data="@Rooms" TextFieldName="@nameof(Room.Name)"
-                                        ValueFieldName="@nameof(Room.Id)"
-                                        @bind-Value="_form.RoomId"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-                        </DeviceField>
-                    }
-                    else
-                    {
-                        <DeviceField Label="호실">
-                            <span class="fn-note">@(_form.RoomName ?? "배정 없음")</span>
+                        <DeviceField Label="">
+                            <span class="fn-note">장례 진행중이 아니어서 호실을 바꿀 수 없습니다.</span>
                         </DeviceField>
                     }
 

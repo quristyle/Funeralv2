@@ -28,9 +28,6 @@ public partial class DeceasedEditor
     /// <summary>고칠 고인. <c>null</c> 이면 새로 등록한다.</summary>
     [Parameter] public string? DeceasedId { get; set; }
 
-    /// <summary>등록할 때 고를 수 있는 빈 호실.</summary>
-    [Parameter] public IReadOnlyList<Room> Rooms { get; set; } = [];
-
     /// <summary>저장했다. 목록을 다시 읽는 것은 부모가 한다.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -41,6 +38,100 @@ public partial class DeceasedEditor
     private IReadOnlyList<CommonCode> _roomTypes = [];
 
     private bool IsNew => string.IsNullOrEmpty(DeceasedId);
+
+    // ── 호실 고르기: 할당된 건물 → 층 → 호실 ──
+    private IReadOnlyList<Building> _buildings = [];
+    private IReadOnlyList<Floor> _floors = [];
+
+    /// <summary>고를 수 있는 호실 — 빈 호실에 지금 호실을 더한 것. 지금 호실은 차 있어서 빈 호실 목록에 안 온다.</summary>
+    private List<Room> _rooms = [];
+
+    private string? _pickBuildingId;
+    private string? _pickFloorId;
+
+    /// <summary>열었을 때의 호실. 저장할 때 이것과 같으면 호실을 보내지 않는다.</summary>
+    private string? _originalRoomId;
+
+    /// <summary>발인한 고인은 서버가 호실 지정을 거절한다. 미리 막는다.</summary>
+    private bool CanPickRoom => IsNew || _form?.Status == "FUNERAL_IN_PROGRESS";
+
+    private IReadOnlyList<Floor> FloorChoices =>
+        [.. _floors.Where(f => _pickBuildingId is null || f.BuildingId == _pickBuildingId)
+                   .Where(f => _rooms.Any(r => r.FloorId == f.Id))];
+
+    private IReadOnlyList<Room> RoomChoices =>
+        [.. _rooms.Where(r => (_pickBuildingId is null || r.BuildingId == _pickBuildingId)
+                              && (_pickFloorId is null || r.FloorId == _pickFloorId))];
+
+    private void PickBuilding(string? id)
+    {
+        _pickBuildingId = id;
+        _pickFloorId = null;
+
+        if (_form is not null && RoomChoices.All(r => r.Id != _form.RoomId))
+        {
+            _form.RoomId = IsNew ? null : _originalRoomId;
+        }
+    }
+
+    private void PickFloor(string? id)
+    {
+        _pickFloorId = id;
+
+        if (id is not null && _floors.FirstOrDefault(f => f.Id == id) is { } floor)
+        {
+            _pickBuildingId = floor.BuildingId;
+        }
+
+        if (_form is not null && RoomChoices.All(r => r.Id != _form.RoomId))
+        {
+            _form.RoomId = IsNew ? null : _originalRoomId;
+        }
+    }
+
+    /// <summary>호실을 먼저 골라도 건물·층이 따라 채워진다.</summary>
+    private void PickRoom(string? id)
+    {
+        if (_form is null) return;
+
+        _form.RoomId = id;
+
+        if (_rooms.FirstOrDefault(r => r.Id == id) is { } room)
+        {
+            _pickBuildingId = room.BuildingId;
+            _pickFloorId = room.FloorId;
+        }
+    }
+
+    private async Task LoadRoomChoicesAsync(string? currentRoomId)
+    {
+        var buildings = Api.GetMyBuildingsAsync();
+        var floors = Api.GetMyFloorsAsync();
+        var available = Api.GetAvailableRoomsAsync();
+        await Task.WhenAll(buildings, floors, available);
+
+        _buildings = buildings.Result;
+        var mine = _buildings.Select(b => b.Id).ToHashSet(StringComparer.Ordinal);
+        _floors = [.. floors.Result.OrderBy(f => f.SortOrder)];
+
+        var floorOrder = _floors.Select((f, i) => (f.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        _rooms = [.. available.Result.Where(r => r.BuildingId is not null && mine.Contains(r.BuildingId))];
+
+        if (!string.IsNullOrEmpty(currentRoomId) && _rooms.All(r => r.Id != currentRoomId))
+        {
+            // 지금 호실은 이 고인이 차지하고 있어 빈 호실에 없다. 건물·층을 채우려고 호실 목록에서 찾는다.
+            var all = await Api.GetRoomsAsync();
+            if (all.FirstOrDefault(r => r.Id == currentRoomId) is { } current)
+            {
+                _rooms.Add(current);
+            }
+        }
+
+        _rooms = [.. _rooms
+            .OrderBy(r => r.FloorId is not null && floorOrder.TryGetValue(r.FloorId, out var i) ? i : int.MaxValue)
+            .ThenBy(r => r.SortOrder)
+            .ThenBy(r => r.Name, StringComparer.Ordinal)];
+    }
 
     /// <summary>영정사진 올리는 중인가. 두 번 고르는 것을 막는다.</summary>
     private bool _uploading;
@@ -91,13 +182,36 @@ public partial class DeceasedEditor
             }
         }
 
-        if (IsNew)
+        _form = IsNew
+            ? new DeceasedDetail()
+            : await Api.GetDeceasedDetailAsync(DeceasedId!) ?? new DeceasedDetail { Id = DeceasedId! };
+
+        _originalRoomId = _form.RoomId;
+        _pickBuildingId = null;
+        _pickFloorId = null;
+
+        // 호실 고르개를 못 채워도 나머지는 고칠 수 있게 둔다.
+        try
         {
-            _form = new DeceasedDetail();
-            return 1;
+            await LoadRoomChoicesAsync(_form.RoomId);
+        }
+        catch (ApiException)
+        {
+            _buildings = [];
+            _floors = [];
+            _rooms = [];
         }
 
-        _form = await Api.GetDeceasedDetailAsync(DeceasedId!) ?? new DeceasedDetail { Id = DeceasedId! };
+        if (_rooms.FirstOrDefault(r => r.Id == _form.RoomId) is { } room)
+        {
+            _pickBuildingId = room.BuildingId;
+            _pickFloorId = room.FloorId;
+        }
+        else if (_buildings.Count == 1)
+        {
+            _pickBuildingId = _buildings[0].Id;
+        }
+
         return 1;
     }, string.Empty, "고인 자료를 읽지 못했습니다");
 
@@ -158,10 +272,25 @@ public partial class DeceasedEditor
             _form.Mourners[i].SortOrder = i;
         }
 
-        var saved = await RunAsync(
-            () => Api.SaveDeceasedDetailAsync(IsNew ? null : DeceasedId, _form),
-            IsNew ? "등록했습니다." : "저장했습니다.",
-            IsNew ? "등록하지 못했습니다" : "저장하지 못했습니다");
+        // 호실은 바꾼 때만 보낸다. 안 바꾼 값을 보내면 열어 둔 사이 목록에서 옮긴 호실을 되돌린다.
+        var pickedRoomId = _form.RoomId;
+        if (string.Equals(pickedRoomId, _originalRoomId, StringComparison.Ordinal))
+        {
+            _form.RoomId = null;
+        }
+
+        bool saved;
+        try
+        {
+            saved = await RunAsync(
+                () => Api.SaveDeceasedDetailAsync(IsNew ? null : DeceasedId, _form),
+                IsNew ? "등록했습니다." : "저장했습니다.",
+                IsNew ? "등록하지 못했습니다" : "저장하지 못했습니다");
+        }
+        finally
+        {
+            _form.RoomId = pickedRoomId;
+        }
 
         if (saved)
         {
