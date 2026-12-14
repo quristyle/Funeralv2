@@ -29,9 +29,10 @@
             </DeviceField>
 
             <DeviceField Label="밝기">
-                <DxSpinEdit Value="@_form.Brightness"
-                            ValueChanged="@((int v) => SetAsync(f => f.Brightness = v))"
-                            MinValue="0" MaxValue="100" />
+                <NumberTrackBar Value="@_form.Brightness"
+                                ValueChanged="@((int v) => SetAsync(f => f.Brightness = v))"
+                                IconCss="jsini-icon-sun" Unit="%"
+                                AriaLabel="기기 밝기" />
             </DeviceField>
 
             <DeviceField Label="자동 재부팅">

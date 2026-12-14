@@ -262,6 +262,16 @@ public sealed class DeviceDetailPanelTests
     }
 
     [Fact]
+    public void 밝기도_트랙바로_고친다()
+    {
+        // 밝기도 음량처럼 끌어서 맞춘다(0~100). 숫자 칸은 남기지 않는다.
+        var config = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "DeviceConfigEditor.razor"));
+
+        Assert.Matches(@"<DeviceField Label=""밝기"">\s*<NumberTrackBar Value=""@_form\.Brightness""", config);
+        Assert.DoesNotMatch(@"<DxSpinEdit Value=""@_form\.Brightness""", config);
+    }
+
+    [Fact]
     public void 음량_앞_스피커를_누르면_음소거가_켜지고_꺼진다()
     {
         // 소거는 막대 앞 스피커 단추 하나로 한다 — 따로 선 「음소거」 체크 칸은 같은 값을 두 자리에서 고치게 한다.
