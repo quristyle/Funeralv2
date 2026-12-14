@@ -255,7 +255,7 @@
 
             @if (ShowFooterActions)
             {
-                @* 기본 단추는 인라인 SVG(GridIcon)로 그리고, 엑셀 내려받기는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download)를 쓴다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
+                @* 기본 단추는 인라인 SVG(GridIcon)로 그리고, 엑셀 내려받기는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download), 선택 삭제는 fa-solid fa-trash-can 을 쓴다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
                 @if (OnSave.HasDelegate)
                 {
                     <PermissionView Action="MenuAction.Create">
@@ -318,6 +318,18 @@
                                   RenderStyle="ButtonRenderStyle.Link"
                                   CssClass="commgrd__gbtn"
                                   Click="@ExportAsync"><i class="fa-sharp fa-solid fa-download commgrd__gicon commgrd__gicon--excel" aria-hidden="true"></i></DxButton>
+                    </PermissionView>
+                }
+
+                @* 아이콘 줄 맨 오른쪽에 둔다 — 되돌릴 수 없는 동작이라 늘 누르는 것들과 떨어뜨린다. *@
+                @if (OnDeleteSelected.HasDelegate)
+                {
+                    <PermissionView Action="MenuAction.Delete">
+                        <DxButton Title="선택 삭제"
+                                  RenderStyle="ButtonRenderStyle.Link"
+                                  CssClass="commgrd__gbtn"
+                                  Enabled="@(PickedCount > 0)"
+                                  Click="@DeleteSelectedAsync"><i class="fa-solid fa-trash-can commgrd__gicon commgrd__gicon--delete" aria-hidden="true"></i></DxButton>
                     </PermissionView>
                 }
             }

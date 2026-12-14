@@ -2605,12 +2605,11 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 448 512'%3E%3Cpath d='M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z'/%3E%3C/svg%3E") no-repeat center / contain;
 }
 
-/* 아래 띠의 삭제 단추는 CommMenuItem(IconCssClass) 길로 서므로 다른 확장 단추와 같은 칸에 세우고 위험 색을 준다. */
-.commgrd__footer .dxbl-btn:not(.commgrd__gbtn) > .fa-solid.fa-trash-can {
+/* 선택 삭제는 다른 기본 단추와 같은 무채색(--grid-icon-fg)을 받는다 — 다크 모드 값도 그 변수가 함께 바꾼다. */
+.commgrd__gicon.fa-solid.fa-trash-can {
   width: 14px;
   height: 14px;
   vertical-align: 0;
-  color: var(--grid-icon-warn);
 }
 
 /* 단추 폭(32·28·25·21px) 안에 그림이 가운데 서게 한다 — 좌우 여백을 두면 가장 좁은 단계에서 그림이 눌린다. */

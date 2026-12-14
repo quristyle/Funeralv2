@@ -81,6 +81,21 @@ public sealed class GridIconTests
     }
 
     [Fact]
+    public void 선택_삭제는_아이콘_줄_맨_오른쪽에_무채색으로_선다()
+    {
+        var footer = FooterActions();
+        var trash = footer.IndexOf("fa-solid fa-trash-can commgrd__gicon", StringComparison.Ordinal);
+
+        Assert.True(trash >= 0, "아래 띠에 선택 삭제(fa-solid fa-trash-can) 아이콘이 없습니다.");
+        Assert.True(trash > footer.IndexOf("fa-download", StringComparison.Ordinal), "선택 삭제가 엑셀 내려받기보다 앞에 섰습니다.");
+        Assert.DoesNotContain("<DxButton", footer[trash..]);
+
+        // 빨강(--warn)을 주면 다크 모드 값과 따로 놀고 띠에서 혼자 튄다 — 그림 통의 --grid-icon-fg 를 그대로 받는다.
+        var css = RazorSource.Read(Components("wwwroot", "app.css"));
+        Assert.DoesNotMatch(@"fa-trash-can[^{]*\{[^}]*--grid-icon-warn", css);
+    }
+
+    [Fact]
     public void 엑셀_다운로드_아이콘_CSS_규칙이_로컬_마스크로_정의되어_있다()
     {
         var css = RazorSource.Read(Components("wwwroot", "app.css"));

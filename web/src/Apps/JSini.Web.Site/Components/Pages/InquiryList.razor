@@ -30,6 +30,7 @@
              SelectedItems="@_picked"
              SelectedItemsChanged="@((IReadOnlyList<InquiryDto> items) => _picked = items)"
              OnDelete="@DeleteAsync"
+             OnDeleteSelected="@(_ => DeletePickedAsync())"
              DeleteConfirm="@(q => $"'{q.Subject}' 문의를 삭제하시겠습니까?")"
              Reload="@ReloadAsync">
         @* 체크한 것의 일괄 동작은 표 위에 둔다 — 오른쪽 클릭 창에만 두면 체크해 놓고 할 일이 안 보인다. *@
@@ -56,13 +57,6 @@
                 }
             </div>
         </Toolbar>
-        <ContextMenuItems>
-            <PermissionView Action="MenuAction.Delete">
-                <CommMenuItem Text="선택한 문의 삭제" IconCssClass="fa-solid fa-trash-can"
-                              Enabled="@(_picked.Count > 0)"
-                              Click="@DeletePickedAsync" />
-            </PermissionView>
-        </ContextMenuItems>
         <Columns>
             <DxGridSelectionColumn Width="50" />
             <DxGridDataColumn FieldName="@nameof(InquiryDto.CreatedAt)" Caption="접수" Width="150" DisplayFormat="yyyy-MM-dd HH:mm" />

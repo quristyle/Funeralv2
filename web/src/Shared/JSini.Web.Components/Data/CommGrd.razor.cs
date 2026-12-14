@@ -118,6 +118,10 @@ public partial class CommGrd<TItem>
     /// <summary>삭제. 주면 「삭제」가 생긴다.</summary>
     [Parameter] public EventCallback<TItem> OnDelete { get; set; }
 
+    /// <summary>체크한 줄을 한꺼번에 지운다. 주면 아래 띠 아이콘 맨 오른쪽과 오른쪽 클릭 창 맨 끝에 「선택 삭제」가 서고,
+    /// 체크한 줄이 없으면 잠긴다. 묻는 것(확인창)과 다시 읽기는 화면이 한다 — 지우는 API 가 화면마다 다르다.</summary>
+    [Parameter] public EventCallback<IReadOnlyList<TItem>> OnDeleteSelected { get; set; }
+
     /// <summary>목록을 다시 읽는다. 저장·삭제 뒤에도 부른다.</summary>
     [Parameter] public EventCallback Reload { get; set; }
 
@@ -200,7 +204,16 @@ public partial class CommGrd<TItem>
         || (ShowFilterToggle && !Carded)
         || _hasFilter
         || (ShowExcelExport && Can(MenuAction.Excel))
+        || (OnDeleteSelected.HasDelegate && Can(MenuAction.Delete))
         || _screenItems.Count > 0;
+
+    /// <summary>체크한 줄 수. 「선택 삭제」를 잠그고 푸는 데 쓴다.</summary>
+    private int PickedCount => _selectedMany?.Count ?? 0;
+
+    private Task DeleteSelectedAsync() =>
+        PickedCount == 0
+            ? Task.CompletedTask
+            : OnDeleteSelected.InvokeAsync([.. _selectedMany!.OfType<TItem>()]);
 
     /// <summary>천 단위를 끊어 적는다. 서식은 자리에 따라 흔들리면 안 되므로 불변 문화다.</summary>
     private static string Count(int value) =>
@@ -806,6 +819,12 @@ public partial class CommGrd<TItem>
         if (ShowExcelExport && Can(MenuAction.Excel))
         {
             items.Add(new("엑셀로 내려받기", "jsini-icon-excel", ExportAsync, BeginGroup: items.Count > 0));
+        }
+
+        if (OnDeleteSelected.HasDelegate && Can(MenuAction.Delete))
+        {
+            items.Add(new("선택 삭제", "fa-solid fa-trash-can", DeleteSelectedAsync,
+                BeginGroup: items.Count > 0, Enabled: PickedCount > 0));
         }
 
         // 모바일에서 카드 형태와 표 형태를 전환한다.
