@@ -170,6 +170,16 @@
     </ChildContent>
     </CommCont>
 }
+else if (_forbidden)
+{
+    <CommCont CssClass="fn-devattr fn-devattr--empty" Title="기기 정보">
+        <div class="fn-board-empty" role="status">
+            <span class="jsini-icon-lock" aria-hidden="true"></span>
+            <strong>볼 수 없는 기기입니다.</strong>
+            <span>이 기기가 속한 건물에 배정된 사용자만 볼 수 있습니다.</span>
+        </div>
+    </CommCont>
+}
 else if (_notFound)
 {
     <CommCont CssClass="fn-devattr fn-devattr--empty" Title="기기 정보">

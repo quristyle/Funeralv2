@@ -22,27 +22,44 @@ public static class DeviceEndpoints
             [FromQuery] string? buildingId,
             [FromQuery] string? floorId,
             [FromQuery] string? roomId,
-            [FromServices] IDeviceService service) =>
+            UserContext? user,
+            [FromServices] IDeviceService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
-            if (string.IsNullOrEmpty(companyId) && string.IsNullOrEmpty(buildingId) && string.IsNullOrEmpty(floorId) && string.IsNullOrEmpty(roomId))
+            var result = string.IsNullOrEmpty(companyId) && string.IsNullOrEmpty(buildingId) && string.IsNullOrEmpty(floorId) && string.IsNullOrEmpty(roomId)
+                ? await service.GetAllAsync()
+                : await service.GetByFilterAsync(companyId, buildingId, floorId, roomId);
+
+            if (user is null)
             {
-                var result = await service.GetAllAsync();
                 return Results.Ok(result);
             }
 
-            var filteredResult = await service.GetByFilterAsync(companyId, buildingId, floorId, roomId);
-            return Results.Ok(filteredResult);
+            var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            return Results.Ok(result.Where(d => IsVisible(d, assignedIds)).ToList());
 
         }).WithName("GetDevices");
 
         // 장비 상세 조회
-        group.MapGet("/{id}", async (string id, [FromServices] IDeviceService service) =>
+        group.MapGet("/{id}", async (
+            string id,
+            UserContext? user,
+            [FromServices] IDeviceService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
             var result = await service.GetByIdAsync(id);
             if (result == null)
             {
                 return Results.NotFound(ApiResponse<DeviceDto>.Fail("장비 정보를 찾을 수 없습니다."));
             }
+
+            if (!await CanSeeAsync(user, result, buildingUserService, ct))
+            {
+                return Forbidden<DeviceDto>();
+            }
+
             return Results.Ok(result);
         }).WithName("GetDeviceById");
 
@@ -90,15 +107,20 @@ public static class DeviceEndpoints
             [FromServices] IBuildingUserService buildingUserService,
             CancellationToken ct) =>
         {
+            var current = await service.GetByIdAsync(id);
+            if (current is null)
+            {
+                return Results.NotFound(ApiResponse<DeviceDto>.Fail("수정할 장비 정보를 찾을 수 없습니다."));
+            }
+
+            if (!await CanSeeAsync(user, current, buildingUserService, ct))
+            {
+                return Forbidden<DeviceDto>();
+            }
+
             if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
             {
-                var existing = await service.GetByIdAsync(id);
-                if (existing is null)
-                {
-                    return Results.NotFound(ApiResponse<DeviceDto>.Fail("수정할 장비 정보를 찾을 수 없습니다."));
-                }
-
-                if (!string.Equals(existing.BuildingId, dto.BuildingId, StringComparison.Ordinal))
+                if (!string.Equals(current.BuildingId, dto.BuildingId, StringComparison.Ordinal))
                 {
                     var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
                     if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
@@ -119,8 +141,19 @@ public static class DeviceEndpoints
         }).WithName("UpdateDevice");
 
         // 장비 삭제
-        group.MapDelete("/{id}", async (string id, [FromServices] IDeviceService service) =>
+        group.MapDelete("/{id}", async (
+            string id,
+            UserContext? user,
+            [FromServices] IDeviceService service,
+            [FromServices] IBuildingUserService buildingUserService,
+            CancellationToken ct) =>
         {
+            var existing = await service.GetByIdAsync(id);
+            if (existing is not null && !await CanSeeAsync(user, existing, buildingUserService, ct))
+            {
+                return Forbidden<bool>();
+            }
+
             var success = await service.DeleteAsync(id);
             if (!success)
             {
@@ -146,7 +179,9 @@ public static class DeviceEndpoints
             [FromQuery] string state,
             [FromServices] IDeviceService service,
             [FromServices] IDeviceHubSender hubSender,
-            UserContext? user) =>
+            [FromServices] IBuildingUserService buildingUserService,
+            UserContext? user,
+            CancellationToken ct) =>
         {
             // 장비 제어는 관리자 역할만 (47번 문서 D-RS4).
             if (user is null || !user.CanControlDevices)
@@ -171,6 +206,11 @@ public static class DeviceEndpoints
                     ApiResponse<bool>.Fail($"장비를 찾을 수 없습니다: {code}", "ERR_DEVICE_NOT_FOUND"));
             }
 
+            if (!await CanSeeAsync(user, device, buildingUserService, ct))
+            {
+                return Forbidden<bool>();
+            }
+
             // DB 의 status 는 서버 재기동 뒤에도 ONLINE 으로 남으므로 실제 SignalR 연결 여부로 판단한다.
             if (!DeviceHub.IsDeviceConnected(code))
             {
@@ -190,7 +230,9 @@ public static class DeviceEndpoints
             string code,
             [FromServices] IDeviceService service,
             [FromServices] IDeviceHubSender hubSender,
-            UserContext? user) =>
+            [FromServices] IBuildingUserService buildingUserService,
+            UserContext? user,
+            CancellationToken ct) =>
         {
             if (user is null || !user.CanControlDevices)
             {
@@ -206,6 +248,11 @@ public static class DeviceEndpoints
                     ApiResponse<bool>.Fail($"장비를 찾을 수 없습니다: {code}", "ERR_DEVICE_NOT_FOUND"));
             }
 
+            if (!await CanSeeAsync(user, device, buildingUserService, ct))
+            {
+                return Forbidden<bool>();
+            }
+
             if (!DeviceHub.IsDeviceConnected(code))
             {
                 return Results.Ok(
@@ -218,4 +265,30 @@ public static class DeviceEndpoints
             return Results.Ok(ApiResponse<bool>.Ok(true));
         }).WithName("RestartDeviceApp");
     }
+
+    /// <summary>
+    /// 장비는 그 건물에 배정된 사용자만 본다. 게이트웨이를 안 거친 내부 호출(사용자 없음)과
+    /// 아직 건물이 없는 장비는 막지 않는다 — 건물을 정해 줄 사람이 볼 수 없게 된다.
+    /// </summary>
+    private static async Task<bool> CanSeeAsync(
+        UserContext? user, DeviceDto device, IBuildingUserService buildingUserService, CancellationToken ct)
+    {
+        if (user is null || string.IsNullOrWhiteSpace(device.BuildingId))
+        {
+            return true;
+        }
+
+        var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+        return IsVisible(device, assignedIds);
+    }
+
+    private static bool IsVisible(DeviceDto device, IReadOnlyCollection<string> assignedBuildingIds) =>
+        string.IsNullOrWhiteSpace(device.BuildingId)
+        || assignedBuildingIds.Contains(device.BuildingId, StringComparer.Ordinal);
+
+    private static IResult Forbidden<T>() =>
+        Results.Json(
+            ApiResponse<T>.Fail("이 장비가 속한 건물에 배정된 사용자만 볼 수 있습니다.", "ERR_FORBIDDEN"),
+            statusCode: StatusCodes.Status403Forbidden);
+
 }

@@ -142,6 +142,9 @@ public partial class DeviceDetailPanel : IDisposable
 
     private bool _notFound;
 
+    /// <summary>장비가 속한 건물에 배정되지 않아 서버가 거절했다.</summary>
+    private bool _forbidden;
+
     /// <summary>「기기 정보」 탭이 고치는 복사본과, 열 때 서버에 있던 값.</summary>
     private Device? _form;
     private Device? _formOriginal;
@@ -291,7 +294,22 @@ public partial class DeviceDetailPanel : IDisposable
             var detail = Api.GetDeviceAsync(deviceId);
             var saved = Api.GetDeviceAttributeAsync(deviceId);
 
-            await Task.WhenAll(detail, saved);
+            try
+            {
+                await Task.WhenAll(detail, saved);
+            }
+            catch (ApiException) when (detail.Exception?.InnerException is ApiException { IsForbidden: true })
+            {
+                // 배정되지 않은 건물의 장비다. 실패 토스트가 아니라 판으로 말한다 — 목록이 미리 깔아 준 줄도 걷는다.
+                if (string.Equals(_loadedFor, deviceId, StringComparison.Ordinal))
+                {
+                    _device = null;
+                    _forbidden = true;
+                    await OnLoaded.InvokeAsync(null);
+                }
+
+                return 1;
+            }
 
             // 읽는 사이 다른 장비로 옮겼으면 늦게 온 값을 버린다.
             if (!string.Equals(_loadedFor, deviceId, StringComparison.Ordinal))
@@ -350,6 +368,7 @@ public partial class DeviceDetailPanel : IDisposable
         _infoSaveQueued = false;
         _attributeSaveQueued = false;
         _notFound = false;
+        _forbidden = false;
         _form = null;
         _formOriginal = null;
         _attribute = null;
