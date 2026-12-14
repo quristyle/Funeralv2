@@ -262,6 +262,28 @@ public sealed class DeviceDetailPanelTests
     }
 
     [Fact]
+    public void 음량_앞_스피커를_누르면_음소거가_켜지고_꺼진다()
+    {
+        // 소거는 막대 앞 스피커 단추 하나로 한다 — 따로 선 「음소거」 체크 칸은 같은 값을 두 자리에서 고치게 한다.
+        var dir = Path.GetDirectoryName(PanelRazor)!;
+        var razor = File.ReadAllText(PanelRazor);
+        var config = File.ReadAllText(Path.Combine(dir, "DeviceConfigEditor.razor"));
+        var bar = File.ReadAllText(Path.Combine(dir, "NumberTrackBar.razor"));
+
+        Assert.Contains("class=\"fn-trackbar__mute\"", bar);
+        Assert.Contains("@onclick=\"ToggleMuteAsync\"", bar);
+        Assert.Contains("jsini-icon-volume-mute", bar);
+        Assert.Contains("aria-pressed=", bar);
+
+        Assert.Contains("Muted=\"@attr.IsMuted\"", razor);
+        Assert.Contains("MutedChanged=\"@((bool v) => SetAttributeAsync(a => a.IsMuted = v))\"", razor);
+        Assert.DoesNotContain(">음소거</DxCheckBox>", razor);
+
+        Assert.Contains("MutedChanged=\"@SetMutedAsync\"", config);
+        Assert.Contains(".fn-trackbar__mute", File.ReadAllText(FuneralCss));
+    }
+
+    [Fact]
     public void 여백도_트랙바로_고친다()
     {
         // 여백은 화면 크기에 대한 % 다(플레이어가 maxHeight·maxWidth × 값/100). 상·하·좌·우 넷 다 막대로 맞추고 숫자 칸은 안 남긴다.

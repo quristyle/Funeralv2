@@ -1083,6 +1083,46 @@
   color: var(--jsini-text-muted, #6b7280);
 }
 
+/* 음량 막대 앞 스피커는 누르면 소거를 켜고 끄는 단추다. 손가락으로도 맞도록 아이콘보다 넓게 잡는다. */
+.fn-trackbar__mute {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--jsini-text-muted, #6b7280);
+  cursor: pointer;
+}
+
+.fn-trackbar__mute:hover:not(:disabled) {
+  background: var(--jsini-hover-bg, rgb(0 0 0 / 6%));
+}
+
+.fn-trackbar__mute:focus-visible {
+  outline: 2px solid var(--jsini-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.fn-trackbar__mute:disabled {
+  cursor: not-allowed;
+}
+
+.fn-trackbar.is-muted .fn-trackbar__mute {
+  color: var(--jsini-danger, #dc2626);
+}
+
+/* 소거 중에도 막대는 만질 수 있다 — 끌면 소거가 풀린다. 값은 남겨 두되 꺼진 것으로 읽히게 옅게 둔다. */
+.fn-trackbar.is-muted .fn-trackbar__range,
+.fn-trackbar.is-muted .fn-trackbar__value {
+  opacity: 0.45;
+}
+
 .fn-trackbar__range {
   flex: 1 1 auto;
   min-width: 0;

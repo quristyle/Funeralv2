@@ -29,6 +29,13 @@ public partial class NumberTrackBar
 
     [Parameter] public string AriaLabel { get; set; } = "음량";
 
+    /// <summary>음소거 상태. <see cref="MutedChanged"/> 를 걸어야 앞 아이콘이 눌리는 단추가 된다.</summary>
+    [Parameter] public bool Muted { get; set; }
+
+    [Parameter] public EventCallback<bool> MutedChanged { get; set; }
+
+    private bool CanMute => MutedChanged.HasDelegate;
+
     private int _shown;
 
     // 소수점 쉼표를 쓰는 문화권에서도 CSS 가 읽도록 고정 문화로 적는다.
@@ -57,7 +64,15 @@ public partial class NumberTrackBar
         {
             await ValueChanged.InvokeAsync(v);
         }
+
+        // 소거된 채 막대를 끌면 소리를 듣겠다는 뜻으로 읽는다.
+        if (CanMute && Muted && v > Min)
+        {
+            await MutedChanged.InvokeAsync(false);
+        }
     }
+
+    private Task ToggleMuteAsync() => Enabled ? MutedChanged.InvokeAsync(!Muted) : Task.CompletedTask;
 
     private int? Parse(ChangeEventArgs e) =>
         int.TryParse(e.Value?.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? Clamp(v) : null;

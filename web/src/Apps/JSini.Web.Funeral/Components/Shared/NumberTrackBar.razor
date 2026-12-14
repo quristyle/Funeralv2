@@ -1,8 +1,17 @@
 @* 수치 트랙바(음량·여백). 끄는 동안은 숫자만 따라가고 손을 뗄 때(change) 한 번 확정한다 — input 마다 올리면 한 번 끌기에 저장이 수십 번 간다.
 이 DevExpress 판(26.1)에는 DxTrackBar 가 없어 표준 range 를 쓴다. *@
 
-<span class="fn-trackbar @(Enabled ? string.Empty : "is-disabled")">
-    @if (!string.IsNullOrEmpty(Caption))
+<span class="fn-trackbar @(Enabled ? string.Empty : "is-disabled") @(Muted ? "is-muted" : string.Empty)">
+    @if (CanMute)
+    {
+        <button type="button" class="fn-trackbar__mute" disabled="@(!Enabled)"
+                aria-pressed="@(Muted ? "true" : "false")"
+                aria-label="@(Muted ? "음소거 해제" : "음소거")" title="@(Muted ? "음소거 해제" : "음소거")"
+                @onclick="ToggleMuteAsync">
+            <span class="@(Muted ? "jsini-icon-volume-mute" : IconCss)" aria-hidden="true"></span>
+        </button>
+    }
+    else if (!string.IsNullOrEmpty(Caption))
     {
         <span class="fn-trackbar__caption" aria-hidden="true">@Caption</span>
     }

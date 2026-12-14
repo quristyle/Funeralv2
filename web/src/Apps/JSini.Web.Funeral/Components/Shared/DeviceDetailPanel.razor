@@ -329,6 +329,8 @@ else if (_notFound)
                         <DeviceField Label="음량">
                             <NumberTrackBar Value="@(attr.MusicVolume ?? 50)"
                                             ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
+                                            Muted="@attr.IsMuted"
+                                            MutedChanged="@((bool v) => SetAttributeAsync(a => a.IsMuted = v))"
                                             AriaLabel="음악 음량" />
                         </DeviceField>
                         <DeviceField Label="배경 이미지">
@@ -343,13 +345,9 @@ else if (_notFound)
                                         Value="@attr.BackgroundOrientation"
                                         ValueChanged="@((string? v) => SetAttributeAsync(a => a.BackgroundOrientation = v ?? "HORIZONTAL"))" />
                         </DeviceField>
-                        <DeviceField Label="반복 · 음소거">
-                            <div class="jsini-inline">
-                                <DxCheckBox Checked="@attr.IsMediaLoop"
-                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMediaLoop = v))">반복</DxCheckBox>
-                                <DxCheckBox Checked="@attr.IsMuted"
-                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMuted = v))">음소거</DxCheckBox>
-                            </div>
+                        <DeviceField Label="반복">
+                            <DxCheckBox Checked="@attr.IsMediaLoop"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMediaLoop = v))">반복</DxCheckBox>
                         </DeviceField>
                         break;
 

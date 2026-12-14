@@ -39,6 +39,7 @@ public partial class DeviceConfigEditor
 
         _loadedFor = DeviceId;
         _saveQueued = false;
+        _volumeBeforeMute = null;
         await ReloadAsync();
     }
 
@@ -77,6 +78,26 @@ public partial class DeviceConfigEditor
         assign(_form);
         return CommitAsync();
     }
+
+    // 기기 설정에는 음소거 칸이 따로 없어 음량 0 이 곧 소거다. 풀 때 돌아갈 값은 이 화면에서만 기억한다.
+    private int? _volumeBeforeMute;
+
+    private Task SetMutedAsync(bool muted) => SetAsync(f =>
+    {
+        if (muted)
+        {
+            if (f.Volume > 0)
+            {
+                _volumeBeforeMute = f.Volume;
+            }
+
+            f.Volume = 0;
+        }
+        else if (f.Volume == 0)
+        {
+            f.Volume = _volumeBeforeMute is > 0 ? _volumeBeforeMute.Value : 50;
+        }
+    });
 
     private async Task CommitAsync()
     {

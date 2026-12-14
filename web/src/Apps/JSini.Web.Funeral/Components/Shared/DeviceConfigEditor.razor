@@ -23,6 +23,8 @@
             <DeviceField Label="음량">
                 <NumberTrackBar Value="@_form.Volume"
                                 ValueChanged="@((int v) => SetAsync(f => f.Volume = v))"
+                                Muted="@(_form.Volume == 0)"
+                                MutedChanged="@SetMutedAsync"
                                 AriaLabel="기기 음량" />
             </DeviceField>
 
