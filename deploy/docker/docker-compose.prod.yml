@@ -119,6 +119,11 @@ services:
     environment:
       <<: *common-env
       Kestrel__Endpoints__Http__Url: http://0.0.0.0:8080
+
+      # 영상·음원 변환이 끝나면 결과(썸네일·변환본 주소)를 장례식장 API 에 알린다.
+      # 기본값(localhost:5320)은 컨테이너 안에서 자기 자신이라, 파일은 만들어지는데
+      # 자료는 「변환 중」에 멈추고 썸네일이 비는 채로 조용히 끝났다.
+      FuneralApi__BaseUrl: http://funeral:8080
     volumes:
       - /srv/jsini/config/FileServer/appsettings.Local.json:/app/appsettings.Local.json:ro
       - /srv/jsini/files:/data/files

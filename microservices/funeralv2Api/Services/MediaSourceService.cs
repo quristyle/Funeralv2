@@ -528,155 +528,98 @@ public class MediaSourceService : IMediaSourceService
     /// <inheritdoc />
     public async Task<bool> RetryThumbnailAsync(string id)
     {
-        _logger.LogInformation("Retrying media thumbnail extraction. Id: {Id}", id);
-        
-        var source = await _context.Set<MediaSource>()
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
-
-        if (source == null || !source.OriginalFileId.HasValue)
+        // 있던 썸네일은 지우지 않는다. 새 것이 오면 FileServer 의 알림이 덮어쓰고, 못 만들면 옛 것이 그대로 남는다.
+        var source = await FindRetryTargetAsync(id);
+        if (source == null || !await TriggerFileServerAsync($"transcode/thumbnail/{source.OriginalFileId}"))
         {
-            _logger.LogWarning("Media source not found or has no OriginalFileId. Id: {Id}", id);
             return false;
         }
 
-        // 썸네일 정보 리셋 (상태 status는 유지)
-        source.HasThumbnail = false;
-        source.ThumbnailUrl = null;
-        source.ThumbnailFileId = null;
-
         source.UpdatedAt = DateTime.UtcNow;
         source.UpdatedBy = "System";
-
         await _context.SaveChangesAsync();
-
-        // FileServer에 썸네일 재추출 작업 요청 트리거
-        var fileId = source.OriginalFileId.Value;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
-                    ? _configuration["FileServer:BaseUrl"]!
-                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
-                        ? _configuration["Services:FileServer"]!
-                        : "http://localhost:5350";
-                var client = _httpClientFactory.CreateClient();
-                var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/thumbnail/{fileId}";
-                _logger.LogInformation("Triggering media thumbnail extraction at FileServer: {Url}", triggerUrl);
-                
-                var response = await client.PostAsync(triggerUrl, null);
-                _logger.LogInformation("FileServer thumbnail trigger response: {StatusCode}", response.StatusCode);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to trigger media thumbnail extraction on FileServer for fileId: {FileId}", fileId);
-            }
-        });
-
         return true;
     }
 
     /// <inheritdoc />
     public async Task<bool> RetryWebmAsync(string id)
     {
-        _logger.LogInformation("Retrying media webm transcoding. Id: {Id}", id);
-        
-        var source = await _context.Set<MediaSource>()
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
-
-        if (source == null || !source.OriginalFileId.HasValue)
+        var source = await FindRetryTargetAsync(id);
+        if (source == null || !await TriggerFileServerAsync($"transcode/webm/{source.OriginalFileId}"))
         {
-            _logger.LogWarning("Media source not found or has no OriginalFileId. Id: {Id}", id);
             return false;
         }
 
-        // webm 변환 재시도 상태로 설정
+        // 변환본 표시(HasWebm)는 남겨 둔다 — 다시 변환하는 동안에도 재생은 앞서 만든 변환본으로 된다.
         source.Status = "PROCESSING";
         source.ErrorMessage = null;
-        source.HasWebm = false;
-
         source.UpdatedAt = DateTime.UtcNow;
         source.UpdatedBy = "System";
-
         await _context.SaveChangesAsync();
-
-        // FileServer에 webm 변환 작업 요청 트리거
-        var fileId = source.OriginalFileId.Value;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
-                    ? _configuration["FileServer:BaseUrl"]!
-                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
-                        ? _configuration["Services:FileServer"]!
-                        : "http://localhost:5350";
-                var client = _httpClientFactory.CreateClient();
-                var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/webm/{fileId}";
-                _logger.LogInformation("Triggering media webm transcoding at FileServer: {Url}", triggerUrl);
-                
-                var response = await client.PostAsync(triggerUrl, null);
-                _logger.LogInformation("FileServer webm trigger response: {StatusCode}", response.StatusCode);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to trigger media webm transcoding on FileServer for fileId: {FileId}", fileId);
-            }
-        });
-
         return true;
     }
 
     /// <inheritdoc />
     public async Task<bool> RetryAudioAsync(string id)
     {
-        _logger.LogInformation("Retrying media audio transcoding. Id: {Id}", id);
-        
-        var source = await _context.Set<MediaSource>()
-            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
-
-        if (source == null || !source.OriginalFileId.HasValue)
+        var source = await FindRetryTargetAsync(id);
+        if (source == null || !await TriggerFileServerAsync($"transcode/{source.OriginalFileId}"))
         {
-            _logger.LogWarning("Media source not found or has no OriginalFileId. Id: {Id}", id);
             return false;
         }
 
-        // audio 변환 재시도 상태로 설정
         source.Status = "PROCESSING";
         source.ErrorMessage = null;
-        source.HasOgg = false;
-        source.HasAac = false;
-
         source.UpdatedAt = DateTime.UtcNow;
         source.UpdatedBy = "System";
-
         await _context.SaveChangesAsync();
-
-        // FileServer에 audio 변환 작업 요청 트리거
-        var fileId = source.OriginalFileId.Value;
-        _ = Task.Run(async () =>
-        {
-            try
-            {
-                var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
-                    ? _configuration["FileServer:BaseUrl"]!
-                    : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
-                        ? _configuration["Services:FileServer"]!
-                        : "http://localhost:5350";
-                var client = _httpClientFactory.CreateClient();
-                var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/transcode/{fileId}";
-                _logger.LogInformation("Triggering media audio transcoding at FileServer: {Url}", triggerUrl);
-                
-                var response = await client.PostAsync(triggerUrl, null);
-                _logger.LogInformation("FileServer audio trigger response: {StatusCode}", response.StatusCode);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Failed to trigger media audio transcoding on FileServer for fileId: {FileId}", fileId);
-            }
-        });
-
         return true;
+    }
+
+    private async Task<MediaSource?> FindRetryTargetAsync(string id)
+    {
+        var source = await _context.Set<MediaSource>()
+            .FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+
+        if (source?.OriginalFileId is null)
+        {
+            _logger.LogWarning("Media source not found or has no OriginalFileId. Id: {Id}", id);
+            return null;
+        }
+
+        return source;
+    }
+
+    /// <summary>
+    /// FileServer 에 재처리를 걸고 받아 주었는지까지 기다린다. 변환 자체는 그쪽이 뒤에서 돌리므로 응답은 곧 온다.
+    /// 거절을 모른 채 「변환 중」으로 적으면 그 자료는 영영 그 상태로 남는다.
+    /// </summary>
+    private async Task<bool> TriggerFileServerAsync(string path)
+    {
+        var fileServerUrl = !string.IsNullOrWhiteSpace(_configuration["FileServer:BaseUrl"])
+            ? _configuration["FileServer:BaseUrl"]!
+            : !string.IsNullOrWhiteSpace(_configuration["Services:FileServer"])
+                ? _configuration["Services:FileServer"]!
+                : "http://localhost:5350";
+        var triggerUrl = $"{fileServerUrl.TrimEnd('/')}/{path}";
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            using var response = await client.PostAsync(triggerUrl, null);
+            if (response.IsSuccessStatusCode)
+            {
+                return true;
+            }
+
+            _logger.LogWarning("FileServer rejected media retry: {StatusCode} {Url}", (int)response.StatusCode, triggerUrl);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to trigger media retry on FileServer: {Url}", triggerUrl);
+            return false;
+        }
     }
 
     /// <inheritdoc />

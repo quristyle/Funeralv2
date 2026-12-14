@@ -25,6 +25,9 @@ public class FileService : IFileService
 
     private readonly IHttpClientFactory _httpClientFactory;
 
+    // 변환 결과를 알려 줄 장례식장 API. 컨테이너 안에서 localhost 는 자기 자신이라 운영에서는 설정으로 덮는다.
+    private readonly string _funeralApiBaseUrl;
+
     public FileService(
         FileDbContext dbContext, 
         Microsoft.Extensions.Configuration.IConfiguration configuration, 
@@ -36,6 +39,9 @@ public class FileService : IFileService
         _httpClientFactory = httpClientFactory;
         // 설정에서 파일 저장소 경로 획득, 없으면 실행 경로 기준 Uploads로 폴백
         _localPathRoot = configuration["Storage:LocalPath"] ?? Path.Combine(AppContext.BaseDirectory, "Uploads");
+        _funeralApiBaseUrl = (configuration["FuneralApi:BaseUrl"] is { Length: > 0 } funeralUrl
+            ? funeralUrl
+            : "http://localhost:5320").TrimEnd('/');
     }
 
     private string GetBizFolder(string? bizType)
@@ -514,8 +520,9 @@ public class FileService : IFileService
                         }
                     }
 
+                    // 실패해도 앞서 만들어 둔 변환본은 그대로 쓸 수 있으므로 hasWebm 은 성공일 때만 보낸다.
                     await NotifyStatusAsync(fileId, result.Success ? "COMPLETED" : "FAILED",
-                        hasWebm: result.Success,
+                        hasWebm: result.Success ? true : null,
                         webmUrl: result.Success ? $"/api/file/download/{convertedFileId}" : null,
                         webmFileId: result.Success ? convertedFileId : null,
                         errorMessage: result.Success ? null : result.StdErr,
@@ -1106,9 +1113,15 @@ private async Task NotifyStatusAsync(
         Encoding.UTF8,
         "application/json");
 
-    using var response = await client.PatchAsync(
-        $"http://localhost:5320/building/source/{fileId}/status",
-        content);
+    var url = $"{_funeralApiBaseUrl}/building/source/{fileId}/status";
+    using var response = await client.PatchAsync(url, content);
+
+    if (!response.IsSuccessStatusCode)
+    {
+        // 못 알리면 자료는 「변환 중」에 멈추고 만든 파일은 아무도 가리키지 않는다 — 로그에라도 남긴다.
+        Console.WriteLine($"Notify Status FAILED : {(int)response.StatusCode} {url}");
+        return;
+    }
 
     Console.WriteLine($"Notify Status : {response.StatusCode}");
 }
