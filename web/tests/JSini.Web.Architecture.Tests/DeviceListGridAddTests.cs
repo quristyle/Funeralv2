@@ -72,6 +72,33 @@ public sealed class DeviceListGridAddTests
     }
 
     [Fact]
+    public void 조회줄에_장비_종류_고르개가_있다()
+    {
+        var text = File.ReadAllText(DeviceListRazorPath);
+        var filter = Regex.Match(text, @"<BuildingFilter\b[\s\S]*?</BuildingFilter>");
+
+        Assert.True(filter.Success, "BuildingFilter 안에 검색 칸이 없습니다.");
+        Assert.Contains("Label=\"장비 종류\"", filter.Value);
+        Assert.Matches(@"<DxComboBox\b[^>]*@bind-Value=""_deviceType""", filter.Value);
+    }
+
+    [Fact]
+    public void 장비_종류는_고른_종류만_남긴다()
+    {
+        var devices = new List<JSini.Web.Funeral.Api.Device>
+        {
+            new() { Id = "1", Code = "A", Name = "영정", DeviceType = "FUNERAL_PORTRAIT" },
+            new() { Id = "2", Code = "B", Name = "키오스크", DeviceType = "KIOSK" },
+            new() { Id = "3", Code = "C", Name = "영정2", DeviceType = "FUNERAL_PORTRAIT" },
+        };
+
+        Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, null).Count);
+        Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "").Count);
+        Assert.Equal(["1", "3"], JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "FUNERAL_PORTRAIT").Select(d => d.Id));
+        Assert.Empty(JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "DID"));
+    }
+
+    [Fact]
     public void 공통그리드에_권한을_감싼_기기등록_추가_아이콘이_연결되어_있다()
     {
         var text = File.ReadAllText(DeviceListRazorPath);

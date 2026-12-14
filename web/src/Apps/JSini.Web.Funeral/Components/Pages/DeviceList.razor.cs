@@ -27,6 +27,14 @@ public partial class DeviceList
     /// <summary>코드·기기명 검색어. 목록 API 가 받지 않아 읽어 온 줄을 여기서 거른다 — 한 장례식장의 기기는 수십 대라 충분하다.</summary>
     private string? _keyword;
 
+    /// <summary>장비 종류 코드. 목록 API 가 받지 않아 검색어와 같이 읽어 온 줄을 여기서 거른다.</summary>
+    private string? _deviceType;
+
+    /// <summary>휴대폰에서 접힌 조회줄에 더 적을 조건(종류 · 검색어).</summary>
+    private string ConditionSummary => SchSummary.Of(
+        string.IsNullOrEmpty(_deviceType) ? null : TypeName(_deviceType),
+        _keyword);
+
     private IReadOnlyList<Device> _devices = [];
 
     private CommGrd<Device>? _grid;
@@ -110,7 +118,7 @@ public partial class DeviceList
         // 이름을 붙여 넘긴다. 첫 인자가 companyId 라 자리로 넘기면 건물이 회사 자리에 들어가 조건이 어긋난다.
         var devices = await Api.GetDevicesAsync(
             buildingId: _buildingId, floorId: _floorId, roomId: _roomId);
-        _devices = MatchKeyword(devices, _keyword);
+        _devices = MatchKeyword(MatchType(devices, _deviceType), _keyword);
 
         if (_selected is { } current)
         {
@@ -141,6 +149,17 @@ public partial class DeviceList
         return [.. devices.Where(d =>
             (d.Code?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
             || (d.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
+    }
+
+    /// <summary>고른 장비 종류의 줄만 남긴다. 고르지 않았으면 그대로 돌려준다.</summary>
+    internal static IReadOnlyList<Device> MatchType(IReadOnlyList<Device> devices, string? deviceType)
+    {
+        if (string.IsNullOrEmpty(deviceType))
+        {
+            return devices;
+        }
+
+        return [.. devices.Where(d => string.Equals(d.DeviceType, deviceType, StringComparison.Ordinal))];
     }
 
     /// <summary>표가 고른 줄을 알려 왔다. 같은 기기면 줄 객체만 갈아 끼우고, 다른 기기면 고치던 것이 있을 때 먼저 묻는다.</summary>

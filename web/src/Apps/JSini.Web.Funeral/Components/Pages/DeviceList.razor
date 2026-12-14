@@ -15,7 +15,14 @@
 <DxLayoutBreakpoint MaxWidth="767" IsActive="_isPhone" IsActiveChanged="@OnPhoneChanged" />
 
 <BuildingFilter @bind-BuildingId="_buildingId" @bind-FloorId="_floorId" @bind-RoomId="_roomId"
-                ShowFloor="true" ShowRoom="true" Search="@ReloadAsync" SummaryExtra="@_keyword">
+                ShowFloor="true" ShowRoom="true" Search="@ReloadAsync" SummaryExtra="@ConditionSummary">
+    <CommSchItem Label="장비 종류">
+        <DxComboBox Data="@DeviceDetailPanel.TypeOptions"
+                    TextFieldName="@nameof(DeviceDetailPanel.TypeOption.Name)"
+                    ValueFieldName="@nameof(DeviceDetailPanel.TypeOption.Code)"
+                    @bind-Value="_deviceType" Style="width: 140px"
+                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+    </CommSchItem>
     <CommSchItem Label="코드·기기명">
         <DxTextBox @bind-Text="_keyword" Style="width: 160px"
                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
