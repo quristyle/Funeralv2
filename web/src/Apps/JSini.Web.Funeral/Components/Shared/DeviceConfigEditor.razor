@@ -21,7 +21,7 @@
     <div class="fn-devsec is-on">
         <div class="fn-devsec__body">
             <DeviceField Label="음량">
-                <VolumeTrackBar Value="@_form.Volume"
+                <NumberTrackBar Value="@_form.Volume"
                                 ValueChanged="@((int v) => SetAsync(f => f.Volume = v))"
                                 AriaLabel="기기 음량" />
             </DeviceField>

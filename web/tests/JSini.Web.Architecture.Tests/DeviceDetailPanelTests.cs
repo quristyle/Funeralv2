@@ -236,14 +236,32 @@ public sealed class DeviceDetailPanelTests
         // 음량은 칸에 숫자를 적는 것이 아니라 끌어서 맞춘다. 끄는 동안 저장이 수십 번 가지 않게 손을 뗄 때(change)만 확정한다.
         var razor = File.ReadAllText(PanelRazor);
         var config = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "DeviceConfigEditor.razor"));
-        var bar = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "VolumeTrackBar.razor"));
+        var bar = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "NumberTrackBar.razor"));
 
-        Assert.Matches(@"<DeviceField Label=""음량"">\s*<VolumeTrackBar\b", razor);
-        Assert.Matches(@"<DeviceField Label=""음량"">\s*<VolumeTrackBar\b", config);
+        Assert.Matches(@"<DeviceField Label=""음량"">\s*<NumberTrackBar\b", razor);
+        Assert.Matches(@"<DeviceField Label=""음량"">\s*<NumberTrackBar\b", config);
         Assert.Contains("type=\"range\"", bar);
         Assert.Contains("@onchange=\"OnChangeAsync\"", bar);
         Assert.DoesNotContain("@onchange=\"OnInput", bar);
-        Assert.Contains(".fn-volume__range", File.ReadAllText(FuneralCss));
+        Assert.Contains(".fn-trackbar__range", File.ReadAllText(FuneralCss));
+    }
+
+    [Fact]
+    public void 여백도_트랙바로_고친다()
+    {
+        // 여백은 화면 크기에 대한 % 다(플레이어가 maxHeight·maxWidth × 값/100). 상·하·좌·우 넷 다 막대로 맞추고 숫자 칸은 안 남긴다.
+        var razor = File.ReadAllText(PanelRazor);
+
+        foreach (var prefix in new[] { "Display", "Memorial" })
+        {
+            foreach (var side in new[] { "Top", "Bottom", "Left", "Right" })
+            {
+                Assert.Matches($@"<NumberTrackBar Value=""@attr\.{prefix}Padding{side}"" Max=""@PaddingMax""", razor);
+                Assert.DoesNotMatch($@"<DxSpinEdit Value=""@attr\.{prefix}Padding{side}""", razor);
+            }
+        }
+
+        Assert.Contains(".fn-padbars", File.ReadAllText(FuneralCss));
     }
 
     [Fact]

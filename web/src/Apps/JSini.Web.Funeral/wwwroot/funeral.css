@@ -1088,24 +1088,24 @@
   opacity: 0.7;
 }
 
-/* 음량 트랙바 — 채운 만큼 색을 깔아 몇인지 숫자 없이도 읽힌다. */
-.fn-volume {
+/* 수치 트랙바(음량·여백) — 채운 만큼 색을 깔아 몇인지 숫자 없이도 읽힌다. */
+.fn-trackbar {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
 }
 
-.fn-volume.is-disabled {
+.fn-trackbar.is-disabled {
   opacity: 0.55;
 }
 
-.fn-volume__icon {
+.fn-trackbar__icon {
   flex: none;
   color: var(--jsini-text-muted, #6b7280);
 }
 
-.fn-volume__range {
+.fn-trackbar__range {
   flex: 1 1 auto;
   min-width: 0;
   height: 0.4rem;
@@ -1113,16 +1113,16 @@
   appearance: none;
   border-radius: 999px;
   background: linear-gradient(to right,
-    var(--jsini-accent, #2563eb) 0 var(--fn-volume-fill, 50%),
-    var(--jsini-border, #d1d5db) var(--fn-volume-fill, 50%) 100%);
+    var(--jsini-accent, #2563eb) 0 var(--fn-trackbar-fill, 50%),
+    var(--jsini-border, #d1d5db) var(--fn-trackbar-fill, 50%) 100%);
   cursor: pointer;
 }
 
-.fn-volume__range:disabled {
+.fn-trackbar__range:disabled {
   cursor: not-allowed;
 }
 
-.fn-volume__range::-webkit-slider-thumb {
+.fn-trackbar__range::-webkit-slider-thumb {
   appearance: none;
   width: 1.1rem;
   height: 1.1rem;
@@ -1132,7 +1132,7 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
 }
 
-.fn-volume__range::-moz-range-thumb {
+.fn-trackbar__range::-moz-range-thumb {
   width: 1.1rem;
   height: 1.1rem;
   border: 2px solid var(--jsini-accent, #2563eb);
@@ -1141,17 +1141,32 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
 }
 
-.fn-volume__range:focus-visible {
+.fn-trackbar__range:focus-visible {
   outline: 2px solid var(--jsini-accent, #2563eb);
   outline-offset: 3px;
 }
 
-.fn-volume__value {
+.fn-trackbar__value {
   flex: none;
   min-width: 2.2em;
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+
+.fn-trackbar__caption {
+  flex: none;
+  min-width: 1.2em;
+  color: var(--jsini-text-muted, #6b7280);
+  font-size: var(--jsini-fs-sm);
+  text-align: center;
+}
+
+/* 여백 상·하·좌·우 막대 넷. 칸이 넓으면 둘씩, 좁으면 한 줄에 하나 — 넷을 한 줄에 세우면 막대가 손가락보다 짧아진다. */
+.fn-padbars {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.1rem 1rem;
 }
 
 /* 넓은 화면에서는 판 높이를 백분율(`height: 100%`)이 아니라 flex 로 끝까지 내려보낸다.

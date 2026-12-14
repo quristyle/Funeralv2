@@ -234,15 +234,19 @@ else if (_notFound)
                                         MinValue="0" MaxValue="86400" />
                         </DeviceField>
                         <DeviceField Label="여백 (상·하·좌·우)">
-                            <div class="fn-quad">
-                                <DxSpinEdit Value="@attr.DisplayPaddingTop"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingTop = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.DisplayPaddingBottom"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingBottom = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.DisplayPaddingLeft"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingLeft = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.DisplayPaddingRight"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingRight = v))" MinValue="0" />
+                            <div class="fn-padbars">
+                                <NumberTrackBar Value="@attr.DisplayPaddingTop" Max="@PaddingMax" Caption="상" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingTop = v))"
+                                                AriaLabel="여백 상" />
+                                <NumberTrackBar Value="@attr.DisplayPaddingBottom" Max="@PaddingMax" Caption="하" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingBottom = v))"
+                                                AriaLabel="여백 하" />
+                                <NumberTrackBar Value="@attr.DisplayPaddingLeft" Max="@PaddingMax" Caption="좌" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingLeft = v))"
+                                                AriaLabel="여백 좌" />
+                                <NumberTrackBar Value="@attr.DisplayPaddingRight" Max="@PaddingMax" Caption="우" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingRight = v))"
+                                                AriaLabel="여백 우" />
                             </div>
                         </DeviceField>
                         break;
@@ -280,15 +284,19 @@ else if (_notFound)
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMemorialPhotoKeepAspectRatio = v))">유지</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="사진 여백 (상·하·좌·우)">
-                            <div class="fn-quad">
-                                <DxSpinEdit Value="@attr.MemorialPaddingTop"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingTop = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.MemorialPaddingBottom"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingBottom = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.MemorialPaddingLeft"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingLeft = v))" MinValue="0" />
-                                <DxSpinEdit Value="@attr.MemorialPaddingRight"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingRight = v))" MinValue="0" />
+                            <div class="fn-padbars">
+                                <NumberTrackBar Value="@attr.MemorialPaddingTop" Max="@PaddingMax" Caption="상" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingTop = v))"
+                                                AriaLabel="사진 여백 상" />
+                                <NumberTrackBar Value="@attr.MemorialPaddingBottom" Max="@PaddingMax" Caption="하" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingBottom = v))"
+                                                AriaLabel="사진 여백 하" />
+                                <NumberTrackBar Value="@attr.MemorialPaddingLeft" Max="@PaddingMax" Caption="좌" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingLeft = v))"
+                                                AriaLabel="사진 여백 좌" />
+                                <NumberTrackBar Value="@attr.MemorialPaddingRight" Max="@PaddingMax" Caption="우" Unit="%"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingRight = v))"
+                                                AriaLabel="사진 여백 우" />
                             </div>
                         </DeviceField>
                         break;
@@ -325,7 +333,7 @@ else if (_notFound)
                             </DxComboBox>
                         </DeviceField>
                         <DeviceField Label="음량">
-                            <VolumeTrackBar Value="@(attr.MusicVolume ?? 50)"
+                            <NumberTrackBar Value="@(attr.MusicVolume ?? 50)"
                                             ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
                                             AriaLabel="음악 음량" />
                         </DeviceField>

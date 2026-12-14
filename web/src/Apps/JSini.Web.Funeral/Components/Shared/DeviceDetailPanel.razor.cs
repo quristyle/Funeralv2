@@ -51,6 +51,9 @@ public partial class DeviceDetailPanel : IDisposable
         new("remark", "비고", []),
     ];
 
+    // 여백은 화면에 대한 % 라 위아래(좌우)를 합쳐 100 을 넘으면 그릴 자리가 없다. 한쪽 50 이 바닥까지다.
+    private const int PaddingMax = 50;
+
     private static readonly Option[] Orientations =
     [
         new("LANDSCAPE", "가로"),
