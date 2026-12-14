@@ -167,15 +167,15 @@
             // **이 제어판 자신이다.** 끄기·다시 시작을 두지 않는 까닭을 그 자리에 적는다 —
             // 잠긴 단추만 두면 「왜 안 눌리나」가 화면 어디에도 없다.
             const mark = document.createElement('span');
-            mark.className = 'badge badge--self';
+            mark.className = 'svc__locked';
             mark.textContent = '이 제어판 — 여기서는 못 끈다';
-            acts.append(mark, button('로그', () => openLog(s.service, s.name), true));
+            acts.append(mark, button('로그', () => openLog(s.service, s.name), false, 'btn--ghost', 'log'));
         } else {
             acts.append(
-                button('켜기', () => act(s, 'start'), s.up || busy.has(s.service)),
-                button('다시 시작', () => act(s, 'restart'), busy.has(s.service), 'btn--danger'),
-                button('끄기', () => act(s, 'stop'), !s.up || busy.has(s.service), 'btn--danger'),
-                button('로그', () => openLog(s.service, s.name), false, 'btn--ghost'),
+                button('켜기', () => act(s, 'start'), s.up || busy.has(s.service), 'btn--go', 'start'),
+                button('다시 시작', () => act(s, 'restart'), busy.has(s.service), 'btn--danger', 'restart'),
+                button('끄기', () => act(s, 'stop'), !s.up || busy.has(s.service), 'btn--danger', 'stop'),
+                button('로그', () => openLog(s.service, s.name), false, 'btn--ghost', 'log'),
             );
         }
 
@@ -191,12 +191,73 @@
         return span;
     }
 
-    function button(text, onClick, disabled, cls) {
+    /*
+        그림 단추에 쓰는 획들. 24×24 자리에 그리고 **끝을 모나게 자른다**(square) —
+        둥근 끝은 화면의 각진 말투와 어긋난다.
+
+        그림을 파일 안에 그려 넣는 까닭은 받아 오는 것을 0 개로 두기 위해서다.
+        아이콘 글꼴 한 벌이면 이 화면이 떠야 하는 바로 그때 단추가 네모로 뜬다.
+    */
+    const ICONS = {
+        // 켜기 — 꽉 찬 세모. 멈춰 있는 것을 민다.
+        start: { fill: true, d: 'M7 4.5 20 12 7 19.5Z' },
+        // 끄기 — 꽉 찬 네모. 세모와 생김새가 멀어 손가락 밑에서 안 헷갈린다.
+        stop: { fill: true, d: 'M6.5 6.5h11v11h-11Z' },
+        // 다시 시작 — 한 바퀴 돌아 제자리.
+        restart: { d: 'M20.5 12a8.5 8.5 0 1 1-2.49-6.01M20.5 4v5h-5' },
+        // 로그 — 쌓인 줄.
+        log: { d: 'M4 6h16M4 11h16M4 16h11M4 21h7' },
+        // 다시 읽기 — 머리띠의 「다시 읽기」. 돌아오는 화살.
+        reload: { d: 'M3.5 12a8.5 8.5 0 1 0 2.49-6.01M3.5 4v5h5' },
+        // 로그아웃 — 문 밖으로.
+        logout: { d: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10' },
+        // 닫기
+        close: { d: 'M6 6l12 12M18 6L6 18' },
+    };
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function icon(name) {
+        const spec = ICONS[name];
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', spec.d);
+        if (spec.fill) {
+            path.setAttribute('fill', 'currentColor');
+        } else {
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', 'currentColor');
+            path.setAttribute('stroke-width', '2');
+            path.setAttribute('stroke-linecap', 'square');
+            path.setAttribute('stroke-linejoin', 'miter');
+        }
+        svg.append(path);
+        return svg;
+    }
+
+    /**
+     * 단추 하나. `name` 을 주면 글자 대신 그림이 서고, **그때도 이름은 `title` 과
+     * `aria-label` 로 남는다** — 그림만으로는 네모가 「끄기」인지 「다시 시작」인지
+     * 갈리지 않고, 운영 서비스를 멈추는 자리에서 눌러 보고 알게 둘 수는 없다.
+     */
+    function button(text, onClick, disabled, cls, name) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `btn${cls ? ' ' + cls : ''}`;
-        b.textContent = text;
+        b.className = `btn${name ? ' btn--icon' : ''}${cls ? ' ' + cls : ''}`;
         b.disabled = !!disabled;
+        b.title = text;
+
+        if (name) {
+            b.setAttribute('aria-label', text);
+            b.append(icon(name));
+        } else {
+            b.textContent = text;
+        }
+
         b.addEventListener('click', onClick);
         return b;
     }

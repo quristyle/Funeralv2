@@ -2,6 +2,9 @@
 <!--
     운영 제어판 한 쪽. 빌드 도구도 프레임워크도 쓰지 않는다 — 이 화면이 떠야 하는 때가
     「다른 것이 다 죽었을 때」라, 받아 올 것이 적을수록 좋다. 바깥에서 받아 오는 것은 0 개다.
+
+    그림 단추의 획은 console.js 의 `ICONS` 와 **같은 것을 손으로 맞춰 둔 것**이다.
+    한쪽만 고치면 머리띠와 카드의 「다시 읽기」가 서로 다르게 생긴다.
 -->
 <html lang="ko">
 <head>
@@ -20,9 +23,11 @@
     </div>
     <div class="top__tail">
         <span class="stamp" id="stamp"></span>
-        <button type="button" class="btn btn--ghost" id="reload" hidden>다시 읽기</button>
+        <button type="button" class="btn btn--ghost btn--icon" id="reload"
+                title="다시 읽기" aria-label="다시 읽기" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01M3.5 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" /></svg></button>
         <span class="who" id="who" hidden></span>
-        <button type="button" class="btn btn--ghost" id="logout" hidden>로그아웃</button>
+        <button type="button" class="btn btn--ghost btn--icon" id="logout"
+                title="로그아웃" aria-label="로그아웃" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" /></svg></button>
     </div>
 </header>
 
@@ -70,8 +75,10 @@
         <div class="sheet__head">
             <strong id="sheetTitle"></strong>
             <div class="sheet__tail">
-                <button type="button" class="btn btn--ghost" id="sheetReload">다시 읽기</button>
-                <button type="button" class="btn btn--ghost" id="sheetClose">닫기</button>
+                <button type="button" class="btn btn--ghost btn--icon" id="sheetReload"
+                        title="다시 읽기" aria-label="다시 읽기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 12a8.5 8.5 0 1 0 2.49-6.01M3.5 4v5h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" /></svg></button>
+                <button type="button" class="btn btn--ghost btn--icon" id="sheetClose"
+                        title="닫기" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" /></svg></button>
             </div>
         </div>
         <pre class="sheet__log" id="sheetLog"></pre>
