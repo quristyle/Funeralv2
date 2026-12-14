@@ -31,7 +31,8 @@
              Reload="@ReloadAsync"
              SelectedItem="@_selected"
              SelectedItemChanged="@SelectAsync"
-             OnRowDoubleClick="@EditAsync">
+             OnEditRow="@EditAsync"
+             OnDeleteSelected="@((IReadOnlyList<Device> rows) => DeleteAsync(rows[0]))">
         <ContextMenuItems>
             <PermissionView Action="MenuAction.Create">
                 <CommMenuItem Text="기기 등록" IconCssClass="jsini-icon-plus" GridIcon="add" Click="@OpenNew" />
@@ -86,20 +87,8 @@
                               Visible="@(!_isPhone)" />
         </Columns>
 
-        @* 관리 칸은 하나로 모았다(조작이 두 칸으로 갈리면 찾기 어렵다). 「수정」은 창을 띄우지 않고 그 줄을 골라 오른쪽 「기기 정보」 탭을 연다. *@
+        @* 관리 칸은 기기에 보내는 즉시 명령만 둔다. 고치기는 줄 두 번 누르기(그 줄을 골라 오른쪽 「기기 정보」 탭을 연다), 지우기는 아래 띠의 「삭제」다. *@
         <RowActions Context="d">
-            <PermissionView Action="MenuAction.Update">
-                <DxButton IconCssClass="jsini-icon-edit" Title="수정"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => EditAsync(d))" />
-            </PermissionView>
-            <PermissionView Action="MenuAction.Delete">
-                <DxButton IconCssClass="jsini-icon-trash" Title="삭제"
-                          CssClass="commgrd__icon--warn"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => DeleteAsync(d))" />
-            </PermissionView>
-
             <PermissionView Action="MenuAction.Update">
                 @* 화면 전원은 DB 에 남지 않는 즉시 명령이다. *@
                 <DxButton IconCssClass="jsini-icon-eye" RenderStyle="ButtonRenderStyle.Link"

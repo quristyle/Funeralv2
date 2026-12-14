@@ -52,16 +52,9 @@
     <CommGrd TItem="AdminTransaction"
              Data="@_rows"
              ExportName="운송관리거래"
+             OnEditRow="@Open"
              PageSize="20"
              Reload="@ReloadAsync">
-        <RowActions Context="row">
-            <PermissionView Action="MenuAction.Update">
-                <DxButton IconCssClass="jsini-icon-edit"
-                          Title="검토"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => Open(row))" />
-            </PermissionView>
-        </RowActions>
 
         <Columns>
             <DxGridDataColumn FieldName="@nameof(AdminTransaction.TransportDate)" Caption="운송일" Width="100"

@@ -79,6 +79,7 @@
 
     <CommGrd TItem="MediaSource"
              Data="@Shown"
+             CssClass="@ThumbGridClass"
              EditFormTitle="@Title"
              ExportName="@Title"
              PageSize="20"
@@ -104,7 +105,7 @@
         <Columns>
             @if (ShowThumbnail)
             {
-                <DxGridDataColumn Caption="" Width="80" AllowSort="false">
+                <DxGridDataColumn Caption="" Width="@ThumbColumnWidth" AllowSort="false">
                     <CellDisplayTemplate Context="cell">
                         @{
                             var m = (MediaSource)cell.DataItem;
@@ -120,7 +121,7 @@
                                         aria-label="@($"{m.Name} 크게 보기")"
                                         @onclick:stopPropagation="true"
                                         @onclick="@(() => OpenImagePreview(m))">
-                                    <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@thumb" alt="@m.Name" loading="lazy" />
+                                    <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null) @(FillThumbnail ? "fn-thumb--landscape" : null)" src="@thumb" alt="@m.Name" loading="lazy" />
                                 </button>
                             }
                             else if (EnableCover)

@@ -10136,11 +10136,13 @@ body.jsini-imgview-open {
   }
 
      /* 체크 칸은 이름이 없어 제목 셈에 끼지 않고, 제목 줄 오른쪽 위에 떠서 카드를 고르는 손잡이가 된다. */
-  .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index]:has(> td.dxbl-grid-selection-cell) {
+  .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index]:has(> td.dxbl-grid-selection-cell),
+  .commgrd--cards .dxbl-grid-table > tbody > tr[data-visible-index]:has(> td.commgrd__cell--check) {
     padding-right: 2.6rem;
   }
 
-  .commgrd--cards .dxbl-grid-table > tbody > tr > td.dxbl-grid-selection-cell {
+  .commgrd--cards .dxbl-grid-table > tbody > tr > td.dxbl-grid-selection-cell,
+  .commgrd--cards .dxbl-grid-table > tbody > tr > td.commgrd__cell--check {
     position: absolute !important;
     top: 0.45rem;
     right: 0.6rem;
@@ -10229,4 +10231,17 @@ body.jsini-imgview-open {
   .jsini-shell__sidebar {
     transition: none !important;
   }
+}
+
+/* ── 맨 앞 체크 칸(한 줄 고르기 표) ── 체크가 곧 고른 줄이다. 칸 전체를 누름 자리로 잡아 작은 네모를 빗나가도 줄 고르기로 새지 않게 한다. */
+.commgrd__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 0;
+}
+
+.commgrd__check > .form-check-input {
+  margin: 0;
+  cursor: pointer;
 }

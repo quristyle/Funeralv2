@@ -17,7 +17,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// 자료 목록(<see cref="MediaSourceList"/>)의 그리드에서 수정(연필) 단추를 눌렀을 때
+/// 자료 목록(<see cref="MediaSourceList"/>)의 그리드에서 줄을 두 번 눌러 고칠 때
 /// 팝업 편집 폼(<c>EditFormTemplate</c>)이 예외 없이 실제로 그려지는지 검증한다.
 /// 편집 폼 안의 DevExpress 입력기가 <c>*Expression</c> 없이 단방향 바인딩되면
 /// 빌드는 통과하지만 수정 팝업을 여는 순간 Blazor 회로가 끊긴다.

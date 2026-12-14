@@ -302,7 +302,7 @@
                                          RowCssClass="@TableRowClass"
                                          SelectedItem="@_editRow"
                                          SelectedItemChanged="@OnTableRowSelected"
-                                         OnRowDoubleClick="@OnTableRowDoubleClick"
+                                         OnEditRow="@OnTableRowDoubleClick"
                                          OnNew="@FillNew"
                                          OnEditOpen="@OnGridEditOpen"
                                          OnSave="@SaveRowAsync"
@@ -602,16 +602,6 @@
                                             </CellDisplayTemplate>
                                         </DxGridDataColumn>
                                     </Columns>
-
-                                    @* 고치는 자리는 표 밖의 공통 창이다 — EditFormTemplate 을 두면 표의 기본 창이 따로 떠서 칸과 단추가 갈린다. *@
-                                    <RowActions Context="row">
-                                        <PermissionView Action="MenuAction.Update">
-                                            <DxButton IconCssClass="jsini-icon-edit"
-                                                      Title="수정"
-                                                      RenderStyle="ButtonRenderStyle.Link"
-                                                      Click="@(() => OnTableRowDoubleClick(row))" />
-                                        </PermissionView>
-                                    </RowActions>
 
                                     @* 줄을 두 번 누르는 것과 같은 창이다 — 두 번 누르기는 화면에 안 보이는 몸짓이라 여기에도 둔다. *@
                                     <ContextMenuItems>

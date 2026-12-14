@@ -22,21 +22,10 @@
     @* 편집 폼을 주지 않으면 아래 띠의 ＋ 가 OnEditOpen 으로 와서 표 밖의 등록 창을 연다. *@
     <CommGrd TItem="CargoVehicleDto" Data="@_vehicles" ExportName="차량" Reload="@ReloadAsync"
              CreateTitle="차량 등록"
+             OnEditRow="@((CargoVehicleDto row) => Open(row))"
+             OnDeleteSelected="@((IReadOnlyList<CargoVehicleDto> rows) => DeleteAsync(rows[0]))"
              OnEditOpen="@((_, _) => Open(null))"
              OnSave="@PersistAsync">
-        <RowActions Context="row">
-            <PermissionView Action="MenuAction.Update">
-                <DxButton IconCssClass="jsini-icon-edit" Title="수정"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => Open(row))" />
-            </PermissionView>
-            <PermissionView Action="MenuAction.Delete">
-                <DxButton IconCssClass="jsini-icon-trash" Title="삭제"
-                          CssClass="commgrd__icon--warn"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => DeleteAsync(row))" />
-            </PermissionView>
-        </RowActions>
         <Columns>
             <DxGridDataColumn FieldName="@nameof(CargoVehicleDto.ExternalUserId)" Caption="계정" Width="120" />
             <DxGridDataColumn FieldName="@nameof(CargoVehicleDto.DisplayName)" Caption="이름" Width="100" />

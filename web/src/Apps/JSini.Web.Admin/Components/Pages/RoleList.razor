@@ -67,6 +67,7 @@
                  KeyFieldName="@nameof(RoleDto.Id)"
                  MobileCards="false"
                  ExportName="역할"
+                 OnEditRow="@OpenEdit"
                  VirtualScrollingEnabled="false"
                  PageSize="1000"
                  OnDelete="@DeleteAsync"
@@ -80,14 +81,6 @@
                 </PermissionView>
             </ContextMenuItems>
 
-            <RowActions Context="r">
-                <PermissionView Action="MenuAction.Update">
-                    <DxButton IconCssClass="jsini-icon-edit"
-                              Title="수정"
-                              RenderStyle="ButtonRenderStyle.Link"
-                              Click="@(() => OpenEdit(r))" />
-                </PermissionView>
-            </RowActions>
 
             <Columns>
                 <DxGridDataColumn FieldName="@nameof(RoleDto.CategoryLabel)" Caption="카테고리" Width="98">
@@ -331,6 +324,7 @@
                             <Panes>
                                 <DxSplitterPane Size="50%">
                                     <CommGrd TItem="RoleUserDto" Data="@_pickable" PageSize="10"
+                 ShowCheckColumn="false"
                  ShowExcelExport="false"
                  EmptyText="추가할 수 있는 사용자가 없습니다."
                  Reload="@LoadPickableAsync">

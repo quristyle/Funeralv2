@@ -43,6 +43,7 @@
              PopupEditFormCssClass="ad-editpopup"
              ExportName="계정"
              EmptyText="조건에 맞는 계정이 없습니다."
+             OnDeleteSelected="@((IReadOnlyList<AccountDto> rows) => ConfirmDeleteAsync(rows[0]))"
              OnNew="@FillNew"
              OnEditOpen="@PrepareEdit"
              OnSave="@SaveAsync"
@@ -258,13 +259,6 @@
             <DxButton IconCssClass="jsini-icon-bell" Title="앱 현황"
                       RenderStyle="ButtonRenderStyle.Link"
                       Click="@(() => Navigation.NavigateTo($"/admin/system/account/{Uri.EscapeDataString(a.LoginId)}/app"))" />
-
-            <PermissionView Action="MenuAction.Delete">
-                <DxButton IconCssClass="jsini-icon-trash" Title="삭제"
-                          CssClass="commgrd__icon--warn"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => ConfirmDeleteAsync(a))" />
-            </PermissionView>
         </RowActions>
 
         <EditFormTemplate Context="edit">

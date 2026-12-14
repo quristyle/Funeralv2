@@ -47,6 +47,7 @@
              PageSize="30"
              EmptyText="@EmptyText"
              ExportName="쪽지함"
+             OnDeleteSelected="@((IReadOnlyList<NoteDto> rows) => DeleteAsync(rows[0]))"
              SelectedItem="@_opened"
              AutoSelectFirstRow="false"
              Reload="@ReloadAsync">
@@ -125,8 +126,6 @@
         <RowActions Context="row">
             <DxButton Text="열기" RenderStyle="ButtonRenderStyle.Secondary"
                       Click="@(() => OpenAsync(row))" />
-            <DxButton Text="지우기" RenderStyle="ButtonRenderStyle.Secondary"
-                      Click="@(() => DeleteAsync(row))" />
         </RowActions>
     </CommGrd>
 </CommCont>

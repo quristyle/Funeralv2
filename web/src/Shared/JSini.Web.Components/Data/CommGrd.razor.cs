@@ -120,10 +120,10 @@ public partial class CommGrd<TItem>
     /// <summary>＋ 에 붙는 말풍선. 「새 작업」처럼 화면의 말이 따로 있으면 적는다.</summary>
     [Parameter] public string CreateTitle { get; set; } = "등록";
 
-    /// <summary>삭제. 주면 「삭제」가 생긴다.</summary>
+    /// <summary>한 줄 삭제. 주면 아래 띠에 「삭제」가 서고, 체크한 줄(한 줄 고르기 표는 고른 줄)을 한 번 물은 뒤 하나씩 지운다. 관리 칸에는 두지 않는다.</summary>
     [Parameter] public EventCallback<TItem> OnDelete { get; set; }
 
-    /// <summary>체크한 줄을 한꺼번에 지운다. 주면 아래 띠 아이콘 맨 오른쪽과 오른쪽 클릭 창 맨 끝에 「선택 삭제」가 서고,
+    /// <summary>체크한 줄을 한꺼번에 지운다. 주면 <see cref="OnDelete"/> 대신 이것이 아래 띠의 「삭제」를 받는다(한 줄 고르기 표는 고른 줄 하나가 담긴다).
     /// 체크한 줄이 없으면 잠긴다. 묻는 것(확인창)과 다시 읽기는 화면이 한다 — 지우는 API 가 화면마다 다르다.</summary>
     [Parameter] public EventCallback<IReadOnlyList<TItem>> OnDeleteSelected { get; set; }
 
@@ -148,11 +148,18 @@ public partial class CommGrd<TItem>
     /// <summary>줄을 두 번 눌렀을 때. 여는 동작에만 쓴다 — 두 번 누르기는 화면에 안 보이는 몸짓이라 되돌리기 어려운 동작은 걸지 않는다.
     /// splat 으로 넘기면 화면이 500 으로 죽으므로 이 이름을 선언해 둔다.</summary>
     [Parameter] public EventCallback<TItem> OnRowDoubleClick { get; set; }
+    /// <summary>줄을 두 번 눌러 고치는 길이 표 밖에 있을 때(화면이 띄우는 창). 수정 권한이 있을 때만 부르고, <see cref="OnRowDoubleClick"/> 보다 앞선다.
+    /// 관리 칸에 연필 단추를 두지 않는다 — 고치기는 두 번 누르기 하나다.</summary>
+    [Parameter] public EventCallback<TItem> OnEditRow { get; set; }
+
+    /// <summary>맨 앞 체크 칸. 기본으로 선다 — 체크한 줄이 곧 고른 줄이고, 아래 띠의 삭제가 그 줄을 지운다. 고를 것이 없는 작은 표만 끈다.</summary>
+    [Parameter] public bool ShowCheckColumn { get; set; } = true;
+
     /// <summary>줄을 눌렀을 때.</summary>
     [Parameter] public EventCallback<TItem> OnRowClick { get; set; }
 
 
-    /// <summary>한 줄만 고를 수 있는가. 여럿으로 바꾸면 체크 칸을 Columns 맨 앞에 손으로 넣는다(자동으로 붙이지 않는다 — 자리·폭이 화면마다 다르다).</summary>
+    /// <summary>한 줄만 고를 수 있는가. 여럿이면 체크 칸이 DevExpress 고르기 칸으로 선다 — 화면이 Columns 에 손으로 넣지 않는다.</summary>
     [Parameter] public GridSelectionMode SelectionMode { get; set; } = GridSelectionMode.Single;
 
     /// <summary>줄을 가리키는 열쇠 칸. 주면 자료를 다시 읽어도 고른 줄이 같은 열쇠를 따라 강조가 남는다. 안 주면 객체 동일성으로 찾는다.</summary>
@@ -210,16 +217,111 @@ public partial class CommGrd<TItem>
         || (ShowFilterToggle && !Carded)
         || _hasFilter
         || (ShowExcelExport && Can(MenuAction.Excel))
-        || (OnDeleteSelected.HasDelegate && Can(MenuAction.Delete))
+        || (DeletesRows && Can(MenuAction.Delete))
         || _screenItems.Count > 0;
 
-    /// <summary>체크한 줄 수. 「선택 삭제」를 잠그고 푸는 데 쓴다.</summary>
-    private int PickedCount => _selectedMany?.Count ?? 0;
+    /// <summary>체크 칸의 이름. 카드로 펼 때 이 칸에는 이름을 적지 않는다(<c>LabelForCard</c>).</summary>
+    private const string CheckColumnName = "commgrd-check";
 
-    private Task DeleteSelectedAsync() =>
-        PickedCount == 0
-            ? Task.CompletedTask
-            : OnDeleteSelected.InvokeAsync([.. _selectedMany!.OfType<TItem>()]);
+    /// <summary>아래 띠에 「삭제」를 세우는가.</summary>
+    private bool DeletesRows => OnDeleteSelected.HasDelegate || OnDelete.HasDelegate;
+
+    private string DeleteTitle => PickedCount > 1 ? $"선택한 {PickedCount}건 삭제" : "선택 삭제";
+
+    /// <summary>체크한 줄. 한 줄 고르기 표는 고른 줄 하나다.</summary>
+    private IReadOnlyList<TItem> PickedItems =>
+        SelectionMode == GridSelectionMode.Multiple
+            ? [.. (_selectedMany ?? []).OfType<TItem>()]
+            : _selected is TItem one ? [one] : [];
+
+    /// <summary>체크한 줄 수. 「삭제」를 잠그고 푸는 데 쓴다.</summary>
+    private int PickedCount => PickedItems.Count;
+
+    /// <summary>한 줄 고르기 표의 체크 칸. 열쇠 칸을 주었으면 열쇠로 맞춘다 — 다시 읽은 자료는 객체가 바뀐다.</summary>
+    private bool IsPicked(object? item)
+    {
+        if (item is null || _selected is null)
+        {
+            return false;
+        }
+
+        if (ReferenceEquals(item, _selected) || Equals(item, _selected))
+        {
+            return true;
+        }
+
+        return KeyFieldName is { Length: > 0 } key
+            && KeyOf(item, key) is { } a
+            && Equals(a, KeyOf(_selected, key));
+    }
+
+    private static object? KeyOf(object item, string key) => item switch
+    {
+        System.Data.DataRowView view => view.Row.Table.Columns.Contains(key) ? view[key] : null,
+        _ => item.GetType().GetProperty(key)?.GetValue(item),
+    };
+
+    /// <summary>체크 칸을 눌렀다. 고른 줄이면 풀고, 아니면 그 줄을 고른다.</summary>
+    private async Task TogglePickAsync(object? item)
+    {
+        await OnSelectedDataItemChangedAsync(IsPicked(item) ? null : item);
+        StateHasChanged();
+    }
+
+    /// <summary>아래 띠의 「삭제」. 화면이 묶음 삭제(OnDeleteSelected)를 주었으면 그쪽에 맡기고, 아니면 한 번 물은 뒤 OnDelete 로 하나씩 지운다.</summary>
+    private async Task DeletePickedAsync()
+    {
+        var picked = PickedItems;
+
+        if (picked.Count == 0)
+        {
+            return;
+        }
+
+        if (OnDeleteSelected.HasDelegate)
+        {
+            await OnDeleteSelected.InvokeAsync(picked);
+            return;
+        }
+
+        var question = picked.Count == 1
+            ? DeleteConfirm?.Invoke(picked[0]) ?? "고른 줄을 삭제합니다."
+            : $"고른 {picked.Count}건을 삭제합니다.";
+
+        if (_confirm is null || !await _confirm.AskAsync(question))
+        {
+            return;
+        }
+
+        await RunAsync(
+            async () =>
+            {
+                foreach (var item in picked)
+                {
+                    await OnDelete.InvokeAsync(item);
+                }
+            },
+            picked.Count == 1 ? "삭제했습니다." : $"{picked.Count}건을 삭제했습니다.",
+            "삭제하지 못했습니다");
+
+        // 일부만 지워졌을 수 있다 — 실패해도 다시 읽어 서버와 맞춘다.
+        await ClearPickedAsync();
+        await Reload.InvokeAsync();
+    }
+
+    /// <summary>지운 줄을 고른 채로 두지 않는다.</summary>
+    private async Task ClearPickedAsync()
+    {
+        if (SelectionMode == GridSelectionMode.Multiple)
+        {
+            _selectedMany = [];
+            await SelectedItemsChanged.InvokeAsync([]);
+        }
+        else
+        {
+            await OnSelectedDataItemChangedAsync(null);
+        }
+    }
 
     /// <summary>천 단위를 끊어 적는다. 서식은 자리에 따라 흔들리면 안 되므로 불변 문화다.</summary>
     private static string Count(int value) =>
@@ -239,7 +341,7 @@ public partial class CommGrd<TItem>
     private const int MobileActionsPixels = 32;
 
     /// <summary>관리 칸을 세우는가 — 그 안의 판도 같은 조건이다.</summary>
-    private bool HasActions => EditsInPopup || OnDelete.HasDelegate || RowActions is not null;
+    private bool HasActions => RowActions is not null;
 
     /// <summary>현재 화면 폭에 맞는 관리 칸 너비(px).</summary>
     private int ActionsColumnPixels => _isPhone ? MobileActionsPixels : ActionsPixels;
@@ -1020,9 +1122,9 @@ public partial class CommGrd<TItem>
             items.Add(new("엑셀로 내려받기", "jsini-icon-excel", ExportAsync, BeginGroup: items.Count > 0));
         }
 
-        if (OnDeleteSelected.HasDelegate && Can(MenuAction.Delete))
+        if (DeletesRows && Can(MenuAction.Delete))
         {
-            items.Add(new("선택 삭제", "fa-solid fa-trash-can", DeleteSelectedAsync,
+            items.Add(new(DeleteTitle, "fa-solid fa-trash-can", DeletePickedAsync,
                 BeginGroup: items.Count > 0, Enabled: PickedCount > 0));
         }
 
@@ -1130,6 +1232,7 @@ public partial class CommGrd<TItem>
         var marker = e.Column?.Name switch
         {
             SeqColumnName => "commgrd__cell--seq",
+            CheckColumnName => "commgrd__cell--check",
             ActionsColumnName => "commgrd__cell--act",
             _ => null,
         };
@@ -1255,14 +1358,22 @@ public partial class CommGrd<TItem>
     }
 
     /// <summary>두 번 누른 줄을 화면에 넘긴다. DevExpress 는 보이는 차례만 주므로 표에 물어 줄을 얻는다(GetDataItem). 머리줄을 눌러도 오지만 자료가 없어 아무 일도 안 한다.</summary>
+    /// <summary>고치는 길이 있으면(팝업 편집 창 · <see cref="OnEditRow"/>) 수정 권한이 있을 때 그것이 먼저다 — 관리 칸에 연필이 없으므로 고치기는 이 몸짓 하나다.</summary>
     private Task OnRowDoubleClickAsync(GridRowClickEventArgs e)
     {
-        if (!OnRowDoubleClick.HasDelegate)
+        if (e.Grid.GetDataItem(e.VisibleIndex) is not TItem item)
         {
             return Task.CompletedTask;
         }
 
-        return e.Grid.GetDataItem(e.VisibleIndex) is TItem item
+        if ((EditsInPopup || OnEditRow.HasDelegate) && Can(MenuAction.Update))
+        {
+            return OnEditRow.HasDelegate
+                ? OnEditRow.InvokeAsync(item)
+                : e.Grid.StartEditRowAsync(e.VisibleIndex);
+        }
+
+        return OnRowDoubleClick.HasDelegate
             ? OnRowDoubleClick.InvokeAsync(item)
             : Task.CompletedTask;
     }
@@ -1324,23 +1435,6 @@ public partial class CommGrd<TItem>
     public CommGrd() => _more = new CommMoreMenu(() => StateHasChanged());
 
     private void OnMenuChanged() => StateHasChanged();
-
-    private Task EditAsync(int visibleIndex) => _grid?.StartEditRowAsync(visibleIndex) ?? Task.CompletedTask;
-
-    /// <summary>삭제 확인. DeleteConfirm 을 준 화면만 우리 확인창을 쓴다 — 맡기면 기본 확인창이 한 번 더 뜬다.</summary>
-    private async Task ConfirmDeleteAsync(int visibleIndex, object? dataItem)
-    {
-        if (DeleteConfirm is null || dataItem is not TItem item)
-        {
-            _grid?.ShowRowDeleteConfirmation(visibleIndex);
-            return;
-        }
-
-        if (await _confirm!.AskAsync(DeleteConfirm(item)))
-        {
-            await DeleteAsync(item);
-        }
-    }
 
     /// <summary>지금 보이는 그대로(정렬·필터가 걸린 상태) 내린다.</summary>
     private Task ExportAsync() =>

@@ -271,6 +271,7 @@
                          PageSize="30"
                          EmptyText="보낸 메일이 없습니다."
                          ExportName="보낸 메일함"
+                         OnDeleteSelected="@((IReadOnlyList<MailListItem> rows) => DeleteAsync(rows[0]))"
                          AutoSelectFirstRow="false"
                          Reload="@ReloadSentAsync">
                     <Columns>
@@ -336,10 +337,6 @@
                     <RowActions Context="row">
                         <DxButton Text="열기" RenderStyle="ButtonRenderStyle.Secondary"
                                   Click="@(() => OpenAsync(row))" />
-                        <PermissionView Action="MenuAction.Delete">
-                            <DxButton Text="치우기" RenderStyle="ButtonRenderStyle.Secondary"
-                                      Click="@(() => DeleteAsync(row))" />
-                        </PermissionView>
                     </RowActions>
                 </CommGrd>
             </CommCont>
@@ -426,6 +423,7 @@
                      PageSize="15"
                      ShowHeader="false"
                      EmptyText="고를 사람이 없습니다."
+                     ShowCheckColumn="false"
                      AutoSelectFirstRow="false">
                 <Columns>
                     <DxGridDataColumn Caption="" Width="56">

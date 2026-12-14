@@ -25,6 +25,13 @@ public partial class MediaSourceList
     /// <summary>미리보기 그림 칸을 보여 줄지. 영상·장식·배경에서 참이다.</summary>
     [Parameter] public bool ShowThumbnail { get; set; }
 
+    /// <summary>썸네일이 칸을 꽉 채운다(줄 높이 80px · 16:9 칸). 배경처럼 그림 자체가 자료인 화면에서 켠다.</summary>
+    [Parameter] public bool FillThumbnail { get; set; }
+
+    private string? ThumbGridClass => FillThumbnail ? "fn-thumb-grid" : null;
+
+    private string ThumbColumnWidth => FillThumbnail ? "142" : "80";
+
     /// <summary>관리 칸의 「보기·재생」 단추를 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
     [Parameter] public bool ShowPreviewButton { get; set; } = true;
 

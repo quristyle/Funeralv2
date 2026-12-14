@@ -227,8 +227,6 @@
             }
         </Toolbar>
         <Columns>
-            @* 줄마다 체크 칸. 머리줄의 체크가 「보이는 것 전부」를 고른다. *@
-            <DxGridSelectionColumn Width="50" />
             @* 서버가 주는 것은 UTC 라 그대로 그리면 아홉 시간 전으로 보인다 — ToLocalTime() 으로는 안 된다(컨테이너가 UTC 라 아무 일도 안 한다). 한국 시각은 Kst(...) 하나로 만든다(docs/utc-time.md). *@
             <DxGridDataColumn FieldName="@nameof(NotificationDto.CreatedAt)" Caption="받은 때" Width="150">
                 <CellDisplayTemplate Context="cell">

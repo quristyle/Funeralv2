@@ -29,16 +29,9 @@
     <CommGrd TItem="AdminUser"
              Data="@_rows"
              ExportName="운송관리사용자"
+             OnEditRow="@OpenAsync"
              PageSize="20"
              Reload="@ReloadAsync">
-        <RowActions Context="row">
-            <PermissionView Action="MenuAction.Update">
-                <DxButton IconCssClass="jsini-icon-edit"
-                          Title="수정"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => OpenAsync(row))" />
-            </PermissionView>
-        </RowActions>
 
         <Columns>
             <DxGridDataColumn FieldName="@nameof(AdminUser.DisplayName)" Caption="이름" Width="120" />

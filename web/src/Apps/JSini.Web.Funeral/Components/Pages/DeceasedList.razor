@@ -79,6 +79,8 @@
     <CommGrd TItem="Deceased" Data="@_rows" PageSize="20"
              CssClass="fn-thumb-grid"
              ExportName="고인"
+             OnEditRow="@OpenEdit"
+             OnDeleteSelected="@((IReadOnlyList<Deceased> rows) => DeleteAsync(rows[0]))"
              Reload="@ReloadAsync">
         <ContextMenuItems>
             <PermissionView Action="MenuAction.Create">
@@ -184,18 +186,6 @@
                               Title="발인 처리한다"
                               Click="@(() => DepartAsync(d))" />
                 }
-            </PermissionView>
-
-            <PermissionView Action="MenuAction.Update">
-                <DxButton IconCssClass="jsini-icon-edit" Title="수정"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => OpenEdit(d))" />
-            </PermissionView>
-            <PermissionView Action="MenuAction.Delete">
-                <DxButton IconCssClass="jsini-icon-trash" Title="삭제"
-                          CssClass="commgrd__icon--warn"
-                          RenderStyle="ButtonRenderStyle.Link"
-                          Click="@(() => DeleteAsync(d))" />
             </PermissionView>
         </RowActions>
     </CommGrd>

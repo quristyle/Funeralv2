@@ -59,9 +59,6 @@
                  SelectedItemsChanged="@OnPickedChangedAsync"
                  Reload="@LoadAsync">
             <Columns>
-                @* 체크 칸이 맨 앞이다. 머리의 「모두 고르기」는 지금 쪽만 집으므로 조건줄의 「보이는 N명 모두 고르기」를 쓴다. *@
-                <DxGridSelectionColumn Width="40" />
-
                 <DxGridDataColumn FieldName="@nameof(AccountDto.UserName)" Caption="이름" Width="90"
                                   TextAlignment="GridTextAlignment.Left" />
                 <DxGridDataColumn FieldName="@nameof(AccountDto.LoginId)" Caption="아이디" Width="100"

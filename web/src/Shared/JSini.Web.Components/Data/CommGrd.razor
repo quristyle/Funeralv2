@@ -111,6 +111,38 @@
             PageSizeSelectorItems="@PageSizeItems">
 
         <Columns>
+            @* 맨 앞 체크 칸. 체크가 곧 「고른 줄」이다 — 아래 띠의 삭제가 이 줄들을 지운다.
+               한 줄 고르기 표는 DevExpress 고르기 칸이 라디오로 그려지므로 체크 모양을 손으로 세운다. *@
+            @if (ShowCheckColumn)
+            {
+                @if (SelectionMode == GridSelectionMode.Multiple)
+                {
+                    <DxGridSelectionColumn Name="@CheckColumnName" Width="40px" MinWidth="40"
+                                           FixedPosition="@(Carded ? GridColumnFixedPosition.None : GridColumnFixedPosition.Left)" />
+                }
+                else
+                {
+                    <DxGridDataColumn Name="@CheckColumnName" Caption="" Width="40" MinWidth="40"
+                                      FixedPosition="@(Carded ? GridColumnFixedPosition.None : GridColumnFixedPosition.Left)"
+                                      AllowSort="false" AllowGroup="false"
+                                      FilterRowEditorVisible="false" ExportEnabled="false">
+                        <CellDisplayTemplate Context="cell">
+                            @* 누름이 줄로 번지면 표의 줄 고르기가 뒤따라 와서 푼 체크를 다시 건다. 빈 처리기까지 있어야 Blazor 가 끊는 속성을 낸다. *@
+                            <span class="commgrd__check"
+                                  @onclick="@(() => { })"
+                                  @onclick:stopPropagation="true"
+                                  @ondblclick:stopPropagation="true">
+                                <input type="checkbox" class="form-check-input"
+                                       aria-label="이 줄 고르기"
+                                       checked="@IsPicked(cell.DataItem)"
+                                       @onclick="@(() => TogglePickAsync(cell.DataItem))"
+                                       @onclick:stopPropagation="true" />
+                            </span>
+                        </CellDisplayTemplate>
+                    </DxGridDataColumn>
+                }
+            }
+
             @if (ShowRowNumber)
             {
                 @* AllowResize 는 DxGridDataColumn 에 없는 이름이라 적으면 죽는다. *@
@@ -183,34 +215,11 @@
                 {
                     @RowActions(m.Item)
                 }
-
-                @* 편집 자리가 표 밖인 화면에는 달지 않는다 — 줄을 누르는
-                   것이 곧 편집이라, 같은 일을 하는 단추가 하나 더 생긴다. *@
-                @if (EditsInPopup)
-                {
-                    <PermissionView Action="MenuAction.Update">
-                        <DxButton IconCssClass="jsini-icon-edit"
-                                  Title="수정"
-                                  RenderStyle="ButtonRenderStyle.Link"
-                                  Click="@(() => EditAsync(m.Index))" />
-                    </PermissionView>
-                }
-
-                @if (OnDelete.HasDelegate)
-                {
-                    <PermissionView Action="MenuAction.Delete">
-                        <DxButton IconCssClass="jsini-icon-trash"
-                                  Title="삭제"
-                                  CssClass="commgrd__icon--warn"
-                                  RenderStyle="ButtonRenderStyle.Link"
-                                  Click="@(() => ConfirmDeleteAsync(m.Index, m.Item))" />
-                    </PermissionView>
-                }
             </Items>
         </CommMoreFlyout>
     }
 
-    @* DeleteConfirm 을 준 화면만 쓴다. 안 준 화면은 DevExpress 기본 확인창이 뜬다. *@
+    @* 아래 띠 「삭제」가 묻는 창. DeleteConfirm 을 준 화면은 한 줄을 지울 때 그 문구로 묻는다. *@
     <ConfirmDialog @ref="_confirm" />
 
                 @* 칸에는 「⋮」 하나만 둔다 — 단추를 줄마다 늘어놓으면 칸 폭이 84~330px 로 갈려 붙박은 자리가 흔들린다. 누르면 단추들이 판(DxFlyout)으로 펴진다. 제목은 비운다. *@
@@ -337,15 +346,15 @@
                     </PermissionView>
                 }
 
-                @* 아이콘 줄 맨 오른쪽에 둔다 — 되돌릴 수 없는 동작이라 늘 누르는 것들과 떨어뜨린다. *@
-                @if (OnDeleteSelected.HasDelegate)
+                @* 아이콘 줄 맨 오른쪽에 둔다 — 되돌릴 수 없는 동작이라 늘 누르는 것들과 떨어뜨린다. 체크한 줄(한 줄 고르기 표는 고른 줄)을 지운다. *@
+                @if (DeletesRows)
                 {
                     <PermissionView Action="MenuAction.Delete">
-                        <DxButton Title="선택 삭제"
+                        <DxButton Title="@DeleteTitle"
                                   RenderStyle="ButtonRenderStyle.Link"
                                   CssClass="commgrd__gbtn"
                                   Enabled="@(PickedCount > 0)"
-                                  Click="@DeleteSelectedAsync"><i class="fa-solid fa-trash-can commgrd__gicon commgrd__gicon--delete" aria-hidden="true"></i></DxButton>
+                                  Click="@DeletePickedAsync"><i class="fa-solid fa-trash-can commgrd__gicon commgrd__gicon--delete" aria-hidden="true"></i></DxButton>
                     </PermissionView>
                 }
             }
