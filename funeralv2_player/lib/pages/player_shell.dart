@@ -3,6 +3,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import '../models/device_models.dart';
 import '../services/display/debug_overlay_service.dart';
 import '../services/player/media_player_service.dart';
+import '../widgets/signage_viewport.dart';
 
 /// [플레이어 공통 셸 위젯]
 /// 모든 사이니지 화면의 공통 구조를 정의합니다.
@@ -82,34 +83,45 @@ class PlayerShell extends StatelessWidget {
                           ),
                         ),
 
-                      Positioned(
-                        bottom: 10,
-                        right: 10,
+                      // 콘텐츠와 같은 기준 캔버스에 그려 창 크기를 따라 글자·여백이 함께 커지고 작아진다.
+                      Positioned.fill(
                         child: ValueListenableBuilder<bool>(
                           valueListenable: DebugOverlayService.enabled,
                           builder: (context, showDebug, _) {
                             if (!showDebug) return const SizedBox.shrink();
-                            // 창이 작을 때 화면을 덮지 않도록 높이에 비례시킨다.
-                            final double fontSize =
-                                (constraints.maxHeight * 0.022).clamp(12.0, 26.0);
-                            return GestureDetector(
-                              onTap: onOpenSettings, // 디버그 텍스트 탭 시에도 즉시 설정 진입 허용
-                              child: Container(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: fontSize * 0.7,
-                                  vertical: fontSize * 0.35,
-                                ),
-                                color: Colors.black54,
-                                child: Text(
-                                  'DEBUG: ${device.code} | ${device.deviceType}'
-                                  ' | v:${device.isVideoEnabled} | m:${device.isMusicEnabled}'
-                                  '${debugFileName != null ? " ($debugFileName)" : ""}',
-                                  style: TextStyle(
-                                    color: Colors.yellow,
-                                    fontSize: fontSize,
-                                    fontWeight: FontWeight.bold,
+                            return SignageViewport(
+                              isPortrait: isMonitorVertical,
+                              child: Stack(
+                                children: [
+                                  Positioned(
+                                    left: 16,
+                                    right: 16,
+                                    bottom: 12,
+                                    child: Align(
+                                      alignment: Alignment.bottomRight,
+                                      child: GestureDetector(
+                                        onTap: onOpenSettings, // 디버그 텍스트 탭 시에도 즉시 설정 진입 허용
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 6),
+                                          color: Colors.black54,
+                                          child: Text(
+                                            'DEBUG: ${device.code} | ${device.deviceType}'
+                                            ' | v:${device.isVideoEnabled} | m:${device.isMusicEnabled}'
+                                            '${debugFileName != null ? " ($debugFileName)" : ""}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.yellow,
+                                              fontSize: 22,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
                             );
                           },

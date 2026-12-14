@@ -103,6 +103,36 @@ void main() {
     expect(_debugText, findsNothing);
   });
 
+  testWidgets('표출 화면의 debug 글자도 창 크기를 따라 같은 비율로 커지고 작아진다',
+      (tester) async {
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await DebugOverlayService.save(true);
+
+    Future<Size> debugSizeAt(Size window) async {
+      tester.view.physicalSize = window;
+      await tester.pumpWidget(MaterialApp(
+        home: PlayerShell(
+          device: _makeDevice(),
+          playerService: MediaPlayerService(),
+          onOpenSettings: () {},
+          child: const SizedBox.shrink(),
+        ),
+      ));
+      await tester.pump();
+      // getSize 는 FittedBox 변환 전 크기라 화면에 실제로 그려진 크기를 잰다.
+      return tester.getRect(_debugText).size;
+    }
+
+    final full = await debugSizeAt(const Size(1920, 1080));
+    final half = await debugSizeAt(const Size(960, 540));
+    final big = await debugSizeAt(const Size(3840, 2160));
+
+    expect(half.height, moreOrLessEquals(full.height / 2, epsilon: 0.5));
+    expect(half.width, moreOrLessEquals(full.width / 2, epsilon: 1));
+    expect(big.height, moreOrLessEquals(full.height * 2, epsilon: 1));
+  });
+
   testWidgets('환경설정의 체크 하나가 설정 화면의 debug 글자까지 가른다', (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
