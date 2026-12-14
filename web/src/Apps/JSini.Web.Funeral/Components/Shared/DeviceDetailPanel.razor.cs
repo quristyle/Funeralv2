@@ -107,8 +107,8 @@ public partial class DeviceDetailPanel : IDisposable
     // 탭 차례. 머리줄의 저장 단추가 이 값으로 갈린다.
     private const int TabInfo = 0;
     private const int TabDisplay = 1;
-    private const int TabEdit = 3;
-    private const int TabDeceased = 4;
+    private const int TabEdit = 4;
+    private const int TabDeceased = 5;
 
     private DeviceScreenEditor? _screenEditor;
     private DeviceDeceasedPanel? _deceasedPanel;
@@ -166,8 +166,11 @@ public partial class DeviceDetailPanel : IDisposable
     private bool _attributeSaving;
     private bool _attributeSaveQueued;
 
-    /// <summary>이 유형이 쓰지 않는 묶음을 펴 두었는가.</summary>
-    private bool _showOtherSections;
+    /// <summary>「화면 표시」 안에서 고른 묶음 탭. 기기를 바꾸면 첫 묶음으로 돌아간다 — 종류가 다르면 묶음 차례도 다르다.</summary>
+    private int _displayTab;
+
+    /// <summary>「장식」 안에서 고른 탭(리본 · 문구).</summary>
+    private int _decorTab;
 
     /// <summary>수정 권한. 상세 화면 주소는 권한표에 없어 목록 화면 경로로 따진다.</summary>
     private bool CanUpdate => Permissions.Can(MenuPath, MenuAction.Update);
@@ -343,7 +346,8 @@ public partial class DeviceDetailPanel : IDisposable
         _saveState = SaveState.None;
         _infoSaveQueued = false;
         _attributeSaveQueued = false;
-        _showOtherSections = false;
+        _displayTab = 0;
+        _decorTab = 0;
         _notFound = false;
         _form = null;
         _formOriginal = null;
@@ -509,6 +513,7 @@ public partial class DeviceDetailPanel : IDisposable
         }
 
         _form.DeviceType = code ?? string.Empty;
+        _displayTab = 0;
 
         return CommitInfoAsync();
     }
@@ -716,7 +721,7 @@ public partial class DeviceDetailPanel : IDisposable
     /// <summary>이 유형이 쓰는 묶음. 화면에 그대로 펴진다.</summary>
     private List<AttributeSection> RelevantSections => Sections(_device?.DeviceType, relevant: true);
 
-    /// <summary>이 유형이 쓰지 않는 묶음. 기본으로 접혀 있고 「보기」로 편다 — 유형을 잘못 넣은 장비를 고칠 길이다.</summary>
+    /// <summary>이 유형이 쓰지 않는 묶음. 맨 끝 탭 하나에 모인다 — 유형을 잘못 넣은 장비를 고칠 길이다.</summary>
     private List<AttributeSection> OtherSections => Sections(_device?.DeviceType, relevant: false);
 
     private static List<AttributeSection> Sections(string? deviceType, bool relevant) =>

@@ -40,7 +40,7 @@ public sealed class DeviceListDeceasedTabTests
     {
         var text = File.ReadAllText(DetailPanelRazorPath);
 
-        var tabsMatch = Regex.Match(text, @"<DxTabs\b[\s\S]*?</DxTabs>");
+        var tabsMatch = Regex.Match(text, @"<DxTabs CssClass=""fn-devtabs""[\s\S]*</DxTabs>");
         Assert.True(tabsMatch.Success, "DeviceDetailPanel.razor 에 DxTabs 가 없습니다.");
 
         var tabPages = Regex.Matches(tabsMatch.Value, @"<DxTabPage\b[^>]*>")

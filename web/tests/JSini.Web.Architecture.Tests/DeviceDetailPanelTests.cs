@@ -215,17 +215,35 @@ public sealed class DeviceDetailPanelTests
     [Fact]
     public void 쓰지_않는_묶음은_접히되_있다는_것은_드러난다()
     {
-        // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 접되 펼 수 있어야 한다.
+        // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 묶음마다 탭이고, 안 쓰는 묶음은 맨 끝 탭 하나에 모인다.
         var razor = File.ReadAllText(PanelRazor);
 
+        Assert.Contains("<DxTabs CssClass=\"fn-devsubtabs\"", razor);
         Assert.Contains("foreach (var devSec in RelevantSections)", razor);
-        Assert.Contains("@if (_showOtherSections)", razor);
-        Assert.Contains("이 기기 종류에서 쓰지 않는 항목 @(OtherSections.Count)묶음", razor);
-        Assert.Contains("_showOtherSections = !_showOtherSections", razor);
+        Assert.Contains("<DxTabPage Text=\"@devSec.Label\">", razor);
+        Assert.Contains("foreach (var devSec in OtherSections)", razor);
+        Assert.Contains("쓰지 않는 항목 ({OtherSections.Count})", razor);
 
-        // 펼친 묶음을 옅게 두는 규칙이 없으면 쓰는 묶음과 안 갈린다.
-        Assert.Contains(".fn-devsec:not(.is-on)", File.ReadAllText(FuneralCss));
-        Assert.Contains(".fn-devsec-more", File.ReadAllText(FuneralCss));
+        // 그 탭을 옅게 두는 규칙이 없으면 쓰는 묶음 탭과 안 갈린다.
+        var css = File.ReadAllText(FuneralCss);
+        Assert.Contains(".fn-devsubtabs__other", css);
+        Assert.Contains(".fn-devsec:not(.is-on)", css);
+    }
+
+    [Fact]
+    public void 음량은_트랙바로_고친다()
+    {
+        // 음량은 칸에 숫자를 적는 것이 아니라 끌어서 맞춘다. 끄는 동안 저장이 수십 번 가지 않게 손을 뗄 때(change)만 확정한다.
+        var razor = File.ReadAllText(PanelRazor);
+        var config = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "DeviceConfigEditor.razor"));
+        var bar = File.ReadAllText(Path.Combine(Path.GetDirectoryName(PanelRazor)!, "VolumeTrackBar.razor"));
+
+        Assert.Matches(@"<DeviceField Label=""음량"">\s*<VolumeTrackBar\b", razor);
+        Assert.Matches(@"<DeviceField Label=""음량"">\s*<VolumeTrackBar\b", config);
+        Assert.Contains("type=\"range\"", bar);
+        Assert.Contains("@onchange=\"OnChangeAsync\"", bar);
+        Assert.DoesNotContain("@onchange=\"OnInput", bar);
+        Assert.Contains(".fn-volume__range", File.ReadAllText(FuneralCss));
     }
 
     [Fact]

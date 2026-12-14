@@ -45,19 +45,37 @@ public sealed class DeviceListEditTabTests
     {
         var text = File.ReadAllText(DetailPanelRazorPath);
 
-        var tabsMatch = Regex.Match(text, @"<DxTabs\b[\s\S]*?</DxTabs>");
+        // 바깥 탭(fn-devtabs) 안에 묶음 탭(fn-devsubtabs)이 들어 있다 — 바깥 탭만 세려면 안쪽을 걷어 낸다.
+        var tabsMatch = Regex.Match(text, @"<DxTabs CssClass=""fn-devtabs""[\s\S]*</DxTabs>");
         Assert.True(tabsMatch.Success, "DeviceDetailPanel.razor 에 DxTabs 가 없습니다.");
+        var outer = Regex.Replace(tabsMatch.Value, @"<DxTabs CssClass=""fn-devsubtabs""[\s\S]*?</DxTabs>", string.Empty);
 
-        var tabPages = Regex.Matches(tabsMatch.Value, @"<DxTabPage\b[^>]*>")
+        var tabPages = Regex.Matches(outer, @"<DxTabPage\b[^>]*>")
             .Select(m => m.Value)
             .ToList();
 
-        Assert.Equal(5, tabPages.Count);
+        Assert.Equal(6, tabPages.Count);
         Assert.Contains("기기 정보", tabPages[0]);
         Assert.Contains("화면 표시", tabPages[1]);
-        Assert.Contains("동작 · 장식", tabPages[2]);
-        Assert.Contains("편집", tabPages[3]);
-        Assert.Contains("DeceasedTabText", tabPages[4]);
+        Assert.Contains("\"동작\"", tabPages[2]);
+        Assert.Contains("\"장식\"", tabPages[3]);
+        Assert.Contains("편집", tabPages[4]);
+        Assert.Contains("DeceasedTabText", tabPages[5]);
+
+        // 저장 단추가 탭 차례로 갈린다 — 상수가 바깥 탭 차례와 어긋나면 엉뚱한 탭에서 엉뚱한 것을 저장한다.
+        var code = File.ReadAllText(Path.ChangeExtension(DetailPanelRazorPath, ".razor.cs"));
+        Assert.Contains("private const int TabDisplay = 1;", code);
+        Assert.Contains("private const int TabEdit = 4;", code);
+        Assert.Contains("private const int TabDeceased = 5;", code);
+
+        // 「장식」 안은 리본과 문구가 탭으로 갈린다. 부품이 고치던 값을 들고 있어 OnDemand 여야 옆 탭을 다녀와도 남는다.
+        var decor = Regex.Match(tabsMatch.Value, @"<DxTabPage Text=""장식"">[\s\S]*?</DxTabs>").Value;
+        Assert.Contains("RenderMode=\"TabsRenderMode.OnDemand\"", decor);
+        Assert.Contains("<DxTabPage Text=\"리본\">", decor);
+        Assert.Contains("<DeviceRibbonEditor", decor);
+        Assert.Contains("<DxTabPage Text=\"문구\">", decor);
+        Assert.Contains("<DeviceOverlayEditor", decor);
+        Assert.DoesNotContain("<DeviceConfigEditor", decor);
 
         Assert.Contains("<DeviceScreenEditor", tabsMatch.Value);
         Assert.Contains("else if (_tab == TabEdit)", text);

@@ -2,7 +2,7 @@
 (/funeral/building/device/{id})의 본문이다. 장비 id 하나만 받아 스스로 읽고 고친다.
 유형에 맞는 속성 묶음은 앞에 두고 나머지는 뒤로 내리되 숨기지는 않는다.
 권한은 MenuPath(목록 화면)로 따진다 — 상세 화면 주소는 권한표에 없어 비워 두면 저장 단추가 통째로 사라진다.
-「기기 정보」·「화면 표시」·「동작 · 장식」·「편집」 탭은 항목이 확정될 때마다 그 자리에서 저장한다. 종류는 그 탭이 아니라 머리줄에 선다 — 어느 탭에서든 보여야 하고 「화면 표시」의 묶음 갈림이 이 값으로 정해진다.
+「기기 정보」·「화면 표시」·「동작」·「장식」·「편집」 탭은 항목이 확정될 때마다 그 자리에서 저장한다. 종류는 그 탭이 아니라 머리줄에 선다 — 어느 탭에서든 보여야 하고 「화면 표시」의 묶음 갈림이 이 값으로 정해진다.
 머리줄의 상태 등은 DeviceStatusRelay 가 허브에서 받는 방송을 따라간다 — 목록이 이미 그렇게 하고 있어, 안 따라가면 같은 화면에서 표의 등과 머리줄의 등이 어긋난다. *@
 
 @inherits DataPage
@@ -10,7 +10,7 @@
 @if (_device is { } device)
 {
     @* 머리줄은 붙박이로 두고 탭 안쪽만 구른다 — 아래 묶음을 고치다가 저장하러 맨 위로 굴려 올라가지 않게.
-       저장은 지금 탭의 것이다. 「동작 · 장식」 탭은 저장 경로가 셋이라 부품마다 제 단추를 든다. *@
+       저장은 지금 탭의 것이다. 「동작」·「장식」 탭은 저장 경로가 따로라 부품마다 제 단추를 든다. *@
     <CommCont CssClass="fn-devattr">
     <TitleTemplate>
         @* 상태 등은 이름 앞에 선다 — 어느 탭을 보고 있든 이 기기가 지금 붙어 있는지가 먼저 눈에 들어와야 한다. *@
@@ -67,7 +67,7 @@
     </Actions>
 
     <ChildContent>
-    @* OnDemand — 한 번 연 탭은 살려 둔다. 탭을 옮겨도 고치던 값(특히 「동작 · 장식」 부품들이 저마다 든 값)이 사라지지 않고 다시 읽지도 않는다. *@
+    @* OnDemand — 한 번 연 탭은 살려 둔다. 탭을 옮겨도 고치던 값(특히 「동작」·「장식」 부품들이 저마다 든 값)이 사라지지 않고 다시 읽지도 않는다. *@
     <DxTabs CssClass="fn-devtabs" RenderMode="TabsRenderMode.OnDemand" @bind-ActiveTabIndex="_tab">
         <DxTabPage Text="@(IsInfoDirty ? "기기 정보 *" : "기기 정보")">
             <div class="fn-devtabs__body">
@@ -76,7 +76,7 @@
         </DxTabPage>
 
         <DxTabPage Text="@(IsAttributeDirty ? "화면 표시 *" : "화면 표시")">
-            <div class="fn-devtabs__body">
+            <div class="fn-devtabs__body fn-devtabs__body--sub">
             @if (_attribute is null)
             {
                 <p class="fn-note">읽는 중입니다 …</p>
@@ -88,48 +88,65 @@
                     <p class="fn-note fn-devattr__new">아직 설정이 없는 기기입니다.</p>
                 }
 
-                @* 루프 변수를 section 이라 부르면 @section 디렉티브와 겹쳐 RZ1011 로 빌드가 막힌다. *@
-                @foreach (var devSec in RelevantSections)
-                {
-                    @SectionBlock(devSec)
-                }
-
-                @if (OtherSections.Count > 0)
-                {
-                    @* 쓰지 않는 묶음은 접어 두되 없애지 않는다 — 유형을 잘못 넣은 장비를 고칠 길이 여기뿐이다.
-                       접힌 채로도 몇 묶음이 숨어 있는지는 적어 준다. *@
-                    <div class="fn-devsec-more">
-                        <span class="fn-note">이 기기 종류에서 쓰지 않는 항목 @(OtherSections.Count)묶음</span>
-                        <DxButton Text="@(_showOtherSections ? "접기" : "보기")"
-                                  RenderStyle="ButtonRenderStyle.Link"
-                                  Click="@(() => _showOtherSections = !_showOtherSections)" />
-                    </div>
-
-                    @if (_showOtherSections)
+                @* 묶음 하나가 탭 하나다. 이 종류가 안 쓰는 묶음은 맨 끝 탭 하나에 모아 두되 없애지 않는다 —
+                   유형을 잘못 넣은 장비를 고칠 길이 거기뿐이다. 탭 이름이 몇 묶음이 숨어 있는지 말한다.
+                   루프 변수를 section 이라 부르면 @section 디렉티브와 겹쳐 RZ1011 로 빌드가 막힌다. *@
+                <DxTabs CssClass="fn-devsubtabs" RenderMode="TabsRenderMode.OnDemand" @bind-ActiveTabIndex="_displayTab">
+                    @foreach (var devSec in RelevantSections)
                     {
-                        @foreach (var devSec in OtherSections)
-                        {
-                            @SectionBlock(devSec)
-                        }
+                        <DxTabPage Text="@devSec.Label">
+                            <div class="fn-devsubtabs__body">
+                                @SectionBlock(devSec)
+                            </div>
+                        </DxTabPage>
                     }
-                }
+
+                    @if (OtherSections.Count > 0)
+                    {
+                        <DxTabPage Text="@($"쓰지 않는 항목 ({OtherSections.Count})")" CssClass="fn-devsubtabs__other">
+                            <div class="fn-devsubtabs__body">
+                                <p class="fn-note fn-devsec-more">이 기기 종류에서 쓰지 않는 항목 @(OtherSections.Count)묶음입니다. 종류를 잘못 넣은 기기를 고칠 때만 씁니다.</p>
+                                @foreach (var devSec in OtherSections)
+                                {
+                                    @SectionBlock(devSec)
+                                }
+                            </div>
+                        </DxTabPage>
+                    }
+                </DxTabs>
             }
             </div>
         </DxTabPage>
 
-        <DxTabPage Text="동작 · 장식">
+        <DxTabPage Text="동작">
             <div class="fn-devtabs__body">
-                @* 장식과 문구는 저장 경로가 달라 각자 저장 단추를 든다. 한 단추로 셋을 보내면 실패했을 때 무엇이 저장됐는지 알 수 없다. *@
                 <DeviceConfigEditor DeviceId="@device.Id"
                                     OnSaveStateChanged="@OnChildSaveStateChanged" />
-                <DeviceRibbonEditor DeviceId="@device.Id"
-                                    SyncVersion="@_legacySyncVersion"
-                                    OnSaved="@OnLegacyDecorationSaved"
-                                    OnSaveStateChanged="@OnChildSaveStateChanged" />
-                <DeviceOverlayEditor DeviceId="@device.Id"
-                                     SyncVersion="@_legacySyncVersion"
-                                     OnSaved="@OnLegacyDecorationSaved"
-                                     OnSaveStateChanged="@OnChildSaveStateChanged" />
+            </div>
+        </DxTabPage>
+
+        <DxTabPage Text="장식">
+            <div class="fn-devtabs__body fn-devtabs__body--sub">
+                @* 리본과 문구는 저장 경로가 달라 탭도 저장 단추도 갈라 둔다. 한 단추로 둘을 보내면 실패했을 때 무엇이 저장됐는지 알 수 없다.
+                   OnDemand — 부품이 저마다 고치던 값을 들고 있어, 옆 탭을 다녀와도 사라지지 않아야 한다. *@
+                <DxTabs CssClass="fn-devsubtabs" RenderMode="TabsRenderMode.OnDemand" @bind-ActiveTabIndex="_decorTab">
+                    <DxTabPage Text="리본">
+                        <div class="fn-devsubtabs__body">
+                            <DeviceRibbonEditor DeviceId="@device.Id"
+                                                SyncVersion="@_legacySyncVersion"
+                                                OnSaved="@OnLegacyDecorationSaved"
+                                                OnSaveStateChanged="@OnChildSaveStateChanged" />
+                        </div>
+                    </DxTabPage>
+                    <DxTabPage Text="문구">
+                        <div class="fn-devsubtabs__body">
+                            <DeviceOverlayEditor DeviceId="@device.Id"
+                                                 SyncVersion="@_legacySyncVersion"
+                                                 OnSaved="@OnLegacyDecorationSaved"
+                                                 OnSaveStateChanged="@OnChildSaveStateChanged" />
+                        </div>
+                    </DxTabPage>
+                </DxTabs>
             </div>
         </DxTabPage>
 
@@ -308,9 +325,9 @@ else if (_notFound)
                             </DxComboBox>
                         </DeviceField>
                         <DeviceField Label="음량">
-                            <DxSpinEdit Value="@(attr.MusicVolume ?? 50)"
-                                        ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
-                                        MinValue="0" MaxValue="100" />
+                            <VolumeTrackBar Value="@(attr.MusicVolume ?? 50)"
+                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
+                                            AriaLabel="음악 음량" />
                         </DeviceField>
                         <DeviceField Label="배경 이미지">
                             <DxComboBox Data="@_backgrounds" TextFieldName="@nameof(MediaSource.Name)"
