@@ -41,7 +41,7 @@ function updateScale(root) {
   stage.style.width = `${designW}px`;
   stage.style.height = `${designH}px`;
   stage.style.transform = `scale(${safeScale})`;
-  stage.style.setProperty('--fn-scred-inv-scale', String(1 / safeScale));
+  stage.style.setProperty('--fn-scred-stage-inv-scale', String(1 / safeScale));
 }
 
 function snapCoord(value, size, allowSnap) {

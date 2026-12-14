@@ -167,7 +167,7 @@
   top: 50%;
   left: 50%;
   transform-origin: center;
-  --fn-scred-inv-scale: 6;  /* 1 / 0.166667 — 줄인 만큼 테두리·점선을 되키운다 */
+  --fn-scred-stage-inv-scale: 6;  /* 1 / 0.166667 — 줄인 만큼 테두리·점선을 되키운다 */
 }
 
 .fn-preview__shot .fn-preview__stage.is-landscape {
@@ -2286,23 +2286,29 @@
   font-family: "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
   user-select: none;
   overflow: hidden;
-  --fn-scred-inv-scale: 2;
+  --fn-scred-stage-inv-scale: 2;
 }
 
+/* 화면 여백 상자 — 자리는 inline 의 inset % 가 잡는다(padding % 는 위·아래도 너비 기준이라 안 쓴다). */
 .fn-scred__pad {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  box-sizing: border-box;
-  background: #000;
-}
-
-.fn-scred__canvas {
-  position: relative;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
   background: #000;
+}
+
+/* 플레이어 SignageViewport 의 기준 캔버스. 크기·배율은 inline 으로 받고, 여백 상자에 꼭 맞게 줄어든다.
+   손잡이·테두리는 무대 배율과 이 배율을 함께 되돌려 화면에서 늘 같은 굵기로 보인다. */
+.fn-scred__canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  transform-origin: top left;
+  overflow: hidden;
+  background: #000;
+  --fn-scred-inv-scale: calc(var(--fn-scred-stage-inv-scale, 2) / var(--fn-canvas-scale, 1));
 }
 
 .fn-scred__layer-fill {
@@ -2338,7 +2344,6 @@
 
 .fn-scred__portrait-photo {
   z-index: 5;
-  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -232,6 +232,7 @@
                         @* PlayerShell 의 화면 전체 여백(displayPadding %)을 동일하게 적용 *@
                         <div class="fn-scred__pad" style="@DisplayPaddingStyle()">
                             <div class="fn-scred__canvas @(_previewOnly ? "is-preview-only" : string.Empty)"
+                                 style="@CanvasStyle()"
                                  data-editable="@(CanEdit ? "true" : "false")"
                                  @onclick="ClearSelection">
 

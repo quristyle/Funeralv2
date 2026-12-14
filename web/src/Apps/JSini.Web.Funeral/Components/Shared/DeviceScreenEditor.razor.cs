@@ -1221,10 +1221,12 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     private string DisplayPaddingStyle() => DeviceScreenView.DisplayPaddingStyle(Attribute);
 
+    private string CanvasStyle() => DeviceScreenView.CanvasStyle(Attribute);
+
     private string RibbonItemStyle(DeviceRibbon r) => DeviceScreenView.RibbonItemStyle(r, Attribute);
 
     private string OverlayItemStyle(DeviceTextOverlay o) =>
-        DeviceScreenView.OverlayItemStyle(o, Attribute, DesignWidth);
+        DeviceScreenView.OverlayItemStyle(o, Attribute);
 
     private string? RibbonImageUrl(DeviceRibbon ribbon) =>
         DeviceScreenView.RibbonImageUrl(ribbon, _decorations);

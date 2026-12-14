@@ -50,8 +50,6 @@ public partial class DeviceScreenView
     private bool IsPortrait =>
         string.Equals(Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
 
-    private int DesignWidth => IsPortrait ? 1080 : 1920;
-
     // ── 실제 화면 렌더링용 주소·스타일 (Flutter 플레이어와 동일) ──
     // 편집기도 같은 셈을 써야 해서 static 으로 둔다. 둘이 따로 셈하면 편집기에서 맞춘 자리가 카드에서 어긋난다.
 
@@ -121,36 +119,57 @@ public partial class DeviceScreenView
         return DeceasedPhotoUrl(deceased);
     }
 
-    internal static string DisplayPaddingStyle(DeviceAttribute? attr)
-    {
-        if (attr is null)
-        {
-            return "padding: 0;";
-        }
+    // CSS 의 padding % 는 위·아래도 너비를 기준으로 잡아서 플레이어(위·아래는 높이 기준)와 어긋난다.
+    // 그래서 여백은 padding 이 아니라 top·right·bottom·left % 로 세운다.
 
-        return string.Format(
+    internal static string DisplayPaddingStyle(DeviceAttribute? attr) =>
+        attr is null
+            ? "inset: 0;"
+            : InsetStyle(attr.DisplayPaddingTop, attr.DisplayPaddingRight, attr.DisplayPaddingBottom, attr.DisplayPaddingLeft);
+
+    internal static string MemorialPaddingStyle(DeviceAttribute? attr) =>
+        attr is null
+            ? "inset: 0;"
+            : InsetStyle(attr.MemorialPaddingTop, attr.MemorialPaddingRight, attr.MemorialPaddingBottom, attr.MemorialPaddingLeft);
+
+    private static string InsetStyle(double top, double right, double bottom, double left) =>
+        string.Format(
             CultureInfo.InvariantCulture,
-            "padding: {0}% {1}% {2}% {3}%;",
-            attr.DisplayPaddingTop,
-            attr.DisplayPaddingRight,
-            attr.DisplayPaddingBottom,
-            attr.DisplayPaddingLeft);
+            "inset: {0}% {1}% {2}% {3}%;",
+            top, right, bottom, left);
+
+    /// <summary>
+    /// 플레이어 <c>SignageViewport</c> 와 같은 셈. 화면 여백을 뺀 상자 비율에 맞춰 기준 캔버스
+    /// (1080×1920 · 1920×1080)의 한 변만 늘리고, 그 캔버스를 상자에 맞게 통째로 줄인다.
+    /// 여백이 크면 글자·영정사진도 함께 작아지는 것이 이 셈이다.
+    /// </summary>
+    internal static (double Width, double Height, double Scale) CanvasGeometry(DeviceAttribute? attr)
+    {
+        var portrait = string.Equals(attr?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
+        double designW = portrait ? 1080 : 1920;
+        double designH = portrait ? 1920 : 1080;
+
+        var boxW = designW * Math.Max(1, 100 - (attr?.DisplayPaddingLeft ?? 0) - (attr?.DisplayPaddingRight ?? 0)) / 100;
+        var boxH = designH * Math.Max(1, 100 - (attr?.DisplayPaddingTop ?? 0) - (attr?.DisplayPaddingBottom ?? 0)) / 100;
+
+        var boxAspect = boxW / boxH;
+        var designAspect = designW / designH;
+        var (canvasW, canvasH) = Math.Abs(boxAspect - designAspect) < 1e-6
+            ? (designW, designH)
+            : boxAspect > designAspect
+                ? (designH * boxAspect, designH)
+                : (designW, designW / boxAspect);
+
+        return (canvasW, canvasH, boxW / canvasW);
     }
 
-    internal static string MemorialPaddingStyle(DeviceAttribute? attr)
+    internal static string CanvasStyle(DeviceAttribute? attr)
     {
-        if (attr is null)
-        {
-            return "padding: 0;";
-        }
-
+        var (w, h, scale) = CanvasGeometry(attr);
         return string.Format(
             CultureInfo.InvariantCulture,
-            "padding: {0}% {1}% {2}% {3}%;",
-            attr.MemorialPaddingTop,
-            attr.MemorialPaddingRight,
-            attr.MemorialPaddingBottom,
-            attr.MemorialPaddingLeft);
+            "width: {0:0.###}px; height: {1:0.###}px; transform: scale({2:0.######}); --fn-canvas-scale: {2:0.######};",
+            w, h, scale);
     }
 
     internal static string MemorialImageStyle(DeviceAttribute? attr)
@@ -198,12 +217,12 @@ public partial class DeviceScreenView
             r.PositionLeft, r.PositionTop, r.Width, r.Height, 20 + r.SortOrder, finalDeg);
     }
 
-    internal static string OverlayItemStyle(DeviceTextOverlay o, DeviceAttribute? attr, int designWidth)
+    internal static string OverlayItemStyle(DeviceTextOverlay o, DeviceAttribute? attr)
     {
         var itemDeg = ParseRotation(o.Remark);
         var deviceDeg = OrientationDegrees(attr?.PortraitOrientation);
         var finalDeg = (itemDeg + deviceDeg) % 360;
-        var fontPx = Math.Max(8, designWidth * (o.FontSize / 100.0));
+        var fontPx = Math.Max(8, CanvasGeometry(attr).Width * (o.FontSize / 100.0));
         var justify = (o.TextAlign ?? "center").ToLowerInvariant() switch
         {
             "left" => "flex-start",

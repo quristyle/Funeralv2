@@ -90,7 +90,7 @@
     {
         <div class="fn-scred__stage fn-preview__stage @(portrait ? "is-portrait" : "is-landscape")">
             <div class="fn-scred__pad" style="@DeviceScreenView.DisplayPaddingStyle(p.Attribute)">
-                <div class="fn-scred__canvas is-preview-only">
+                <div class="fn-scred__canvas is-preview-only" style="@DeviceScreenView.CanvasStyle(p.Attribute)">
                     <DeviceScreenView Device="@dev" Attribute="@p.Attribute"
                                       Backgrounds="@_backgrounds" Videos="@_videos" Decorations="@_decorations"
                                       Deceased="@p.Deceased" GuideRooms="@p.GuideRooms"
