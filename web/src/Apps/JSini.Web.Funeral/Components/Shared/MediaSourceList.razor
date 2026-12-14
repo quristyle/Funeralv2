@@ -120,6 +120,17 @@
                                     <img class="fn-thumb @(IsDecorationType ? "fn-thumb--deco" : null)" src="@thumb" alt="@m.Name" loading="lazy" />
                                 </button>
                             }
+                            else if (EnableCover)
+                            {
+                                <button type="button"
+                                        class="fn-thumb-btn"
+                                        title="@($"{m.Name} 커버 크게 보기")"
+                                        aria-label="@($"{m.Name} 커버 크게 보기")"
+                                        @onclick:stopPropagation="true"
+                                        @onclick="@(() => OpenCoverPreview(m))">
+                                    <img class="fn-thumb fn-thumb--cover" src="@thumb" alt="@m.Name" loading="lazy" />
+                                </button>
+                            }
                             else
                             {
                                 <img class="fn-thumb" src="@thumb" alt="" loading="lazy" />
@@ -128,7 +139,7 @@
                         else
                         {
                             @* 미리보기가 아직 없는 것과 만들다 실패한 것이 같아 보인다. 재처리는 「관리」 메뉴에 있다. *@
-                            <span class="fn-thumb fn-thumb--none">없음</span>
+                            <span class="fn-thumb fn-thumb--none @(EnableCover ? "fn-thumb--cover" : null)">없음</span>
                         }
                     </CellDisplayTemplate>
                 </DxGridDataColumn>
@@ -223,6 +234,35 @@
                 <DxFormLayoutItem Caption="비고" ColSpanMd="12">
                     <DxMemo @bind-Text="m.Remark" Rows="3" />
                 </DxFormLayoutItem>
+
+                @if (EnableCover)
+                {
+                    @* 파일에 박힌 커버는 올릴 때 서버가 뽑는다. 없는 음원만 그림을 따로 올리고, 고르면 박힌 것보다 앞선다. *@
+                    <DxFormLayoutItem Caption="커버" ColSpanMd="12">
+                        <div class="fn-upload fn-cover-edit">
+                            @if (ThumbUrl(m) is { Length: > 0 } coverThumb)
+                            {
+                                <button type="button"
+                                        class="fn-thumb-btn"
+                                        title="@($"{m.Name} 커버 크게 보기")"
+                                        aria-label="@($"{m.Name} 커버 크게 보기")"
+                                        @onclick="@(() => OpenCoverPreview(m))">
+                                    <img class="fn-thumb fn-thumb--cover-lg" src="@coverThumb" alt="@m.Name" />
+                                </button>
+                            }
+                            else
+                            {
+                                <span class="fn-thumb fn-thumb--none fn-thumb--cover-lg">커버 없음</span>
+                            }
+                            <FilePicker MaxFiles="1"
+                                        MaxBytes="@CoverMaxBytes"
+                                        Accept="image/*"
+                                        ShowHint="false"
+                                        SelectTitle="@(string.IsNullOrWhiteSpace(ThumbUrl(m)) ? "커버 이미지 고르기" : "커버 교체")"
+                                        FilesChanged="@(files => OnEditCoverPicked(files))" />
+                        </div>
+                    </DxFormLayoutItem>
+                }
 
                 <DxFormLayoutItem Caption="파일" ColSpanMd="12">
                     @if (_editIsNew || IsImageType)

@@ -432,6 +432,28 @@
   border: 1px dashed var(--jsini-border);
 }
 
+/* 음원 커버는 정사각형이다. 16:9 틀에 넣으면 위아래가 잘린다. */
+.fn-thumb--cover {
+  width: 40px;
+  height: 40px;
+}
+
+.fn-thumb--cover-lg {
+  width: 96px;
+  height: 96px;
+}
+
+.fn-cover-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.fn-cover-edit > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
 /* 이미지 썸네일 클릭 시 공통 미리보기(ImagePreview)를 여는 버튼 */
 .fn-thumb-btn {
   display: inline-block;

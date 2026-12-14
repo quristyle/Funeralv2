@@ -25,6 +25,12 @@ public partial class MediaSourceList
     /// <summary>미리보기 그림 칸을 보여 줄지. 영상·장식·배경에서 참이다.</summary>
     [Parameter] public bool ShowThumbnail { get; set; }
 
+    /// <summary>음원 커버를 썸네일로 보이고 편집 창에서 커버 그림을 올릴 수 있게 할지. 음원 관리에서 참이다.</summary>
+    [Parameter] public bool EnableCover { get; set; }
+
+    /// <summary>커버 그림 한 장의 최대 크기(바이트).</summary>
+    [Parameter] public long CoverMaxBytes { get; set; } = 10L * 1024 * 1024;
+
     /// <summary>태그별 분류·관리 기능을 켤지. 장식 관리에서 참이다.</summary>
     [Parameter] public bool EnableTags { get; set; }
 
@@ -80,6 +86,7 @@ public partial class MediaSourceList
 
     // ── 팝업 편집(신규 등록 · 이미지 교체) ────────────────
     private PickedFile? _editPicked;
+    private PickedFile? _editCoverPicked;
     private bool _editIsNew;
 
     // ── 태그 관리 팝업 ────────────────────────────────────
@@ -268,6 +275,7 @@ public partial class MediaSourceList
     {
         _editIsNew = isNew;
         _editPicked = null;
+        _editCoverPicked = null;
         if (isNew)
         {
             item.SourceType = SourceType;
@@ -291,6 +299,9 @@ public partial class MediaSourceList
         }
     }
 
+    private void OnEditCoverPicked(IReadOnlyList<PickedFile> files) =>
+        _editCoverPicked = files.Count > 0 ? files[0] : null;
+
     /// <summary>자료 정보를 저장한다. 팝업에서 새 파일을 골랐으면 먼저 FileServer 에 올린 뒤 메타데이터를 등록·수정한다.</summary>
     private async Task SaveAsync((MediaSource Item, bool IsNew) e)
     {
@@ -308,6 +319,14 @@ public partial class MediaSourceList
             var uploaded = await UploadFileOrThrowAsync(_editPicked);
             ApplyUploadedFile(item, uploaded, _editPicked.Size);
             _editPicked = null;
+        }
+
+        // 음원 파일을 먼저 올려야 한다 — 그쪽이 박힌 커버를 채우고, 사람이 고른 커버가 그것을 덮는다.
+        if (EnableCover && _editCoverPicked is not null)
+        {
+            var cover = await UploadFileOrThrowAsync(_editCoverPicked);
+            ApplyCoverImage(item, cover);
+            _editCoverPicked = null;
         }
 
         if (e.IsNew)
@@ -371,6 +390,28 @@ public partial class MediaSourceList
                 ? $"/api/file/thumbnail/{fileId}"
                 : uploaded.BestUrl;
             target.ThumbnailFileId = fileId;
+        }
+    }
+
+    private static void ApplyCoverImage(MediaSource target, UploadedFile uploaded)
+    {
+        var fileId = uploaded.FileId ?? uploaded.Id;
+        target.ThumbnailUrl = !string.IsNullOrWhiteSpace(fileId)
+            ? $"/api/file/thumbnail/{fileId}"
+            : uploaded.BestUrl;
+        target.ThumbnailFileId = fileId;
+    }
+
+    /// <summary>커버를 크게 본다. 목록의 작은 그림이 아니라 원본을 띄운다.</summary>
+    private void OpenCoverPreview(MediaSource m)
+    {
+        var url = !string.IsNullOrWhiteSpace(m.ThumbnailFileId)
+            ? FileDownload.RelayUrl($"/api/file/download/{m.ThumbnailFileId}")
+            : ThumbUrl(m);
+
+        if (!string.IsNullOrWhiteSpace(url))
+        {
+            ImgPreview.Open(url, m.Name);
         }
     }
 
