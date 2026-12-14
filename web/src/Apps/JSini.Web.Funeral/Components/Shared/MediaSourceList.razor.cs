@@ -25,6 +25,9 @@ public partial class MediaSourceList
     /// <summary>미리보기 그림 칸을 보여 줄지. 영상·장식·배경에서 참이다.</summary>
     [Parameter] public bool ShowThumbnail { get; set; }
 
+    /// <summary>관리 칸의 「보기·재생」 단추를 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
+    [Parameter] public bool ShowPreviewButton { get; set; } = true;
+
     /// <summary>음원 커버를 썸네일로 보이고 편집 창에서 커버 그림을 올릴 수 있게 할지. 음원 관리에서 참이다.</summary>
     [Parameter] public bool EnableCover { get; set; }
 

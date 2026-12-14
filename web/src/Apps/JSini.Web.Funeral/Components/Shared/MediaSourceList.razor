@@ -88,8 +88,11 @@
              Reload="@ReloadAsync">
         @* 재생·보기는 변환본을 먼저 본다(HasWebm). 재처리는 단추 수만큼 생긴다. *@
         <RowActions Context="m">
-            <DxButton Text="@(IsImageType ? "보기" : "재생")" RenderStyle="ButtonRenderStyle.Secondary"
-                      Click="@(() => Preview(m))" />
+            @if (ShowPreviewButton)
+            {
+                <DxButton Text="@(IsImageType ? "보기" : "재생")" RenderStyle="ButtonRenderStyle.Secondary"
+                          Click="@(() => Preview(m))" />
+            }
             @foreach (var (kind, label) in Retries)
             {
                 <PermissionView Action="MenuAction.Update">
