@@ -10,6 +10,8 @@
 | `portal.jsini.co.kr.conf` | `/etc/nginx/sites-available/` | 업무 포털 → `127.0.0.1:5557` |
 | `jsini.co.kr.conf` | `/etc/nginx/sites-available/` | 소개 사이트 → `127.0.0.1:5556` |
 | `html/50x.html` | `/srv/jsini/nginx-errors/` | 뒷단이 죽었을 때의 안내 화면 (502 · 503 · 504) |
+| `admin.jsini.co.kr.conf` | `/etc/nginx/sites-available/` | 운영 제어판 → `127.0.0.1:5558` |
+| `html/console-down.html` | `/srv/jsini/nginx-errors/` | 제어판 자신이 죽었을 때의 안내 (502 · 503 · 504) |
 
 ## 적용
 
@@ -17,13 +19,22 @@
 sudo cp deploy/nginx/00-websocket-upgrade.conf /etc/nginx/conf.d/
 sudo cp deploy/nginx/portal.jsini.co.kr.conf   /etc/nginx/sites-available/
 sudo cp deploy/nginx/jsini.co.kr.conf          /etc/nginx/sites-available/
+sudo cp deploy/nginx/admin.jsini.co.kr.conf    /etc/nginx/sites-available/
 
 # 오류 화면은 sudo 가 필요 없다 — /srv/jsini 는 lee 소유다.
 mkdir -p /srv/jsini/nginx-errors
-cp deploy/nginx/html/50x.html /srv/jsini/nginx-errors/
-chmod 644 /srv/jsini/nginx-errors/50x.html   # 워커가 www-data 로 읽는다
+cp deploy/nginx/html/50x.html          /srv/jsini/nginx-errors/
+cp deploy/nginx/html/console-down.html /srv/jsini/nginx-errors/
+chmod 644 /srv/jsini/nginx-errors/*.html   # 워커가 www-data 로 읽는다
 
 sudo nginx -t && sudo systemctl reload nginx
+```
+
+`sites-enabled` 에 **없는 파일은 처음 한 번 링크를 건다** — `admin.jsini.co.kr.conf`
+가 그렇다.
+
+```bash
+sudo ln -sfn /etc/nginx/sites-available/admin.jsini.co.kr.conf /etc/nginx/sites-enabled/
 ```
 
 `sites-enabled` 의 심볼릭 링크는 이미 있다 — 파일 내용만 바뀐다.
@@ -35,6 +46,31 @@ sudo nginx -t && sudo systemctl reload nginx
 **`nginx -t` 를 건너뛰지 않는다.** 설정이 틀린 채로 reload 하면 nginx 는 옛
 설정으로 계속 돌지만, 다음 재기동에서 올라오지 않는다. 그 시차 때문에
 "어제 고친 것" 과 "오늘 안 뜨는 것" 이 연결되지 않는다.
+
+## admin.jsini.co.kr 이 가리키는 곳이 바뀐다
+
+그 이름은 **포털 블록의 `server_name` 에 함께 적혀 있었다.** 그래서 주소만
+달랐지 열리는 것은 업무 포털이었다. 이제 제 블록을 갖고 운영 제어판
+(`127.0.0.1:5558`)으로 간다.
+
+**두 파일을 반드시 같이 올린다.** `admin.jsini.co.kr.conf` 만 올리면 이름이
+양쪽에 있게 되고, nginx 는 `nginx -t` 도 통과시키고 경고 한 줄만 내고 뜬다 —
+그리고 **먼저 읽힌 블록(포털)이 이긴다.** 증상은 「설정을 올렸는데 옛 화면이
+그대로다」 하나뿐이라 까닭이 안 보인다.
+
+```bash
+sudo nginx -t 2>&1 | grep -i 'conflicting server name'   # 비어 있어야 한다
+curl -sI https://admin.jsini.co.kr/ | head -1            # 제어판의 200
+curl -s https://admin.jsini.co.kr/healthz                # {"status":"UP",…}
+```
+
+인증서는 새로 받지 않는다 — `portal.jsini.co.kr` 인증서의 SAN 에 이 이름이
+이미 들어 있다.
+
+```bash
+echo | openssl s_client -connect admin.jsini.co.kr:443 -servername admin.jsini.co.kr 2>/dev/null \
+  | openssl x509 -noout -ext subjectAltName
+```
 
 ## 장례식장 허브(웹소켓) 반영
 

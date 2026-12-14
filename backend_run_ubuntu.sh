@@ -71,6 +71,10 @@ SERVICES=(
   # MCP 도구 서버. 모델이 부를 수 있는 바깥 도구(웹 검색·본문 가져오기)를
   # MCP 규격으로 연다. AIAgentServer 가 클라이언트로 붙는다.
   "mcp|MCP Tool Server|microservices/McpServer|5510|MCP_TOOLS"
+  # 운영 제어판 :5558 — MSA 를 켜고 끄는 화면(admin.jsini.co.kr). 이 저장소의
+  # 다른 무엇도 참조하지 않는다. **개발 장비에는 대개 도커 소켓이 없어서**
+  # 목록이 빈 채로 「제어할 수 없습니다」가 뜬다 — 고장이 아니라 그 환경의 사실이다.
+  "console|운영 제어판|admin/JSini.AdminConsole|5558|ADMIN_CONSOLE"
   # ── 프론트 ────────────────────────────────────────────────
   # 이제 프론트도 .NET 이다. Vue/pnpm 포털을 걷어내면서 pnpm 전용 처리(FRONTS 표 ·
   # 의존성 설치 · vite 기동)가 통째로 사라졌고, 두 프론트가 나머지 서비스와

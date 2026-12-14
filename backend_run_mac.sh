@@ -52,6 +52,9 @@ SERVICES=(
   "life|LifeEnv Server|microservices/LifeEnvServer|5490|LIFEENV"
   # JSini 운송관리(화물 거래처 신뢰정보).
   "cargo|CargoTrust Server|microservices/CargoTrustServer|5500|CARGOTRUST"
+  # 운영 제어판 :5558 — MSA 를 켜고 끄는 화면(admin.jsini.co.kr). 도커 소켓이
+  # 없는 장비에서는 목록이 빈 채로 뜬다(고장이 아니다).
+  "console|운영 제어판|admin/JSini.AdminConsole|5558|ADMIN_CONSOLE"
   # ── 프론트 ────────────────────────────────────────────────
   # 이제 프론트도 .NET 이다. Vue/pnpm 포털을 걷어내면서 pnpm 전용 처리(FRONTS 표 ·
   # 의존성 설치 · vite 기동)가 통째로 사라졌고, 두 프론트가 나머지 서비스와

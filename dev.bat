@@ -111,7 +111,7 @@ if exist "%SECRETS_FILE%" (
 ::
 ::   blazor  work portal shell (:5557). Eight work MFEs live in this one process.
 ::   web     public site (:5556). Separate site, unrelated to the portal.
-set "SVC_KEYS=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp blazor web"
+set "SVC_KEYS=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp console blazor web"
 
 :: What `dev.bat all` starts = everything.
 ::
@@ -119,7 +119,7 @@ set "SVC_KEYS=gateway auth funeral ai file helpdesk projmng site notify life car
 :: its own process and starting all of them opened nineteen windows. There is
 :: one shell now, and since the Vue portal is gone, leaving it out means the
 :: portal does not come up at all.
-set "SVC_KEYS_DEFAULT=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp blazor web"
+set "SVC_KEYS_DEFAULT=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp console blazor web"
 
 :: Group alias. `mfe` is muscle memory, kept alive - it now means the shell.
 set "GROUP_mfe=blazor"
@@ -140,6 +140,11 @@ set "SVC_life=LifeEnv Server|microservices\LifeEnvServer|5490|LIFEENV|%START_CMD
 set "SVC_cargo=CargoTrust Server|microservices\CargoTrustServer|5500|CARGOTRUST|%START_CMD%"
 :: MCP tool server (web search, page fetch). AIAgentServer connects as a client.
 set "SVC_mcp=MCP Tool Server|microservices\McpServer|5510|MCP_TOOLS|%START_CMD%"
+
+:: Ops console :5558 - starts and stops the MSA (admin.jsini.co.kr). References
+:: nothing else in this repo. Needs a Docker socket; on Windows dev boxes there
+:: usually is none, so the list comes up empty with a note. That is not a fault.
+set "SVC_console=Ops Console|admin\JSini.AdminConsole|5558|ADMIN_CONSOLE|%START_CMD%"
 
 :: ------------------------------------------------------------
 :: Front end (web\)

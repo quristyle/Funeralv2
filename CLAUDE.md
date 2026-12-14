@@ -104,6 +104,11 @@
   세부 규칙은 [web/CLAUDE.md](web/CLAUDE.md) 참고 — 특히 **`@page` 가 DB 메뉴 경로와
   같아야 한다**는 것과 **라우팅 소유권이 DB 에서 `@page` 로 뒤집힌 것**.
 - `funeralv2_player/` — Flutter 빈소 디스플레이 플레이어
+- `admin/` — **운영 제어판** (:5558, `admin.jsini.co.kr`). 운영 MSA 컨테이너를
+  켜고 · 끄고 · 다시 시작하고 · 로그를 본다. 도커 소켓을 직접 읽는다.
+  **이 저장소의 무엇도 참조하지 않는다** — 쓸 일이 생기는 순간이 곧 다른 것이
+  죽은 순간이라, 의지하는 것이 있으면 그날 함께 못 뜬다. `/admin/status/server`
+  (보기만 한다)와 짝이다: [docs/msa-console.md](docs/msa-console.md)
 - `deploy/` — 배포 관련 (docker, release-consumer, attachment-migration)
 - `scripts/` — 개발 보조 스크립트, `secrets.env`(git 미포함, example 참고)
 
@@ -120,7 +125,7 @@ dev.bat status          # 떠 있는 서비스 확인
 dev.bat list            # 서비스 이름 목록
 ```
 
-서비스 이름: `gateway auth funeral ai file helpdesk projmng site notify life cargo mcp blazor web`
+서비스 이름: `gateway auth funeral ai file helpdesk projmng site notify life cargo mcp console blazor web`
 (`blazor` 가 업무 포털 :5557, `web` 이 소개 사이트 :5556. `front`·`portal`·`mfe` 는 `blazor` 의 옛 이름이라 그대로 받아 준다.)
 
 Windows 와 리눅스 데스크톱에서는 `player` 도 받는다 — 플레이어 창을 띄우고(`dev.bat player` ·
@@ -151,8 +156,8 @@ Windows 에서는 `devui.cmd` / `devui_stop.cmd` 로 같은 제어판을 띄우�
 
 ## 배포
 
-`main` 에 올라가면 `.github/workflows/deploy.yml` 이 **이미지 열넷**을 GHCR 에
-올리고(백엔드 12 · 프론트 2) 운영 서버의 self-hosted 러너가 `docker compose pull`
+`main` 에 올라가면 `.github/workflows/deploy.yml` 이 **이미지 열다섯**을 GHCR 에
+올리고(백엔드 12 · 제어판 1 · 프론트 2) 운영 서버의 self-hosted 러너가 `docker compose pull`
 후 `up -d` 한다. 태그는 커밋 SHA 이고 `/srv/jsini/.env` 의 `TAG` 가 그것을 가리킨다 —
 **롤백은 그 값을 이전 SHA 로 되돌리고 `up` 하는 것**이다.
 
@@ -168,6 +173,7 @@ Windows 에서는 `devui.cmd` / `devui_stop.cmd` 로 같은 제어판을 띄우�
 | 업무 포털 셸 | `funeralv2-portal` | `127.0.0.1:5557` | portal.jsini.co.kr |
 | 회사 소개 사이트 | `funeralv2-web` | `127.0.0.1:5556` | jsini.co.kr |
 | 게이트웨이 | `funeralv2-gateway` | `127.0.0.1:5265` | 위 둘의 `/api/` |
+| 운영 제어판 | `funeralv2-console` | `127.0.0.1:5558` | admin.jsini.co.kr |
 
 배포가 끝나면 마지막 단계가 게이트웨이로 `POST /api/notification/deploy-event` 를
 불러 **슈퍼관리자 전원에게 PWA 푸시**를 보낸다(실패한 배포도 보낸다).
@@ -219,6 +225,9 @@ nginx 설정 정본은 [deploy/nginx/](deploy/nginx/) 에 있다 — Blazor 회�
 - [docs/ai-voice-chat.md](docs/ai-voice-chat.md) — AI쳇을 말로 쓰는 길: 받아쓰기와
   음성 모드를 가른 까닭 · 소리를 회로로 넘기는 까닭 · 서랍이 `fixed` 를 가두는 함정
 - [deploy/stt/README.md](deploy/stt/README.md) — 받아쓰기 서버 정본과 모델 고르기
+- [docs/msa-console.md](docs/msa-console.md) — 운영 제어판: 포털에 달지 않고
+  따로 세운 까닭 · 도커 소켓을 **쓰기로** 여는 유일한 컨테이너 · 문지기가
+  로그인 하나뿐인 자리 · 임시 계정(quri / 1)을 바꾸는 길
 - [docs/note-delivery.md](docs/note-delivery.md) — 쪽지: 빠른 대상 선택 · 휴대폰
   전체화면 · 푸시가 안 닿았을 때 메일로 전환하는 길
 - [docs/mail-send.md](docs/mail-send.md) — 메일 보내기: 「메시지 발송」과 무엇이

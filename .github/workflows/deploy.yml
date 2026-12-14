@@ -95,6 +95,10 @@ jobs:
           - { name: ai,      dir: microservices/AIAgentServer,      proj: AIAgentServer }
           # 모델이 쓰는 바깥 도구(웹 검색·본문 가져오기)를 MCP 규격으로 연다.
           - { name: mcp,     dir: microservices/McpServer,        proj: McpServer }
+          # 운영 제어판(admin.jsini.co.kr). MSA 가 아니라 **MSA 를 켜고 끄는 것**이라
+          # microservices/ 가 아니라 admin/ 에 있다 — 참조를 하나도 두지 않는 것이
+          # 이 앱의 전부라서, 자리를 섞어 두면 언젠가 Common 을 끌어다 쓰게 된다.
+          - { name: console, dir: admin/JSini.AdminConsole,       proj: JSini.AdminConsole }
     steps:
       - uses: actions/checkout@v4
 
@@ -506,13 +510,27 @@ jobs:
       - name: compose 갱신 후 태그 교체 배포
         # SMTP_PASSWORD 는 메일 계정 비밀번호다(docs/email-smtp.md). 운영 Local.json 을 여기서
         # 못 고쳐서 .env 로 넘긴다. 롤백할 때 TAG 줄만 고치고 이 줄은 남긴다.
+        #
+        # **이 단계가 .env 를 통째로 다시 쓴다**(`>` 한 줄). 그래서 손으로 적어 둔 값은
+        # 배포 한 번에 사라진다 — 운영 제어판의 계정도 같은 이유로 여기서 적는다.
         env:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          CONSOLE_USERNAME: ${{ secrets.CONSOLE_USERNAME }}
+          CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
         run: |
           cp deploy/docker/docker-compose.prod.yml /srv/jsini/docker-compose.yml
           echo "TAG=${{ github.sha }}" > /srv/jsini/.env
           if [ -n "$SMTP_PASSWORD" ]; then
             printf 'SMTP_PASSWORD=%s\n' "$SMTP_PASSWORD" >> /srv/jsini/.env
+          fi
+          # 운영 제어판 계정. **비어 있으면 compose 의 기본값(quri / 1)이 그대로 선다** —
+          # 도커 소켓을 쥔 화면이 공개 도메인에 그 비밀번호로 서 있다는 뜻이다.
+          # 저장소 시크릿에 값을 넣으면 그때부터 이 줄이 덮는다(docs/msa-console.md).
+          if [ -n "$CONSOLE_USERNAME" ]; then
+            printf 'CONSOLE_USERNAME=%s\n' "$CONSOLE_USERNAME" >> /srv/jsini/.env
+          fi
+          if [ -n "$CONSOLE_PASSWORD" ]; then
+            printf 'CONSOLE_PASSWORD=%s\n' "$CONSOLE_PASSWORD" >> /srv/jsini/.env
           fi
           cd /srv/jsini
           docker compose pull -q
@@ -552,6 +570,39 @@ jobs:
           echo "포털 셸이 로그인 화면을 내놓지 않았다." >&2
           docker compose -f /srv/jsini/docker-compose.yml logs --tail 80 portal >&2 || true
           exit 1
+
+      - name: 관통 검증 — 운영 제어판
+        # **로그인 화면이 떴는지만 보지 않는다.** 이 앱이 도커 소켓을 못 읽으면
+        # 화면은 멀쩡히 뜨고 목록만 빈 채로 「제어할 수 없습니다」가 된다 —
+        # 마운트를 `:ro` 로 적거나 빠뜨렸을 때가 그렇고, 그 상태로 배포가
+        # 초록이면 정작 필요한 날에야 알게 된다. 틀린 비밀번호가 401 인 것으로
+        # 문지기가 살아 있는지도 함께 본다.
+        run: |
+          for i in $(seq 1 20); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 http://127.0.0.1:5558/healthz || true)
+            [ "$code" = "200" ] && break
+            sleep 3
+          done
+          echo "console health: HTTP $code"
+          test "$code" = "200"
+
+          code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 \
+            -X POST http://127.0.0.1:5558/api/session \
+            -H "Content-Type: application/json" -d '{"username":"smoke","password":"x"}' || true)
+          echo "console login smoke: HTTP $code"
+          test "$code" = "401"
+
+          jar=$(mktemp)
+          curl -sS --max-time 15 -c "$jar" -X POST http://127.0.0.1:5558/api/session \
+            -H "Content-Type: application/json" \
+            -d "{\"username\":\"${CONSOLE_USERNAME:-quri}\",\"password\":\"${CONSOLE_PASSWORD:-1}\"}" > /dev/null
+          body=$(curl -sS --max-time 15 -b "$jar" http://127.0.0.1:5558/api/services || true)
+          rm -f "$jar"
+          echo "console services: $(printf '%s' "$body" | head -c 200)"
+          printf '%s' "$body" | grep -q '"available":true'
+        env:
+          CONSOLE_USERNAME: ${{ secrets.CONSOLE_USERNAME }}
+          CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
 
       - name: 관통 검증 — 포털 PWA 자원
         # 매니페스트와 서비스워커가 없으면 **설치도 푸시도 조용히 죽는다.**

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<!--
+    운영 제어판 한 쪽. 빌드 도구도 프레임워크도 쓰지 않는다 — 이 화면이 떠야 하는 때가
+    「다른 것이 다 죽었을 때」라, 받아 올 것이 적을수록 좋다. 바깥에서 받아 오는 것은 0 개다.
+-->
+<html lang="ko">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>JSini MSA 제어판</title>
+    <link rel="stylesheet" href="console.css" />
+    <link rel="icon" href="data:," />
+</head>
+<body>
+
+<header class="top">
+    <div class="top__name">
+        <strong>JSini MSA 제어판</strong>
+        <span class="top__host" id="project"></span>
+    </div>
+    <div class="top__tail">
+        <span class="stamp" id="stamp"></span>
+        <button type="button" class="btn btn--ghost" id="reload" hidden>다시 읽기</button>
+        <span class="who" id="who" hidden></span>
+        <button type="button" class="btn btn--ghost" id="logout" hidden>로그아웃</button>
+    </div>
+</header>
+
+<!-- ── 로그인 ─────────────────────────────────────────────── -->
+<main class="gate" id="gate" hidden>
+    <form class="card gate__card" id="loginForm">
+        <h1 class="gate__title">운영 제어판</h1>
+        <p class="gate__sub">운영 서버의 MSA 를 켜고 끕니다.</p>
+
+        <label class="field">
+            <span class="field__label">아이디</span>
+            <input class="field__input" id="username" name="username" autocomplete="username" required />
+        </label>
+
+        <label class="field">
+            <span class="field__label">비밀번호</span>
+            <input class="field__input" id="password" name="password" type="password"
+                   autocomplete="current-password" required />
+        </label>
+
+        <p class="notice notice--bad" id="loginError" hidden></p>
+
+        <button class="btn btn--primary btn--wide" type="submit" id="loginBtn">로그인</button>
+    </form>
+</main>
+
+<!-- ── 제어판 ─────────────────────────────────────────────── -->
+<main class="board" id="board" hidden>
+    <p class="notice notice--warn" id="offline" hidden></p>
+
+    <section class="tally" id="tally" hidden>
+        <div class="tally__cell tally--up"><b id="countUp">0</b><span>도는 중</span></div>
+        <div class="tally__cell tally--down"><b id="countDown">0</b><span>멈춤</span></div>
+        <div class="tally__cell"><b id="countAll">0</b><span>전체</span></div>
+    </section>
+
+    <div class="grid" id="grid"></div>
+
+    <p class="notice" id="feedback" hidden></p>
+</main>
+
+<!-- 로그 창. 자리를 늘 차지하지 않게 기본은 닫혀 있다. -->
+<div class="sheet" id="sheet" hidden>
+    <div class="sheet__panel">
+        <div class="sheet__head">
+            <strong id="sheetTitle"></strong>
+            <div class="sheet__tail">
+                <button type="button" class="btn btn--ghost" id="sheetReload">다시 읽기</button>
+                <button type="button" class="btn btn--ghost" id="sheetClose">닫기</button>
+            </div>
+        </div>
+        <pre class="sheet__log" id="sheetLog"></pre>
+    </div>
+</div>
+
+<script src="console.js"></script>
+</body>
+</html>
