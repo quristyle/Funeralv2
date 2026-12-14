@@ -137,6 +137,14 @@ public partial class DeceasedEditor
             return;
         }
 
+        // 서버 DTO 의 DeathDate 는 null 을 못 받는다(DB 도 NOT NULL). 비운 채 보내면 본문 바인딩에서
+        // 이유 없는 400 이 난다 — 등록 폼은 이 칸이 비어서 시작하므로 여기서 먼저 막는다.
+        if (_form.DeathDate is null)
+        {
+            Say("임종 일자를 넣으십시오.", NoticeTone.Warning);
+            return;
+        }
+
         if (_form.Mourners.Any(m => string.IsNullOrWhiteSpace(m.Name)))
         {
             Say("이름이 비어 있는 상주가 있습니다.", NoticeTone.Warning);
