@@ -432,6 +432,27 @@
   border: 1px dashed var(--jsini-border);
 }
 
+/* 「재생」 칸의 단추. 칸 가운데 그림 하나만 두고, 누를 자리는 손가락 크기로 넉넉히 잡는다. */
+.fn-play-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--jsini-accent);
+  cursor: pointer;
+  --jsini-icon-size: 1.35rem;
+}
+
+.fn-play-btn:hover,
+.fn-play-btn:focus-visible {
+  background: var(--jsini-surface);
+}
+
 /* 음원 커버는 정사각형이다. 16:9 틀에 넣으면 위아래가 잘린다. */
 .fn-thumb--cover {
   width: 40px;

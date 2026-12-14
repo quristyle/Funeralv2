@@ -92,6 +92,37 @@ public sealed class CommGrdCheckAndFooterDeleteTests
         Assert.Contains("fn-thumb-grid", html);
     }
 
+    [Fact]
+    public async Task 영상_목록은_재생_칸을_따로_두고_관리_칸에는_재처리_아이콘만_둔다()
+    {
+        await using var provider = Services();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<MediaSourceList>(ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                [nameof(MediaSourceList.SourceType)] = "VIDEO",
+                [nameof(MediaSourceList.Title)] = "영상",
+                [nameof(MediaSourceList.ShowThumbnail)] = true,
+            }));
+            return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains(">재생<", html);
+
+        // 관리 칸(RowActions)에는 재생이 없고, 재처리 단추는 글자 없이 그림과 Title 만 갖는다.
+        var razor = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "MediaSourceList.razor"));
+        var start = razor.IndexOf("<RowActions", StringComparison.Ordinal);
+        var end = razor.IndexOf("</RowActions>", StringComparison.Ordinal);
+        Assert.True(start >= 0 && end > start);
+        var actions = razor[start..end];
+        Assert.DoesNotContain("Preview(", actions);
+        Assert.DoesNotContain("Text=", actions);
+        Assert.Contains("IconCssClass=\"@RetryIcon(kind)\"", actions);
+    }
+
     private static int Count(string text, string part) =>
         (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 

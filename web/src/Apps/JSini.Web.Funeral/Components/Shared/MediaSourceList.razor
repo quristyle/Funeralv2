@@ -94,17 +94,13 @@
              OnSave="@SaveAsync"
              OnDelete="@DeleteAsync"
              Reload="@ReloadAsync">
-        @* 재생·보기는 변환본을 먼저 본다(HasWebm). 재처리는 단추 수만큼 생긴다. *@
+        @* 재처리는 단추 수만큼 생기고 그림만 보인다 — 이름은 마우스를 올리면 뜬다(Title). *@
         <RowActions Context="m">
-            @if (ShowPreviewButton)
-            {
-                <DxButton Text="@(IsImageType ? "보기" : "재생")" RenderStyle="ButtonRenderStyle.Secondary"
-                          Click="@(() => Preview(m))" />
-            }
             @foreach (var (kind, label) in Retries)
             {
                 <PermissionView Action="MenuAction.Update">
-                    <DxButton Text="@label" RenderStyle="ButtonRenderStyle.Secondary"
+                    <DxButton IconCssClass="@RetryIcon(kind)" Title="@label" aria-label="@label"
+                              RenderStyle="ButtonRenderStyle.Secondary"
                               Click="@(() => RetryAsync(m.Id, kind))" />
                 </PermissionView>
             }
@@ -154,6 +150,26 @@
                             @* 미리보기가 아직 없는 것과 만들다 실패한 것이 같아 보인다. 재처리는 「관리」 메뉴에 있다. *@
                             <span class="fn-thumb fn-thumb--none @(EnableCover ? "fn-thumb--cover" : null)">없음</span>
                         }
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+            }
+
+            @* 재생·보기는 변환본을 먼저 튼다(PlayUrl). 두 번 누르기는 편집 창을 여니 단추 안에서 끊는다. *@
+            @if (ShowPreviewButton)
+            {
+                <DxGridDataColumn Caption="@(IsImageType ? "보기" : "재생")" Width="64" AllowSort="false"
+                                  TextAlignment="GridTextAlignment.Center">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var m = (MediaSource)cell.DataItem;
+                            var tip = $"{m.Name} {(IsImageType ? "보기" : "재생")}";
+                        }
+                        <button type="button" class="fn-play-btn" title="@tip" aria-label="@tip"
+                                @onclick:stopPropagation="true"
+                                @ondblclick:stopPropagation="true"
+                                @onclick="@(() => Preview(m))">
+                            <span class="@(IsImageType ? "jsini-icon-eye" : "jsini-icon-play")" aria-hidden="true"></span>
+                        </button>
                     </CellDisplayTemplate>
                 </DxGridDataColumn>
             }

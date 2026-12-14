@@ -40,7 +40,7 @@ public partial class MediaSourceList
     /// <summary>체크한 줄. 아래 띠의 「선택 삭제」가 이것을 지운다.</summary>
     private IReadOnlyList<MediaSource> _picked = [];
 
-    /// <summary>관리 칸의 「보기·재생」 단추를 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
+    /// <summary>「재생」(이미지는 「보기」) 칸을 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
     [Parameter] public bool ShowPreviewButton { get; set; } = true;
 
     /// <summary>「변환」 상태 칸을 둘지. 변환(webm·aac)은 영상·음원에만 있어 배경처럼 올리고 끝나는 화면은 끈다.</summary>
@@ -62,6 +62,14 @@ public partial class MediaSourceList
     /// 파생물이 없는 자료(장식·배경)는 비워 둔다.
     /// </summary>
     [Parameter] public IReadOnlyList<(string Kind, string Label)> Retries { get; set; } = [];
+
+    private static string RetryIcon(string kind) => kind switch
+    {
+        "thumbnail" => "jsini-icon-image",
+        "webm" => "jsini-icon-video",
+        "audio" => "jsini-icon-music",
+        _ => "jsini-icon-refresh",
+    };
 
     /// <summary>
     /// 파일 고르기 창의 <c>accept</c>. 화면마다 다르다 — 영상 자리에 mp3 를
