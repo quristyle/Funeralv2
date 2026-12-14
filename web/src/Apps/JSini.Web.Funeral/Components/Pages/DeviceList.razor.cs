@@ -23,6 +23,10 @@ public partial class DeviceList
     private string? _buildingId;
     private string? _floorId;
     private string? _roomId;
+
+    /// <summary>코드·기기명 검색어. 목록 API 가 받지 않아 읽어 온 줄을 여기서 거른다 — 한 장례식장의 기기는 수십 대라 충분하다.</summary>
+    private string? _keyword;
+
     private IReadOnlyList<Device> _devices = [];
 
     private CommGrd<Device>? _grid;
@@ -104,8 +108,9 @@ public partial class DeviceList
         CloseRoomTooltip();
 
         // 이름을 붙여 넘긴다. 첫 인자가 companyId 라 자리로 넘기면 건물이 회사 자리에 들어가 조건이 어긋난다.
-        _devices = await Api.GetDevicesAsync(
+        var devices = await Api.GetDevicesAsync(
             buildingId: _buildingId, floorId: _floorId, roomId: _roomId);
+        _devices = MatchKeyword(devices, _keyword);
 
         if (_selected is { } current)
         {
@@ -123,6 +128,20 @@ public partial class DeviceList
 
         return _devices.Count;
     }, "조건에 맞는 기기가 없습니다.", "기기 목록을 읽지 못했습니다");
+
+    /// <summary>코드나 기기명에 검색어가 들어 있는 줄만 남긴다. 대소문자는 가리지 않는다.</summary>
+    internal static IReadOnlyList<Device> MatchKeyword(IReadOnlyList<Device> devices, string? keyword)
+    {
+        var k = keyword?.Trim();
+        if (string.IsNullOrEmpty(k))
+        {
+            return devices;
+        }
+
+        return [.. devices.Where(d =>
+            (d.Code?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (d.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
+    }
 
     /// <summary>표가 고른 줄을 알려 왔다. 같은 기기면 줄 객체만 갈아 끼우고, 다른 기기면 고치던 것이 있을 때 먼저 묻는다.</summary>
     private async Task SelectAsync(Device? device)

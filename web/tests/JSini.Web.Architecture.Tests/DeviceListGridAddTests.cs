@@ -33,12 +33,42 @@ public sealed class DeviceListGridAddTests
     {
         var text = File.ReadAllText(DeviceListRazorPath);
 
-        Assert.DoesNotMatch(
-            @"<BuildingFilter\b[\s\S]*?</BuildingFilter>",
-            text);
+        // 조회영역에는 검색 조건(코드·기기명)만 둔다 — 등록은 그리드 아래 띠의 몫이다.
+        var filter = Regex.Match(text, @"<BuildingFilter\b[\s\S]*?(?:/>|</BuildingFilter>)");
+        Assert.True(filter.Success, "DeviceList.razor 에 BuildingFilter 가 없습니다.");
+        Assert.DoesNotContain("기기 등록", filter.Value);
+        Assert.DoesNotContain("OpenNew", filter.Value);
         Assert.DoesNotMatch(
             @"<DxButton\b[^>]*Text=""기기 등록""",
             text);
+    }
+
+    [Fact]
+    public void 조회영역에_코드와_기기명_검색칸이_있다()
+    {
+        var text = File.ReadAllText(DeviceListRazorPath);
+        var filter = Regex.Match(text, @"<BuildingFilter\b[\s\S]*?</BuildingFilter>");
+
+        Assert.True(filter.Success, "BuildingFilter 안에 검색 칸이 없습니다.");
+        Assert.Contains("Label=\"코드·기기명\"", filter.Value);
+        Assert.Matches(@"<DxTextBox\b[^>]*@bind-Text=""_keyword""", filter.Value);
+    }
+
+    [Fact]
+    public void 검색어는_코드와_기기명을_대소문자_없이_거른다()
+    {
+        var devices = new List<JSini.Web.Funeral.Api.Device>
+        {
+            new() { Id = "1", Code = "DEV-A01", Name = "1층 로비" },
+            new() { Id = "2", Code = "DEV-B02", Name = "빈소 3호실" },
+            new() { Id = "3", Code = "X9", Name = "dev 시험기" },
+        };
+
+        Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchKeyword(devices, null).Count);
+        Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchKeyword(devices, "  ").Count);
+        Assert.Equal(["1"], JSini.Web.Funeral.Components.Pages.DeviceList.MatchKeyword(devices, "a01").Select(d => d.Id));
+        Assert.Equal(["2"], JSini.Web.Funeral.Components.Pages.DeviceList.MatchKeyword(devices, " 3호실 ").Select(d => d.Id));
+        Assert.Equal(["1", "2", "3"], JSini.Web.Funeral.Components.Pages.DeviceList.MatchKeyword(devices, "DEV").Select(d => d.Id));
     }
 
     [Fact]
