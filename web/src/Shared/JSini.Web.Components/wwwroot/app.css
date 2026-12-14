@@ -2422,6 +2422,31 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   white-space: nowrap;
 }
 
+/* 아래 띠의 쪽당 줄 수 고르개. 「자동 (12)」처럼 셈한 수를 함께 적는다(CommGrd 의 OwnPageSizeSelector). */
+.commgrd__pagesize {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0.25rem 0 0;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  white-space: nowrap;
+}
+
+.commgrd__pagesize-select {
+  height: 1.85rem;
+  padding: 0 0.3rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: var(--jsini-radius-md);
+  background-color: var(--jsini-surface-raised);
+  color: var(--jsini-text);
+  font: inherit;
+  font-size: var(--jsini-fs-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
 /* 표 위 도구줄. 조회 영역(CommSch)을 따로 둔 화면에서는 그려지지 않는다. */
 .commgrd__toolbar {
   display: flex;
@@ -8284,6 +8309,14 @@ body {
 @container commgrd-foot (max-width: 640px) {
   .commgrd__foot .commgrd__footer {
     gap: 0.15rem;
+  }
+
+  .commgrd__foot .commgrd__pagesize {
+    gap: 0;
+  }
+
+  .commgrd__foot .commgrd__pagesize-label {
+    font-size: 0;
   }
 
   .commgrd__foot .commgrd__total--footer {

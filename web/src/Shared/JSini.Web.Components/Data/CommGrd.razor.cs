@@ -76,6 +76,11 @@ public partial class CommGrd<TItem>
     /// <summary>쪽 크기 고르개의 항목. 화면이 정한 <c>PageSize</c> 가 없으면 끼워 넣는다.</summary>
     [Parameter] public IEnumerable<int>? PageSizeSelectorItems { get; set; }
 
+    /// <summary>한 쪽 줄 수의 처음 값을 「자동」으로 둘지. 기본은 켬 — 표가 화면에 보이는 높이에 들어가는 만큼으로 줄 수를 셈하고,
+    /// 고르개에 셈한 수를 함께 적는다(「자동 (12)」). 화면이 준 <c>PageSize</c> 는 셈하기 전의 값과 고르개 항목으로만 쓴다.
+    /// 고르개를 감춘 표(<see cref="PageSizeSelectorVisible"/> 거짓)는 화면이 준 값 그대로다 — 바꿀 길이 없는 수가 저절로 움직이면 안 된다.</summary>
+    [Parameter] public bool AutoPageSize { get; set; } = true;
+
     /// <summary>자료가 없을 때 보여 줄 문구.</summary>
     [Parameter] public string EmptyText { get; set; } = "표시할 자료가 없습니다.";
 
@@ -196,7 +201,8 @@ public partial class CommGrd<TItem>
         (ShowFooterCount && _total is not null)
         || (ShowFooterActions && HasAnyFooterAction)
         || FooterLeft is not null
-        || FooterRight is not null;
+        || FooterRight is not null
+        || OwnPageSizeSelector;
 
     private bool HasAnyFooterAction =>
         (OnSave.HasDelegate && Can(MenuAction.Create))
@@ -251,6 +257,11 @@ public partial class CommGrd<TItem>
     void IDisposable.Dispose()
     {
         _gone = true;
+
+        if (_autoJs is { } auto)
+        {
+            _ = UnwatchAutoPageAsync(auto);
+        }
 
         // 기다리지 않는다 — 회로가 이미 닫혔을 수 있고, 못 떼어도 JS 쪽이 뿌리가 걷힌 것을 보고 스스로 뗀다.
         if (_footJs is { } js)
@@ -343,10 +354,179 @@ public partial class CommGrd<TItem>
 
     private void OnPageSizeChanged(int size)
     {
-        if (size > 0)
+        if (size <= 0)
         {
+            return;
+        }
+
+        // 자동일 때 표가 알려 오는 값은 우리가 셈해 넘긴 수의 메아리다 — 사람이 고른 것으로 읽으면 자동이 풀린다.
+        if (_autoPage && (OwnPageSizeSelector || size == _pageSize))
+        {
+            return;
+        }
+
+        _autoPage = false;
+        _userPageSize = size;
+        _pageSize = size;
+        RememberPageChoice();
+    }
+
+    // ── 한 쪽 줄 수 「자동」 ────────────────────────────────
+    // DevExpress 고르개는 정수만 받아 「자동」을 담을 수 없다. 그래서 고르개를 아래 띠에 우리가 세우고(OwnPageSizeSelector)
+    // 표의 고르개는 감춘다. 높이는 브라우저만 알므로 grid-autopage.js 가 재어 AutoRowsMeasured 로 알려 온다.
+
+    /// <summary>「자동」을 고른 상태인가. 처음 값은 <see cref="AutoPageSize"/> 다.</summary>
+    private bool _autoPage;
+    private bool _autoPageSeeded;
+
+    /// <summary>브라우저가 마지막으로 재어 알려 준 줄 수. 재기 전이면 null.</summary>
+    private int? _autoRows;
+
+    private IJSObjectReference? _autoJs;
+    private DotNetObjectReference<CommGrd<TItem>>? _autoRef;
+    private bool _autoWatching;
+
+    /// <summary>셈한 줄 수의 상한. 키 큰 창에 줄이 아주 낮아도 한 쪽에 깔리는 DOM 을 묶어 둔다.</summary>
+    private const int MaxAutoRows = 500;
+
+    /// <summary>지금 줄 수를 높이로 셈하는가. 쪽 넘김이 아닐 때(가상 스크롤)와 카드로 편 휴대폰(한 장이 290px 라 한두 장만 남는다)은 셈하지 않는다.</summary>
+    private bool AutoPaging =>
+        _autoPage && PageSizeSelectorVisible && _pagerVisible && !_virtualScroll && !Carded;
+
+    /// <summary>줄 수 고르개를 아래 띠에 우리가 세우는가. 띠를 안 그리는 표는 DevExpress 고르개로 돌아간다(「자동」 항목만 없다).</summary>
+    private bool OwnPageSizeSelector =>
+        ShowFooter && PageSizeSelectorVisible && _pagerVisible && !_virtualScroll;
+
+    /// <summary>우리 고르개의 숫자 항목. 셈한 수는 넣지 않는다 — 넣으면 창 크기를 바꿀 때마다 목록이 들쭉날쭉해진다.</summary>
+    private IEnumerable<int> PageSizeChoices =>
+        (PageSizeSelectorItems ?? DefaultPageSizeItems)
+            .Append(Read("PageSize") is int given ? given : 0)
+            .Append(_userPageSize ?? 0)
+            .Where(n => n > 0)
+            .Distinct()
+            .Order();
+
+    /// <summary>고르개의 지금 값. 「자동」은 글자 auto 로 둔다.</summary>
+    private string PageSizeValue =>
+        _autoPage ? AutoChoice : _pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    private const string AutoChoice = "auto";
+
+    /// <summary>「자동」 항목의 글. 자동일 때는 셈한 줄 수를 함께 적는다.</summary>
+    private string AutoChoiceText => _autoPage ? $"자동 ({_pageSize})" : "자동";
+
+    private void OnPageSizePicked(ChangeEventArgs e)
+    {
+        var picked = e.Value?.ToString();
+
+        if (picked == AutoChoice)
+        {
+            _autoPage = true;
+            _userPageSize = null;
+        }
+        else if (int.TryParse(picked, System.Globalization.NumberStyles.Integer,
+                     System.Globalization.CultureInfo.InvariantCulture, out var size) && size > 0)
+        {
+            _autoPage = false;
             _userPageSize = size;
-            _pageSize = size;
+        }
+        else
+        {
+            return;
+        }
+
+        RememberPageChoice();
+        ApplyScrollMode();
+    }
+
+    /// <summary>브라우저가 잰 줄 수를 받는다. 같은 값이면 다시 그리지 않는다.</summary>
+    [JSInvokable]
+    public Task AutoRowsMeasured(int rows) => InvokeAsync(() =>
+    {
+        if (_gone || rows < 1)
+        {
+            return;
+        }
+
+        rows = Math.Min(rows, MaxAutoRows);
+
+        if (rows == _autoRows)
+        {
+            return;
+        }
+
+        _autoRows = rows;
+
+        if (!AutoPaging)
+        {
+            return;
+        }
+
+        ApplyScrollMode();
+        StateHasChanged();
+    });
+
+    /// <summary>자동을 셈할 때만 브라우저에 높이를 재게 한다. 상태가 바뀔 때만 부른다.</summary>
+    private async Task SyncAutoPageAsync()
+    {
+        var want = AutoPaging && !_gone;
+
+        if (want == _autoWatching)
+        {
+            return;
+        }
+
+        _autoWatching = want;
+
+        try
+        {
+            if (want)
+            {
+                _autoJs ??= await Js.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/JSini.Web.Components/js/grid-autopage.js");
+                _autoRef ??= DotNetObjectReference.Create(this);
+
+                if (!_gone)
+                {
+                    await _autoJs.InvokeVoidAsync("watch", _root, _autoRef);
+                }
+            }
+            else if (_autoJs is { } js)
+            {
+                await js.InvokeVoidAsync("unwatch", _root);
+            }
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+            // 못 재면 화면이 준 줄 수로 남는다.
+        }
+    }
+
+    private async Task UnwatchAutoPageAsync(IJSObjectReference js)
+    {
+        try
+        {
+            await js.InvokeVoidAsync("unwatch", _root);
+            await js.DisposeAsync();
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+        finally
+        {
+            _autoRef?.Dispose();
+        }
+    }
+
+    /// <summary>자동인지 숫자인지를 맡긴 열쇠. 표의 layout 에는 줄 수만 남아 자동인지 알 수 없다.</summary>
+    private string? PageChoiceSlot =>
+        string.IsNullOrWhiteSpace(StateKey) ? null : $"grd-page:{StateKey}";
+
+    private void RememberPageChoice()
+    {
+        if (PageChoiceSlot is { } slot)
+        {
+            Screen.Set(slot, _autoPage ? AutoChoice : "fixed");
         }
     }
 
@@ -434,6 +614,12 @@ public partial class CommGrd<TItem>
             _selectedMany = SelectedItems is null ? null : [.. SelectedItems.Cast<object>()];
         }
 
+        if (!_autoPageSeeded)
+        {
+            _autoPageSeeded = true;
+            _autoPage = AutoPageSize;
+        }
+
         // 시작값이라 한 번만 읽는다. 매번 읽으면 사람이 끈 것을 다시 켜게 된다.
         if (!_filterRowSeeded)
         {
@@ -453,7 +639,12 @@ public partial class CommGrd<TItem>
     {
         _virtualScroll = VirtualScrolling();
         _pagerVisible = Read("PagerVisible") is bool pv ? pv : PagerVisible;
-        _pageSize = _userPageSize ?? (Read("PageSize") is int size ? size : DefaultPageSize);
+        var given = Read("PageSize") is int size ? size : DefaultPageSize;
+
+        // 자동이면 잰 값을, 재기 전에는 화면이 준 값을 쓴다(0 이하는 「전부 한 쪽」이라 셈의 출발점이 못 된다).
+        _pageSize = AutoPaging
+            ? _autoRows ?? (given > 0 ? given : DefaultPageSize)
+            : _userPageSize ?? given;
 
         if (!Carded)
         {
@@ -521,6 +712,7 @@ public partial class CommGrd<TItem>
         await base.OnAfterRenderAsync(firstRender);
 
         await SyncScrollAsync();
+        await SyncAutoPageAsync();
 
         if (firstRender && ShowFooter)
         {
@@ -725,9 +917,16 @@ public partial class CommGrd<TItem>
             e.Layout = saved;
 
             // 갔다 오면 고른 쪽 크기도 그대로다. 안 받으면 표는 맡긴 크기로 서는데 다음 그림에 화면 값으로 되돌아간다.
-            if (saved.PageSize is int savedSize && savedSize > 0 && _userPageSize is null)
+            // 자동이었으면 맡긴 수는 그때 창 높이로 셈한 값이라 받지 않는다 — 다시 잰다.
+            if (PageChoiceSlot is { } choiceSlot && Screen.Get<string>(choiceSlot) is { } choice)
             {
-                OnPageSizeChanged(savedSize);
+                _autoPage = choice == AutoChoice;
+            }
+
+            if (!_autoPage && saved.PageSize is int savedSize && savedSize > 0 && _userPageSize is null)
+            {
+                _userPageSize = savedSize;
+                _pageSize = savedSize;
             }
         }
 

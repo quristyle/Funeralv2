@@ -107,7 +107,7 @@
             PagerVisible="@_pagerVisible"
             PageSize="@_pageSize"
             PageSizeChanged="@OnPageSizeChanged"
-            PageSizeSelectorVisible="@PageSizeSelectorVisible"
+            PageSizeSelectorVisible="@(PageSizeSelectorVisible && !OwnPageSizeSelector)"
             PageSizeSelectorItems="@PageSizeItems">
 
         <Columns>
@@ -251,6 +251,22 @@
                         <text>총 <b>@Count(total)</b><span class="commgrd__unit">@Unit</span></text>
                     }
                 </span>
+            }
+
+            @* 쪽당 줄 수. 「자동」은 표가 보이는 높이로 셈한 수를 함께 적는다. 표의 고르개는 정수만 받아 「자동」을 못 담으므로 여기 세운다. *@
+            @if (OwnPageSizeSelector)
+            {
+                <label class="commgrd__pagesize" title="쪽당 줄 수">
+                    <span class="commgrd__pagesize-label">줄수</span>
+                    <select class="commgrd__pagesize-select" aria-label="쪽당 줄 수"
+                            value="@PageSizeValue" @onchange="@OnPageSizePicked">
+                        <option value="@AutoChoice">@AutoChoiceText</option>
+                        @foreach (var size in PageSizeChoices)
+                        {
+                            <option value="@size">@size</option>
+                        }
+                    </select>
+                </label>
             }
 
             @if (ShowFooterActions)
