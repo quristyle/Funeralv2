@@ -105,13 +105,15 @@
                              KeyFieldName="@nameof(Room.Id)"
                              CssClass="fn-thumb-grid"
                              ExportName="@($"{_selected.Name}_호실")"
+                             ExportImageColumn="deceased-thumb"
+                             ExportImageUrl="@RoomPhotoOf"
                              Unit="실"
                              PageSize="20"
                              AutoSelectFirstRow="false"
                              EmptyText="이 층에 소속된 호실이 없습니다."
                              Reload="@ReloadRoomsAsync">
                         <Columns>
-                            <DxGridDataColumn Name="deceased-thumb" Caption="고인" Width="84" MinWidth="68" AllowSort="false" AllowGroup="false"
+                            <DxGridDataColumn Name="deceased-thumb" FieldName="deceased-thumb" UnboundType="GridUnboundColumnType.String" Caption="고인" Width="84" MinWidth="68" AllowSort="false" AllowGroup="false"
                                               FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
                                 <CellDisplayTemplate Context="cell">
                                     @{

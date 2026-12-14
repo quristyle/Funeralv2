@@ -82,6 +82,8 @@
              CssClass="@ThumbGridClass"
              EditFormTitle="@Title"
              ExportName="@Title"
+             ExportImageColumn="@(ShowThumbnail ? ThumbColumnName : null)"
+             ExportImageUrl="@ThumbUrl"
              PageSize="20"
              KeyFieldName="@nameof(MediaSource.Id)"
              SelectionMode="GridSelectionMode.Multiple"
@@ -110,7 +112,9 @@
         <Columns>
             @if (ShowThumbnail)
             {
-                <DxGridDataColumn Caption="" Width="@ThumbColumnWidth" AllowSort="false">
+                @* FieldName 이 있어야 엑셀에 칸이 나간다 — 값 없는 칸에 그림이 앉는다(ExportImageUrl). *@
+                <DxGridDataColumn Name="@ThumbColumnName" FieldName="@ThumbColumnName" UnboundType="GridUnboundColumnType.String" Caption="" Width="@ThumbColumnWidth"
+                                  AllowSort="false" FilterRowEditorVisible="false">
                     <CellDisplayTemplate Context="cell">
                         @{
                             var m = (MediaSource)cell.DataItem;

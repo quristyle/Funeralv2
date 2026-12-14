@@ -15,16 +15,15 @@
 </BuildingFilter>
 
 <CommCont>
-    <CommGrd TItem="DeceasedLookup" Data="@_rows" PageSize="20" CssClass="fn-thumb-grid">
+    <CommGrd TItem="DeceasedLookup" Data="@_rows" PageSize="20" CssClass="fn-thumb-grid"
+             ExportImageColumn="thumb" ExportImageUrl="@PhotoOf">
         <Columns>
             @* 사진. 이름이 같은 분이 있을 때 사람이 얼굴로 가려야 해서 둔다. *@
-            <DxGridDataColumn Caption="" Width="72" MinWidth="60" AllowSort="false">
+            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption="" Width="72" MinWidth="60" AllowSort="false" FilterRowEditorVisible="false">
                 <CellDisplayTemplate Context="cell">
                     @{
                         var d = (DeceasedLookup)cell.DataItem;
-                        var photo = d.MemorialPhotoFileId is { Length: > 0 } id
-                            ? FileDownload.UrlFor(id)
-                            : FileDownload.RelayUrl(d.MemorialPhotoUrl);
+                        var photo = PhotoOf(d);
                     }
                     @if (!string.IsNullOrWhiteSpace(photo))
                     {

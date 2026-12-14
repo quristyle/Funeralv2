@@ -112,6 +112,12 @@ public partial class CommGrd<TItem>
     /// <summary>내려받을 파일 이름(확장자 없이).</summary>
     [Parameter] public string ExportName { get; set; } = "목록";
 
+    /// <summary>엑셀에서 그림을 담을 칸의 <c>Name</c>. 썸네일 칸은 템플릿이라 그대로 내보내면 빈 칸이 된다.</summary>
+    [Parameter] public string? ExportImageColumn { get; set; }
+
+    /// <summary>그 칸에 담을 그림 주소(화면의 &lt;img&gt; 와 같은 값). 받아 오는 일은 브라우저가 한다 — 서버는 그 주소를 열 신원이 없다.</summary>
+    [Parameter] public Func<TItem, string?>? ExportImageUrl { get; set; }
+
     /// <summary>새 행의 기본값을 채운다. 부모 키를 여기서 넣는다.</summary>
     [Parameter] public Action<TItem>? OnNew { get; set; }
 
@@ -1480,13 +1486,6 @@ public partial class CommGrd<TItem>
     public CommGrd() => _more = new CommMoreMenu(() => StateHasChanged());
 
     private void OnMenuChanged() => StateHasChanged();
-
-    /// <summary>지금 보이는 그대로(정렬·필터가 걸린 상태) 내린다.</summary>
-    private Task ExportAsync() =>
-        _grid?.ExportToXlsxAsync($"{ExportName}.xlsx", new GridXlExportOptions
-        {
-            ExportSelectedRowsOnly = false,
-        }) ?? Task.CompletedTask;
 
     private void OnCustomizeEditModel(GridCustomizeEditModelEventArgs e)
     {

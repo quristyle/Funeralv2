@@ -3444,6 +3444,19 @@ DTO 에 하나 더 둔다(`AiDashboardRecent.StartedAtKst`).
   > DevExpress 가 그 0×0 상자를 판을 가두는 틀로 셌다. 그 판들에
   > `overflow: visible` 을 준다. 판이 붙는 `.commgrd__more` 는 「⋮」 폭으로
   > 묶는다 — 카드에서 칸 폭만큼 늘어나면 판이 카드 왼쪽 끝에 선다.
+- **엑셀은 화면의 칸 너비 그대로 나가고, 썸네일 칸에는 그림이 앉는다**(2026-12-14,
+  `CommGrd.Export.cs`). 너비는 브라우저가 머리 칸을 잰 값이다(`js/grid-export.js` —
+  카드로 펴진 휴대폰처럼 못 재면 칸의 `Width`). 그림은 화면이 `ExportImageColumn`(칸의
+  `Name`) · `ExportImageUrl`(`<img>` 와 같은 주소)을 줄 때만 담는다.
+  - **그림 칸에 `FieldName` + `UnboundType` 를 단다.** DevExpress 는 `FieldName` 없는
+    템플릿 칸을 **시트에서 통째로 뺀다** — 오류 없이 그림 칸만 사라진 엑셀이 나간다.
+    시트의 칸 차례도 그만큼 밀리므로 너비·그림은 차례가 아니라 `FieldName` 으로 짝짓는다.
+  - **그림은 브라우저가 받는다.** 그 주소는 포털이 쿠키로 중계하는 것이라 서버에는 열
+    신원이 없다. 칸 폭에 맞춰 JPEG 로 줄여 20장씩 넘긴다(회로 수신 한도 4MB).
+  - **그림 부분(drawing)은 OOXML 을 직접 쓴다**(`XlsxPictures`). DevExpress 의 그림 넣기는
+    `DXImage` 를 거치는데 리눅스 컨테이너에는 그 그리기 엔진(Skia 꾸러미)이 없다.
+    그림이 앉은 줄만 그림 높이로 키운다. 덧붙이다 막히면 DevExpress 가 만든 그대로 내린다.
+  - 순번·관리 칸은 `ExportEnabled="false"` 다(빈 칸으로 나가던 것).
 - **줄을 두 번 누르는 것은 「연다」는 뜻이다**(`OnRowDoubleClick`, 그 줄을 준다).
   상세 화면으로 가거나 창을 띄우는 데만 쓰고 지우기·보내기는 걸지 않는다 —
   **화면 어디에도 안 보이는 몸짓**이라 모르고 눌렀을 때 일어나도 되는 일만

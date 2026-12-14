@@ -148,7 +148,7 @@
                 @* AllowResize 는 DxGridDataColumn 에 없는 이름이라 적으면 죽는다. *@
                 @* 이름을 단다 — 카드로 펼 때 이 칸을 알아보는 길이
                    `IGridColumn.Name` 이다(`LabelForCard`). *@
-                <DxGridDataColumn Name="@SeqColumnName" Caption="No" Width="58" MinWidth="58"
+                <DxGridDataColumn Name="@SeqColumnName" Caption="No" Width="58" MinWidth="58" ExportEnabled="false"
                                   AllowSort="false" AllowGroup="false"
                                   FilterRowEditorVisible="false">
                     <CellDisplayTemplate Context="cell">
@@ -162,7 +162,7 @@
             @if (HasActions)
             {
                 @* 칸에 붙박는다 — 가로로 구르는 관리 화면에서 수정·삭제가 스크롤 저편으로 사라지지 않게 한다. 카드로 펴면 붙박음을 푼다: 가로로 구를 일이 없고, 두면 세로 굴림 막대가 붙박은 칸만큼 왼쪽으로 밀려 카드 한가운데를 가른다. *@
-                <DxGridDataColumn Name="@ActionsColumnName" Caption=""
+                <DxGridDataColumn Name="@ActionsColumnName" Caption="" ExportEnabled="false"
                                   Width="@ActionsColumnWidth" MinWidth="@ActionsColumnPixels"
                                   FixedPosition="@(Carded ? GridColumnFixedPosition.None : GridColumnFixedPosition.Right)"
                                   AllowSort="false" AllowGroup="false">

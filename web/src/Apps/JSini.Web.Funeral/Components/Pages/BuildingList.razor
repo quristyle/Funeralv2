@@ -23,13 +23,15 @@
              CssClass="fn-thumb-grid"
              EditFormTitle="건물"
              ExportName="건물"
+             ExportImageColumn="thumb"
+             ExportImageUrl="@ThumbnailUrlOf"
              PageSize="20"
              OnNew="@FillNew"
              OnSave="@SaveAsync"
              OnDelete="@DeleteAsync"
              Reload="@ReloadAsync">
         <Columns>
-            <DxGridDataColumn Caption="건물사진" Width="112" MinWidth="96" AllowSort="false" AllowGroup="false"
+            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption="건물사진" Width="112" MinWidth="96" AllowSort="false" AllowGroup="false"
                               FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
                 <CellDisplayTemplate Context="cell">
                     @{

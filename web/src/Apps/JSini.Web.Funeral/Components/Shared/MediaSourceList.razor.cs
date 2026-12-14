@@ -32,6 +32,8 @@ public partial class MediaSourceList
 
     private string ThumbColumnWidth => FillThumbnail ? "142" : "80";
 
+    private const string ThumbColumnName = "thumb";
+
     /// <summary>「미리보기」·「webm」 칸 — 파생물이 실제로 있는지를 줄마다 보인다. 영상에서 참이다.</summary>
     [Parameter] public bool ShowDerivedColumns { get; set; }
 

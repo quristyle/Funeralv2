@@ -79,6 +79,8 @@
     <CommGrd TItem="Deceased" Data="@_rows" PageSize="20"
              CssClass="fn-thumb-grid"
              ExportName="고인"
+             ExportImageColumn="thumb"
+             ExportImageUrl="@ThumbnailUrlOf"
              OnEditRow="@OpenEdit"
              OnDeleteSelected="@((IReadOnlyList<Deceased> rows) => DeleteAsync(rows[0]))"
              Reload="@ReloadAsync">
@@ -89,7 +91,7 @@
         </ContextMenuItems>
 
         <Columns>
-            <DxGridDataColumn Caption="사진" Width="72" MinWidth="60" AllowSort="false" AllowGroup="false"
+            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption="사진" Width="72" MinWidth="60" AllowSort="false" AllowGroup="false"
                               FilterRowEditorVisible="false" TextAlignment="GridTextAlignment.Center">
                 <CellDisplayTemplate Context="cell">
                     @{

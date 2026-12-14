@@ -31,4 +31,10 @@ public partial class RoomHistoryList
             _buildingId, _roomId, _keyword, _from, _to, _inUse ? true : null);
         return _rows.Count;
     }, "조건에 맞는 이력이 없습니다.", "사용 이력을 읽지 못했습니다");
+
+    /// <summary>영정사진 주소 — 표의 그림과 엑셀에 담는 그림이 같은 값을 쓴다.</summary>
+    private static string? PhotoOf(RoomHistory h) =>
+        h.MemorialPhotoFileId is { Length: > 0 } id
+            ? FileDownload.UrlFor(id)
+            : FileDownload.RelayUrl(h.MemorialPhotoUrl);
 }

@@ -297,6 +297,9 @@ public partial class FloorList
             ? $"故 {name}"
             : "고인";
 
+    /// <summary>엑셀에 담을 그 호실 고인의 영정사진.</summary>
+    private string? RoomPhotoOf(Room room) => ThumbnailUrlOf(RoomStatusOf(room.Id));
+
     /// <summary>호실에 모셔진 고인의 그리드 썸네일 주소. 빈 호실이거나 영정사진이 없으면 <c>null</c>.</summary>
     internal static string? ThumbnailUrlOf(FuneralStatus? status)
     {
