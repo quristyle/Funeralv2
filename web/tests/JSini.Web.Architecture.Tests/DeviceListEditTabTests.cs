@@ -45,40 +45,42 @@ public sealed class DeviceListEditTabTests
     {
         var text = File.ReadAllText(DetailPanelRazorPath);
 
-        // 바깥 탭(fn-devtabs) 안에 묶음 탭(fn-devsubtabs)이 들어 있다 — 바깥 탭만 세려면 안쪽을 걷어 낸다.
+        // 탭은 한 단이다. 화면 표시 묶음 탭은 종류에 따라 수가 달라 foreach 한 줄로 서고, 나머지는 손으로 적은 차례 그대로다.
         var tabsMatch = Regex.Match(text, @"<DxTabs CssClass=""fn-devtabs""[\s\S]*</DxTabs>");
         Assert.True(tabsMatch.Success, "DeviceDetailPanel.razor 에 DxTabs 가 없습니다.");
-        var outer = Regex.Replace(tabsMatch.Value, @"<DxTabs CssClass=""fn-devsubtabs""[\s\S]*?</DxTabs>", string.Empty);
 
-        var tabPages = Regex.Matches(outer, @"<DxTabPage\b[^>]*>")
+        var tabPages = Regex.Matches(tabsMatch.Value, @"<DxTabPage\b[^>]*>")
             .Select(m => m.Value)
             .ToList();
 
-        Assert.Equal(6, tabPages.Count);
+        Assert.Equal(7, tabPages.Count);
         Assert.Contains("기기 정보", tabPages[0]);
-        Assert.Contains("화면 표시", tabPages[1]);
+        Assert.Contains("DisplayTabText(devSec)", tabPages[1]);
         Assert.Contains("\"동작\"", tabPages[2]);
         Assert.Contains("\"장식\"", tabPages[3]);
         Assert.Contains("편집", tabPages[4]);
         Assert.Contains("DeceasedTabText", tabPages[5]);
+        Assert.Contains("쓰지 않는 항목", tabPages[6]);
 
-        // 저장 단추가 탭 차례로 갈린다 — 상수가 바깥 탭 차례와 어긋나면 엉뚱한 탭에서 엉뚱한 것을 저장한다.
+        // 저장 단추는 탭 열쇠로 갈린다 — 열쇠 목록이 마크업의 탭 차례와 어긋나면 엉뚱한 탭에서 엉뚱한 것을 저장한다.
         var code = File.ReadAllText(Path.ChangeExtension(DetailPanelRazorPath, ".razor.cs"));
-        Assert.Contains("private const int TabDisplay = 1;", code);
-        Assert.Contains("private const int TabEdit = 4;", code);
-        Assert.Contains("private const int TabDeceased = 5;", code);
+        var keys = code[code.IndexOf("private List<string> TabKeys", StringComparison.Ordinal)..];
+        keys = keys[..keys.IndexOf("];", StringComparison.Ordinal)];
+        var order = new[] { "TabInfo", "DisplayTabs.Select", "TabBehavior", "TabDecor", "TabEdit", "TabDeceased", "TabOther" }
+            .Select(k => keys.IndexOf(k, StringComparison.Ordinal))
+            .ToList();
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.OrderBy(i => i), order);
 
-        // 「장식」 안은 리본과 문구가 탭으로 갈린다. 부품이 고치던 값을 들고 있어 OnDemand 여야 옆 탭을 다녀와도 남는다.
-        var decor = Regex.Match(tabsMatch.Value, @"<DxTabPage Text=""장식"">[\s\S]*?</DxTabs>").Value;
-        Assert.Contains("RenderMode=\"TabsRenderMode.OnDemand\"", decor);
-        Assert.Contains("<DxTabPage Text=\"리본\">", decor);
+        // 「장식」 한 탭 안에 리본과 문구가 위아래로 선다 — 저장 경로가 달라 부품마다 제 저장 단추를 든다.
+        var decor = Regex.Match(tabsMatch.Value, @"<DxTabPage Text=""장식"">[\s\S]*?</DxTabPage>").Value;
+        Assert.DoesNotContain("<DxTabs", decor);
         Assert.Contains("<DeviceRibbonEditor", decor);
-        Assert.Contains("<DxTabPage Text=\"문구\">", decor);
         Assert.Contains("<DeviceOverlayEditor", decor);
         Assert.DoesNotContain("<DeviceConfigEditor", decor);
 
         Assert.Contains("<DeviceScreenEditor", tabsMatch.Value);
-        Assert.Contains("else if (_tab == TabEdit)", text);
+        Assert.Contains("else if (_tabKey == TabEdit)", text);
         Assert.Contains("Click=\"@SaveEditAsync\"", text);
     }
 

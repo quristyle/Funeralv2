@@ -1053,38 +1053,16 @@
   padding: 0.6rem 0.4rem 0 0;
 }
 
-/* 탭 안의 탭(「화면 표시」 묶음 · 「장식」 리본/문구). 안쪽 탭 줄은 붙박이로 두고 그 아래 내용만 구른다 —
-   바깥 몸통이 구르면 안쪽 탭 줄이 함께 밀려 올라가 다른 묶음으로 옮기려면 다시 굴려 올라가야 한다. */
-.fn-devtabs__body--sub {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-right: 0;
-}
-
-.fn-devsubtabs {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.fn-devsubtabs > .dxbl-tabs-content-panel {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.fn-devsubtabs__body {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 0.4rem 0.6rem 0;
+/* 「장식」 탭은 리본과 문구 부품을 위아래로 쌓는다 — 저장 경로가 달라 부품마다 제 저장 단추를 든다.
+   세로 flex 로 쌓지 않는다: 부품의 뿌리 요소들이 그대로 flex 항목이 되어 표가 눌린다. 뒤 부품의 머리말만 띄운다. */
+.fn-devtabs__body--stack > .fn-subhead:not(:first-child) {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--jsini-border);
 }
 
 /* 안 쓰는 묶음을 모은 탭은 옅게 — 같은 진하기로 두면 이 종류가 쓰는 묶음 탭과 안 갈린다. */
-.fn-devsubtabs__other {
+.fn-devtabs__other {
   opacity: 0.7;
 }
 
@@ -1266,16 +1244,12 @@
   .fn-devtabs,
   .fn-devtabs > .dxbl-tabs-content-panel,
   .fn-devtabs .dxbl-tabs-content,
-  .fn-devtabs__body,
-  .fn-devsubtabs,
-  .fn-devsubtabs > .dxbl-tabs-content-panel,
-  .fn-devsubtabs__body {
+  .fn-devtabs__body {
     overflow: visible;
   }
 
   .fn-devtabs .dxbl-tabs-content,
-  .fn-devtabs__body,
-  .fn-devsubtabs__body {
+  .fn-devtabs__body {
     height: auto;
   }
 

@@ -215,19 +215,34 @@ public sealed class DeviceDetailPanelTests
     [Fact]
     public void 쓰지_않는_묶음은_접히되_있다는_것은_드러난다()
     {
-        // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 묶음마다 탭이고, 안 쓰는 묶음은 맨 끝 탭 하나에 모인다.
+        // 없애면 유형을 잘못 넣은 장비를 고칠 길이 사라진다. 묶음마다 바깥 탭 하나이고, 안 쓰는 묶음은 맨 끝 탭 하나에 모인다.
         var razor = File.ReadAllText(PanelRazor);
 
-        Assert.Contains("<DxTabs CssClass=\"fn-devsubtabs\"", razor);
-        Assert.Contains("foreach (var devSec in RelevantSections)", razor);
-        Assert.Contains("<DxTabPage Text=\"@devSec.Label\">", razor);
+        Assert.Contains("foreach (var devSec in DisplayTabs)", razor);
+        Assert.Contains("<DxTabPage @key=\"devSec.Key\" Text=\"@DisplayTabText(devSec)\">", razor);
         Assert.Contains("foreach (var devSec in OtherSections)", razor);
         Assert.Contains("쓰지 않는 항목 ({OtherSections.Count})", razor);
 
         // 그 탭을 옅게 두는 규칙이 없으면 쓰는 묶음 탭과 안 갈린다.
         var css = File.ReadAllText(FuneralCss);
-        Assert.Contains(".fn-devsubtabs__other", css);
+        Assert.Contains(".fn-devtabs__other", css);
         Assert.Contains(".fn-devsec:not(.is-on)", css);
+    }
+
+    [Fact]
+    public void 탭은_한_단이다()
+    {
+        // 탭 안에 탭을 두지 않는다 — 화면 표시 묶음도 장식(리본·문구)도 바깥 탭 줄에 선다.
+        var razor = File.ReadAllText(PanelRazor);
+
+        Assert.Single(Regex.Matches(razor, @"<DxTabs\b"));
+        Assert.DoesNotContain("fn-devsubtabs", razor);
+        Assert.DoesNotContain("fn-devsubtabs", File.ReadAllText(FuneralCss));
+
+        // 묶음 탭 수가 종류마다 달라 뒤 탭의 차례가 움직인다 — 저장 단추는 차례가 아니라 열쇠로 가른다.
+        var code = File.ReadAllText(Path.ChangeExtension(PanelRazor, ".razor.cs"));
+        Assert.Contains("private string _tabKey = TabInfo;", code);
+        Assert.DoesNotContain("private const int Tab", code);
     }
 
     [Fact]

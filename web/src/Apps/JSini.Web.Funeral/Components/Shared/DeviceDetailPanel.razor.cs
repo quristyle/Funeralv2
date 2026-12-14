@@ -32,23 +32,23 @@ public partial class DeviceDetailPanel : IDisposable
     /// <summary>장비를 읽었다(못 찾았으면 <c>null</c>). 상세 화면이 이 이름으로 탭과 제목을 짓는다.</summary>
     [Parameter] public EventCallback<Device?> OnLoaded { get; set; }
 
-    /// <summary>속성 묶음 하나. <c>Relevant</c> 는 이 장비 유형이 쓰는 묶음인가.</summary>
-    private sealed record AttributeSection(string Key, string Label, bool Relevant);
+    /// <summary>속성 묶음 하나. <c>Relevant</c> 는 이 장비 유형이 쓰는 묶음인가. <c>TabLabel</c> 은 바깥 탭 줄에 서는 짧은 이름이다.</summary>
+    private sealed record AttributeSection(string Key, string Label, string TabLabel, bool Relevant);
 
     private sealed record Option(string Code, string Name);
 
     /// <summary>묶음 하나와 그것을 쓰는 장비 유형들. <c>Types</c> 가 비면 모든 유형이 쓰는 공통 묶음이다.</summary>
-    private sealed record SectionDef(string Key, string Label, string[] Types);
+    private sealed record SectionDef(string Key, string Label, string TabLabel, string[] Types);
 
     /// <summary>묶음별로 어느 장비 유형이 쓰는가. 배경 이미지는 영정사진 장비도 쓰므로 media 묶음에 유형이 둘이다.</summary>
     private static readonly SectionDef[] SectionDefs =
     [
-        new("layout", "화면 배치", []),
-        new("memorial", "영정사진 · 추모", ["FUNERAL_PORTRAIT"]),
-        new("media", "사진 · 영상 · 음악", ["MULTIMEDIA", "FUNERAL_PORTRAIT", "DID"]),
-        new("floorGuide", "층별 안내판", ["ROOM_GUIDE"]),
-        new("kiosk", "입구 정보 · 키오스크", ["KIOSK", "ENTRANCE_GUIDE"]),
-        new("remark", "비고", []),
+        new("layout", "화면 배치", "화면 배치", []),
+        new("memorial", "영정사진 · 추모", "영정사진", ["FUNERAL_PORTRAIT"]),
+        new("media", "사진 · 영상 · 음악", "미디어", ["MULTIMEDIA", "FUNERAL_PORTRAIT", "DID"]),
+        new("floorGuide", "층별 안내판", "층별 안내", ["ROOM_GUIDE"]),
+        new("kiosk", "입구 정보 · 키오스크", "입구 안내", ["KIOSK", "ENTRANCE_GUIDE"]),
+        new("remark", "비고", "비고", []),
     ];
 
     // 여백은 화면에 대한 % 라 위아래(좌우)를 합쳐 100 을 넘으면 그릴 자리가 없다. 한쪽 50 이 바닥까지다.
@@ -104,19 +104,25 @@ public partial class DeviceDetailPanel : IDisposable
     private static readonly Dictionary<string, string> TypeNames =
         TypeOptions.ToDictionary(t => t.Code, t => t.Name, StringComparer.Ordinal);
 
-    /// <summary>즉시 저장이 지금 어디까지 왔는가. 머리줄에 한마디로 선다. 하위 탭 부품도 같은 상태로 보고한다.</summary>
+    /// <summary>즉시 저장이 지금 어디까지 왔는가. 머리줄에 한마디로 선다. 탭 안의 부품도 같은 상태로 보고한다.</summary>
     public enum SaveState { None, Saving, Saved, Failed }
 
-    // 탭 차례. 머리줄의 저장 단추가 이 값으로 갈린다.
-    private const int TabInfo = 0;
-    private const int TabDisplay = 1;
-    private const int TabEdit = 4;
-    private const int TabDeceased = 5;
+    // 탭은 차례가 아니라 열쇠로 가린다 — 화면 표시 묶음 탭의 수가 기기 종류마다 달라 뒤 탭들의 차례가 움직인다.
+    // 머리줄의 저장 단추가 이 열쇠로 갈린다. 묶음 탭의 열쇠는 묶음 열쇠(layout · memorial …) 그대로다.
+    private const string TabInfo = "info";
+    private const string TabBehavior = "behavior";
+    private const string TabDecor = "decor";
+    private const string TabEdit = "edit";
+    private const string TabDeceased = "deceased";
+    private const string TabOther = "other";
+
+    /// <summary>탭이 없어 혼자 서지 않고 앞 묶음 탭의 끝에 붙는 묶음과 그 자리. 비고 한 칸으로 탭을 세우지 않는다.</summary>
+    private static readonly Dictionary<string, string> TailOf = new(StringComparer.Ordinal) { ["remark"] = "layout" };
 
     private DeviceScreenEditor? _screenEditor;
     private DeviceDeceasedPanel? _deceasedPanel;
 
-    private int _tab = TabInfo;
+    private string _tabKey = TabInfo;
     private bool _isEditDirty;
     private int _editorSyncVersion;
     private int _legacySyncVersion;
@@ -169,12 +175,6 @@ public partial class DeviceDetailPanel : IDisposable
     private bool _attributeSaving;
     private bool _attributeSaveQueued;
 
-    /// <summary>「화면 표시」 안에서 고른 묶음 탭. 기기를 바꾸면 첫 묶음으로 돌아간다 — 종류가 다르면 묶음 차례도 다르다.</summary>
-    private int _displayTab;
-
-    /// <summary>「장식」 안에서 고른 탭(리본 · 문구).</summary>
-    private int _decorTab;
-
     /// <summary>수정 권한. 상세 화면 주소는 권한표에 없어 목록 화면 경로로 따진다.</summary>
     private bool CanUpdate => Permissions.Can(MenuPath, MenuAction.Update);
 
@@ -207,7 +207,7 @@ public partial class DeviceDetailPanel : IDisposable
     /// <summary>「기기 정보」 탭을 연다. 목록의 「수정」이 부른다.</summary>
     public void ShowInfoTab()
     {
-        _tab = TabInfo;
+        _tabKey = TabInfo;
         StateHasChanged();
     }
 
@@ -349,8 +349,6 @@ public partial class DeviceDetailPanel : IDisposable
         _saveState = SaveState.None;
         _infoSaveQueued = false;
         _attributeSaveQueued = false;
-        _displayTab = 0;
-        _decorTab = 0;
         _notFound = false;
         _form = null;
         _formOriginal = null;
@@ -507,7 +505,7 @@ public partial class DeviceDetailPanel : IDisposable
         return 1;
     }
 
-    /// <summary>머리줄의 종류 고르개. 탭 밖이라 어느 탭에서든 바꿀 수 있고, 「화면 표시」 탭의 묶음 갈림이 이 값으로 정해진다.</summary>
+    /// <summary>머리줄의 종류 고르개. 탭 밖이라 어느 탭에서든 바꿀 수 있고, 화면 표시 묶음 탭의 갈림이 이 값으로 정해진다.</summary>
     private Task PickTypeAsync(string? code)
     {
         if (_form is null)
@@ -516,7 +514,6 @@ public partial class DeviceDetailPanel : IDisposable
         }
 
         _form.DeviceType = code ?? string.Empty;
-        _displayTab = 0;
 
         return CommitInfoAsync();
     }
@@ -721,8 +718,62 @@ public partial class DeviceDetailPanel : IDisposable
         a.IsBackgroundImageEnabled = !string.IsNullOrEmpty(id);
     });
 
-    /// <summary>이 유형이 쓰는 묶음. 화면에 그대로 펴진다.</summary>
+    /// <summary>이 유형이 쓰는 묶음.</summary>
     private List<AttributeSection> RelevantSections => Sections(_device?.DeviceType, relevant: true);
+
+    /// <summary>바깥 탭 하나씩을 차지하는 묶음 — 쓰는 묶음 중 앞 탭 끝에 붙는 것(비고)을 뺀 것.</summary>
+    private List<AttributeSection> DisplayTabs => [.. RelevantSections.Where(s => !TailOf.ContainsKey(s.Key))];
+
+    /// <summary>그 묶음 탭의 끝에 붙여 그릴 묶음들.</summary>
+    private IEnumerable<AttributeSection> TailSections(string key) =>
+        RelevantSections.Where(s => TailOf.TryGetValue(s.Key, out var host) && host == key);
+
+    private string? FirstDisplayKey => DisplayTabs.FirstOrDefault()?.Key;
+
+    /// <summary>묶음 탭은 모두 한 설정을 나눠 보여 주므로 고치던 것이 있으면 모두에 「*」가 붙는다 — 저장도 한 번에 간다.</summary>
+    private string DisplayTabText(AttributeSection devSec) =>
+        IsAttributeDirty ? $"{devSec.TabLabel} *" : devSec.TabLabel;
+
+    /// <summary>바깥 탭의 열쇠를 그려지는 차례대로. 마크업의 탭 차례와 한 줄씩 맞아야 한다.</summary>
+    private List<string> TabKeys =>
+    [
+        TabInfo,
+        .. DisplayTabs.Select(s => s.Key),
+        TabBehavior,
+        TabDecor,
+        TabEdit,
+        TabDeceased,
+        .. OtherSections.Count > 0 ? [TabOther] : Array.Empty<string>(),
+    ];
+
+    /// <summary>지금 탭의 차례. 종류가 바뀌어 고르던 묶음 탭이 사라졌으면 첫 묶음 탭으로 간다.</summary>
+    private int ActiveTab
+    {
+        get
+        {
+            var keys = TabKeys;
+            var at = keys.IndexOf(_tabKey);
+            if (at >= 0)
+            {
+                return at;
+            }
+
+            return FirstDisplayKey is { } first ? keys.IndexOf(first) : 0;
+        }
+    }
+
+    private void OnTabChanged(int index)
+    {
+        var keys = TabKeys;
+        if (index >= 0 && index < keys.Count)
+        {
+            _tabKey = keys[index];
+        }
+    }
+
+    /// <summary>지금 탭이 화면 표시 설정(묶음 탭 · 쓰지 않는 항목)인가 — 머리줄 저장 단추가 그 설정을 보낸다.</summary>
+    private bool IsDisplayTab => TabKeys[ActiveTab] is var key
+        && (key == TabOther || SectionDefs.Any(d => d.Key == key));
 
     /// <summary>이 유형이 쓰지 않는 묶음. 맨 끝 탭 하나에 모인다 — 유형을 잘못 넣은 장비를 고칠 길이다.</summary>
     private List<AttributeSection> OtherSections => Sections(_device?.DeviceType, relevant: false);
@@ -730,7 +781,7 @@ public partial class DeviceDetailPanel : IDisposable
     private static List<AttributeSection> Sections(string? deviceType, bool relevant) =>
     [
         .. SectionDefs
-            .Select(d => new AttributeSection(d.Key, d.Label, Uses(d.Types, deviceType)))
+            .Select(d => new AttributeSection(d.Key, d.Label, d.TabLabel, Uses(d.Types, deviceType)))
             .Where(s => s.Relevant == relevant),
     ];
 
