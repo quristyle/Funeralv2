@@ -28,6 +28,9 @@ public partial class MediaSourceList
     /// <summary>관리 칸의 「보기·재생」 단추를 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
     [Parameter] public bool ShowPreviewButton { get; set; } = true;
 
+    /// <summary>「변환」 상태 칸을 둘지. 변환(webm·aac)은 영상·음원에만 있어 배경처럼 올리고 끝나는 화면은 끈다.</summary>
+    [Parameter] public bool ShowStatus { get; set; } = true;
+
     /// <summary>음원 커버를 썸네일로 보이고 편집 창에서 커버 그림을 올릴 수 있게 할지. 음원 관리에서 참이다.</summary>
     [Parameter] public bool EnableCover { get; set; }
 

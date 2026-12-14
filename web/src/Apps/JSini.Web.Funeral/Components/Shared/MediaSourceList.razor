@@ -189,16 +189,19 @@
             </DxGridDataColumn>
 
             @* 변환 상태. 없으면 왜 안 나오는지 알 길이 없어, 실패한 것은 마우스를 올리면 서버 오류와 실행 명령이 나온다. *@
-            <DxGridDataColumn Caption="변환" Width="100">
-                <CellDisplayTemplate Context="cell">
-                    @{
-                        var m = (MediaSource)cell.DataItem;
-                    }
-                    <span class="jsini-badge @StatusClass(m.Status)" title="@StatusDetail(m)">
-                        @StatusLabel(m.Status)
-                    </span>
-                </CellDisplayTemplate>
-            </DxGridDataColumn>
+            @if (ShowStatus)
+            {
+                <DxGridDataColumn Caption="변환" Width="100">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var m = (MediaSource)cell.DataItem;
+                        }
+                        <span class="jsini-badge @StatusClass(m.Status)" title="@StatusDetail(m)">
+                            @StatusLabel(m.Status)
+                        </span>
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+            }
 
             <DxGridDataColumn FieldName="@nameof(MediaSource.SortOrder)" Caption="정렬" Width="80" />
             <DxGridDataColumn FieldName="@nameof(MediaSource.Remark)" Caption="비고" MinWidth="150" />

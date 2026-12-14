@@ -1,7 +1,7 @@
 @page "/funeral/building/background"
 @attribute [RouteKey("funeral.building.background")]
 
-@* [배경 이미지 관리] — DB 메뉴 `/device/background`. 배경은 장비 속성에 붙어 파생물이 없어 재처리가 없다.
+@* [배경 이미지 관리] — DB 메뉴 `/device/background`. 배경은 장비 속성에 붙어 파생물이 없어 재처리도 변환 칸도 없다.
 자료·화면 공용 로직은 MediaSourceList 에 있다. *@
 
 @inherits DataPage
@@ -13,6 +13,7 @@
                  Title="배경"
                  ShowThumbnail="true"
                  ShowPreviewButton="false"
+                 ShowStatus="false"
                  Accept="image/*"
                  MaxBytes="@(20L * 1024 * 1024)"
                  Retries="@Retries" />
