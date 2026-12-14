@@ -248,7 +248,7 @@
                     }
                     @if (!string.IsNullOrWhiteSpace(m.Url))
                     {
-                        <DxTextBox Text="@m.Url" ReadOnly="true" />
+                        <DxTextBox @bind-Text="m.Url" ReadOnly="true" />
                     }
                 </DxFormLayoutItem>
             </DxFormLayout>
