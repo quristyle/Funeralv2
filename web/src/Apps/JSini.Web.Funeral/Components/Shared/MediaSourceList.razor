@@ -83,6 +83,11 @@
              EditFormTitle="@Title"
              ExportName="@Title"
              PageSize="20"
+             KeyFieldName="@nameof(MediaSource.Id)"
+             SelectionMode="GridSelectionMode.Multiple"
+             AllowSelectRowByClick="false"
+             SelectedItems="@_picked"
+             SelectedItemsChanged="@((IReadOnlyList<MediaSource> items) => _picked = items)"
              OnEditOpen="@OnEditOpen"
              OnSave="@SaveAsync"
              OnDelete="@DeleteAsync"
@@ -137,7 +142,7 @@
                             }
                             else
                             {
-                                <img class="fn-thumb" src="@thumb" alt="" loading="lazy" />
+                                <img class="fn-thumb @(FillThumbnail ? "fn-thumb--landscape" : null)" src="@thumb" alt="" loading="lazy" />
                             }
                         }
                         else
@@ -200,6 +205,27 @@
                         <span class="jsini-badge @StatusClass(m.Status)" title="@StatusDetail(m)">
                             @StatusLabel(m.Status)
                         </span>
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+            }
+
+            @* 파생물이 실제로 있는가. 「변환」 상태는 마지막 작업의 결과라, 완료여도 한쪽만 빠져 있을 수 있다. *@
+            @if (ShowDerivedColumns)
+            {
+                <DxGridDataColumn Caption="미리보기" Width="90" AllowSort="false">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var has = !string.IsNullOrWhiteSpace(((MediaSource)cell.DataItem).ThumbnailUrl);
+                        }
+                        <span class="jsini-badge @(has ? "jsini-badge--on" : "jsini-badge--off")">@(has ? "변환됨" : "없음")</span>
+                    </CellDisplayTemplate>
+                </DxGridDataColumn>
+                <DxGridDataColumn Caption="webm" Width="90" AllowSort="false">
+                    <CellDisplayTemplate Context="cell">
+                        @{
+                            var has = ((MediaSource)cell.DataItem).HasWebm;
+                        }
+                        <span class="jsini-badge @(has ? "jsini-badge--on" : "jsini-badge--off")">@(has ? "변환됨" : "없음")</span>
                     </CellDisplayTemplate>
                 </DxGridDataColumn>
             }

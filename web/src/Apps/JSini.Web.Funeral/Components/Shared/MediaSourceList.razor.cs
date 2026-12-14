@@ -32,6 +32,12 @@ public partial class MediaSourceList
 
     private string ThumbColumnWidth => FillThumbnail ? "142" : "80";
 
+    /// <summary>「미리보기」·「webm」 칸 — 파생물이 실제로 있는지를 줄마다 보인다. 영상에서 참이다.</summary>
+    [Parameter] public bool ShowDerivedColumns { get; set; }
+
+    /// <summary>체크한 줄. 아래 띠의 「선택 삭제」가 이것을 지운다.</summary>
+    private IReadOnlyList<MediaSource> _picked = [];
+
     /// <summary>관리 칸의 「보기·재생」 단추를 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
     [Parameter] public bool ShowPreviewButton { get; set; } = true;
 
