@@ -41,11 +41,14 @@ public partial class AiTaskContinuePopup : IAsyncDisposable
     private string? _continueKind;
     private bool _hasSavedPending;
 
+    /// <summary>서버에 예약되어 있는 글(늘 붙는 문구를 걷은 것). 예약이 실행되어 사라졌을 때 사람이 그 뒤로 고쳤는지 가른다.</summary>
+    private string? _savedPendingText;
+
+    /// <summary>창을 연 동안 생긴 일을 알리는 한 줄(예약이 실행됨).</summary>
+    private string? _continueInfo;
+
     /// <summary>진행 중인 작업 감시용 폴링 토큰</summary>
     private CancellationTokenSource? _pollCts;
-
-    /// <summary>이전 확인된 상태</summary>
-    private string? _lastItemStatus;
 
     /// <summary>마지막으로 처리한 작업 객체</summary>
     private AiTaskDto? _lastHandledItem;
@@ -135,14 +138,16 @@ public partial class AiTaskContinuePopup : IAsyncDisposable
         _continueRestored = false;
         _continueSavedAt = null;
         _continueTaskKey = item.TaskKey;
-        _lastItemStatus = item.TaskStatus;
         _lastHandledItem = item;
         _hasSavedPending = item.HasPendingContinue;
+        _savedPendingText = null;
+        _continueInfo = null;
 
         if (_hasSavedPending && !string.IsNullOrWhiteSpace(item.PendingContinueAddition))
         {
             // 예약본에는 늘 붙는 문구가 들어 있다 — 걷어 보여 주고 저장할 때 다시 붙인다(두 번 붙지 않는다).
             _continueAddition = AiTaskAlways.Strip(item.PendingContinueAddition);
+            _savedPendingText = _continueAddition;
             if (!string.IsNullOrWhiteSpace(item.PendingContinueRunnerKind))
             {
                 _continueKind = MatchKindCase(item.PendingContinueRunnerKind);
@@ -253,31 +258,22 @@ public partial class AiTaskContinuePopup : IAsyncDisposable
         });
     }
 
-    /// <summary>작업 상태 전이를 감지하여 완료 시 자동 요청 또는 알림을 처리한다.</summary>
+    /// <summary>작업 상태가 바뀌었다. 적고 있는 글이 있으면 창을 닫지 않는다 — 상태(대기·실행·완료)에 맞춰 단추만 바뀌고, 도는 동안 누르면 끝난 뒤에 이어지도록 예약된다.</summary>
     private async Task HandleStatusChangeAsync(AiTaskDto fresh)
     {
-        var prevStatus = _lastItemStatus;
+        var hadPending = _hasSavedPending;
         Item = fresh;
-        _lastItemStatus = fresh.TaskStatus;
         _hasSavedPending = fresh.HasPendingContinue;
 
-        if (prevStatus is "queued" or "preparing" or "running")
+        if (fresh.HasPendingContinue)
         {
-            if (fresh.TaskStatus == "succeeded")
-            {
-                StopPoll();
+            _savedPendingText = AiTaskAlways.Strip(fresh.PendingContinueAddition);
+        }
 
-                // 예약해 둔 것은 서버가 이어서 요청한다. 예약 없이 적어 둔 글은 그대로 두고 단추가 「바로 요청」으로 바뀐다.
-                if (_hasSavedPending)
-                {
-                    Close();
-                    if (OnContinued.HasDelegate)
-                    {
-                        await OnContinued.InvokeAsync(fresh);
-                    }
-                }
-            }
-            else if (fresh.IsContinuing || (fresh.TaskStatus == "queued" && fresh.LastRunKey is not null))
+        // 예약이 서버에서 실행되어 사라졌다. 고치던 것이 없으면 할 일이 끝났으니 닫고, 고치던 글이 있으면 남겨 다음 회차 뒤로 다시 예약하게 한다.
+        if (hadPending && !fresh.HasPendingContinue)
+        {
+            if (SameText(_continueAddition, _savedPendingText))
             {
                 StopPoll();
                 Close();
@@ -285,22 +281,31 @@ public partial class AiTaskContinuePopup : IAsyncDisposable
                 {
                     await OnContinued.InvokeAsync(fresh);
                 }
+                return;
             }
-            else if (fresh.IsFinal && fresh.TaskStatus != "succeeded")
-            {
-                StopPoll();
-                _continueError = _hasSavedPending
-                    ? $"작업이 '{fresh.StatusText}'(으)로 끝나 예약한 이어서 지시가 실행되지 않았습니다."
-                    : null;
-            }
+
+            _continueInfo = "예약해 둔 이어서 지시가 실행되었습니다. 지금 적은 내용은 그 작업이 끝난 뒤 이어지도록 다시 예약할 수 있습니다.";
         }
-        else if (!fresh.IsBusy)
+
+        if (hadPending && fresh.IsFinal && fresh.TaskStatus != "succeeded")
+        {
+            _continueError = $"작업이 '{fresh.StatusText}'(으)로 끝나 예약한 이어서 지시가 실행되지 않았습니다.";
+        }
+
+        if (fresh.IsBusy)
+        {
+            StartPoll();
+        }
+        else
         {
             StopPoll();
         }
 
         StateHasChanged();
     }
+
+    private static bool SameText(string? a, string? b) =>
+        string.Equals((a ?? string.Empty).Trim(), (b ?? string.Empty).Trim(), StringComparison.Ordinal);
 
     private void StartPoll()
     {
@@ -362,6 +367,8 @@ public partial class AiTaskContinuePopup : IAsyncDisposable
         _continueRestored = false;
         _continueSavedAt = null;
         _hasSavedPending = false;
+        _savedPendingText = null;
+        _continueInfo = null;
 
         if (VisibleChanged.HasDelegate)
         {

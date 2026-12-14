@@ -52,6 +52,11 @@
             </div>
         }
 
+        @if (!string.IsNullOrWhiteSpace(_continueInfo))
+        {
+            <PageNotice Tone="NoticeTone.Info" Text="@_continueInfo" />
+        }
+
         @if (!string.IsNullOrWhiteSpace(_continueError))
         {
             <PageNotice Tone="NoticeTone.Error" Text="@_continueError" />
