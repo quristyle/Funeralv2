@@ -261,6 +261,8 @@ nginx 설정 정본은 [deploy/nginx/](deploy/nginx/) 에 있다 — Blazor 회�
   쓰는 표(`projmng.dev_wbs` — **WBS 와 같은 표**)와 곁 표·공통코드의 운영 스키마
 - [docs/spa-migration-analysis.md](docs/spa-migration-analysis.md) — 현재 시스템의
   SPA 전환 시 기술적 문제 요소 및 영향도 분석
+- [docs/k-exaone-translation-research.md](docs/k-exaone-translation-research.md) — K-EXAONE API
+  영문 번역 도입 제반사항(스펙·30일 키 만료·비상업 약관·추론 예산·상용 대안)과 우리 MSA 적용 필요 사항
 - [web/CLAUDE.md](web/CLAUDE.md) — Blazor 포털의 MFE 구조·의존 규칙·DevExpress 라이선스
 - [.claude/agents/](.claude/agents/) — 전문 서브에이전트 정의
 
