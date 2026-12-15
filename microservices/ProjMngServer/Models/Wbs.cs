@@ -8,6 +8,9 @@ public sealed class WbsItem {
 
   public int? PrjRid { get; set; }
 
+  /// <summary>프로젝트 이름(별칭이 있으면 별칭). <b>읽기 전용</b> — 개인일정 목록만 채운다.</summary>
+  public string? PrjName { get; set; }
+
   /// <summary>사람이 붙인 공정 번호. 목록 정렬의 첫 열쇠다.</summary>
   public string? ProcId { get; set; }
 

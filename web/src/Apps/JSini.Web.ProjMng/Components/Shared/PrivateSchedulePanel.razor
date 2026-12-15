@@ -78,6 +78,10 @@
                         <button type="button"
                                 class="@(Done(w) ? "pm-private__item pm-private__item--done" : "pm-private__item")"
                                 @onclick="@(() => OpenEdit(w))">
+                            @if (!string.IsNullOrEmpty(w.PrjName))
+                            {
+                                <span class="pm-private__proj" title="@w.PrjName">@w.PrjName</span>
+                            }
                             <span class="pm-private__title">@w.ProcNm</span>
                             <span class="pm-private__meta">
                                 <span>@Span(w)</span>

@@ -92,6 +92,7 @@ ProjectScheduler.razor (web/src/Apps/JSini.Web.ProjMng/Components/Pages)
 등록·수정은 일정표와 같은 `ScheduleEditPopup` 으로 하고, 권한은 일정표 경로로 따진다.
 기간을 받지 않는다 — 시작일(`COALESCE(plan_sdt, plan_edt, dev_edt)`) 오름차순으로 `offset` 부터 `limit`(기본 30, 최대 200) 줄씩 주고,
 서랍은 바닥에 닿으면 다음 쪽을 부른다. `hideDone` 이면 완료·폐기(`dev_edt` · `discard_dt` 가 찬 줄)를 서버에서 뺀다(서랍의 기본값).
+이 목록만 `dev_proj` 를 이어 `PrjName`(별칭 `prj_nick`, 없으면 `prj_name`)을 함께 준다 — 서랍은 여러 프로젝트의 일정이 섞이므로 카드 제목 위에 그 이름을 딱지로 단다.
 카드를 오른쪽으로 밀면 완료(수정 창에서 「완료」로 저장한 것과 같은 값), 왼쪽으로 밀면 한 번 묻고 지운다 — 일정표의 수정·삭제 권한을 따른다.
 
 ### 저장 때 서버가 메우는 것

@@ -9692,6 +9692,21 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
   opacity: .6;
 }
 
+/* 어느 프로젝트의 일정인지. 제목 위에 작은 딱지로 둔다 — 긴 이름은 한 줄로 말줄임한다. */
+.pm-private__proj {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 var(--jsini-sp-xs);
+  border-radius: var(--jsini-radius-sm);
+  background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
+  color: var(--jsini-accent);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .pm-private__title {
   font-size: var(--jsini-fs-md);
   font-weight: 500;
