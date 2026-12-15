@@ -28,10 +28,11 @@ public sealed class WbsController(WbsService service) : ControllerBase {
         await service.ListAsync(prjRid, compStat, scheduleType, from, to,
             mine ? Request.Headers["X-User-Id"].ToString() : null, ct)));
 
-  /// <summary>부르는 사람의 개인일정. 신원은 게이트웨이가 붙인 머리로만 받는다 — 남의 아이디를 실어 물을 길을 두지 않는다.</summary>
+  /// <summary>부르는 사람의 개인일정. 신원은 게이트웨이가 붙인 머리로만 받는다 — 남의 아이디를 실어 물을 길을 두지 않는다.
+  /// 기간 없이 시작일 오름차순으로 <c>offset</c> 부터 <c>limit</c> 줄씩 준다.</summary>
   [HttpGet("private")]
   public async Task<ActionResult<ApiResponse<IReadOnlyList<WbsItem>>>> ListPrivate(
-      [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct) {
+      [FromQuery] bool hideDone, [FromQuery] int offset, [FromQuery] int? limit, CancellationToken ct) {
 
     var userId = Request.Headers["X-User-Id"].ToString();
 
@@ -42,7 +43,7 @@ public sealed class WbsController(WbsService service) : ControllerBase {
     var userName = Uri.UnescapeDataString(Request.Headers["X-User-Name"].ToString());
 
     return Ok(ApiResponse<IReadOnlyList<WbsItem>>.Ok(
-        await service.ListPrivateAsync(userId, userName, from, to, ct)));
+        await service.ListPrivateAsync(userId, userName, hideDone, offset, limit ?? 30, ct)));
   }
 
   /// <summary>한 건.</summary>

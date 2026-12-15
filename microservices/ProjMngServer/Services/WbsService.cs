@@ -161,10 +161,11 @@ public sealed class WbsService(IConfiguration configuration) {
   /// <summary>한 건을 읽는다.</summary>
   /// <summary>부르는 사람의 개인일정(<c>Private</c>). 프로젝트 참여와 무관하다 — 등록자가 나이거나 담당자가 내 아이디·이름인 줄이다(담당자 칸에는 이름이 들어가는 일이 잦다).</summary>
   public async Task<IReadOnlyList<WbsItem>> ListPrivateAsync(
-      string userId, string? userName, DateTime? from, DateTime? to, CancellationToken ct = default) {
+      string userId, string? userName, bool hideDone, int offset, int limit, CancellationToken ct = default) {
 
     await using var db = new NpgsqlConnection(_connectionString);
 
+    // 완료·폐기 판정은 Columns 의 WbsState 와 같다 — 폐기 표시가 없고 개발 종료일이 비어야 「아직」이다.
     var rows = await db.QueryAsync<WbsItem>(new CommandDefinition($"""
         SELECT {Columns}
           FROM projmng.dev_wbs a
@@ -172,13 +173,11 @@ public sealed class WbsService(IConfiguration configuration) {
            AND (a.cre_user = @userId
                 OR a.dev_user = @userId
                 OR (@userName <> '' AND a.dev_user = @userName))
-           AND (@from::timestamptz IS NULL
-                OR COALESCE(a.plan_edt, a.plan_sdt, a.dev_edt) >= @from)
-           AND (@to::timestamptz   IS NULL
-                OR COALESCE(a.plan_sdt, a.plan_edt, a.dev_edt) <= @to)
-         ORDER BY COALESCE(a.plan_sdt, a.plan_edt, a.dev_edt), a.wbs_id
+           AND (NOT @hideDone OR (a.discard_dt IS NULL AND a.dev_edt IS NULL))
+         ORDER BY COALESCE(a.plan_sdt, a.plan_edt, a.dev_edt) NULLS LAST, a.wbs_id
+         OFFSET @offset LIMIT @limit
         """,
-        new { userId, userName = userName ?? string.Empty, from, to },
+        new { userId, userName = userName ?? string.Empty, hideDone, offset = Math.Max(0, offset), limit = Math.Clamp(limit, 1, 200) },
         cancellationToken: ct));
 
     return [.. rows];

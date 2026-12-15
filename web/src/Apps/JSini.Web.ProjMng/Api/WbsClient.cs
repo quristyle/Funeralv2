@@ -53,10 +53,11 @@ public sealed class WbsClient(GatewayClient gateway, WbsChangeFeed feed, Current
             from?.ToDateTime(TimeOnly.MinValue),
             to?.ToDateTime(new TimeOnly(23, 59, 59)), mine, ct);
 
-    /// <summary>로그인한 사람의 개인일정(Private). 프로젝트 참여와 무관하고, 누구의 것인지는 서버가 로그인 신원으로 정한다.</summary>
-    public Task<IReadOnlyList<WbsItemDto>> ListPrivateAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+    /// <summary>로그인한 사람의 개인일정(Private). 프로젝트 참여와 무관하고, 누구의 것인지는 서버가 로그인 신원으로 정한다.
+    /// 기간 없이 시작일 오름차순으로 한 쪽씩 받는다 — 받은 줄이 <paramref name="limit"/> 보다 적으면 끝이다.</summary>
+    public Task<IReadOnlyList<WbsItemDto>> ListPrivateAsync(bool hideDone, int offset, int limit, CancellationToken ct = default)
         => gateway.GetListAsync<WbsItemDto>(
-            $"{Url}/private?from={from.ToDateTime(TimeOnly.MinValue):yyyy-MM-ddTHH:mm:ss}&to={to.ToDateTime(new TimeOnly(23, 59, 59)):yyyy-MM-ddTHH:mm:ss}", ct);
+            $"{Url}/private?hideDone={(hideDone ? "true" : "false")}&offset={offset}&limit={limit}", ct);
 
     public async Task<WbsItemDto?> CreateAsync(WbsItemDto item, CancellationToken ct = default)
     {

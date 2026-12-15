@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using JSini.Web.Abstractions;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Http;
@@ -6,45 +8,61 @@ using JSini.Web.ProjMng.Api;
 
 namespace JSini.Web.ProjMng.Components.Shared;
 
-public sealed partial class PrivateSchedulePanel : IDisposable
+public sealed partial class PrivateSchedulePanel : IAsyncDisposable
 {
     [Inject] private WbsClient Api { get; set; } = default!;
     [Inject] private WbsChangeFeed Feed { get; set; } = default!;
     [Inject] private CurrentUser Me { get; set; } = default!;
+    [Inject] private IPermissionContext Permissions { get; set; } = default!;
+    [Inject] private Toasts Toasts { get; set; } = default!;
+    [Inject] private IJSRuntime JS { get; set; } = default!;
 
     /// <summary>권한을 따질 일정표 경로. 서랍 안에서 「지금 화면」은 사람이 보던 남의 화면이다.</summary>
     internal const string SchedulerPath = "/projmng/proj/scheduler";
+
+    /// <summary>한 번에 받는 줄 수.</summary>
+    private const int PageSize = 30;
 
     /// <summary>서랍이 펴져 있나. 거짓 → 참으로 갈리는 순간 다시 읽는다 — 서랍은 닫아도 이 부품을 안 지운다.</summary>
     [CascadingParameter(Name = PrivateScheduleReveal.OpenCascade)]
     private bool? DrawerOpen { get; set; }
 
     private bool? _shown;
-    private DateOnly _month = FirstOfMonth(AppTime.Today);
-    private IReadOnlyList<WbsItemDto> _rows = [];
+    private List<WbsItemDto> _rows = [];
+    private bool _hasMore;
     private bool _loading;
-    private bool _hideDone;
+    private bool _hideDone = true;
     private string? _error;
     private ScheduleEditPopup? _popup;
+    private ConfirmDialog? _confirm;
+    private ElementReference _root;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<PrivateSchedulePanel>? _self;
     private int _generation;
 
-    private sealed record DayGroup(DateOnly Day, IReadOnlyList<WbsItemDto> Items);
+    /// <summary>이 서랍이 방금 고친 줄. 그 변경 알림으로 목록 전체를 다시 읽지 않는다 — 고친 줄은 이미 제자리에서 바꿔 두었다.</summary>
+    private readonly HashSet<int> _selfChanged = [];
 
-    /// <summary>시작일 기준으로 날짜마다 묶는다. 앞달에서 걸쳐 온 일정은 이 달 첫날에 선다.</summary>
+    private sealed record DayGroup(DateOnly? Day, IReadOnlyList<WbsItemDto> Items);
+
+    /// <summary>시작일마다 묶는다. 서버가 시작일 차례로 주므로 순서는 받은 그대로 둔다(날짜 없는 줄이 맨 뒤다).</summary>
     private IReadOnlyList<DayGroup> Groups =>
     [
         .. _rows
             .Where(w => !_hideDone || !Done(w))
-            .GroupBy(w => Max(Start(w) ?? _month, _month))
-            .OrderBy(g => g.Key)
-            .Select(g => new DayGroup(g.Key, [.. g.OrderBy(w => w.PlanSdt).ThenBy(w => w.ProcNm, StringComparer.Ordinal)])),
+            .GroupBy(Start)
+            .Select(g => new DayGroup(g.Key, [.. g])),
     ];
+
+    private bool CanRemove => Permissions.Can(SchedulerPath, MenuAction.Delete);
+
+    private bool CanComplete(WbsItemDto w) => !Done(w) && Permissions.Can(SchedulerPath, MenuAction.Update);
 
     protected override async Task OnInitializedAsync()
     {
         Feed.Changed += OnFeedChanged;
         _shown = DrawerOpen is not false;
-        await LoadAsync();
+        await ReloadAsync();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -54,75 +72,225 @@ public sealed partial class PrivateSchedulePanel : IDisposable
         if (_shown == false && shown)
         {
             _shown = shown;
-            await LoadAsync();
+            await ReloadAsync();
             return;
         }
 
         _shown = shown;
     }
 
-    private async Task LoadAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            _module ??= await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./_content/JSini.Web.ProjMng/js/private-schedule.js");
+            _self ??= DotNetObjectReference.Create(this);
+
+            await _module.InvokeVoidAsync("attach", _root, _self);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException or TaskCanceledException)
+        {
+            // 손짓을 못 걸었다. 밀기·이어 받기만 못 하고 목록은 살아 있다 — 누르면 수정 창에서 완료·삭제할 수 있다.
+        }
+    }
+
+    /// <summary>처음부터 다시 받는다. 이미 펼쳐 둔 만큼은 한 번에 받아 굴려 둔 자리가 비지 않게 한다.</summary>
+    private async Task ReloadAsync()
     {
         var gen = ++_generation;
+        var take = Math.Max(PageSize, _rows.Count);
         _loading = true;
         _error = null;
 
         try
         {
-            var rows = await Api.ListPrivateAsync(_month, _month.AddMonths(1).AddDays(-1));
+            var rows = await Api.ListPrivateAsync(_hideDone, 0, take);
 
             if (gen != _generation) return;
-            _rows = rows;
+            _rows = [.. rows];
+            _hasMore = rows.Count >= take;
         }
         catch (ApiException ex)
         {
             if (gen != _generation) return;
             _rows = [];
+            _hasMore = false;
             _error = $"개인일정을 읽지 못했습니다 — {ex.Message}";
         }
         finally
         {
             if (gen == _generation) _loading = false;
         }
+
+        await ResetScrollAsync();
     }
 
-    private Task MoveAsync(int months)
+    private async Task ResetScrollAsync()
     {
-        _month = _month.AddMonths(months);
-        return LoadAsync();
+        if (_module is null) return;
+
+        try
+        {
+            await _module.InvokeVoidAsync("reset", _root, _hasMore);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+        {
+        }
     }
 
-    private Task ThisMonthAsync()
+    /// <summary>바닥에 닿았다. 받은 줄 뒤를 한 쪽 더 받는다. 더 있으면 참.</summary>
+    [JSInvokable]
+    public async Task<bool> LoadMoreAsync()
     {
-        _month = FirstOfMonth(AppTime.Today);
-        return LoadAsync();
+        var more = false;
+
+        await InvokeAsync(async () =>
+        {
+            if (!_hasMore || _loading || _error is not null) return;
+
+            var gen = _generation;
+            _loading = true;
+            StateHasChanged();
+
+            try
+            {
+                var rows = await Api.ListPrivateAsync(_hideDone, _rows.Count, PageSize);
+
+                if (gen != _generation) return;
+
+                var known = _rows.Select(w => w.WbsId).ToHashSet();
+                _rows.AddRange(rows.Where(w => known.Add(w.WbsId)));
+                _hasMore = rows.Count >= PageSize;
+            }
+            catch (ApiException ex)
+            {
+                if (gen != _generation) return;
+                _hasMore = false;
+                Toasts.Show($"개인일정을 더 읽지 못했습니다 — {ex.Message}", NoticeTone.Error);
+            }
+            finally
+            {
+                if (gen == _generation) _loading = false;
+                more = _hasMore;
+                StateHasChanged();
+            }
+        });
+
+        return more;
+    }
+
+    private async Task OnHideDoneChangedAsync(ChangeEventArgs e)
+    {
+        _hideDone = e.Value is true;
+        _rows = [];
+        await ReloadAsync();
+    }
+
+    /// <summary>민 카드를 처리한다. 번호로 다시 찾고, 상태와 권한을 한 번 더 본다(data-* 는 브라우저에서 고칠 수 있다).</summary>
+    [JSInvokable]
+    public async Task<bool> SwipedAsync(int id, string way)
+    {
+        var done = false;
+
+        await InvokeAsync(async () =>
+        {
+            if (_rows.FirstOrDefault(w => w.WbsId == id) is not { } row) return;
+
+            done = way switch
+            {
+                "done" when CanComplete(row) => await CompleteAsync(row),
+                "remove" when CanRemove => await RemoveAsync(row),
+                _ => false,
+            };
+
+            StateHasChanged();
+        });
+
+        return done;
+    }
+
+    /// <summary>완료로 바꾼다 — 수정 창에서 「완료」를 고르고 저장한 것과 같은 값이 들어간다.</summary>
+    private async Task<bool> CompleteAsync(WbsItemDto row)
+    {
+        var form = ScheduleEditPopup.Copy(row);
+        ScheduleEditPopup.ApplyState(form, "COMP", AppTime.TodayDate);
+
+        try
+        {
+            _selfChanged.Add(row.WbsId);
+            var saved = await Api.UpdateAsync(form);
+            var next = saved ?? form;
+            next.WbsState = "COMP";
+
+            var i = _rows.FindIndex(w => w.WbsId == row.WbsId);
+            if (_hideDone) _rows.RemoveAt(i);
+            else if (i >= 0) _rows[i] = next;
+
+            Toasts.Show($"「{row.ProcNm}」 완료했습니다.");
+            return true;
+        }
+        catch (ApiException ex)
+        {
+            _selfChanged.Remove(row.WbsId);
+            Toasts.Show($"완료하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+            return false;
+        }
+    }
+
+    /// <summary>지운다. 서버는 줄을 진짜로 지우므로 한 번 묻는다.</summary>
+    private async Task<bool> RemoveAsync(WbsItemDto row)
+    {
+        if (_confirm is null || !await _confirm.AskAsync($"「{row.ProcNm}」 을(를) 지웁니다.\n되돌릴 수 없습니다."))
+        {
+            return false;
+        }
+
+        try
+        {
+            _selfChanged.Add(row.WbsId);
+            await Api.DeleteAsync(row.WbsId);
+            _rows.RemoveAll(w => w.WbsId == row.WbsId);
+            Toasts.Show("지웠습니다.");
+            return true;
+        }
+        catch (ApiException ex)
+        {
+            _selfChanged.Remove(row.WbsId);
+            Toasts.Show($"지우지 못했습니다 — {ex.Message}", NoticeTone.Error);
+            return false;
+        }
     }
 
     /// <summary>새 개인일정. 프로젝트는 최근에 쓴 것을 앞세운다 — 개인일정도 표 구조상 프로젝트 하나에 매여야 한다.</summary>
-    private void OpenNew(DateOnly? day)
+    private void OpenNew()
     {
-        var start = day ?? (_month == FirstOfMonth(AppTime.Today) ? AppTime.Today : _month);
+        var start = AppTime.Today.ToDateTime(TimeOnly.MinValue);
 
         _popup?.OpenNew(new WbsItemDto
         {
             PrjRid = _rows.Select(w => w.PrjRid).LastOrDefault(r => r is not null),
             ScheduleType = "Private",
-            PlanSdt = start.ToDateTime(TimeOnly.MinValue),
-            PlanEdt = start.ToDateTime(TimeOnly.MinValue),
+            PlanSdt = start,
+            PlanEdt = start,
             DevUser = string.IsNullOrWhiteSpace(Me.DisplayName) ? Me.Username : Me.DisplayName.Trim(),
         });
     }
 
     private void OpenEdit(WbsItemDto w) => _popup?.OpenEdit(w);
 
-    /// <summary>다른 회로에서 일정이 바뀌었다. 펴져 있을 때만 다시 읽는다 — 닫힌 서랍은 열 때 읽는다.</summary>
+    /// <summary>다른 곳에서 일정이 바뀌었다. 펴져 있을 때만 다시 읽는다 — 닫힌 서랍은 열 때 읽는다.</summary>
     private void OnFeedChanged(WbsChange change)
     {
         if (DrawerOpen is false) return;
 
         _ = InvokeAsync(async () =>
         {
-            await LoadAsync();
+            if (_selfChanged.Remove(change.WbsId)) return;
+
+            await ReloadAsync();
             StateHasChanged();
         });
     }
@@ -165,9 +333,22 @@ public sealed partial class PrivateSchedulePanel : IDisposable
 
     private static string DayName(DateOnly d) => "일월화수목금토"[(int)d.DayOfWeek].ToString();
 
-    private static DateOnly FirstOfMonth(DateOnly d) => new(d.Year, d.Month, 1);
+    public async ValueTask DisposeAsync()
+    {
+        Feed.Changed -= OnFeedChanged;
 
-    private static DateOnly Max(DateOnly a, DateOnly b) => a > b ? a : b;
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.InvokeVoidAsync("detach", _root);
+                await _module.DisposeAsync();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
+            {
+            }
+        }
 
-    public void Dispose() => Feed.Changed -= OnFeedChanged;
+        _self?.Dispose();
+    }
 }

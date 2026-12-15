@@ -9551,13 +9551,6 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
   gap: var(--jsini-sp-xs);
 }
 
-.pm-private__month {
-  font-size: var(--jsini-fs-md);
-  font-weight: 600;
-  min-width: 6.5em;
-  text-align: center;
-}
-
 .pm-private__spacer {
   flex: 1 1 auto;
 }
@@ -9612,6 +9605,83 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
   color: var(--jsini-text);
   text-align: left;
   cursor: pointer;
+}
+
+/* 밀 수 있는 카드. 움직이는 값은 인라인 변수로 받는다(대는 쪽은 js/private-schedule.js) — `--pm-swipe` 는 부호가 있다(양수 = 오른쪽 = 완료).
+   `touch-action: pan-y` 로 세로 끌기는 목록 굴리기에 넘기고 가로만 우리가 받는다. */
+.pm-private__card {
+  --pm-swipe: 0px;
+  --pm-swipe-ms: 0ms;
+  --pm-swipe-ready: 0;
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--jsini-radius-md);
+}
+
+.pm-private__card[data-swipe] > .pm-private__item {
+  position: relative;
+  z-index: 2;
+  touch-action: pan-y;
+  transform: translateX(var(--pm-swipe));
+  transition: transform var(--pm-swipe-ms) ease;
+}
+
+/* 띠는 가만히 있을 때 폭 0 이고 민 만큼만 넓어진다. `max()` 로 한쪽 부호만 받아 두 띠가 함께 열리지 않는다. */
+.pm-private-swipe {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  overflow: hidden;
+  color: #fff;
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: width var(--pm-swipe-ms) ease;
+}
+
+.pm-private-swipe--done {
+  left: 0;
+  justify-content: flex-start;
+  width: max(0px, var(--pm-swipe));
+  background: #2e7d32;
+}
+
+.pm-private-swipe--remove {
+  right: 0;
+  justify-content: flex-end;
+  width: max(0px, calc(-1 * var(--pm-swipe)));
+  background: #d32f2f;
+}
+
+.pm-private-swipe__mark {
+  flex: 0 0 auto;
+  margin: 0 0.6rem;
+  line-height: 1;
+  transform: scale(calc(0.7 + (0.3 * var(--pm-swipe-ready))));
+  transition: transform 120ms ease;
+}
+
+.pm-private-swipe__text {
+  opacity: calc(0.45 + (0.55 * var(--pm-swipe-ready)));
+  transition: opacity 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pm-private__card[data-swipe] > .pm-private__item,
+  .pm-private-swipe,
+  .pm-private-swipe__mark,
+  .pm-private-swipe__text {
+    transition: none;
+  }
+}
+
+/* 더 불러오기를 깨우는 바닥 표시. 높이 1px 라야 지켜보는 쪽이 잴 상자가 생긴다. */
+.pm-private__sentinel {
+  height: 1px;
 }
 
 .pm-private__item:hover {
