@@ -34,6 +34,11 @@ public partial class DeceasedEditor
     private DeceasedDetail? _form;
     private string? _loadedFor;
 
+    /// <summary>열린 탭. 다른 고인을 열면 첫 탭으로 돌아간다 — 앞 사람을 보던 탭에 머물면 인적 사항을 못 본 채 저장하게 된다.</summary>
+    private int _tab;
+
+    private static string CountText(string name, int count) => count > 0 ? $"{name} ({count})" : name;
+
     /// <summary>시설 유형 고르개. 호실과 같은 공통코드를 쓴다(원본도 그랬다).</summary>
     private IReadOnlyList<CommonCode> _roomTypes = [];
 
@@ -163,6 +168,7 @@ public partial class DeceasedEditor
         }
 
         _loadedFor = key;
+        _tab = 0;
         await LoadAsync2();
     }
 

@@ -13,9 +13,12 @@
         }
         else
         {
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">인적 사항</h3>
-                <div class="fn-devsec__body">
+            @* 항목이 많아 한 판에 쌓으면 팝업이 구른다. 분류마다 탭으로 가르고 저장은 탭 밖에서 한 번에 한다 — 묶음 전체를 한 요청으로 보내기 때문이다.
+               OnDemand: 한 번 연 탭은 살려 두어 옮겨 다녀도 올리던 사진·앨범 부품이 다시 만들어지지 않는다. *@
+            <DxTabs CssClass="fn-decedit-tabs" RenderMode="TabsRenderMode.OnDemand"
+                    @bind-ActiveTabIndex="_tab">
+            <DxTabPage Text="인적 사항">
+                <div class="fn-decedit-tabs__body fn-devsec__body">
                     <DeviceField Label="고인명">
                         <DxTextBox @bind-Text="_form.Name" />
                     </DeviceField>
@@ -85,13 +88,11 @@
                         <DxTextBox @bind-Text="_form.Remark" />
                     </DeviceField>
                 </div>
-            </section>
+            </DxTabPage>
 
             @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 다르다. *@
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">사진</h3>
-
-                <div class="fn-devsec__body">
+            <DxTabPage Text="사진">
+                <div class="fn-decedit-tabs__body fn-devsec__body">
                     <DeviceField Label="영정사진">
                         <div class="fn-portrait">
                             @if (PortraitUrl is { Length: > 0 } portrait)
@@ -126,12 +127,11 @@
                                     BizType="DECEASED" Limit="20" />
                     </DeviceField>
                 </div>
-            </section>
+            </DxTabPage>
 
             @* 시설 사용: 안치실·염습실처럼 빈소와 따로 쓰는 자리. 이 값이 정산으로 그대로 가고, 시간과 단가를 넣으면 금액이 나온다. *@
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">시설 사용</h3>
-
+            <DxTabPage Text="@CountText("시설 사용", _form.Facilities.Count)">
+                <div class="fn-decedit-tabs__body">
                 <div class="jsini-toolbar">
                     <DxButton Text="시설 추가"
                               RenderStyle="ButtonRenderStyle.Secondary" Click="@AddFacility" />
@@ -207,11 +207,11 @@
                         }
                     </div>
                 }
-            </section>
+                </div>
+            </DxTabPage>
 
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">상주</h3>
-
+            <DxTabPage Text="@CountText("상주", _form.Mourners.Count)">
+                <div class="fn-decedit-tabs__body">
                 <div class="jsini-toolbar">
                     <DxButton Text="상주 추가"
                               RenderStyle="ButtonRenderStyle.Secondary" Click="@AddMourner" />
@@ -250,11 +250,11 @@
                         }
                     </div>
                 }
-            </section>
+                </div>
+            </DxTabPage>
 
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">계약자</h3>
-                <div class="fn-devsec__body">
+            <DxTabPage Text="계약자">
+                <div class="fn-decedit-tabs__body fn-devsec__body">
                     <DeviceField Label="이름">
                         <DxTextBox Text="@Contractor.Name"
                                    TextChanged="@((string v) => Contractor.Name = v)" />
@@ -272,11 +272,10 @@
                                    TextChanged="@((string v) => Contractor.Address = v)" />
                     </DeviceField>
                 </div>
-            </section>
+            </DxTabPage>
 
-            <section class="fn-devsec is-on">
-                <h3 class="fn-devsec__head">담당</h3>
-                <div class="fn-devsec__body">
+            <DxTabPage Text="담당">
+                <div class="fn-decedit-tabs__body fn-devsec__body">
                     <DeviceField Label="지도사">
                         <DxTextBox Text="@Manager.DirectorName"
                                    TextChanged="@((string v) => Manager.DirectorName = v)" />
@@ -298,7 +297,8 @@
                                    TextChanged="@((string v) => Manager.StaffContact = v)" />
                     </DeviceField>
                 </div>
-            </section>
+            </DxTabPage>
+            </DxTabs>
 
             <div class="jsini-toolbar">
                 <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary" Click="@SaveAsync" />
