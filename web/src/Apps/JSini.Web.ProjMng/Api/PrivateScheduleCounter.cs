@@ -19,6 +19,9 @@ public sealed class PrivateScheduleCounter : IPrivateScheduleCounter, IDisposabl
 
     public Task<int> CountPendingAsync(CancellationToken ct = default) => _api.CountPrivatePendingAsync(ct);
 
+    /// <summary>바뀜 알림 없이 다시 세게 한다(서랍의 새로고침).</summary>
+    public void Invalidate() => Stale?.Invoke();
+
     private void OnChanged(WbsChange change) => Stale?.Invoke();
 
     /// <summary>바뀜 알림은 싱글턴이다 — 떼지 않으면 닫힌 회로의 손잡이가 남아 매번 불린다.</summary>

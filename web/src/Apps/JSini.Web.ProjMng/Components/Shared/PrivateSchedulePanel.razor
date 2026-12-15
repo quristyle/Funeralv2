@@ -12,6 +12,9 @@
             완료·폐기 숨기기
         </label>
         <span class="pm-private__spacer"></span>
+        <DxButton IconCssClass="jsini-icon-refresh" Title="새로고침"
+                  RenderStyle="ButtonRenderStyle.Link"
+                  Enabled="@(!_loading)" Click="@RefreshAsync" />
         <PermissionView Action="MenuAction.Create" Path="@SchedulerPath">
             <DxButton RenderStyle="ButtonRenderStyle.Primary" IconCssClass="jsini-icon-plus"
                       Text="새 일정" Click="@OpenNew" />

@@ -16,6 +16,7 @@ public sealed partial class PrivateSchedulePanel : IAsyncDisposable
     [Inject] private IPermissionContext Permissions { get; set; } = default!;
     [Inject] private Toasts Toasts { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private PrivateScheduleCounter Counter { get; set; } = default!;
 
     /// <summary>권한을 따질 일정표 경로. 서랍 안에서 「지금 화면」은 사람이 보던 남의 화면이다.</summary>
     internal const string SchedulerPath = "/projmng/proj/scheduler";
@@ -180,6 +181,14 @@ public sealed partial class PrivateSchedulePanel : IAsyncDisposable
         });
 
         return more;
+    }
+
+    /// <summary>새로고침 단추. 첫 쪽부터 다시 받고 헤더 배지도 다시 세게 한다 — 남이 나를 담당자로 넣은 일정은 바뀜 알림 없이 들어올 수 있다.</summary>
+    private async Task RefreshAsync()
+    {
+        _rows = [];
+        Counter.Invalidate();
+        await ReloadAsync();
     }
 
     private async Task OnHideDoneChangedAsync(ChangeEventArgs e)

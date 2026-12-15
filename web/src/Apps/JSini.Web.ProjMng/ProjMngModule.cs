@@ -93,7 +93,8 @@ public sealed class ProjMngModule : IPortalModule
 
         // 헤더 「내 개인일정」 서랍의 알맹이(머리말은 PrivateScheduleContent).
         services.AddSingleton(new PrivateScheduleContent(typeof(Components.Shared.PrivateSchedulePanel)));
-        services.AddScoped<IPrivateScheduleCounter, Api.PrivateScheduleCounter>();
+        services.AddScoped<Api.PrivateScheduleCounter>();
+        services.AddScoped<IPrivateScheduleCounter>(sp => sp.GetRequiredService<Api.PrivateScheduleCounter>());
 
         // AI 일정 메모 공통 팝업 알맹이 등록 (머리말은 ScheduleNotePopupContent).
         services.AddSingleton(new ScheduleNotePopupContent(typeof(Components.Shared.ScheduleNotePopup)));
