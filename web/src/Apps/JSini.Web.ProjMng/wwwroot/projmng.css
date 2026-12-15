@@ -9535,3 +9535,111 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
     animation: none;
   }
 }
+
+/* ── 내 개인일정 서랍 (PrivateSchedulePanel) ──
+   날짜마다 한 묶음, 묶음 안은 누르면 수정 창이 뜨는 카드. 오늘 묶음은 강조색 왼쪽 선으로 가른다. */
+.pm-private {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jsini-sp-sm);
+  padding: var(--jsini-sp-sm) var(--jsini-sp-md);
+}
+
+.pm-private__bar {
+  display: flex;
+  align-items: center;
+  gap: var(--jsini-sp-xs);
+}
+
+.pm-private__month {
+  font-size: var(--jsini-fs-md);
+  font-weight: 600;
+  min-width: 6.5em;
+  text-align: center;
+}
+
+.pm-private__spacer {
+  flex: 1 1 auto;
+}
+
+.pm-private__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--jsini-sp-xs);
+  font-size: var(--jsini-fs-sm);
+  color: var(--jsini-text-muted);
+  cursor: pointer;
+}
+
+.pm-private__empty {
+  padding: var(--jsini-sp-md) 0;
+  text-align: center;
+  font-size: var(--jsini-fs-sm);
+  color: var(--jsini-text-muted);
+}
+
+.pm-private__day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--jsini-sp-xs);
+  padding-left: var(--jsini-sp-sm);
+  border-left: 3px solid transparent;
+}
+
+.pm-private__day--today {
+  border-left-color: var(--jsini-accent);
+}
+
+.pm-private__date {
+  display: flex;
+  align-items: center;
+  gap: var(--jsini-sp-xs);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.pm-private__item {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  width: 100%;
+  padding: var(--jsini-sp-sm);
+  border: 1px solid var(--jsini-border);
+  border-radius: var(--jsini-radius-md);
+  background: var(--jsini-surface);
+  color: var(--jsini-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pm-private__item:hover {
+  border-color: var(--jsini-accent);
+}
+
+.pm-private__item--done {
+  opacity: .6;
+}
+
+.pm-private__title {
+  font-size: var(--jsini-fs-md);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.pm-private__meta {
+  display: flex;
+  align-items: center;
+  gap: var(--jsini-sp-xs);
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.pm-private__note {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

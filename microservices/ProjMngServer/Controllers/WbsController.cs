@@ -28,6 +28,23 @@ public sealed class WbsController(WbsService service) : ControllerBase {
         await service.ListAsync(prjRid, compStat, scheduleType, from, to,
             mine ? Request.Headers["X-User-Id"].ToString() : null, ct)));
 
+  /// <summary>부르는 사람의 개인일정. 신원은 게이트웨이가 붙인 머리로만 받는다 — 남의 아이디를 실어 물을 길을 두지 않는다.</summary>
+  [HttpGet("private")]
+  public async Task<ActionResult<ApiResponse<IReadOnlyList<WbsItem>>>> ListPrivate(
+      [FromQuery] DateTime? from, [FromQuery] DateTime? to, CancellationToken ct) {
+
+    var userId = Request.Headers["X-User-Id"].ToString();
+
+    if (string.IsNullOrWhiteSpace(userId)) {
+      return Unauthorized(ApiResponse<object>.Fail("로그인이 필요합니다.", "UNAUTHORIZED"));
+    }
+
+    var userName = Uri.UnescapeDataString(Request.Headers["X-User-Name"].ToString());
+
+    return Ok(ApiResponse<IReadOnlyList<WbsItem>>.Ok(
+        await service.ListPrivateAsync(userId, userName, from, to, ct)));
+  }
+
   /// <summary>한 건.</summary>
   [HttpGet("{wbsId:int}")]
   public async Task<ActionResult<ApiResponse<WbsItem>>> Get(int wbsId, CancellationToken ct) {

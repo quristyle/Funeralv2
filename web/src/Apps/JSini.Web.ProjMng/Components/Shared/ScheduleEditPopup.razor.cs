@@ -21,6 +21,9 @@ public partial class ScheduleEditPopup
     /// <summary>저장·복제·삭제가 서버에 들어간 뒤. 화면은 다시 읽기만 하면 된다.</summary>
     [Parameter] public EventCallback Changed { get; set; }
 
+    /// <summary>복제·삭제 권한을 따질 메뉴 경로. 헤더 서랍처럼 남의 화면 위에 뜰 때 일정표 경로를 박아 준다 — 비우면 지금 열린 화면으로 따진다.</summary>
+    [Parameter] public string? PermissionPath { get; set; }
+
     internal static readonly ScheduleState[] StateOptions =
     [
         new("READY", "대기"),

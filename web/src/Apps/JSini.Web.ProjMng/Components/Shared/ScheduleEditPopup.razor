@@ -53,11 +53,11 @@
 
         @if (!_isNew)
         {
-            <PermissionView Action="MenuAction.Create">
+            <PermissionView Action="MenuAction.Create" Path="@PermissionPath">
                 <DxButton Text="복제" RenderStyle="ButtonRenderStyle.Secondary" Enabled="@(!_busy)"
                           Click="@DuplicateAsync" />
             </PermissionView>
-            <PermissionView Action="MenuAction.Delete">
+            <PermissionView Action="MenuAction.Delete" Path="@PermissionPath">
                 <DxButton Text="삭제" RenderStyle="ButtonRenderStyle.Danger" Enabled="@(!_busy)"
                           Click="@DeleteAsync" />
             </PermissionView>

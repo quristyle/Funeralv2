@@ -286,6 +286,9 @@ public static class JSiniWebApp
         // 빠른 지시 서랍 손잡이. 안의 알맹이는 업무 모듈이 등록한다(QuickAskContent).
         services.AddScoped<QuickAskReveal>();
 
+        // 「내 개인일정」 서랍 손잡이. 알맹이는 업무 모듈이 등록한다(PrivateScheduleContent).
+        services.AddScoped<PrivateScheduleReveal>();
+
         // AI 일정 메모 팝업 손잡이. 알맹이는 업무 모듈이 등록한다(ScheduleNotePopupContent).
         services.AddScoped<Layout.ScheduleNoteReveal>();
 

@@ -159,6 +159,31 @@ public sealed class WbsService(IConfiguration configuration) {
   }
 
   /// <summary>한 건을 읽는다.</summary>
+  /// <summary>부르는 사람의 개인일정(<c>Private</c>). 프로젝트 참여와 무관하다 — 등록자가 나이거나 담당자가 내 아이디·이름인 줄이다(담당자 칸에는 이름이 들어가는 일이 잦다).</summary>
+  public async Task<IReadOnlyList<WbsItem>> ListPrivateAsync(
+      string userId, string? userName, DateTime? from, DateTime? to, CancellationToken ct = default) {
+
+    await using var db = new NpgsqlConnection(_connectionString);
+
+    var rows = await db.QueryAsync<WbsItem>(new CommandDefinition($"""
+        SELECT {Columns}
+          FROM projmng.dev_wbs a
+         WHERE a.schedule_type = 'Private'
+           AND (a.cre_user = @userId
+                OR a.dev_user = @userId
+                OR (@userName <> '' AND a.dev_user = @userName))
+           AND (@from::timestamptz IS NULL
+                OR COALESCE(a.plan_edt, a.plan_sdt, a.dev_edt) >= @from)
+           AND (@to::timestamptz   IS NULL
+                OR COALESCE(a.plan_sdt, a.plan_edt, a.dev_edt) <= @to)
+         ORDER BY COALESCE(a.plan_sdt, a.plan_edt, a.dev_edt), a.wbs_id
+        """,
+        new { userId, userName = userName ?? string.Empty, from, to },
+        cancellationToken: ct));
+
+    return [.. rows];
+  }
+
   public async Task<WbsItem?> GetAsync(int wbsId, CancellationToken ct = default) {
     await using var db = new NpgsqlConnection(_connectionString);
 

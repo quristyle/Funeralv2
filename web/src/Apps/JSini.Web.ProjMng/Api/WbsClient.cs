@@ -53,6 +53,11 @@ public sealed class WbsClient(GatewayClient gateway, WbsChangeFeed feed, Current
             from?.ToDateTime(TimeOnly.MinValue),
             to?.ToDateTime(new TimeOnly(23, 59, 59)), mine, ct);
 
+    /// <summary>로그인한 사람의 개인일정(Private). 프로젝트 참여와 무관하고, 누구의 것인지는 서버가 로그인 신원으로 정한다.</summary>
+    public Task<IReadOnlyList<WbsItemDto>> ListPrivateAsync(DateOnly from, DateOnly to, CancellationToken ct = default)
+        => gateway.GetListAsync<WbsItemDto>(
+            $"{Url}/private?from={from.ToDateTime(TimeOnly.MinValue):yyyy-MM-ddTHH:mm:ss}&to={to.ToDateTime(new TimeOnly(23, 59, 59)):yyyy-MM-ddTHH:mm:ss}", ct);
+
     public async Task<WbsItemDto?> CreateAsync(WbsItemDto item, CancellationToken ct = default)
     {
         var saved = await gateway.PostAsync<WbsItemDto>(Url, item, ct);

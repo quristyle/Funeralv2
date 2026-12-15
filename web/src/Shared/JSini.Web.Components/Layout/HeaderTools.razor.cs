@@ -17,6 +17,7 @@ public partial class HeaderTools
     [Inject] private IJSRuntime Js { get; set; } = default!;
     [Inject] private QuickAskReveal Ask { get; set; } = default!;
     [Inject] private ScheduleNoteReveal ScheduleNote { get; set; } = default!;
+    [Inject] private PrivateScheduleReveal PrivateSchedule { get; set; } = default!;
     [Inject] private NoteClient Notes { get; set; } = default!;
     [Inject] private NotificationClient Notifications { get; set; } = default!;
     [Inject] private NotificationDrawer NotificationDrawerHandle { get; set; } = default!;
@@ -96,6 +97,21 @@ public partial class HeaderTools
     /// <summary>AI 일정 메모 단추를 그릴 수 있나. 일정표 권한이 있고 환경설정에서 켜져 있어야 한다.</summary>
     private bool CanShowScheduleNote => HasScheduleNotePermission && HeaderIcons.IsIconEnabled("schedule_note");
 
+    /// <summary>내 개인일정 단추를 그릴 수 있나. 일정표 권한 · 환경설정 · 알맹이 등록 셋이 다 있어야 한다.</summary>
+    private bool CanShowPrivateSchedule =>
+        PrivateSchedule.CanOpen && HasScheduleNotePermission && HeaderIcons.IsIconEnabled("private_schedule");
+
+    private void OpenPrivateSchedule()
+    {
+        if (!PrivateSchedule.CanOpen || !HasScheduleNotePermission)
+        {
+            return;
+        }
+
+        UserDrawer.Close();
+        PrivateSchedule.Toggle();
+    }
+
     private const string NoteWriteRouteKey = "admin.note.write";
 
     private const string NoteWritePath = "/admin/note/write";
@@ -173,6 +189,7 @@ public partial class HeaderTools
 
         // 서랍을 닫는 길은 셋(⚡ 다시 누르기 · 서랍의 ✕ · 화면 옮기기)인데 뒤의 둘은 여기를 안 거친다 — 듣지 않으면 ⚡ 의 글만 옛 상태에 남는다.
         Ask.Changed += OnFavoritesChanged;
+        PrivateSchedule.Changed += OnFavoritesChanged;
 
         // 알림함 서랍에서 읽음을 찍으면 종의 숫자를 다시 센다 — 콜백으로 받던 길이 끊겼으므로 듣는다. 안 들으면 모두 읽음 뒤에도 숫자가 남는다.
         NotificationDrawerHandle.Read += CountUnreadAsync;
@@ -323,6 +340,7 @@ public partial class HeaderTools
         HeaderIcons.Changed -= OnFavoritesChanged;
         Menus.MenusChanged -= OnFavoritesChanged;
         Ask.Changed -= OnFavoritesChanged;
+        PrivateSchedule.Changed -= OnFavoritesChanged;
         NotificationDrawerHandle.Read -= CountUnreadAsync;
         Navigation.LocationChanged -= OnLocationChanged;
 

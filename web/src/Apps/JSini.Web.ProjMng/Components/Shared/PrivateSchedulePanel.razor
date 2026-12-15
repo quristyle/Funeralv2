@@ -1,0 +1,77 @@
+@*
+    「내 개인일정」 서랍의 알맹이. 일정표(/projmng/proj/scheduler)가 프로젝트의 일정을 보는 자리라면 이것은 그 표의 Private 줄 중 **내 것만** 달 단위로 모아 본다.
+    등록·수정은 일정표와 같은 창(ScheduleEditPopup)을 쓴다 — 한 벌을 두 곳에서 열어야 칸이 갈라지지 않는다.
+    서랍은 남의 화면 위에 뜨므로 권한은 일정표 경로로 따진다(PermissionPath).
+*@
+
+<div class="pm-private">
+    <div class="pm-private__bar">
+        <DxButton RenderStyle="ButtonRenderStyle.Link" IconCssClass="jsini-icon-chevron-left"
+                  Title="이전 달" Click="@(() => MoveAsync(-1))" />
+        <span class="pm-private__month">@_month.ToString("yyyy년 M월")</span>
+        <DxButton RenderStyle="ButtonRenderStyle.Link" IconCssClass="jsini-icon-chevron-right"
+                  Title="다음 달" Click="@(() => MoveAsync(1))" />
+        <DxButton RenderStyle="ButtonRenderStyle.Link" IconCssClass="jsini-icon-calendar"
+                  Title="이번 달" Click="@ThisMonthAsync" />
+        <span class="pm-private__spacer"></span>
+        <PermissionView Action="MenuAction.Create" Path="@SchedulerPath">
+            <DxButton RenderStyle="ButtonRenderStyle.Primary" IconCssClass="jsini-icon-plus"
+                      Text="새 일정" Click="@(() => OpenNew(null))" />
+        </PermissionView>
+    </div>
+
+    <label class="pm-private__opt">
+        <input type="checkbox" checked="@_hideDone" @onchange="@(e => _hideDone = e.Value is true)" />
+        완료·폐기 숨기기
+    </label>
+
+    @if (_error is not null)
+    {
+        <PageNotice Text="@_error" Tone="NoticeTone.Error" />
+    }
+    else if (_loading && _rows.Count == 0)
+    {
+        <div class="pm-private__empty">불러오는 중…</div>
+    }
+    else if (Groups.Count == 0)
+    {
+        <div class="pm-private__empty">이 달에는 개인일정이 없습니다.</div>
+    }
+    else
+    {
+        @foreach (var g in Groups)
+        {
+            <section class="@(g.Day == AppTime.Today ? "pm-private__day pm-private__day--today" : "pm-private__day")">
+                <header class="pm-private__date">
+                    <span>@g.Day.ToString("M.d") (@DayName(g.Day))</span>
+                    @if (g.Day == AppTime.Today)
+                    {
+                        <span class="jsini-badge jsini-badge--on">오늘</span>
+                    }
+                </header>
+
+                @foreach (var w in g.Items)
+                {
+                    <button type="button" @key="w.WbsId"
+                            class="@(Done(w) ? "pm-private__item pm-private__item--done" : "pm-private__item")"
+                            @onclick="@(() => OpenEdit(w))">
+                        <span class="pm-private__title">@w.ProcNm</span>
+                        <span class="pm-private__meta">
+                            <span>@Span(w)</span>
+                            @if (!string.IsNullOrEmpty(w.StateName))
+                            {
+                                <span class="jsini-badge @w.StateClass">@w.StateName</span>
+                            }
+                        </span>
+                        @if (Note(w) is { } note)
+                        {
+                            <span class="pm-private__note">@note</span>
+                        }
+                    </button>
+                }
+            </section>
+        }
+    }
+</div>
+
+<ScheduleEditPopup @ref="_popup" DefaultKind="Private" PermissionPath="@SchedulerPath" Changed="@LoadAsync" />

@@ -1,0 +1,24 @@
+@*
+    헤더의 「내 개인일정」 단추가 여는 오른쪽 서랍. 빠른 지시 서랍(QuickAskDrawer)과 같은 모양·같은 규칙이다 —
+    처음 열 때 알맹이를 만들고 닫아도 지우지 않으며, 화면을 옮기면 접는다(고정핀을 꽂았으면 그대로). 휴대폰에서는 판이 화면을 채운다.
+*@
+
+@implements IDisposable
+
+@if (Reveal.PanelType is { } panel)
+{
+    <RightSideDrawer Id="jsini-private-schedule-drawer"
+                     IsOpen="@Reveal.IsOpen" IsOpenChanged="@((v) => { if (!v) Reveal.Close(); })"
+                     IsPhone="@IsPhone"
+                     IsPinned="@_pinned" IsPinnedChanged="@(v => _pinned = v)"
+                     Title="내 개인일정" CssClass="jsini-private-schedule-drawer">
+        <ChildContent>
+            @if (_ever)
+            {
+                <CascadingValue Name="@PrivateScheduleReveal.OpenCascade" TValue="bool?" Value="@Reveal.IsOpen">
+                    <DynamicComponent Type="@panel" />
+                </CascadingValue>
+            }
+        </ChildContent>
+    </RightSideDrawer>
+}

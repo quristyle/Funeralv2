@@ -84,6 +84,13 @@ ProjectScheduler.razor (web/src/Apps/JSini.Web.ProjMng/Components/Pages)
 - 프로젝트를 안 고르면 `dev_proj_user_map` 에서 내가 참여한 프로젝트 전부.
 - 정렬: `proc_id, gb1, gb2, proc_tp, proc_nm, wbs_id`.
 
+### 내 개인일정 (`GET /api/projmng/wbs/private?from=&to=`)
+
+헤더의 「내 개인일정」 아이콘이 여는 오른쪽 서랍(`PrivateSchedulePanel`)이 읽는다.
+`schedule_type = 'Private'` 이고 **등록자(`cre_user`)가 나**이거나 담당자(`dev_user`)가 내 아이디·이름인 줄이다.
+신원은 게이트웨이가 붙인 `X-User-Id` · `X-User-Name` 으로만 받는다 — 프로젝트 참여(`dev_proj_user_map`)와 무관하다.
+등록·수정은 일정표와 같은 `ScheduleEditPopup` 으로 하고, 권한은 일정표 경로로 따진다.
+
 ### 저장 때 서버가 메우는 것
 
 - `plan_sdt`/`plan_edt` 를 안 주면 개발 날짜로, 그것도 없으면 `now()` — 계획이 빈 줄은 어떤 집계에도 안 잡힌다.
