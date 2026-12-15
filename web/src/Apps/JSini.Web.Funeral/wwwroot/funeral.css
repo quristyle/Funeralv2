@@ -3827,3 +3827,10 @@
     height: calc(var(--jsini-vvh, 100dvh) - 12rem);
   }
 }
+
+/* 고인 등록·수정 팝업의 바닥 띠 — 저장·닫기를 오른쪽 끝에 모은다. */
+.dxbl-modal-footer.fn-decedit-footer,
+.dxbl-popup-footer.fn-decedit-footer {
+  display: flex;
+  justify-content: flex-end;
+}
