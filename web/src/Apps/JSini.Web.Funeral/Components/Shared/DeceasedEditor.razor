@@ -90,8 +90,8 @@
                 </div>
             </DxTabPage>
 
-            @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 다르다. *@
-            <DxTabPage Text="사진">
+            @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 달라 탭도 가른다. *@
+            <DxTabPage Text="영정사진">
                 <div class="fn-decedit-tabs__body fn-devsec__body">
                     <DeviceField Label="영정사진">
                         <div class="fn-portrait">
@@ -120,12 +120,14 @@
                             </div>
                         </div>
                     </DeviceField>
+                </div>
+            </DxTabPage>
 
-                    <DeviceField Label="추모 앨범" Wide="true">
-                        @* 입구 모니터와 분향소 화면이 순서대로 돌린다. *@
-                        <ImageGroup @bind-GroupId="_form.FamilyPhotoGroupId"
-                                    BizType="DECEASED" Limit="20" />
-                    </DeviceField>
+            <DxTabPage Text="추모 앨범">
+                <div class="fn-decedit-tabs__body">
+                    <p class="fn-note">입구 모니터와 분향소 화면이 순서대로 돌립니다. 최대 20장.</p>
+                    <ImageGroup @bind-GroupId="_form.FamilyPhotoGroupId"
+                                BizType="DECEASED" Limit="20" />
                 </div>
             </DxTabPage>
 
