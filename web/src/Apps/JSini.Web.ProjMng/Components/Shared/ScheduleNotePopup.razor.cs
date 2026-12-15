@@ -26,7 +26,26 @@ public partial class ScheduleNotePopup : IDisposable
     private string ProjectStorageKey =>
         $"{ProjectStorageKeyPrefix}{(string.IsNullOrWhiteSpace(Me?.Username) ? "?" : Me.Username.Trim())}";
 
-    private const string DefaultKind = "Public";
+    // 한 번 고른 구분은 다음 메모에도 그대로 선다 — 처음 쓰는 사람에게만 개인일정이 기본이다.
+    private const string DefaultKind = "Private";
+    private const string KindStorageKeyPrefix = "jsini-snote-kind:";
+    private string KindStorageKey =>
+        $"{KindStorageKeyPrefix}{(string.IsNullOrWhiteSpace(Me?.Username) ? "?" : Me.Username.Trim())}";
+
+    private string? _kind = DefaultKind;
+    private string? Kind
+    {
+        get => _kind;
+        set
+        {
+            if (string.Equals(_kind, value, StringComparison.Ordinal)) return;
+            _kind = value;
+            if (_storageReady && !string.IsNullOrWhiteSpace(value))
+            {
+                _ = RememberAsync(KindStorageKey, value);
+            }
+        }
+    }
 
     private string? _projectCode;
     private string? ProjectCode
@@ -38,7 +57,7 @@ public partial class ScheduleNotePopup : IDisposable
             _projectCode = value;
             if (_storageReady && !string.IsNullOrWhiteSpace(value))
             {
-                _ = RememberProjectAsync(value);
+                _ = RememberAsync(ProjectStorageKey, value);
             }
         }
     }
@@ -58,12 +77,17 @@ public partial class ScheduleNotePopup : IDisposable
         {
             try
             {
-                var remembered = await ReadRememberedProjectAsync();
+                var remembered = await ReadRememberedAsync(ProjectStorageKey);
                 if (!string.IsNullOrWhiteSpace(remembered) && string.IsNullOrWhiteSpace(_projectCode))
                 {
                     _projectCode = remembered;
-                    StateHasChanged();
                 }
+                var kind = await ReadRememberedAsync(KindStorageKey);
+                if (!string.IsNullOrWhiteSpace(kind))
+                {
+                    _kind = kind;
+                }
+                StateHasChanged();
             }
             finally
             {
@@ -76,29 +100,41 @@ public partial class ScheduleNotePopup : IDisposable
     {
         if (Reveal.IsOpen)
         {
-            if (string.IsNullOrWhiteSpace(_projectCode) && _storageReady)
+            if (_storageReady)
             {
-                _ = RestoreProjectAsync();
+                _ = RestoreRememberedAsync();
             }
         }
         InvokeAsync(StateHasChanged);
     }
 
-    private async Task RestoreProjectAsync()
+    /// <summary>다른 탭에서 고른 값이 있을 수 있어 열 때마다 저장소를 다시 읽는다.</summary>
+    private async Task RestoreRememberedAsync()
     {
-        var remembered = await ReadRememberedProjectAsync();
-        if (!string.IsNullOrWhiteSpace(remembered))
+        var changed = false;
+        if (string.IsNullOrWhiteSpace(_projectCode)
+            && await ReadRememberedAsync(ProjectStorageKey) is { Length: > 0 } prj)
         {
-            _projectCode = remembered;
+            _projectCode = prj;
+            changed = true;
+        }
+        if (await ReadRememberedAsync(KindStorageKey) is { Length: > 0 } kind
+            && !string.Equals(_kind, kind, StringComparison.Ordinal))
+        {
+            _kind = kind;
+            changed = true;
+        }
+        if (changed)
+        {
             await InvokeAsync(StateHasChanged);
         }
     }
 
-    private async Task<string?> ReadRememberedProjectAsync()
+    private async Task<string?> ReadRememberedAsync(string key)
     {
         try
         {
-            return await JS.InvokeAsync<string?>("localStorage.getItem", ProjectStorageKey);
+            return await JS.InvokeAsync<string?>("localStorage.getItem", key);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
@@ -106,12 +142,12 @@ public partial class ScheduleNotePopup : IDisposable
         }
     }
 
-    private async Task RememberProjectAsync(string? code)
+    private async Task RememberAsync(string key, string? code)
     {
         if (string.IsNullOrWhiteSpace(code)) return;
         try
         {
-            await JS.InvokeVoidAsync("localStorage.setItem", ProjectStorageKey, code);
+            await JS.InvokeVoidAsync("localStorage.setItem", key, code);
         }
         catch (JSDisconnectedException) { }
         catch (Exception ex) when (ex is JSException or InvalidOperationException) { }
@@ -168,14 +204,15 @@ public partial class ScheduleNotePopup : IDisposable
 
         var body = _body.Trim();
         var prjCode = _projectCode;
+        var kind = string.IsNullOrWhiteSpace(_kind) ? DefaultKind : _kind.Trim();
         var addTarget = string.IsNullOrWhiteSpace(_addTarget) ? null : _addTarget.Trim();
         var currentUserName = !string.IsNullOrWhiteSpace(Me?.DisplayName)
             ? Me.DisplayName.Trim()
             : (!string.IsNullOrWhiteSpace(Me?.Username) ? Me.Username.Trim() : null);
         var currentLogin = string.IsNullOrWhiteSpace(Me?.Username) ? null : Me.Username.Trim();
 
-        // 프로젝트 선택 기억
-        _ = RememberProjectAsync(prjCode);
+        _ = RememberAsync(ProjectStorageKey, prjCode);
+        _ = RememberAsync(KindStorageKey, kind);
 
         // 즉시 본문 초기화 및 팝업 닫기 (화면에서 대기 없이 즉시 닫힘)
         _body = null;
@@ -215,7 +252,7 @@ public partial class ScheduleNotePopup : IDisposable
 
                 foreach (var draft in drafts)
                 {
-                    var item = ToItem(draft, prjRid, body, addTarget, currentUserName);
+                    var item = ToItem(draft, prjRid, kind, body, addTarget, currentUserName);
                     try
                     {
                         await Api.CreateAsync(item);
@@ -257,7 +294,7 @@ public partial class ScheduleNotePopup : IDisposable
     }
 
     /// <summary>뽑은 일정 한 건을 저장할 줄로 만든다. 원문(BodyText)은 갈라진 일정마다 메모 전체를 그대로 싣는다.</summary>
-    private static WbsItemDto ToItem(ScheduleDraft draft, int prjRid, string body, string? addTarget, string? currentUserName)
+    private static WbsItemDto ToItem(ScheduleDraft draft, int prjRid, string kind, string body, string? addTarget, string? currentUserName)
     {
         var startDate = draft.Start ?? AppTime.Today;
         var endDate = draft.End is { } e && e >= startDate ? e : startDate;
@@ -282,7 +319,7 @@ public partial class ScheduleNotePopup : IDisposable
         return new WbsItemDto
         {
             PrjRid = prjRid,
-            ScheduleType = DefaultKind,
+            ScheduleType = kind,
             ProcNm = title,
             PlanSdt = startDt,
             PlanEdt = endDt,
