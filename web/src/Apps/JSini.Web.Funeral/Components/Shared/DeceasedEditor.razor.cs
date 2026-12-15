@@ -189,7 +189,7 @@ public partial class DeceasedEditor
         }
 
         _form = IsNew
-            ? new DeceasedDetail()
+            ? new DeceasedDetail { Age = 70 }
             : await Api.GetDeceasedDetailAsync(DeceasedId!) ?? new DeceasedDetail { Id = DeceasedId! };
 
         _originalRoomId = _form.RoomId;

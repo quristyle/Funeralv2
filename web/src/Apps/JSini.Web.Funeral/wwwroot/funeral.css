@@ -3834,3 +3834,16 @@
   display: flex;
   justify-content: flex-end;
 }
+
+/* 고인 팝업의 호실 묶음 — 건물·층·호실 셋을 한 줄에 세운다. 휴대폰에서는 위아래로 쌓는다. */
+.fn-decedit-room {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+@media (max-width: 767px) {
+  .fn-decedit-room {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
