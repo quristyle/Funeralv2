@@ -9614,6 +9614,12 @@ html.jsini-toast-zoomed .dxbl-toast-portal {
   pointer-events: none;
 }
 
+/* 개인일정 배지는 할 일 수라 경보색(빨강)을 쓰지 않는다 — 쪽지·알림의 「안 읽음」과 눈으로 갈린다. */
+.jsini-header__badge--pending {
+  background: var(--bs-primary, #206bc4);
+  box-shadow: 0 0 0 1px var(--jsini-surface, #fff);
+}
+
 /* 빠른 지시 요청(노란 번개). 적어 두는 요청 단추다. 그림은 ⚡ 와 같아 색으로만 가른다. 권한이 둘 다 있는 사람에게는 흰 번개 옆에 나란히 선다(휴대폰에서도). 아이콘이 마스크와 currentColor 라 그림의 배경색을 바꾼다(글자색을 바꾸면 테마가 덮어쓴다). 노랑은 밝은 띠에서 흐려져 호박색으로 잡는다. */
 
 .jsini-header__tool--request .jsini-icon-bolt {

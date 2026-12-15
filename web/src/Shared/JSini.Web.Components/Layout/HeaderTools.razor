@@ -22,13 +22,21 @@
                   Click="@OpenAsk" />
     }
 
-    @* 내 개인일정 — 일정표(dev_wbs)의 Private 줄이라 일정표를 쓸 수 있는 사람에게만 보인다. 오른쪽 서랍으로 연다. *@
+    @* 내 개인일정 — 일정표(dev_wbs)의 Private 줄이라 일정표를 쓸 수 있는 사람에게만 보인다. 오른쪽 서랍으로 연다.
+       숫자는 완료·폐기 아닌(대기 중인) 개인일정 수다. 0 이면 붙이지 않는다. *@
     @if (CanShowPrivateSchedule)
     {
-        <DxButton RenderStyle="ButtonRenderStyle.Link"
-                  IconCssClass="jsini-icon-calendar-user"
-                  Title="내 개인일정"
-                  Click="@OpenPrivateSchedule" />
+        <span class="jsini-header__badged">
+            <DxButton RenderStyle="ButtonRenderStyle.Link"
+                      IconCssClass="jsini-icon-calendar-user"
+                      Title="@PrivateScheduleTitle"
+                      Click="@OpenPrivateSchedule" />
+
+            @if (PrivateSchedule.Pending > 0)
+            {
+                <span class="jsini-header__badge jsini-header__badge--pending">@(PrivateSchedule.Pending > 99 ? "99+" : PrivateSchedule.Pending)</span>
+            }
+        </span>
     }
 
     @* AI 일정 메모 — 프로젝트 일정표(/projmng/proj/scheduler)를 쓸 수 있는 사람에게만 보인다. *@

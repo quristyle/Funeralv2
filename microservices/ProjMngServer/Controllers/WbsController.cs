@@ -46,6 +46,21 @@ public sealed class WbsController(WbsService service) : ControllerBase {
         await service.ListPrivateAsync(userId, userName, hideDone, offset, limit ?? 30, ct)));
   }
 
+  /// <summary>부르는 사람의 대기 중인 개인일정 수. 신원은 <see cref="ListPrivate"/> 와 같이 게이트웨이 머리로만 받는다.</summary>
+  [HttpGet("private/pending-count")]
+  public async Task<ActionResult<ApiResponse<PrivatePendingCount>>> CountPrivatePending(CancellationToken ct) {
+    var userId = Request.Headers["X-User-Id"].ToString();
+
+    if (string.IsNullOrWhiteSpace(userId)) {
+      return Unauthorized(ApiResponse<object>.Fail("로그인이 필요합니다.", "UNAUTHORIZED"));
+    }
+
+    var userName = Uri.UnescapeDataString(Request.Headers["X-User-Name"].ToString());
+
+    return Ok(ApiResponse<PrivatePendingCount>.Ok(
+        new PrivatePendingCount(await service.CountPrivatePendingAsync(userId, userName, ct))));
+  }
+
   /// <summary>한 건.</summary>
   [HttpGet("{wbsId:int}")]
   public async Task<ActionResult<ApiResponse<WbsItem>>> Get(int wbsId, CancellationToken ct) {
@@ -111,3 +126,6 @@ public sealed class WbsController(WbsService service) : ControllerBase {
       : Ok(ApiResponse<WbsDefaultStructureResult>.Ok(result));
   }
 }
+
+/// <summary>대기 중인 개인일정 수.</summary>
+public sealed record PrivatePendingCount(int Pending);

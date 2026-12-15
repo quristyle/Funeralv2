@@ -59,6 +59,10 @@ public sealed class WbsClient(GatewayClient gateway, WbsChangeFeed feed, Current
         => gateway.GetListAsync<WbsItemDto>(
             $"{Url}/private?hideDone={(hideDone ? "true" : "false")}&offset={offset}&limit={limit}", ct);
 
+    /// <summary>로그인한 사람의 대기 중인(완료·폐기 아닌) 개인일정 수. 헤더 아이콘 배지가 쓴다.</summary>
+    public async Task<int> CountPrivatePendingAsync(CancellationToken ct = default)
+        => (await gateway.GetOneAsync<PrivatePendingCountDto>($"{Url}/private/pending-count", ct))?.Pending ?? 0;
+
     public async Task<WbsItemDto?> CreateAsync(WbsItemDto item, CancellationToken ct = default)
     {
         var saved = await gateway.PostAsync<WbsItemDto>(Url, item, ct);
@@ -249,6 +253,11 @@ public static class AddTargets
 }
 
 /// <summary>프로젝트 하나의 진척 집계.</summary>
+public sealed class PrivatePendingCountDto
+{
+    public int Pending { get; set; }
+}
+
 public sealed class WbsSummaryDto
 {
     public int TotalTaskCount { get; set; }

@@ -101,6 +101,19 @@ public partial class HeaderTools
     private bool CanShowPrivateSchedule =>
         PrivateSchedule.CanOpen && HasScheduleNotePermission && HeaderIcons.IsIconEnabled("private_schedule");
 
+    /// <summary>📅 에 얹는 글. 대기 중인 것이 있으면 그 수를 함께 적는다.</summary>
+    private string PrivateScheduleTitle => PrivateSchedule.Pending > 0
+        ? $"내 개인일정 — 대기 {PrivateSchedule.Pending}건"
+        : "내 개인일정";
+
+    /// <summary>다시 셀 때다(일정 바뀜 · 메뉴 실림). 바뀜 알림은 고친 사람의 회로에서 울리므로 이 회로로 넘겨 센다.</summary>
+    private void OnPrivateScheduleStale()
+    {
+        if (!CanShowPrivateSchedule) return;
+
+        _ = InvokeAsync(PrivateSchedule.RecountAsync);
+    }
+
     private void OpenPrivateSchedule()
     {
         if (!PrivateSchedule.CanOpen || !HasScheduleNotePermission)
@@ -190,6 +203,10 @@ public partial class HeaderTools
         // 서랍을 닫는 길은 셋(⚡ 다시 누르기 · 서랍의 ✕ · 화면 옮기기)인데 뒤의 둘은 여기를 안 거친다 — 듣지 않으면 ⚡ 의 글만 옛 상태에 남는다.
         Ask.Changed += OnFavoritesChanged;
         PrivateSchedule.Changed += OnFavoritesChanged;
+        PrivateSchedule.Stale += OnPrivateScheduleStale;
+
+        // 첫 그림 때는 메뉴가 아직 없어 단추가 안 서고 숫자도 못 센다 — 메뉴가 실리면 센다.
+        Menus.MenusChanged += OnPrivateScheduleStale;
 
         // 알림함 서랍에서 읽음을 찍으면 종의 숫자를 다시 센다 — 콜백으로 받던 길이 끊겼으므로 듣는다. 안 들으면 모두 읽음 뒤에도 숫자가 남는다.
         NotificationDrawerHandle.Read += CountUnreadAsync;
@@ -274,6 +291,12 @@ public partial class HeaderTools
     /// <summary>안 읽은 쪽지를 센다. 못 세면 조용히 지나간다 — 숫자 하나 때문에 상단 띠에 오류를 띄우지 않는다.</summary>
     private async Task CountUnreadAsync()
     {
+        // 개인일정 배지는 제 값이 바뀌면 Changed 로 스스로 다시 그리고, 못 세도 스스로 삼킨다 — 쪽지·알림이 실패해도 따로 센다.
+        if (CanShowPrivateSchedule)
+        {
+            await PrivateSchedule.RecountAsync();
+        }
+
         try
         {
             var noteCount = (await Notes.GetUnreadCountAsync())?.Unread ?? 0;
@@ -341,6 +364,8 @@ public partial class HeaderTools
         Menus.MenusChanged -= OnFavoritesChanged;
         Ask.Changed -= OnFavoritesChanged;
         PrivateSchedule.Changed -= OnFavoritesChanged;
+        PrivateSchedule.Stale -= OnPrivateScheduleStale;
+        Menus.MenusChanged -= OnPrivateScheduleStale;
         NotificationDrawerHandle.Read -= CountUnreadAsync;
         Navigation.LocationChanged -= OnLocationChanged;
 

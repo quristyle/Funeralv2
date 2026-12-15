@@ -95,6 +95,10 @@ ProjectScheduler.razor (web/src/Apps/JSini.Web.ProjMng/Components/Pages)
 이 목록만 `dev_proj` 를 이어 `PrjName`(별칭 `prj_nick`, 없으면 `prj_name`)을 함께 준다 — 서랍은 여러 프로젝트의 일정이 섞이므로 카드 제목 위에 그 이름을 딱지로 단다.
 카드를 오른쪽으로 밀면 완료(수정 창에서 「완료」로 저장한 것과 같은 값), 왼쪽으로 밀면 한 번 묻고 지운다 — 일정표의 수정·삭제 권한을 따른다.
 
+아이콘의 배지 숫자는 `GET /api/projmng/wbs/private/pending-count` → `{ pending }` 이다 — 위 목록의 `hideDone` 과 같은 걸름이라
+서랍을 열었을 때 줄 수와 맞는다. 셸은 쪽지·알림 숫자와 같은 때(첫 그림 · 화면 이동 · 1분 시계 · 탭 복귀)에 세고,
+일정이 바뀌면(`WbsChangeFeed`, 누가 어디서 고쳤든) 다시 센다. 세는 쪽(`IPrivateScheduleCounter`)은 프로젝트관리 모듈이 등록한다.
+
 ### 저장 때 서버가 메우는 것
 
 - `plan_sdt`/`plan_edt` 를 안 주면 개발 날짜로, 그것도 없으면 `now()` — 계획이 빈 줄은 어떤 집계에도 안 잡힌다.

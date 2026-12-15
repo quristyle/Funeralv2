@@ -184,6 +184,23 @@ public sealed class WbsService(IConfiguration configuration) {
     return [.. rows];
   }
 
+  /// <summary>부르는 사람의 대기 중인 개인일정 수(완료·폐기가 아닌 것). 헤더 「내 개인일정」 아이콘의 배지다 — 걸름은 <see cref="ListPrivateAsync"/> 의 hideDone 과 같아야 서랍을 열었을 때 숫자와 줄 수가 맞는다.</summary>
+  public async Task<int> CountPrivatePendingAsync(string userId, string? userName, CancellationToken ct = default) {
+    await using var db = new NpgsqlConnection(_connectionString);
+
+    return await db.ExecuteScalarAsync<int>(new CommandDefinition("""
+        SELECT COUNT(*)::int
+          FROM projmng.dev_wbs a
+         WHERE a.schedule_type = 'Private'
+           AND (a.cre_user = @userId
+                OR a.dev_user = @userId
+                OR (@userName <> '' AND a.dev_user = @userName))
+           AND a.discard_dt IS NULL AND a.dev_edt IS NULL
+        """,
+        new { userId, userName = userName ?? string.Empty },
+        cancellationToken: ct));
+  }
+
   /// <summary>한 건을 읽는다.</summary>
   public async Task<WbsItem?> GetAsync(int wbsId, CancellationToken ct = default) {
     await using var db = new NpgsqlConnection(_connectionString);
