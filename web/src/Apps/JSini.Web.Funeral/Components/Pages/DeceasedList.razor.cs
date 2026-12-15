@@ -72,6 +72,8 @@ public partial class DeceasedList
     private bool _roomTipOpen;
     private string? _roomTipTarget;
     private RoomTooltipInfo? _roomTip;
+    /// <summary>호실을 눌러 고정한 툴팁. 고정 중에는 마우스 오가는 것으로 닫히거나 옮겨 가지 않는다.</summary>
+    private bool _roomTipPinned;
     private CancellationTokenSource? _roomTipCts;
     private IDisposable? _statusWatch;
 
@@ -346,6 +348,34 @@ public partial class DeceasedList
     /// <summary>호실 칸에 마우스를 올렸을 때 툴팁을 연다. 행을 빠르게 훑을 때 깜빡이지 않도록 짧게 기다린 뒤 연다.</summary>
     private async Task OnRoomMouseEnterAsync(Deceased deceased, string anchorId)
     {
+        if (_roomTipPinned)
+        {
+            return;
+        }
+
+        await OpenRoomTooltipAsync(deceased, anchorId);
+    }
+
+    private bool IsRoomTipPinnedOn(string anchorId) =>
+        _roomTipPinned && string.Equals(_roomTipTarget, "#" + anchorId, StringComparison.Ordinal);
+
+    internal static string DeviceDetailHref(string deviceId) => $"/funeral/building/device/{Uri.EscapeDataString(deviceId)}";
+
+    /// <summary>호실을 누르면 툴팁을 고정한다. 고정된 그 호실을 다시 누르면 푼다.</summary>
+    private async Task ToggleRoomTipPinAsync(Deceased deceased, string anchorId)
+    {
+        if (IsRoomTipPinnedOn(anchorId))
+        {
+            CloseRoomTooltip();
+            return;
+        }
+
+        _roomTipPinned = true;
+        await OpenRoomTooltipAsync(deceased, anchorId);
+    }
+
+    private async Task OpenRoomTooltipAsync(Deceased deceased, string anchorId)
+    {
         var target = "#" + anchorId;
         var preview = BuildRoomTooltip(deceased, _devices);
 
@@ -397,7 +427,13 @@ public partial class DeceasedList
         StateHasChanged();
     }
 
-    private void OnRoomMouseLeave() => CloseRoomTooltip();
+    private void OnRoomMouseLeave()
+    {
+        if (!_roomTipPinned)
+        {
+            CloseRoomTooltip();
+        }
+    }
 
     private void OnRoomTipOpenChanged(bool open)
     {
@@ -410,6 +446,7 @@ public partial class DeceasedList
     private void CloseRoomTooltip()
     {
         CancelRoomTipTimer();
+        _roomTipPinned = false;
 
         if (_roomTipOpen || _roomTip is not null || _roomTipTarget is not null)
         {

@@ -131,7 +131,9 @@
                     {
                         var anchorId = RoomTipAnchorId(cell.VisibleIndex);
                         <span id="@anchorId"
-                              class="fn-dev-room"
+                              class="fn-dev-room fn-dev-room--pinnable @(IsRoomTipPinnedOn(anchorId) ? "fn-dev-room--pinned" : null)"
+                              title="눌러서 고정"
+                              @onclick="@(() => ToggleRoomTipPinAsync(d, anchorId))"
                               @onmouseenter="@(() => OnRoomMouseEnterAsync(d, anchorId))"
                               @onmouseleave="@OnRoomMouseLeave">
                             @d.RoomName
@@ -196,7 +198,8 @@
 <DeceasedEditor @bind-Visible="_editing" DeceasedId="@_editingId"
                 OnSaved="@ReloadAsync" />
 
-@* 호실 칸에 마우스를 올리면 표 밖 층에 툴팁을 띄운다(그리드 굴림 상자에 잘리지 않게). *@
+@* 호실 칸에 마우스를 올리면 표 밖 층에 툴팁을 띄운다(그리드 굴림 상자에 잘리지 않게).
+   누르면 고정되어 마우스를 떼도 남고, 그때만 누름을 받아 장비코드로 상세 화면에 간다. *@
 <DxFlyout IsOpen="@_roomTipOpen"
           IsOpenChanged="@OnRoomTipOpenChanged"
           PositionTarget="@_roomTipTarget"
@@ -210,13 +213,18 @@
           Distance="8"
           MinWidth="240px"
           MaxWidth="360px"
-          CssClass="fn-room-tip">
+          CssClass="@(_roomTipPinned ? "fn-room-tip fn-room-tip--pinned" : "fn-room-tip")">
     <BodyContentTemplate Context="flyout">
         @if (_roomTip is { } tip)
         {
             <div class="fn-room-tip__body" role="tooltip">
                 <div class="fn-room-tip__head">
                     <strong class="fn-room-tip__title">@tip.RoomName</strong>
+                    @if (_roomTipPinned)
+                    {
+                        <button type="button" class="fn-room-tip__close" title="닫기" aria-label="닫기"
+                                @onclick="@CloseRoomTooltip">×</button>
+                    }
                 </div>
 
                 <dl class="fn-room-tip__meta">
@@ -244,7 +252,18 @@
                                 <li class="fn-room-tip__item">
                                     <DeviceLed Status="@item.Status" />
                                     <span class="fn-room-tip__dev-name">@item.Name</span>
-                                    <span class="fn-room-tip__dev-meta">@TypeName(item.DeviceType) · @item.Code</span>
+                                    <span class="fn-room-tip__dev-meta">
+                                        @TypeName(item.DeviceType) ·
+                                        @if (_roomTipPinned && !string.IsNullOrWhiteSpace(item.Id))
+                                        {
+                                            <a class="fn-room-tip__dev-code" href="@DeviceDetailHref(item.Id)"
+                                               title="장비 상세관리로 이동">@item.Code</a>
+                                        }
+                                        else
+                                        {
+                                            @item.Code
+                                        }
+                                    </span>
                                 </li>
                             }
                         </ul>

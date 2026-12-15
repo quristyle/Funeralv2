@@ -38,14 +38,16 @@ public sealed class DeceasedListRoomTooltipTests
             text,
             @"<DxGridDataColumn\b[^>]*FieldName=""@nameof\(Deceased\.RoomName\)""[^>]*>[\s\S]*?</DxGridDataColumn>");
         Assert.True(roomColumn.Success, "DeceasedList.razor 의 호실 컬럼에 CellDisplayTemplate 이 없습니다.");
-        Assert.Contains("class=\"fn-dev-room\"", roomColumn.Value);
+        Assert.Contains("class=\"fn-dev-room fn-dev-room--pinnable", roomColumn.Value);
+        Assert.Contains("@onclick=\"@(() => ToggleRoomTipPinAsync(d, anchorId))\"", roomColumn.Value);
         Assert.Contains("@onmouseenter", roomColumn.Value);
         Assert.Contains("@onmouseleave", roomColumn.Value);
         Assert.Contains("@d.RoomName", roomColumn.Value);
 
         var flyout = Regex.Match(text, @"<DxFlyout\b[\s\S]*?</DxFlyout>");
         Assert.True(flyout.Success, "DeceasedList.razor 에 호실 툴팁용 DxFlyout 이 없습니다.");
-        Assert.Contains("CssClass=\"fn-room-tip\"", flyout.Value);
+        Assert.Contains("fn-room-tip fn-room-tip--pinned", flyout.Value);
+        Assert.Contains("href=\"@DeviceDetailHref(item.Id)\"", flyout.Value);
         Assert.Contains("PositionTarget=\"@_roomTipTarget\"", flyout.Value);
         Assert.Contains("<dt>건물</dt>", flyout.Value);
         Assert.Contains("<dt>층</dt>", flyout.Value);
@@ -61,6 +63,15 @@ public sealed class DeceasedListRoomTooltipTests
         var css = File.ReadAllText(FuneralCssPath);
         Assert.Contains(".fn-dev-room", css);
         Assert.Contains(".fn-room-tip", css);
+        Assert.Contains(".fn-room-tip.fn-room-tip--pinned", css);
+    }
+
+    [Fact]
+    public void 고정된_툴팁의_장비코드는_장비_상세관리_화면으로_간다()
+    {
+        Assert.Equal(
+            "/funeral/building/device/9ce27a7a-a0bd-4998-9a92-d0d0c8fdb3c3",
+            DeceasedList.DeviceDetailHref("9ce27a7a-a0bd-4998-9a92-d0d0c8fdb3c3"));
     }
 
     [Fact]

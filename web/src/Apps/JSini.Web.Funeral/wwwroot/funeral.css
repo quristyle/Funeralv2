@@ -827,6 +827,45 @@
   --dxbl-flyout-body-padding-y: 0.65rem;
 }
 
+/* 호실을 눌러 고정한 툴팁만 누름을 받는다 — 장비코드로 상세 화면에 가고 닫기 단추를 누른다. */
+.fn-room-tip.fn-room-tip--pinned {
+  pointer-events: auto;
+}
+
+.fn-dev-room--pinnable {
+  cursor: pointer;
+}
+
+.fn-dev-room--pinned {
+  color: var(--jsini-accent);
+  border-bottom-style: solid;
+  border-bottom-color: var(--jsini-accent);
+}
+
+.fn-room-tip__close {
+  border: 0;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 0 0.15rem;
+  cursor: pointer;
+}
+
+.fn-room-tip__close:hover {
+  color: var(--jsini-text);
+}
+
+.fn-room-tip__dev-code {
+  color: var(--jsini-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.fn-room-tip__dev-code:hover {
+  text-decoration-thickness: 2px;
+}
+
 .fn-room-tip__body {
   display: grid;
   gap: 0.55rem;
