@@ -14,6 +14,9 @@ public sealed class GridIconTests
 {
     private static readonly string[] FooterIcons = ["add", "refresh", "filter", "filter-off"];
 
+    /// <summary>아래 띠가 GridIcon 으로 그리는 단추. 칸별 검색(filter)은 fa-thin fa-filter 로 옮겼다.</summary>
+    private static readonly string[] FooterGridIcons = ["add", "refresh", "filter-off"];
+
     /// <summary>나무(CommTree) 아래 띠에만 서는 단추 셋.</summary>
     private static readonly string[] TreeIcons = ["expand-all", "collapse-all", "expand-children"];
 
@@ -55,10 +58,16 @@ public sealed class GridIconTests
     {
         var footer = FooterActions();
 
-        foreach (var name in FooterIcons)
+        foreach (var name in FooterGridIcons)
         {
             Assert.Contains($"<GridIcon Name=\"{name}\" />", footer);
         }
+
+        // 칸별 검색 단추는 Font Awesome Thin(fa-thin fa-filter) 아이콘을 쓴다.
+        Assert.DoesNotContain("<GridIcon Name=\"filter\" />", footer);
+        Assert.Matches(
+            @"<i\b[^>]*class=""[^""]*\bfa-thin\b[^""]*\bfa-filter\b[^""]*\bcommgrd__gicon\b[^""]*""[^>]*aria-hidden=""true""[^>]*></i>",
+            footer);
 
         // 엑셀 내려받기 단추는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download) 아이콘을 쓴다.
         Assert.Matches(
@@ -105,6 +114,19 @@ public sealed class GridIconTests
         Assert.Contains("background-color: currentColor", rule.Groups["body"].Value);
         Assert.Contains("mask:", rule.Groups["body"].Value);
         Assert.Matches(@"\.commgrd__gicon\.fa-sharp\.fa-solid\.fa-download\s*\{[^}]*width\s*:\s*14px\s*;[^}]*height\s*:\s*14px\s*;", css);
+    }
+
+    [Fact]
+    public void 칸별_검색_아이콘_CSS_규칙이_가는선_마스크로_정의되어_있다()
+    {
+        var css = RazorSource.Read(Components("wwwroot", "app.css"));
+        var rule = Regex.Match(css, @"\.fa-thin\.fa-filter\s*\{(?<body>[^}]*)\}");
+
+        Assert.True(rule.Success, "app.css 에 .fa-thin.fa-filter 규칙이 없습니다.");
+        Assert.Contains("background-color: currentColor", rule.Groups["body"].Value);
+        Assert.Contains("mask:", rule.Groups["body"].Value);
+        Assert.Contains("stroke-width", rule.Groups["body"].Value);
+        Assert.Matches(@"\.commgrd__gicon\.fa-thin\.fa-filter\s*\{[^}]*width\s*:\s*14px\s*;[^}]*height\s*:\s*14px\s*;", css);
     }
 
     [Fact]

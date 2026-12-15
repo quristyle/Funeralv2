@@ -249,7 +249,7 @@
                     <DxButton Title="@(_filterRow ? "칸별 검색 줄 감추기" : "칸별 검색 줄 보이기")"
                               RenderStyle="ButtonRenderStyle.Link"
                               CssClass="@(_filterRow ? "commgrd__gbtn commgrd__icon--on" : "commgrd__gbtn")"
-                              Click="@ToggleFilterRow"><GridIcon Name="filter" /></DxButton>
+                              Click="@ToggleFilterRow"><i class="fa-thin fa-filter commgrd__gicon" aria-hidden="true"></i></DxButton>
                 }
 
                 @if (_hasFilter)

@@ -52,10 +52,12 @@ public sealed class CommTreeFooterLayoutTests
     {
         var footer = TreeFooter();
 
-        foreach (var name in new[] { "add", "refresh", "expand-all", "collapse-all", "expand-children", "filter", "filter-off" })
+        foreach (var name in new[] { "add", "refresh", "expand-all", "collapse-all", "expand-children", "filter-off" })
         {
             Assert.Contains($"<GridIcon Name=\"{name}\" />", footer);
         }
+
+        Assert.Contains("<i class=\"fa-thin fa-filter commgrd__gicon\" aria-hidden=\"true\"></i>", footer);
 
         Assert.Matches(
             @"<i\b[^>]*class=""[^""]*\bfa-sharp\b[^""]*\bfa-solid\b[^""]*\bfa-download\b[^""]*\bcommgrd__gicon\b[^""]*""[^>]*aria-hidden=""true""[^>]*></i>",
@@ -67,7 +69,8 @@ public sealed class CommTreeFooterLayoutTests
 
         // 단추 폭(32·28·25·21px) 단계와 그림 색은 commgrd__gbtn 이 받는다.
         var iconCount = Regex.Matches(footer, "<GridIcon ").Count
-            + Regex.Matches(footer, @"fa-sharp fa-solid fa-download").Count;
+            + Regex.Matches(footer, @"fa-sharp fa-solid fa-download").Count
+            + Regex.Matches(footer, @"fa-thin fa-filter").Count;
         Assert.Equal(
             iconCount,
             footer.Split('\n').Count(l => l.Contains("CssClass=", StringComparison.Ordinal) && l.Contains("commgrd__gbtn", StringComparison.Ordinal)));

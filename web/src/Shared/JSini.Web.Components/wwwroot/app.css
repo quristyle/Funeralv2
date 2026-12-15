@@ -2636,6 +2636,25 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   vertical-align: 0;
 }
 
+/* fa-thin fa-filter — Thin 은 Pro 전용이라 폰트를 싣지 않고, 깔때기 윤곽을 가는 선(1em 의 1/16)으로 그린 마스크로 대신한다.
+   클래스 이름은 Pro 를 들이면 그대로 갈아 끼우도록 둔다. */
+.fa-thin.fa-filter {
+  display: inline-block;
+  font-style: normal;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M48 72h416L304 264v160l-96 48V264Z' fill='none' stroke='black' stroke-width='32' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath d='M48 72h416L304 264v160l-96 48V264Z' fill='none' stroke='black' stroke-width='32' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+
+.commgrd__gicon.fa-thin.fa-filter {
+  width: 14px;
+  height: 14px;
+  vertical-align: 0;
+}
+
 /* fa-solid fa-trash-can — 포털에 Font Awesome 이 실려 있지 않아 Free trash-can(CC BY 4.0) 윤곽을 마스크로 그린다. */
 .fa-solid.fa-trash-can {
   display: inline-block;

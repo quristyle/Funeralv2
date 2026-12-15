@@ -283,7 +283,7 @@
 
             @if (ShowFooterActions)
             {
-                @* 기본 단추는 인라인 SVG(GridIcon)로 그리고, 엑셀 내려받기는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download), 선택 삭제는 fa-solid fa-trash-can 을 쓴다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
+                @* 기본 단추는 인라인 SVG(GridIcon)로 그리고, 칸별 검색은 Font Awesome Thin(fa-thin fa-filter), 엑셀 내려받기는 Font Awesome Sharp Solid(fa-sharp fa-solid fa-download), 선택 삭제는 fa-solid fa-trash-can 을 쓴다. 화면이 넘기는 단추도 GridIcon 을 주면 같은 SVG 로 그리고, 없으면 IconCssClass 마스크 그대로다. *@
                 @if (OnSave.HasDelegate)
                 {
                     <PermissionView Action="MenuAction.Create">
@@ -328,7 +328,7 @@
                     <DxButton Title="@(_filterRow ? "칸별 검색 줄 감추기" : "칸별 검색 줄 보이기")"
                               RenderStyle="ButtonRenderStyle.Link"
                               CssClass="@(_filterRow ? "commgrd__gbtn commgrd__icon--on" : "commgrd__gbtn")"
-                              Click="@ToggleFilterRow"><GridIcon Name="filter" /></DxButton>
+                              Click="@ToggleFilterRow"><i class="fa-thin fa-filter commgrd__gicon" aria-hidden="true"></i></DxButton>
                 }
 
                 @if (_hasFilter)
