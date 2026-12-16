@@ -56,6 +56,99 @@ public sealed class ExaoneProviderTests
     }
 
     [Fact]
+    public void 운영_설정_순서에서_환경변수_ApiKeyOverride_가_Local_json_보다_우선한다()
+    {
+        var appSettingsPath = Path.Combine(
+            RepoRoot(), "microservices", "AIAgentServer", "appsettings.json");
+        var tempLocalPath = Path.Combine(
+            Path.GetTempPath(), $"ai-local-{Guid.NewGuid():N}.json");
+        const string envVarName = "AI__Providers__exaone__ApiKeyOverride";
+        var previousEnv = Environment.GetEnvironmentVariable(envVarName);
+
+        try
+        {
+            File.WriteAllText(
+                tempLocalPath,
+                """
+                {
+                  "AI": {
+                    "Providers": {
+                      "exaone": {
+                        "ApiKey": "__SET_IN_appsettings.Local.json__"
+                      }
+                    }
+                  }
+                }
+                """);
+            Environment.SetEnvironmentVariable(envVarName, "  sk-secret-from-github  ");
+
+            // Program.cs 와 동일한 적재 순서: appsettings.json → 환경변수 → appsettings.Local.json
+            var config = new ConfigurationBuilder()
+                .AddJsonFile(appSettingsPath, optional: false)
+                .AddEnvironmentVariables()
+                .AddJsonFile(tempLocalPath, optional: false)
+                .Build();
+
+            var registry = new AiProviderRegistry(config);
+            var exaone = registry.Resolve(AiProviderRegistry.ExaoneKey);
+
+            Assert.True(exaone.IsConfigured);
+            Assert.Equal("sk-secret-from-github", exaone.ApiKey);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envVarName, previousEnv);
+            if (File.Exists(tempLocalPath)) File.Delete(tempLocalPath);
+        }
+    }
+
+    [Fact]
+    public void 환경변수_ApiKeyOverride_가_비어있으면_Local_json_ApiKey_로_폴백한다()
+    {
+        var appSettingsPath = Path.Combine(
+            RepoRoot(), "microservices", "AIAgentServer", "appsettings.json");
+        var tempLocalPath = Path.Combine(
+            Path.GetTempPath(), $"ai-local-{Guid.NewGuid():N}.json");
+        const string envVarName = "AI__Providers__exaone__ApiKeyOverride";
+        var previousEnv = Environment.GetEnvironmentVariable(envVarName);
+
+        try
+        {
+            File.WriteAllText(
+                tempLocalPath,
+                """
+                {
+                  "AI": {
+                    "Providers": {
+                      "exaone": {
+                        "ApiKey": "sk-local-file-key"
+                      }
+                    }
+                  }
+                }
+                """);
+            Environment.SetEnvironmentVariable(envVarName, string.Empty);
+
+            var config = new ConfigurationBuilder()
+                .AddJsonFile(appSettingsPath, optional: false)
+                .AddEnvironmentVariables()
+                .AddJsonFile(tempLocalPath, optional: false)
+                .Build();
+
+            var registry = new AiProviderRegistry(config);
+            var exaone = registry.Resolve(AiProviderRegistry.ExaoneKey);
+
+            Assert.True(exaone.IsConfigured);
+            Assert.Equal("sk-local-file-key", exaone.ApiKey);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(envVarName, previousEnv);
+            if (File.Exists(tempLocalPath)) File.Delete(tempLocalPath);
+        }
+    }
+
+    [Fact]
     public void BuildRequest_는_Effort_가_있을_때만_reasoning_effort_를_직렬화한다()
     {
         var messages = new List<Message> { new() { role = "user", content = "안녕" } };

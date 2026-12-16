@@ -324,6 +324,19 @@ app.Lifetime.ApplicationStarted.Register(() =>
         new Rule($"[bold {color}]READY[/]")
             .RuleStyle(color.ToString())
             .Centered());
+
+    // 공급자 설정 상태 한 줄 요약(키는 절대 남기지 않는다).
+    var providerRegistry = app.Services.GetRequiredService<AiProviderRegistry>();
+    var providerSummary = string.Join(
+        ", ",
+        providerRegistry.All.Select(p =>
+            p.IsConfigured
+                ? $"{p.Key}=사용 가능 ({p.Model})"
+                : $"{p.Key}=미설정"));
+    Log.Information(
+        "AIAgentServer 시작. 기본 공급자={DefaultProvider} 공급자 상태=[{Providers}]",
+        providerRegistry.DefaultKey,
+        providerSummary);
 });
 
 app.Run();
