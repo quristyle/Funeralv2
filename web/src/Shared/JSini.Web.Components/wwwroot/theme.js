@@ -900,6 +900,179 @@
     },
 
     /**
+     * AI 채팅 입력칸(네이티브 textarea)을 브라우저 쪽에서 직접 다룬다.
+     *
+     * 한글 IME 조합 중에 회로 왕복·재렌더가 끼어들면 조합이 끊기고 음성/전송 단추가
+     * 깜빡인다. 입력값·높이·단추 전환은 브라우저가 끝내고, 조합 중이 아닌 Enter 만
+     * C#(SubmitFromInputAsync)으로 올린다.
+     */
+    initInput: function (host, dotNetRef) {
+      if (!host) return;
+      if (host.__jsiniInput) {
+        host.__jsiniInput.dotNetRef = dotNetRef;
+        host.__jsiniInput.sync();
+        return;
+      }
+
+      var state = {
+        dotNetRef: dotNetRef,
+        composing: false,
+        sync: null,
+        onInput: null,
+        onCompStart: null,
+        onCompEnd: null,
+        onKeyDown: null,
+      };
+
+      function getTextarea() {
+        return host.querySelector('textarea.jsini-chat__textarea');
+      }
+
+      function getCapsule() {
+        return host.querySelector('.jsini-chat__capsule');
+      }
+
+      function resize(ta, allowShrink) {
+        if (!ta) return;
+        if (!ta.value) {
+          if (ta.style.height) ta.style.height = '';
+          if (ta.style.overflowY !== 'hidden') ta.style.overflowY = 'hidden';
+          return;
+        }
+
+        var cs = window.getComputedStyle(ta);
+        var lineH = parseFloat(cs.lineHeight) || 22;
+        var padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+        var maxH = Math.round(lineH * 6 + padY);
+
+        if (allowShrink) {
+          ta.style.height = 'auto';
+          var next = Math.min(ta.scrollHeight, maxH);
+          var px = next + 'px';
+          if (next > 0 && ta.style.height !== px) {
+            ta.style.height = px;
+          }
+          var ov = ta.scrollHeight > maxH ? 'auto' : 'hidden';
+          if (ta.style.overflowY !== ov) ta.style.overflowY = ov;
+        } else if (ta.scrollHeight > ta.clientHeight) {
+          var grown = Math.min(ta.scrollHeight, maxH);
+          var grownPx = grown + 'px';
+          if (grown > 0 && ta.style.height !== grownPx) {
+            ta.style.height = grownPx;
+          }
+          var ovGrow = ta.scrollHeight > maxH ? 'auto' : 'hidden';
+          if (ta.style.overflowY !== ovGrow) ta.style.overflowY = ovGrow;
+        }
+      }
+
+      function sync() {
+        var ta = getTextarea();
+        var capsule = getCapsule();
+        if (!ta || !capsule) return;
+
+        var hasText = ta.value.trim().length > 0;
+        if (hasText) {
+          if (capsule.getAttribute('data-has-text') !== '1') {
+            capsule.setAttribute('data-has-text', '1');
+          }
+        } else if (capsule.hasAttribute('data-has-text')) {
+          capsule.removeAttribute('data-has-text');
+        }
+
+        var sendBtn = capsule.querySelector('.jsini-chat__circle-btn--send');
+        if (sendBtn && sendBtn.disabled !== !hasText) {
+          sendBtn.disabled = !hasText;
+        }
+
+        resize(ta, !state.composing);
+      }
+
+      state.sync = sync;
+
+      state.onCompStart = function (e) {
+        if (e.target === getTextarea()) {
+          state.composing = true;
+        }
+      };
+
+      state.onCompEnd = function (e) {
+        if (e.target === getTextarea()) {
+          state.composing = false;
+          sync();
+        }
+      };
+
+      state.onInput = function (e) {
+        if (e.target === getTextarea()) {
+          sync();
+        }
+      };
+
+      state.onKeyDown = function (e) {
+        var ta = getTextarea();
+        if (!ta || e.target !== ta) return;
+        if (e.key !== 'Enter' && e.code !== 'NumpadEnter') return;
+        if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.isComposing || e.keyCode === 229 || state.composing) return;
+
+        e.preventDefault();
+
+        var text = ta.value;
+        if (!text || !text.trim() || ta.disabled) return;
+
+        if (state.dotNetRef) {
+          try {
+            state.dotNetRef.invokeMethodAsync('SubmitFromInputAsync', text);
+          } catch (err) {
+            /* 회로가 이미 닫혔다 */
+          }
+        }
+      };
+
+      host.addEventListener('compositionstart', state.onCompStart);
+      host.addEventListener('compositionend', state.onCompEnd);
+      host.addEventListener('input', state.onInput);
+      host.addEventListener('keydown', state.onKeyDown);
+
+      host.__jsiniInput = state;
+      sync();
+    },
+
+    syncInput: function (host) {
+      if (host && host.__jsiniInput) {
+        host.__jsiniInput.sync();
+      }
+    },
+
+    getInputValue: function (host) {
+      if (!host) return '';
+      var ta = host.querySelector('textarea.jsini-chat__textarea');
+      return ta ? ta.value : '';
+    },
+
+    setInputValue: function (host, value) {
+      if (!host) return;
+      var ta = host.querySelector('textarea.jsini-chat__textarea');
+      if (!ta) return;
+      ta.value = value || '';
+      if (host.__jsiniInput) {
+        host.__jsiniInput.composing = false;
+        host.__jsiniInput.sync();
+      }
+    },
+
+    disposeInput: function (host) {
+      if (!host || !host.__jsiniInput) return;
+      var s = host.__jsiniInput;
+      host.removeEventListener('compositionstart', s.onCompStart);
+      host.removeEventListener('compositionend', s.onCompEnd);
+      host.removeEventListener('input', s.onInput);
+      host.removeEventListener('keydown', s.onKeyDown);
+      s.dotNetRef = null;
+      delete host.__jsiniInput;
+    },
+
+    /**
      * 텍스트를 클립보드에 복사한다.
      */
     copyText: async function (text) {

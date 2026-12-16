@@ -6208,23 +6208,44 @@ a.jsini-social__btn:focus-visible {
 .jsini-chat__textarea {
   flex: 1;
   min-width: 0;
-  border: none !important;
-  background: transparent !important;
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--jsini-text);
+  padding: 0.4rem 0;
+  margin: 0;
+  resize: none;
+  box-shadow: none;
+  line-height: 1.5;
+  font-family: inherit;
+  font-size: var(--jsini-fs-base);
+  overflow-y: hidden;
+  box-sizing: border-box;
+  align-self: center;
 }
 
-.jsini-chat__textarea textarea {
-  border: none !important;
-  background: transparent !important;
-  padding: 0.4rem 0 !important;
-  resize: none !important;
-  box-shadow: none !important;
-  line-height: 1.5;
-  font-size: var(--jsini-fs-base);
+.jsini-chat__textarea::placeholder {
+  color: var(--jsini-text-muted);
+}
+
+.jsini-chat__textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .jsini-chat__capsule-actions {
   flex-shrink: 0;
   padding-bottom: 0.15rem;
+}
+
+/* 입력값이 있을 때만 음성 단추를 감추고 전송 단추를 띄운다(브라우저가 data-has-text 로 전환). */
+.jsini-chat__capsule[data-has-text="1"] .jsini-chat__circle-btn--voice {
+  display: none;
+}
+
+.jsini-chat__capsule:not([data-has-text="1"]) .jsini-chat__circle-btn--voice ~ .jsini-chat__circle-btn--send {
+  display: none;
 }
 
 /* 원형 전송/중지 버튼 */
@@ -6246,12 +6267,18 @@ a.jsini-social__btn:focus-visible {
   color: var(--jsini-text-muted);
 }
 
+.jsini-chat__circle-btn--send:disabled {
+  cursor: default;
+}
+
+.jsini-chat__capsule[data-has-text="1"] .jsini-chat__circle-btn--send,
 .jsini-chat__circle-btn--send.is-active {
   background: var(--jsini-accent);
   color: #fff;
   box-shadow: 0 2px 8px color-mix(in srgb, var(--jsini-accent) 35%, transparent);
 }
 
+.jsini-chat__capsule[data-has-text="1"] .jsini-chat__circle-btn--send:hover,
 .jsini-chat__circle-btn--send.is-active:hover {
   filter: brightness(1.1);
   transform: scale(1.05);

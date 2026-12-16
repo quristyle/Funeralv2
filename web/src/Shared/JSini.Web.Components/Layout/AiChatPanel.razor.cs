@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using JSini.Web.Http;
 
@@ -38,8 +37,8 @@ public partial class AiChatPanel
 
     private string? _renameText;
 
-    private string? _input;
     private bool _streaming;
+    private bool _sending;
 
     private const string JsiniProviderKey = "jsini";
     private const string ExaoneProviderKey = "exaone";
@@ -61,11 +60,14 @@ public partial class AiChatPanel
 
     private ElementReference _logRef;
 
-    /// <summary>글상자를 감싼 칸. JS 가 여기에 Enter 막이를 건다(jsiniChat.armEnter). 글상자 자신이 아니라 바깥 칸을 넘긴다 — 글상자는 다시 그릴 때 갈리고 그때 listener 가 사라진다.</summary>
+    /// <summary>글상자를 감싼 칸. JS 가 여기에 입력·높이·Enter 처리를 건다(jsiniChat.initInput).</summary>
     private ElementReference _inputRef;
 
-    /// <summary>Enter 막이를 이미 걸었나. 렌더마다 다시 걸지 않으려고 둔다.</summary>
-    private bool _enterArmed;
+    /// <summary>입력 처리기를 이미 걸었나. 렌더마다 다시 걸지 않으려고 둔다.</summary>
+    private bool _inputArmed;
+
+    /// <summary>전송·중단 등으로 단추 DOM 이 다시 그려진 뒤 JS 상태를 맞출지.</summary>
+    private bool _syncInputPending;
 
     /// <summary>새 글자가 붙을 때마다 맨 아래로 따라 내려갈지. 렌더 뒤에 본다.</summary>
     private bool _scrollPending;
@@ -223,9 +225,8 @@ public partial class AiChatPanel
 
     private async Task AskPromptAsync(string prompt)
     {
-        if (_streaming || string.IsNullOrWhiteSpace(prompt)) return;
-        _input = prompt;
-        await SendAsync();
+        if (_streaming || _sending || string.IsNullOrWhiteSpace(prompt)) return;
+        await SendTextAsync(prompt, speakAloud: false, clearInput: false);
     }
 
     /// <summary>답 만들기를 멈춘다. 읽어 주던 것도 함께 멈춘다 — 글은 멎었는데 소리만 나면 멈추기가 안 들은 것으로 읽힌다.</summary>
@@ -234,6 +235,7 @@ public partial class AiChatPanel
         _cts?.Cancel();
         _streaming = false;
         _listenAfterSpeech = false;
+        _syncInputPending = true;
 
         await StopSpeakingAsync();
         StateHasChanged();
@@ -454,31 +456,74 @@ public partial class AiChatPanel
         }
     }
 
-    /// <summary>글상자에서 Enter 를 받는다. Enter 는 보내기, Shift+Enter 는 줄바꿈. 보내는 쪽의 기본 동작 끔은 JS 가 한다 — armEnter 의 조건을 이 조건과 같게 두어야 한다. 한글 조합 중의 Enter(Key 가 Process)는 걸러진다.</summary>
-    private async Task OnKeyDownAsync(KeyboardEventArgs e)
+    /// <summary>JS(jsiniChat.initInput)가 조합 중이 아닌 Enter 에서 부른다. 입력칸의 최신 문자열을 그대로 받아 보낸다.</summary>
+    [JSInvokable]
+    public async Task SubmitFromInputAsync(string? text)
     {
-        if (e.Key is "Enter" or "NumpadEnter" && !e.ShiftKey)
+        await SendTextAsync(text, speakAloud: false, clearInput: true);
+    }
+
+    /// <summary>전송 단추 클릭. 입력칸이 비제어 textarea 라 클릭 시점에 DOM 에서 현재 값을 읽어 보낸다.</summary>
+    private async Task OnSendClickAsync()
+    {
+        var text = await GetInputValueAsync();
+        await SendTextAsync(text, speakAloud: false, clearInput: true);
+    }
+
+    private async Task<string> GetInputValueAsync()
+    {
+        try
         {
-            await SendAsync();
+            return await Js.InvokeAsync<string>("jsiniChat.getInputValue", _inputRef) ?? string.Empty;
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+            return string.Empty;
         }
     }
 
-    /// <param name="speakAloud">답을 소리로 읽어 줄지. 음성 모드에서만 참이다 — 글로 물었는데 소리가 나면 놀란다.</param>
-    private async Task SendAsync(bool speakAloud = false)
+    private async Task SetInputValueAsync(string? value)
     {
-        if (_streaming || string.IsNullOrWhiteSpace(_input))
+        try
+        {
+            await Js.InvokeVoidAsync("jsiniChat.setInputValue", _inputRef, value ?? string.Empty);
+        }
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+        {
+        }
+    }
+
+    /// <param name="rawText">전송할 질문 원문. 비어 있으면 보내지 않는다.</param>
+    /// <param name="speakAloud">답을 소리로 읽어 줄지. 음성 모드에서만 참이다 — 글로 물었는데 소리가 나면 놀란다.</param>
+    /// <param name="clearInput">입력칸을 비울지. 사람이 직접 친 질문만 비운다.</param>
+    private async Task SendTextAsync(string? rawText, bool speakAloud = false, bool clearInput = false)
+    {
+        if (_streaming || _sending || string.IsNullOrWhiteSpace(rawText))
         {
             return;
         }
 
-        // 담을 자리가 없으면 먼저 만든다. 만들기에 실패해도 보낸다 — 여기서 막으면 서버가 흔들릴 때 AI 가 멎는다.
-        if (_sessionId is null)
-        {
-            await NewAsync();
-        }
+        _sending = true;
+        var text = rawText.Trim();
 
-        var text = _input.Trim();
-        _input = string.Empty;
+        try
+        {
+            if (clearInput)
+            {
+                await SetInputValueAsync(string.Empty);
+            }
+
+            // 담을 자리가 없으면 먼저 만든다. 만들기에 실패해도 보낸다 — 여기서 막으면 서버가 흔들릴 때 AI 가 멎는다.
+            if (_sessionId is null)
+            {
+                await NewAsync();
+            }
+        }
+        catch
+        {
+            _sending = false;
+            throw;
+        }
 
         _messages.Add(new AiChatMessage("user", text));
 
@@ -487,6 +532,7 @@ public partial class AiChatPanel
         var slot = _messages.Count - 1;
 
         _streaming = true;
+        _sending = false;
         _scrollPending = true;
         StateHasChanged();
 
@@ -558,7 +604,9 @@ public partial class AiChatPanel
             }
 
             _streaming = false;
+            _sending = false;
             _scrollPending = true;
+            _syncInputPending = true;
 
             // 음성 모드의 한 턴을 닫는다. 다음 차례를 여기서 바로 열지 않는다 — 읽는 중에 마이크를 열면 제 소리를 받아쓴다. 읽기가 끝났다는 소식은 OnSpeechStateChanged 가 준다.
             if (speakAloud)
@@ -645,18 +693,30 @@ public partial class AiChatPanel
             }
         }
 
-        // Enter 막이는 한 번만 건다 — 글상자가 그려진 뒤여야 하므로 여기서 걸고, JS 쪽도 같은 칸에 두 번 걸리지 않게 표시를 남긴다.
-        if (!_enterArmed)
+        // 입력 처리기는 한 번만 건다 — 글상자가 그려진 뒤여야 하므로 여기서 걸고, JS 쪽도 중복 등록을 막는다.
+        if (!_inputArmed && RendererInfo.IsInteractive)
         {
-            _enterArmed = true;
+            _inputArmed = true;
 
             try
             {
-                await Js.InvokeVoidAsync("jsiniChat.armEnter", _inputRef);
+                await Js.InvokeVoidAsync("jsiniChat.initInput", _inputRef, SelfRef());
             }
-            catch (JSException)
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
             {
-                // 못 걸어도 보내기는 된다 — Enter 가 줄을 함께 바꿀 뿐이다.
+                // 못 걸어도 전송 단추 클릭은 동작한다.
+            }
+        }
+        else if (_syncInputPending && RendererInfo.IsInteractive)
+        {
+            _syncInputPending = false;
+
+            try
+            {
+                await Js.InvokeVoidAsync("jsiniChat.syncInput", _inputRef);
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
+            {
             }
         }
 
@@ -726,12 +786,14 @@ public partial class AiChatPanel
                 "import", "./_content/JSini.Web.Components/js/chat-voice.js");
 
             _voiceSupported = await _voiceJs.InvokeAsync<bool>("isSupported");
+            if (_voiceSupported == false) _syncInputPending = true;
             return _voiceJs;
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException
             or InvalidOperationException or TaskCanceledException)
         {
             _voiceSupported = false;
+            _syncInputPending = true;
             return null;
         }
     }
@@ -927,16 +989,17 @@ public partial class AiChatPanel
 
             if (sendStraightAway)
             {
-                _input = r.Text;
                 _transcribing = false;
-                await SendAsync(speakAloud: _speakReplies);
+                await SendTextAsync(r.Text, speakAloud: _speakReplies, clearInput: false);
                 return;
             }
 
             // 입력칸에 **이어 붙인다.** 덮어쓰면 적어 둔 것을 잡아먹는다.
-            _input = string.IsNullOrWhiteSpace(_input)
+            var current = await GetInputValueAsync();
+            var combined = string.IsNullOrWhiteSpace(current)
                 ? r.Text
-                : _input.TrimEnd() + " " + r.Text;
+                : current.TrimEnd() + " " + r.Text;
+            await SetInputValueAsync(combined);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException
             or InvalidOperationException or TaskCanceledException)
@@ -1158,6 +1221,18 @@ public partial class AiChatPanel
             {
                 await _speechJs.InvokeVoidAsync("stop");
                 await _speechJs.DisposeAsync();
+            }
+            catch (Exception ex) when (ex is JSException or JSDisconnectedException
+                or InvalidOperationException or TaskCanceledException or ObjectDisposedException)
+            {
+            }
+        }
+
+        if (_inputArmed)
+        {
+            try
+            {
+                await Js.InvokeVoidAsync("jsiniChat.disposeInput", _inputRef);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException
                 or InvalidOperationException or TaskCanceledException or ObjectDisposedException)
