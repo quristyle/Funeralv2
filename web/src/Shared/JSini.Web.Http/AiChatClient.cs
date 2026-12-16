@@ -44,6 +44,14 @@ public sealed record AiTranscript(bool Ok, string Text, string? Message)
 /// <param name="Configured">키까지 채워져 실제로 부를 수 있는 상태인지.</param>
 public sealed record AiChatWho(string Label, bool Configured);
 
+/// <summary>AI 채팅에서 고를 수 있는 공급자 한 칸.</summary>
+public sealed record AiChatProviderOption(
+    string Key,
+    string DisplayName,
+    string Model,
+    bool Configured,
+    bool IsDefault);
+
 /// <summary>AI쳇에서 고를 수 있는 사내 자료 카테고리. 분류는 트리 차례로 펴서 깊이를 붙여 온다.</summary>
 public sealed record AiRagScope(string Id, string Name, int ChunkCount, IReadOnlyList<AiRagFolder> Folders);
 
@@ -52,20 +60,21 @@ public sealed record AiRagFolder(long Id, string Name, int Depth);
 
 /// <summary>
 /// AI 채팅 SSE 스트리밍(<c>POST /api/ai/chat/stream</c>). GatewayClient 는 봉투를 통째로 받아 벗기므로 text/event-stream 을 못 읽어 맨 HttpClient 를 쓴다.
-/// 토큰은 공용 AuthTokenHandler 가 그대로 붙이므로 BFF 구도는 같다. 공급자는 보내지 않는다. 서버가 기본 공급자로 처리한다.
+/// 토큰은 공용 AuthTokenHandler 가 그대로 붙이므로 BFF 구도는 같다. 공급자를 비우면 서버가 기본 공급자로 처리한다.
 /// 레이아웃도 쓰므로 업무 모듈이 아닌 공용 자리에 둔다.
 /// </summary>
 public sealed class AiChatClient(HttpClient http)
 {
-    /// <summary>기본 공급자를 물어본다. 실제로 답한 AI 는 첫 답이 와야 알려지므로, 그 전에 배지에 보여 줄 설정상의 기본값이다. 실패하면 null 이며 대화를 막지 않는다(배지만 안 뜬다).</summary>
-    public async Task<AiChatWho?> GetDefaultAsync(CancellationToken cancellationToken = default)
+    /// <summary>서버에 등록된 AI 공급자 목록을 물어본다. 실패하면 빈 목록이며 대화를 막지 않는다.</summary>
+    public async Task<IReadOnlyList<AiChatProviderOption>> GetProvidersAsync(
+        CancellationToken cancellationToken = default)
     {
         try
         {
             using var document = await http.GetFromJsonAsync<JsonDocument>(
                 "ai/providers", cancellationToken);
 
-            if (document is null) return null;
+            if (document is null) return [];
 
             // 봉투: { data: { result: [ { defaultProvider, providers: [...] } ] } }
             if (!document.RootElement.TryGetProperty("data", out var data)
@@ -73,7 +82,7 @@ public sealed class AiChatClient(HttpClient http)
                 || result.ValueKind != JsonValueKind.Array
                 || result.GetArrayLength() == 0)
             {
-                return null;
+                return [];
             }
 
             var state = result[0];
@@ -81,37 +90,48 @@ public sealed class AiChatClient(HttpClient http)
                 ? dk.GetString()
                 : null;
 
-            if (defaultKey is null
-                || !state.TryGetProperty("providers", out var providers)
+            if (!state.TryGetProperty("providers", out var providers)
                 || providers.ValueKind != JsonValueKind.Array)
             {
-                return null;
+                return [];
             }
 
+            var list = new List<AiChatProviderOption>();
             foreach (var p in providers.EnumerateArray())
             {
-                if (p.TryGetProperty("key", out var key)
-                    && key.GetString() == defaultKey)
-                {
-                    var name = p.TryGetProperty("displayName", out var n)
-                        ? n.GetString() ?? defaultKey
-                        : defaultKey;
+                var key = p.TryGetProperty("key", out var k) ? k.GetString() : null;
+                if (string.IsNullOrWhiteSpace(key)) continue;
 
-                    var configured = p.TryGetProperty("configured", out var c)
-                        && c.ValueKind == JsonValueKind.True;
+                var name = p.TryGetProperty("displayName", out var n)
+                    ? n.GetString() ?? key
+                    : key;
+                var model = p.TryGetProperty("model", out var m)
+                    ? m.GetString() ?? string.Empty
+                    : string.Empty;
+                var configured = p.TryGetProperty("configured", out var c)
+                    && c.ValueKind == JsonValueKind.True;
+                var isDefault = (p.TryGetProperty("isDefault", out var d) && d.ValueKind == JsonValueKind.True)
+                    || string.Equals(key, defaultKey, StringComparison.OrdinalIgnoreCase);
 
-                    return new AiChatWho(name, configured);
-                }
+                list.Add(new AiChatProviderOption(key, name, model, configured, isDefault));
             }
 
-            return null;
+            return list;
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException
             or NotSupportedException or TaskCanceledException)
         {
-            // 곁들이 정보다. 못 받으면 배지를 접는다.
-            return null;
+            // 곁들이 정보다. 못 받으면 빈 목록으로 둔다.
+            return [];
         }
+    }
+
+    /// <summary>기본 공급자를 물어본다. 실제로 답한 AI 는 첫 답이 와야 알려지므로, 그 전에 배지에 보여 줄 설정상의 기본값이다. 실패하면 null 이며 대화를 막지 않는다(배지만 안 뜬다).</summary>
+    public async Task<AiChatWho?> GetDefaultAsync(CancellationToken cancellationToken = default)
+    {
+        var providers = await GetProvidersAsync(cancellationToken);
+        var chosen = providers.FirstOrDefault(p => p.IsDefault) ?? providers.FirstOrDefault();
+        return chosen is null ? null : new AiChatWho(chosen.DisplayName, chosen.Configured);
     }
 
     /// <summary>대화 내역을 보내고 답 조각을 스트림으로 받는다. 서버가 스트림을 닫거나 <c>[DONE]</c> 을 보내면 끝난다.</summary>
@@ -122,6 +142,7 @@ public sealed class AiChatClient(HttpClient http)
     /// <param name="ragCategory">사내 자료를 찾을 카테고리. 비우면 모든 카테고리.</param>
     /// <param name="ragFolderId">그 카테고리 안의 분류(하위 분류 포함).</param>
     /// <param name="lookup">사내 자료와 웹에서 찾아 붙일지. 본문만 읽고 옮겨야 하는 일(일정 메모)은 끈다 — 찾아 온 글의 날짜가 섞인다.</param>
+    /// <param name="provider">쓸 AI 공급자 키(<c>jsini</c> · <c>exaone</c> 등). 비우면 서버 기본 공급자.</param>
     public async IAsyncEnumerable<AiChatPart> StreamAsync(
         IReadOnlyList<AiChatMessage> messages,
         string? sessionId = null,
@@ -129,14 +150,16 @@ public sealed class AiChatClient(HttpClient http)
         string? ragCategory = null,
         long? ragFolderId = null,
         [EnumeratorCancellation] CancellationToken cancellationToken = default,
-        bool lookup = true)
+        bool lookup = true,
+        string? provider = null)
     {
+        var selectedProvider = string.IsNullOrWhiteSpace(provider) ? null : provider.Trim();
         using var request = new HttpRequestMessage(HttpMethod.Post, "ai/chat/stream")
         {
             // System.Net.Http.Json 기본이 웹 규칙(camelCase)이라 서버 바인딩과 맞는다.
             Content = lookup
-                ? JsonContent.Create(new { messages, sessionId, ragOnly, ragCategory, ragFolderId })
-                : JsonContent.Create(new { messages, sessionId, preferRag = false, web = false }),
+                ? JsonContent.Create(new { messages, sessionId, ragOnly, ragCategory, ragFolderId, provider = selectedProvider })
+                : JsonContent.Create(new { messages, sessionId, preferRag = false, web = false, provider = selectedProvider }),
         };
         request.Headers.Accept.ParseAdd("text/event-stream");
 

@@ -47,6 +47,11 @@ public class OpenAIRequest
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public OpenAIStreamOptions? stream_options { get; set; }
 
+    /// <summary>추론 모델(K-EXAONE 등)의 생각 깊이(low · high · max). null 이면 직렬화에서 빠져 다른 공급자에 영향을 주지 않는다.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(
+        Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? reasoning_effort { get; set; }
+
     /// <summary>OpenRouter 전용 라우팅 조건. 다른 공급자에게는 보내지 않는다(null 이면 빠진다).</summary>
     [System.Text.Json.Serialization.JsonIgnore(
         Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]

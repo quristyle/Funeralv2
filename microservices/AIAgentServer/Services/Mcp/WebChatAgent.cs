@@ -235,6 +235,10 @@ public sealed class WebChatAgent
             ["temperature"] = 0.3,
             ["max_tokens"] = target.MaxTokens > 0 ? target.MaxTokens : 2000,
         };
+        if (!string.IsNullOrWhiteSpace(target.Effort))
+        {
+            payload["reasoning_effort"] = target.Effort.Trim();
+        }
         if (tools is not null) payload["tools"] = JsonNode.Parse(tools.ToJsonString());
 
         using var req = new HttpRequestMessage(HttpMethod.Post, target.ApiBase)

@@ -5471,6 +5471,73 @@ a.jsini-social__btn:focus-visible {
   white-space: nowrap;
 }
 
+.jsini-chat__header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+}
+
+/* AI 공급자 전환(JSINI 로컬 ↔ EXAONE) 세그먼트 토글 */
+.jsini-chat__provider-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--jsini-border);
+  background: color-mix(in srgb, var(--jsini-text-muted) 8%, var(--jsini-surface));
+  gap: 0.15rem;
+}
+
+.jsini-chat__provider-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.75rem;
+  padding: 0 0.55rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.jsini-chat__provider-btn:hover:not(:disabled):not(.is-active) {
+  color: var(--jsini-text);
+  background: color-mix(in srgb, var(--jsini-text-muted) 10%, transparent);
+}
+
+.jsini-chat__provider-btn.is-active {
+  background: var(--jsini-accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+.jsini-chat__provider-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 좁은 폭(서랍·모바일)에서는 모델 뱃지를 접어 제목과 전환 토글 자리를 지킨다. */
+.jsini-chat--drawer .jsini-chat__model-badge {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .jsini-chat__model-badge {
+    display: none;
+  }
+  .jsini-chat__provider-btn {
+    padding: 0 0.45rem;
+  }
+}
+
 /* 대화 제목 (클릭 시 이름 변경) */
 .jsini-chat__header-title {
   display: inline-flex;

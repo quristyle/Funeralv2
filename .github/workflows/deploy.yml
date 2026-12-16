@@ -520,11 +520,15 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           CONSOLE_USERNAME: ${{ secrets.CONSOLE_USERNAME }}
           CONSOLE_PASSWORD: ${{ secrets.CONSOLE_PASSWORD }}
+          EXAONE_API_KEY: ${{ secrets.EXAONE_API_KEY }}
         run: |
           cp deploy/docker/docker-compose.prod.yml /srv/jsini/docker-compose.yml
           echo "TAG=${{ github.sha }}" > /srv/jsini/.env
           if [ -n "$SMTP_PASSWORD" ]; then
             printf 'SMTP_PASSWORD=%s\n' "$SMTP_PASSWORD" >> /srv/jsini/.env
+          fi
+          if [ -n "$EXAONE_API_KEY" ]; then
+            printf 'EXAONE_API_KEY=%s\n' "$EXAONE_API_KEY" >> /srv/jsini/.env
           fi
           # 운영 제어판 계정. **비어 있으면 compose 의 기본값(quri / 1)이 그대로 선다** —
           # 도커 소켓을 쥔 화면이 공개 도메인에 그 비밀번호로 서 있다는 뜻이다.

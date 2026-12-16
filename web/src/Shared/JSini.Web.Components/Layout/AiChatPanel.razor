@@ -22,7 +22,7 @@
             {
                 <div class="jsini-chat__model-badge" title="@_whoHint">
                     <span class="jsini-chat__who-dot @(_whoLive ? "is-live" : "")"></span>
-                    <span class="jsini-chat__model-name">@(_whoLive ? _who : "JSini AI")</span>
+                    <span class="jsini-chat__model-name">@_who</span>
                 </div>
             }
         </div>
@@ -53,6 +53,27 @@
                     }
                 </div>
             }
+        </div>
+
+        <div class="jsini-chat__header-right">
+            <div class="jsini-chat__provider-switch" role="group" aria-label="AI 모델 전환">
+                <button type="button"
+                        class="jsini-chat__provider-btn @(_selectedProvider == JsiniProviderKey ? "is-active" : "")"
+                        aria-pressed="@(_selectedProvider == JsiniProviderKey ? "true" : "false")"
+                        title="@ProviderButtonTitle(JsiniProviderKey, "JSINI (로컬 LLM)")"
+                        disabled="@_streaming"
+                        @onclick="@(() => SelectProviderAsync(JsiniProviderKey))">
+                    JSINI 로컬
+                </button>
+                <button type="button"
+                        class="jsini-chat__provider-btn @(_selectedProvider == ExaoneProviderKey ? "is-active" : "")"
+                        aria-pressed="@(_selectedProvider == ExaoneProviderKey ? "true" : "false")"
+                        title="@ProviderButtonTitle(ExaoneProviderKey, "EXAONE (K-EXAONE)")"
+                        disabled="@_streaming"
+                        @onclick="@(() => SelectProviderAsync(ExaoneProviderKey))">
+                    EXAONE
+                </button>
+            </div>
         </div>
     </header>
 

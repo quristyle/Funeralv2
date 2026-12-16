@@ -30,7 +30,7 @@ public sealed class AiProvider
     public const string OpenAiProtocol = "openai";
     public const string AnthropicProtocol = "anthropic";
 
-    /// <summary>생각 깊이(low ~ max). Anthropic 전용, 비우면 공급자 기본값. 생각도 MaxTokens 를 같이 쓰므로 대화 기본은 medium.</summary>
+    /// <summary>생각 깊이(low ~ max). 추론 강도를 받는 공급자(Anthropic · EXAONE 등)에서 쓰며 비우면 공급자 기본값이다.</summary>
     public string Effort { get; init; } = string.Empty;
 
     /// <summary>다른 공급자가 실패했을 때 이곳으로 넘겨도 되는지. 기본 허용. 유료(Anthropic)는 사람이 직접 고른 때만 부르도록 끈다.</summary>
@@ -84,6 +84,9 @@ public sealed class AiProviderRegistry
 {
     /// <summary>로컬 LLM. 이 저장소에서 원래 쓰던 것.</summary>
     public const string JsiniKey = "jsini";
+
+    /// <summary>LG AI연구원 EXAONE API (K-EXAONE).</summary>
+    public const string ExaoneKey = "exaone";
 
     /// <summary>Groq 무료 플랜.</summary>
     public const string GroqKey = "groq";
@@ -197,12 +200,18 @@ public sealed class AiProviderRegistry
 
     private static AiProvider ReadProvider(string key, IConfiguration section)
     {
+        // 운영 appsettings.Local.json 이 환경변수를 이기므로 시크릿으로 키를 주입할 때는 Local 에 없는 ApiKeyOverride 가 먼저다.
+        var apiKeyOverride = section["ApiKeyOverride"];
+        var apiKey = !string.IsNullOrWhiteSpace(apiKeyOverride)
+            ? apiKeyOverride.Trim()
+            : section["ApiKey"] ?? string.Empty;
+
         return new AiProvider
         {
             Key = key,
             DisplayName = section["DisplayName"] ?? key,
             ApiBase = section["ApiBase"] ?? string.Empty,
-            ApiKey = section["ApiKey"] ?? string.Empty,
+            ApiKey = apiKey,
             Model = section["Model"] ?? string.Empty,
             Protocol = section["Protocol"] ?? AiProvider.OpenAiProtocol,
             Effort = section["Effort"] ?? string.Empty,

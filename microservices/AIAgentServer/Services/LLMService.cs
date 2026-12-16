@@ -339,15 +339,27 @@ public class LLMService : ILLMService
 
         // 사용량은 finally 에서 적는다 — 토큰 수는 맨 마지막 조각에 실리고, 중간에 끊겨도 쓴 토큰은 남아야 한다. yield 고리는 catch 로 못 감싸지만 finally 는 된다.
         var streamed = false;
+        var startedVisible = false;
         try
         {
             await foreach (var content in response.ReadDeltasAsync())
             {
                 var visible = reasoning.Feed(content);
+                if (!startedVisible && visible.Length > 0)
+                {
+                    // K-EXAONE 등 추론 모델은 첫 본문 조각 앞에 빈 줄(\n\n)을 붙여 보낸다.
+                    visible = visible.TrimStart('\r', '\n');
+                    if (visible.Length > 0) startedVisible = true;
+                }
                 if (visible.Length > 0) yield return ChatStreamPart.Content(visible);
             }
 
             var tail = reasoning.Flush();
+            if (!startedVisible && tail.Length > 0)
+            {
+                tail = tail.TrimStart('\r', '\n');
+                if (tail.Length > 0) startedVisible = true;
+            }
             if (tail.Length > 0) yield return ChatStreamPart.Content(tail);
 
             streamed = true;
@@ -362,7 +374,7 @@ public class LLMService : ILLMService
         }
 
             // 전부 생각이었다. 스트리밍은 헤더를 보냈으므로 예외 대신 답 자리에 안내를 쓴다.
-        if (!reasoning.EmittedAnything)
+        if (!startedVisible)
         {
             _logger.LogWarning(
                 "{Provider}({Model}) 이 생각 과정만 돌려주었습니다.",
@@ -1089,7 +1101,7 @@ public class LLMService : ILLMService
             response.Usage);
     }
 
-    private static OpenAIRequest BuildRequest(
+    internal static OpenAIRequest BuildRequest(
         AiProvider provider,
         string model,
         List<Message> messages,
@@ -1112,6 +1124,9 @@ public class LLMService : ILLMService
 
             // 스트리밍은 기본으로 토큰 수를 안 준다. 사람이 쓰는 길이 스트리밍이라 켜 둔다(끄면 사용량의 토큰 칸이 빈다).
             stream_options = stream ? new OpenAIStreamOptions() : null,
+
+            // 추론 강도(low · high · max). 설정된 공급자(EXAONE 등)에만 싣고 비어 있으면 직렬화에서 뺀다.
+            reasoning_effort = string.IsNullOrWhiteSpace(provider.Effort) ? null : provider.Effort.Trim(),
 
             // 유료 경로 금지의 두 번째 방어선 — 모델 이름 검사(FreeModelGuard)와 별개로 본문에 max_price=0 을 싣는다.
             // 필요 없는 공급자(로컬 · Groq)에게는 보내지 않는다(null → 직렬화 제외).
@@ -1621,6 +1636,7 @@ public class LLMService : ILLMService
         var error = await response.Content.ReadAsStringAsync();
         var status = response.StatusCode;
         var retryAfter = ReadRetryAfterSeconds(response) ?? ReadRetryAfterFromBody(error);
+        var dayRemaining = ReadHeader(response, "x-day-rate-limit-remaining");
         response.Dispose();
 
         // ── 무료 한도 초과 ──────────────────────────────────
@@ -1629,7 +1645,8 @@ public class LLMService : ILLMService
         if (status == HttpStatusCode.TooManyRequests)
         {
             var wait = retryAfter is null ? "잠시" : $"{retryAfter}초";
-            var accountWide = LooksAccountWideLimit(error);
+            var accountWide = LooksAccountWideLimit(error)
+                || string.Equals(dayRemaining, "0", StringComparison.Ordinal);
 
             _logger.LogWarning(
                 "{Provider}({Model}) 한도 초과(429). 범위: {Scope}. {Wait} 후 재시도 가능. 응답: {Error}",
@@ -1741,14 +1758,18 @@ public class LLMService : ILLMService
     }
 
     /// <summary>응답 헤더의 한도 정보를 기록해 둔다. 상태 화면이 읽는다. 사용량을 알려고 따로 호출하지 않는다</summary>
-    private static void RecordUsage(AiProvider provider, HttpResponseMessage response, int latencyMs)
+    internal static void RecordUsage(AiProvider provider, HttpResponseMessage response, int latencyMs)
     {
         AiUsageTracker.Record(
             provider.Key,
             ok: response.IsSuccessStatusCode,
             latencyMs: latencyMs,
-            limitRequests: ReadHeader(response, "x-ratelimit-limit-requests"),
-            remainingRequests: ReadHeader(response, "x-ratelimit-remaining-requests"),
+            limitRequests: ReadHeader(response, "x-ratelimit-limit-requests")
+                ?? ReadHeader(response, "x-day-rate-limit")
+                ?? ReadHeader(response, "x-minute-rate-limit"),
+            remainingRequests: ReadHeader(response, "x-ratelimit-remaining-requests")
+                ?? ReadHeader(response, "x-day-rate-limit-remaining")
+                ?? ReadHeader(response, "x-minute-rate-limit-remaining"),
             limitTokens: ReadHeader(response, "x-ratelimit-limit-tokens"),
             remainingTokens: ReadHeader(response, "x-ratelimit-remaining-tokens"),
             resetRequests: ReadHeader(response, "x-ratelimit-reset-requests"),
@@ -1758,7 +1779,8 @@ public class LLMService : ILLMService
     /// <summary>남은 무료 한도를 로그에 남긴다. 잔량이 적을 때만 경고로 올린다.</summary>
     private void LogRemainingQuota(AiProvider provider, HttpResponseMessage response)
     {
-        var remainingRequests = ReadHeader(response, "x-ratelimit-remaining-requests");
+        var remainingRequests = ReadHeader(response, "x-ratelimit-remaining-requests")
+            ?? ReadHeader(response, "x-day-rate-limit-remaining");
         var remainingTokens = ReadHeader(response, "x-ratelimit-remaining-tokens");
 
         if (remainingRequests is null && remainingTokens is null) return;
@@ -1779,7 +1801,7 @@ public class LLMService : ILLMService
             provider.Key, remainingRequests ?? "?", remainingTokens ?? "?");
     }
 
-    private static int? ReadRetryAfterSeconds(HttpResponseMessage response)
+    internal static int? ReadRetryAfterSeconds(HttpResponseMessage response)
     {
         if (response.Headers.RetryAfter?.Delta is { } delta)
         {
@@ -1788,8 +1810,15 @@ public class LLMService : ILLMService
 
         // Groq 는 소수(예: "7.66")로도 보낸다. TimeSpan 파싱이 실패하는 값이라 직접 읽는다.
         var raw = ReadHeader(response, "retry-after");
-        return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds)
-            ? (int)Math.Ceiling(seconds)
+        if (double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
+        {
+            return (int)Math.Ceiling(seconds);
+        }
+
+        // EXAONE 등 밀리초 단위로 내려 주는 공급자 대응.
+        var rawMs = ReadHeader(response, "retry-after-ms");
+        return double.TryParse(rawMs, NumberStyles.Float, CultureInfo.InvariantCulture, out var ms) && ms > 0
+            ? (int)Math.Ceiling(ms / 1000.0)
             : null;
     }
 

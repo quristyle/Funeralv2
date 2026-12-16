@@ -291,6 +291,10 @@ services:
       HelpDesk__Endpoint: http://helpdesk:8080
       ProjMng__Endpoint: http://projmng:8080
       Notification__Endpoint: http://notify:8080
+
+      # EXAONE API 키. 아래 Local.json 이 환경변수를 이겨서 Local 에 없는 열쇠로 덮는다.
+      # 값은 .env 의 EXAONE_API_KEY 이고 배포가 저장소 시크릿에서 적는다 — 비면 Local 값을 쓴다.
+      AI__Providers__exaone__ApiKeyOverride: ${EXAONE_API_KEY:-}
     volumes:
       - /srv/jsini/config/AIAgentServer/appsettings.Local.json:/app/appsettings.Local.json:ro
       # RAG 문서함. **사람이 올린 파일이라 컨테이너 안에 두면 안 된다** —

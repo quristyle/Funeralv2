@@ -41,6 +41,9 @@ public partial class AiChatPanel
     private string? _input;
     private bool _streaming;
 
+    private const string JsiniProviderKey = "jsini";
+    private const string ExaoneProviderKey = "exaone";
+
     /// <summary>배지에 쓸 글. 비면 배지를 접는다(정보를 못 받았을 때).</summary>
     private string? _who;
 
@@ -49,6 +52,12 @@ public partial class AiChatPanel
 
     /// <summary><b>실제로 답한</b> 공급자인가. 기본값만 아는 상태와 점 색으로 가른다.</summary>
     private bool _whoLive;
+
+    /// <summary>지금 고른 AI 공급자(<c>jsini</c> · <c>exaone</c>). 기기에 남는다(PortalBoot.AiChatProviderKey).</summary>
+    private string _selectedProvider = JsiniProviderKey;
+
+    /// <summary>서버가 내려 준 AI 공급자 상태 목록.</summary>
+    private IReadOnlyList<AiChatProviderOption> _providers = [];
 
     private ElementReference _logRef;
 
@@ -255,18 +264,9 @@ public partial class AiChatPanel
             return;
         }
 
-        // 물어보기 전에 보여 줄 값. 못 받아도 대화는 그대로 된다 — 배지만 안 뜬다.
-        if (await Chat.GetDefaultAsync() is { } who)
-        {
-            _who = who.Configured
-                ? $"기본 AI: {who.Label}"
-                : $"기본 AI: {who.Label} (설정 미완)";
-
-            _whoHint = who.Configured
-                ? "설정된 기본 AI 입니다. 실제로 답한 AI 는 첫 답변 뒤에 표시됩니다."
-                : "키가 채워지지 않아 이 AI 로는 부를 수 없습니다. "
-                    + "물어보면 자동으로 다른 AI 가 답합니다.";
-        }
+        // 물어보기 전에 보여 줄 값. 못 받아도 대화는 그대로 된다 — 기본 라벨만 띄운다.
+        _providers = await Chat.GetProvidersAsync();
+        RefreshWhoForSelection();
 
         await ReloadSessionsAsync();
 
@@ -279,6 +279,60 @@ public partial class AiChatPanel
         {
             await OpenAsync(open.Id);
         }
+    }
+
+    private async Task SelectProviderAsync(string providerKey)
+    {
+        var normalized = PortalBoot.NormalizeAiChatProvider(providerKey);
+        if (_streaming || string.Equals(_selectedProvider, normalized, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _selectedProvider = normalized;
+        _whoLive = false;
+        RefreshWhoForSelection();
+
+        await Boot.SetAiChatProviderAsync(normalized);
+    }
+
+    private void RefreshWhoForSelection()
+    {
+        var option = _providers.FirstOrDefault(p =>
+            string.Equals(p.Key, _selectedProvider, StringComparison.OrdinalIgnoreCase));
+
+        if (option is not null)
+        {
+            _who = option.Configured
+                ? (string.IsNullOrWhiteSpace(option.Model)
+                    ? option.DisplayName
+                    : $"{option.DisplayName} · {option.Model}")
+                : $"{option.DisplayName} (설정 미완)";
+
+            _whoHint = option.Configured
+                ? "선택한 AI 입니다. 실제로 답한 AI 는 첫 답변 뒤에 표시됩니다."
+                : "API 키가 설정되지 않아 이 AI 로는 호출할 수 없습니다.";
+            return;
+        }
+
+        _who = _selectedProvider == ExaoneProviderKey ? "EXAONE (K-EXAONE)" : "JSINI (로컬 LLM)";
+        _whoHint = "선택한 AI 입니다. 실제로 답한 AI 는 첫 답변 뒤에 표시됩니다.";
+    }
+
+    private string ProviderButtonTitle(string key, string fallbackLabel)
+    {
+        var option = _providers.FirstOrDefault(p =>
+            string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
+
+        if (option is null) return $"{fallbackLabel} 으로 전환";
+
+        var name = string.IsNullOrWhiteSpace(option.Model)
+            ? option.DisplayName
+            : $"{option.DisplayName} ({option.Model})";
+
+        return option.Configured
+            ? $"{name} 으로 전환"
+            : $"{name} — 설정 미완(API 키 확인 필요)";
     }
 
     private async Task ReloadSessionsAsync()
@@ -457,7 +511,8 @@ public partial class AiChatPanel
             var (ragCategory, ragFolderId) = _ragOnly ? EffectiveRagScope() : (null, null);
 
             await foreach (var part in Chat.StreamAsync(
-                context, turnSession, _ragOnly, ragCategory, ragFolderId, _cts.Token))
+                context, turnSession, _ragOnly, ragCategory, ragFolderId, _cts.Token,
+                provider: _selectedProvider))
             {
                 if (part.IsUsedMarker && part.Notice is { Length: > 0 } used)
                 {
@@ -567,13 +622,22 @@ public partial class AiChatPanel
             try
             {
                 var boot = await Boot.ReadAsync();
+                var changed = false;
                 _ragScope = boot.AiRagScope;
                 if (boot.AiRagOnly != _ragOnly)
                 {
                     _ragOnly = boot.AiRagOnly;
                     if (_ragOnly) await LoadRagScopesAsync();
-                    StateHasChanged();
+                    changed = true;
                 }
+                if (!string.Equals(boot.AiChatProvider, _selectedProvider, StringComparison.OrdinalIgnoreCase))
+                {
+                    _selectedProvider = boot.AiChatProvider;
+                    _whoLive = false;
+                    RefreshWhoForSelection();
+                    changed = true;
+                }
+                if (changed) StateHasChanged();
             }
             catch (Exception ex) when (ex is JSException or InvalidOperationException)
             {

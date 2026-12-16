@@ -55,6 +55,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
     /// <summary>「사내 자료 전용」에서 찾을 범위. <c>카테고리</c> 또는 <c>카테고리/분류id</c>. 없으면 모든 카테고리.</summary>
     public const string AiRagScopeKey = "jsini-ai-rag-scope";
 
+    /// <summary>AI 채팅에서 고른 LLM 공급자(<c>jsini</c> · <c>exaone</c>). 없으면 기본(<c>jsini</c>).</summary>
+    public const string AiChatProviderKey = "jsini-ai-chat-provider";
+
     /// <summary>
     /// 이 브라우저에서 위치를 마지막으로 다룬 시각(UTC, o 꼴). 저장·닫힘·이미 줬음 모두 찍는다.
     /// 서버를 부르기 전에 판단하려고 기기에 둔다 — 화면을 옮길 때마다 서버를 부르지 않게 한다.
@@ -133,6 +136,7 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
         GeoSyncedAtKey,
         AiRagOnlyKey,
         AiRagScopeKey,
+        AiChatProviderKey,
         FabPositionKey,
         FabHiddenKey,
         HelpDeskFabPositionKey,
@@ -498,6 +502,29 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
 
         Remember(state => state.WithAiRagScope(scope));
     }
+
+    /// <summary>AI 채팅 공급자 선택을 브라우저에 저장한다. 기본값(<c>jsini</c>)이면 열쇠를 지운다.</summary>
+    public async Task SetAiChatProviderAsync(string? provider)
+    {
+        var normalized = NormalizeAiChatProvider(provider);
+        try
+        {
+            if (normalized != "jsini") await js.InvokeVoidAsync("localStorage.setItem", AiChatProviderKey, normalized);
+            else await js.InvokeVoidAsync("localStorage.removeItem", AiChatProviderKey);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException)
+        {
+            logger.LogDebug(ex, "AI 채팅 공급자 선택을 브라우저에 남기지 못했다.");
+        }
+
+        Remember(state => state.WithAiChatProvider(normalized));
+    }
+
+    /// <summary>AI 채팅 화면에서 전환 가능한 공급자 키로 정규화한다. 모르는 값이면 <c>jsini</c>.</summary>
+    public static string NormalizeAiChatProvider(string? provider) =>
+        string.Equals(provider?.Trim(), "exaone", StringComparison.OrdinalIgnoreCase)
+            ? "exaone"
+            : "jsini";
 
     /// <summary>아래 띠를 쓸지가 바뀌었을 때 알린다.</summary>
     public event Action<bool>? BottomNavHiddenChanged;
@@ -894,6 +921,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
         /// <summary>「사내 자료 전용」의 찾을 범위(<see cref="AiRagScopeKey"/>). null 이면 모든 카테고리.</summary>
         public string? AiRagScope { get; private set; }
 
+        /// <summary>AI 채팅에서 고른 LLM 공급자(<see cref="AiChatProviderKey"/>). 기본은 <c>jsini</c>.</summary>
+        public string AiChatProvider { get; private set; } = "jsini";
+
         /// <summary>이 한 벌에서 한 칸만 갈아 끼운 새 것. 다시 읽지 않는다 — 회로당 한 번 읽은 값이라 고치기 전 값이 되살아난다.</summary>
         private BrowserState Patch(Action<BrowserState> change)
         {
@@ -942,6 +972,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
         internal BrowserState WithAiRagOnly(bool value) => Patch(c => c.AiRagOnly = value);
 
         internal BrowserState WithAiRagScope(string? value) => Patch(c => c.AiRagScope = value);
+
+        internal BrowserState WithAiChatProvider(string value) =>
+            Patch(c => c.AiChatProvider = NormalizeAiChatProvider(value));
 
         /// <summary>계정에 담긴 것을 얹은 새 한 벌. 계정에 열쇠가 없는 칸(기본값)은 건드리지 않는다.</summary>
         internal BrowserState WithAccountPrefs(PortalPrefsData account) => Patch(c =>
@@ -992,6 +1025,7 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
             ZoomUnlocked = Has(wire.Local, ZoomUnlockedKey),
             AiRagOnly = Has(wire.Local, AiRagOnlyKey),
             AiRagScope = Get(wire.Local, AiRagScopeKey),
+            AiChatProvider = NormalizeAiChatProvider(Get(wire.Local, AiChatProviderKey)),
         };
 
         /// <summary>저장해 둔 시각을 UTC 로 푼다. 이상하면 null. AdjustToUniversal 을 빼면 기기 시간대로 풀려 시차만큼 어긋난다.</summary>
