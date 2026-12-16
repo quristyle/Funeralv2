@@ -21,6 +21,9 @@ public partial class AutoGrid
     /// 켜면 머리줄 건수가 보이는 줄 수와 갈라지므로 머리줄에는 늘 총 건수를 적는다.</summary>
     [Parameter] public bool SearchBox { get; set; }
 
+    /// <summary>휴대폰에서도 카드로 펴지 않고 표로 둔다면 거짓. 칸이 프로시저마다 달라 줄 하나가 한 장으로 읽히지 않는 표가 그렇다.</summary>
+    [Parameter] public bool MobileCards { get; set; } = true;
+
     /// <summary>칸 하나의 기본 너비(px). 기본값 120.</summary>
     [Parameter] public int? ColumnWidth { get; set; } = 120;
 

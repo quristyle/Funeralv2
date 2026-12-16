@@ -137,8 +137,9 @@
                         <div class="jsini-hint">@Description</div>
                     }
 
-                    @* 결과 칸은 프로시저마다 달라 표 전체를 훑는 검색칸을 켠다. 쪽을 나누지 않는다(AllRows) — 한 묶음으로 훑는 화면이다. *@
-                    <AutoGrid Data="@_rows" Loading="@Loading" SearchBox="true" AllRows="true" />
+                    @* 결과 칸은 프로시저마다 달라 표 전체를 훑는 검색칸을 켠다. 쪽을 나누지 않는다(AllRows) — 한 묶음으로 훑는 화면이다.
+                       휴대폰에서도 표로 둔다(MobileCards=false) — 결과는 줄끼리 견주어 읽는 것이라 카드로 펴면 견줄 수 없다. 오른쪽 클릭 창으로 카드로 바꿀 수 있다. *@
+                    <AutoGrid Data="@_rows" Loading="@Loading" SearchBox="true" AllRows="true" MobileCards="false" />
                 </ChildContent>
             </CommCont>
         }

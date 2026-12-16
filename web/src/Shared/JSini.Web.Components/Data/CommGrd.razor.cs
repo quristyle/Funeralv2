@@ -1271,7 +1271,7 @@ public partial class CommGrd<TItem>
                 ? "commgrd__cell--act"
                 : $"{e.CssClass} commgrd__cell--act";
         }
-        else if (MobileCards)
+        else if (HasCardClass)
         {
             LabelForCard(e);
         }
