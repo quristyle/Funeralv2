@@ -3886,3 +3886,28 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ── 고인 등록 · 시설 사용 체크 목록 ── */
+.fn-facility-picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--bs-border-color, #e6e7e9);
+  margin-bottom: 1rem;
+}
+
+.fn-facility-pick .fn-note {
+  margin-left: 0.375rem;
+}
+
+.fn-facility-name {
+  font-weight: 600;
+  margin-right: 0.5rem;
+}
+
+@media (max-width: 767px) {
+  .fn-facility-picks {
+    grid-template-columns: 1fr;
+  }
+}

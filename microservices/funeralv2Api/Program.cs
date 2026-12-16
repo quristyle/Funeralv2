@@ -63,6 +63,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddScoped<IDemoService, DemoService>();
 builder.Services.AddScoped<IBuildingService, BuildingService>();
 builder.Services.AddScoped<IFloorService, FloorService>();
+builder.Services.AddScoped<IFacilityService, FacilityService>();
 builder.Services.AddScoped<IRoomService, RoomService>();
 builder.Services.AddScoped<IDeviceService, DeviceService>();
 builder.Services.AddScoped<IDeviceAttributeService, DeviceAttributeService>();
@@ -168,6 +169,7 @@ app.UseCors("AllowAll");
 app.MapExampleEndpoints();
 app.MapBuildingEndpoints();
 app.MapFloorEndpoints();
+app.MapFacilityEndpoints();
 app.MapRoomEndpoints();
 app.MapDeviceEndpoints();
 app.MapPlayerUpdateEndpoints(); // 원격 업그레이드 지시 · 버전 조회 (D-P3 · D-P4)

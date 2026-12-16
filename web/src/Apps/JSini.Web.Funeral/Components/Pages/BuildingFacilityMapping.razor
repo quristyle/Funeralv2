@@ -1,0 +1,86 @@
+@page "/funeral/building/facility-map"
+@attribute [RouteKey("funeral.building.facility-map")]
+
+@* [건물별 시설] — 건물 하나를 고르면 사용 중인 공통 시설 전부가 지정 여부와 함께 온다. 고인 등록의 「시설 사용」은 그 고인 호실의 건물에 여기서 지정한 시설만 보여 준다.
+   저장은 통째로 바꾼다. 체크를 푼 시설은 지정이 풀린다. 단가를 비우면 시설의 기본 단가를 쓴다. *@
+
+@inherits DataPage
+
+<PageTitle>건물별 시설 · 장례식장</PageTitle>
+
+<CommSch OnSearch="@LoadMappingAsync" MobileSummary="@ConditionSummary">
+    <Fields>
+        <CommSchItem Label="건물">
+            <DxComboBox Data="@_buildings" @bind-Value="_buildingId"
+                        TextFieldName="@nameof(Building.Name)" ValueFieldName="@nameof(Building.Id)"
+                        Style="width: 240px" />
+        </CommSchItem>
+    </Fields>
+
+    <Actions>
+        @if (_buildingId is not null && _rows.Count > 0)
+        {
+            <span class="jsini-badge">@_rows.Count(r => r.Assigned) / @_rows.Count</span>
+
+            <DxButton Text="전체 선택" RenderStyle="ButtonRenderStyle.Secondary"
+                      Click="@(() => ToggleAll(true))" />
+            <DxButton Text="전체 해제" RenderStyle="ButtonRenderStyle.Secondary"
+                      Click="@(() => ToggleAll(false))" />
+        }
+
+        <PermissionView Action="MenuAction.Update">
+            <DxButton Text="지정 저장" RenderStyle="ButtonRenderStyle.Secondary"
+                      IconCssClass="jsini-icon-check"
+                      Enabled="@(_buildingId is not null)" Click="@SaveAsync" />
+        </PermissionView>
+    </Actions>
+</CommSch>
+
+@if (_buildingId is not null)
+{
+    <CommCont>
+    <CommGrd TItem="BuildingFacility" Data="@_rows" PageSize="20"
+             ShowCheckColumn="false"
+             ExportName="건물별시설"
+             Reload="@LoadMappingAsync">
+        <Columns>
+            <DxGridDataColumn Caption="지정" Width="70">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var r = (BuildingFacility)cell.DataItem;
+                    }
+                    <DxCheckBox Checked="@r.Assigned" CheckedChanged="@((bool v) => r.Assigned = v)" />
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn FieldName="@nameof(BuildingFacility.Name)" Caption="시설" MinWidth="140" />
+            <DxGridDataColumn FieldName="@nameof(BuildingFacility.Category)" Caption="분류" Width="90" />
+            <DxGridDataColumn FieldName="@nameof(BuildingFacility.ChargeUnit)" Caption="과금 단위" Width="90">
+                <CellDisplayTemplate Context="cell">@FacilityChargeUnits.NameOf(((BuildingFacility)cell.DataItem).ChargeUnit)</CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn FieldName="@nameof(BuildingFacility.DefaultPrice)" Caption="기본 단가" Width="110"
+                              DisplayFormat="N0" TextAlignment="GridTextAlignment.Right" />
+            <DxGridDataColumn Caption="이 건물 단가" Width="150">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var r = (BuildingFacility)cell.DataItem;
+                    }
+                    <DxSpinEdit Value="@r.UnitPrice" ValueChanged="@((decimal? v) => r.UnitPrice = v)"
+                                ValueExpression="@(() => r.UnitPrice)"
+                                MinValue="0m" Increment="10000m" DisplayFormat="N0"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                Enabled="@r.Assigned" />
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn Caption="정렬" Width="100">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var r = (BuildingFacility)cell.DataItem;
+                    }
+                    <DxSpinEdit Value="@r.SortOrder" ValueChanged="@((int v) => r.SortOrder = v)"
+                                ValueExpression="@(() => r.SortOrder)" MinValue="0" Enabled="@r.Assigned" />
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+        </Columns>
+    </CommGrd>
+    </CommCont>
+}

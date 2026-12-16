@@ -41,6 +41,30 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task DeleteFloorAsync(string id, CancellationToken ct = default)
         => gateway.DeleteAsync($"funeral/building/floor/{id}", ct);
 
+    // ── 시설 ────────────────────────────────────────────────────
+
+    public Task<IReadOnlyList<Facility>> GetFacilitiesAsync(bool activeOnly = false, CancellationToken ct = default)
+        => gateway.GetListAsync<Facility>("funeral/building/facility/list" + Query(("activeOnly", activeOnly ? "true" : null)), ct);
+
+    public Task CreateFacilityAsync(Facility data, CancellationToken ct = default)
+        => gateway.PostAsync("funeral/building/facility", data, ct);
+
+    public Task UpdateFacilityAsync(string id, Facility data, CancellationToken ct = default)
+        => gateway.PutAsync($"funeral/building/facility/{id}", data, ct);
+
+    public Task DeleteFacilityAsync(string id, CancellationToken ct = default)
+        => gateway.DeleteAsync($"funeral/building/facility/{id}", ct);
+
+    /// <summary>건물 하나에서 본 시설. <paramref name="assignedOnly"/> 면 그 건물에 지정된 사용 중 시설만(고인 등록의 고르개).</summary>
+    public Task<IReadOnlyList<BuildingFacility>> GetBuildingFacilitiesAsync(string buildingId, bool assignedOnly = false, CancellationToken ct = default)
+        => gateway.GetListAsync<BuildingFacility>(
+            $"funeral/building/facility/building/{buildingId}" + Query(("assignedOnly", assignedOnly ? "true" : null)), ct);
+
+    /// <summary>건물의 시설 지정을 통째로 바꾼다. 목록에 없는 시설은 지정이 풀린다.</summary>
+    public Task SaveBuildingFacilitiesAsync(string buildingId, IReadOnlyList<BuildingFacility> assigned, CancellationToken ct = default)
+        => gateway.PutAsync($"funeral/building/facility/building/{buildingId}",
+            new { items = assigned.Select(a => new { a.FacilityId, a.UnitPrice, a.SortOrder, a.Remark }).ToList() }, ct);
+
     // ── 호실 ────────────────────────────────────────────────────
 
     public Task<IReadOnlyList<Room>> GetRoomsAsync(

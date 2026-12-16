@@ -59,20 +59,20 @@
                         <div class="fn-decedit-room">
                             <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
                                         ValueFieldName="@nameof(Building.Id)"
-                                        Value="@_pickBuildingId" ValueChanged="@((string? v) => PickBuilding(v))"
+                                        Value="@_pickBuildingId" ValueChanged="@((string? v) => PickBuildingAsync(v))"
                                         ValueExpression="@(() => _pickBuildingId)"
                                         Enabled="@CanPickRoom" NullText="건물"
                                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                             <DxComboBox Data="@FloorChoices" TextFieldName="@nameof(Floor.Name)"
                                         ValueFieldName="@nameof(Floor.Id)"
-                                        Value="@_pickFloorId" ValueChanged="@((string? v) => PickFloor(v))"
+                                        Value="@_pickFloorId" ValueChanged="@((string? v) => PickFloorAsync(v))"
                                         ValueExpression="@(() => _pickFloorId)"
                                         Enabled="@CanPickRoom" NullText="층"
                                         ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                             @* 빈 호실과 지금 호실만 나온다. 수정에서는 비우는 단추를 안 둔다 — 비우는 것은 발인이 한다. *@
                             <DxComboBox Data="@RoomChoices" TextFieldName="@nameof(Room.Name)"
                                         ValueFieldName="@nameof(Room.Id)"
-                                        Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoom(v))"
+                                        Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoomAsync(v))"
                                         ValueExpression="@(() => _form.RoomId)"
                                         Enabled="@CanPickRoom" NullText="@(RoomChoices.Count == 0 ? "빈 호실 없음" : "호실")"
                                         ClearButtonDisplayMode="@(IsNew ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
@@ -130,29 +130,54 @@
                 </div>
             </DxTabPage>
 
-            @* 시설 사용: 안치실·염습실처럼 빈소와 따로 쓰는 자리. 이 값이 정산으로 그대로 가고, 시간과 단가를 넣으면 금액이 나온다. *@
+            @* 시설 사용: 고인 호실이 속한 건물에 「건물별 시설」로 지정된 시설만 고른다. 체크하면 그 자리에서 사용으로 들어가고(단가는 건물 단가),
+               풀면 빠진다. 사용량·시각·단가는 아래에서 고친다. 이 값이 정산으로 그대로 간다. *@
             <DxTabPage Text="@CountText("시설 사용", _form.Facilities.Count)">
                 <div class="fn-decedit-tabs__body">
-                <div class="jsini-toolbar">
-                    <DxButton Text="시설 추가"
-                              RenderStyle="ButtonRenderStyle.Secondary" Click="@AddFacility" />
-                </div>
-
-                @if (_form.Facilities.Count == 0)
+                @if (FacilityBuildingId is null)
                 {
-                    <p class="fn-note">등록된 시설 사용이 없습니다.</p>
+                    <p class="fn-note">인적 사항에서 호실(건물)을 먼저 고르면 그 건물의 시설이 나옵니다.</p>
+                }
+                else if (_facilityLoading)
+                {
+                    <p class="fn-note">시설 목록을 읽는 중입니다 …</p>
+                }
+                else if (_facilityChoices.Count == 0)
+                {
+                    <p class="fn-note">이 건물에 지정된 시설이 없습니다. 「건물별 시설」에서 지정하십시오.</p>
                 }
                 else
+                {
+                    <div class="fn-facility-picks">
+                        @foreach (var choice in _facilityChoices)
+                        {
+                            <DxCheckBox CssClass="fn-facility-pick"
+                                        Checked="@IsFacilityUsed(choice)"
+                                        CheckedChanged="@((bool v) => ToggleFacility(choice, v))">
+                                @choice.Name
+                                <span class="fn-note">@choice.EffectivePrice.ToString("N0")원 / @FacilityChargeUnits.NameOf(choice.ChargeUnit)</span>
+                            </DxCheckBox>
+                        }
+                    </div>
+                }
+
+                @if (_form.Facilities.Count > 0)
                 {
                     <div class="fn-devsec__body">
                         @foreach (var facility in _form.Facilities)
                         {
                             <DeviceField Label="시설">
-                                <DxComboBox Data="@_roomTypes" Value="@facility.FacilityType"
-                                            ValueChanged="@((string v) => facility.FacilityType = v)"
-                                            ValueExpression="@(() => facility.FacilityType)"
-                                            TextFieldName="@nameof(CommonCode.CodeName)"
-                                            ValueFieldName="@nameof(CommonCode.CodeValue)" />
+                                @if (string.IsNullOrEmpty(facility.FacilityId))
+                                {
+                                    @* 공통 목록이 생기기 전에 적은 줄. 이름을 그대로 고칠 수 있게 둔다. *@
+                                    <DxTextBox Text="@facility.FacilityType"
+                                               TextChanged="@((string v) => facility.FacilityType = v)" />
+                                }
+                                else
+                                {
+                                    <span class="fn-facility-name">@facility.FacilityType</span>
+                                    <span class="fn-note">@UnitLabelOf(facility)</span>
+                                }
                             </DeviceField>
 
                             <DeviceField Label="시작">
@@ -177,8 +202,8 @@
                                             AllowUpDownArrowKeys="true" />
                             </DeviceField>
 
-                            <DeviceField Label="사용 시간">
-                                @* 시작·종료를 넣으면 채워진다. 손으로도 고칠 수 있다. 실제로 쓴 시간이 시계와 다를 때가 있다. *@
+                            <DeviceField Label="@($"사용량 ({UnitLabelOf(facility)})")">
+                                @* 시작·종료를 넣으면 과금 단위(시간·일)로 채워진다. 손으로도 고칠 수 있다. *@
                                 <DxSpinEdit Value="@facility.UseHours"
                                             ValueChanged="@((double v) => SetFacilityHours(facility, v))"
                                             ValueExpression="@(() => facility.UseHours)"
@@ -189,11 +214,11 @@
                                 <DxSpinEdit Value="@facility.UnitPrice"
                                             ValueChanged="@((decimal v) => SetFacilityPrice(facility, v))"
                                             ValueExpression="@(() => facility.UnitPrice)"
-                                            MinValue="0" />
+                                            MinValue="0" DisplayFormat="N0" />
                             </DeviceField>
 
                             <DeviceField Label="금액">
-                                @* 사용 시간 × 단가. 서버가 다시 세지 않으므로 여기서 맞춘다. *@
+                                @* 사용량 × 단가. 서버가 다시 세지 않으므로 여기서 맞춘다. *@
                                 <span class="fn-note">@facility.TotalPrice.ToString("N0") 원</span>
                             </DeviceField>
 

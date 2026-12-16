@@ -11,7 +11,6 @@ public partial class DeceasedEditor
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
     [Inject] private FileUploadClient Upload { get; set; } = default!;
-    [Inject] private CommonCodeClient Codes { get; set; } = default!;
 
     private sealed record Option(string Code, string Name);
 
@@ -39,8 +38,14 @@ public partial class DeceasedEditor
 
     private static string CountText(string name, int count) => count > 0 ? $"{name} ({count})" : name;
 
-    /// <summary>시설 유형 고르개. 호실과 같은 공통코드를 쓴다(원본도 그랬다).</summary>
-    private IReadOnlyList<CommonCode> _roomTypes = [];
+    // ── 시설 고르기: 고인 호실이 속한 건물에 지정된 시설 ──
+    private IReadOnlyList<BuildingFacility> _facilityChoices = [];
+    private string? _facilityChoicesFor;
+    private bool _facilityLoading;
+
+    /// <summary>시설을 고를 건물 — 고른 호실의 건물, 호실이 없으면 건물 고르개의 값.</summary>
+    private string? FacilityBuildingId =>
+        _rooms.FirstOrDefault(r => r.Id == _form?.RoomId)?.BuildingId ?? _pickBuildingId;
 
     private bool IsNew => string.IsNullOrEmpty(DeceasedId);
 
@@ -68,7 +73,7 @@ public partial class DeceasedEditor
         [.. _rooms.Where(r => (_pickBuildingId is null || r.BuildingId == _pickBuildingId)
                               && (_pickFloorId is null || r.FloorId == _pickFloorId))];
 
-    private void PickBuilding(string? id)
+    private Task PickBuildingAsync(string? id)
     {
         _pickBuildingId = id;
         _pickFloorId = null;
@@ -77,9 +82,11 @@ public partial class DeceasedEditor
         {
             _form.RoomId = IsNew ? null : _originalRoomId;
         }
+
+        return LoadFacilityChoicesAsync();
     }
 
-    private void PickFloor(string? id)
+    private Task PickFloorAsync(string? id)
     {
         _pickFloorId = id;
 
@@ -92,12 +99,14 @@ public partial class DeceasedEditor
         {
             _form.RoomId = IsNew ? null : _originalRoomId;
         }
+
+        return LoadFacilityChoicesAsync();
     }
 
     /// <summary>호실을 먼저 골라도 건물·층이 따라 채워진다.</summary>
-    private void PickRoom(string? id)
+    private Task PickRoomAsync(string? id)
     {
-        if (_form is null) return;
+        if (_form is null) return Task.CompletedTask;
 
         _form.RoomId = id;
 
@@ -105,6 +114,46 @@ public partial class DeceasedEditor
         {
             _pickBuildingId = room.BuildingId;
             _pickFloorId = room.FloorId;
+        }
+
+        return LoadFacilityChoicesAsync();
+    }
+
+    /// <summary>건물이 바뀌었을 때만 그 건물의 시설을 다시 읽는다. 못 읽어도 폼은 그대로 쓴다.</summary>
+    private async Task LoadFacilityChoicesAsync()
+    {
+        var buildingId = FacilityBuildingId;
+        if (string.Equals(buildingId, _facilityChoicesFor, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _facilityChoicesFor = buildingId;
+        _facilityChoices = [];
+
+        if (buildingId is null)
+        {
+            return;
+        }
+
+        _facilityLoading = true;
+        try
+        {
+            var list = await Api.GetBuildingFacilitiesAsync(buildingId, assignedOnly: true);
+
+            // 그 사이 건물을 또 바꿨으면 늦게 온 목록은 버린다.
+            if (string.Equals(buildingId, _facilityChoicesFor, StringComparison.Ordinal))
+            {
+                _facilityChoices = list;
+            }
+        }
+        catch (ApiException)
+        {
+            _facilityChoices = [];
+        }
+        finally
+        {
+            _facilityLoading = false;
         }
     }
 
@@ -174,20 +223,6 @@ public partial class DeceasedEditor
 
     private Task LoadAsync2() => LoadAsync(async () =>
     {
-        // 시설 유형 고르개가 쓴다. 못 읽어도 폼은 뜬다 — 그때는 코드값이
-        // 그대로 보이고, 고르지 못할 뿐이다.
-        if (_roomTypes.Count == 0)
-        {
-            try
-            {
-                _roomTypes = await Codes.GetAsync("ROOM_TYPE");
-            }
-            catch (ApiException)
-            {
-                _roomTypes = [];
-            }
-        }
-
         _form = IsNew
             ? new DeceasedDetail { Age = 70 }
             : await Api.GetDeceasedDetailAsync(DeceasedId!) ?? new DeceasedDetail { Id = DeceasedId! };
@@ -217,6 +252,9 @@ public partial class DeceasedEditor
         {
             _pickBuildingId = _buildings[0].Id;
         }
+
+        _facilityChoicesFor = null;
+        await LoadFacilityChoicesAsync();
 
         return 1;
     }, string.Empty, "고인 자료를 읽지 못했습니다");
@@ -306,16 +344,42 @@ public partial class DeceasedEditor
     }
 
     // ── 시설 사용 ──
-    // 안치실·염습실처럼 빈소와 따로 쓰는 자리. 이 값이 정산으로 간다.
+    // 고인 호실의 건물에 지정된 시설을 체크로 넣고 뺀다. 이 값이 정산으로 간다.
 
-    private void AddFacility()
+    private bool IsFacilityUsed(BuildingFacility choice) =>
+        _form?.Facilities.Any(f => f.FacilityId == choice.FacilityId) == true;
+
+    /// <summary>체크하면 그 자리에서 사용으로 들어간다 — 사용량 1, 건물 단가. 풀면 그 시설의 줄이 빠진다.</summary>
+    private void ToggleFacility(BuildingFacility choice, bool on)
     {
-        // 단가 기본값은 원본과 같다. 시설마다 다르면 그 자리에서 고친다.
-        _form?.Facilities.Add(new DeceasedFacility { UnitPrice = 50000 });
+        if (_form is null) return;
+
+        if (!on)
+        {
+            _form.Facilities.RemoveAll(f => f.FacilityId == choice.FacilityId);
+            return;
+        }
+
+        if (IsFacilityUsed(choice)) return;
+
+        _form.Facilities.Add(new DeceasedFacility
+        {
+            FacilityId = choice.FacilityId,
+            FacilityType = choice.Name,
+            UseHours = 1,
+            UnitPrice = choice.EffectivePrice,
+            TotalPrice = choice.EffectivePrice,
+        });
     }
 
-    /// <summary>시작·종료를 넣으면 사용 시간과 금액이 채워진다. 손으로도 고칠 수 있다 — 실제로 쓴 시간이 시계와 다를 때가 있다.</summary>
-    private static void SetFacilityTime(DeceasedFacility facility, DateTime? start, DateTime? end)
+    /// <summary>줄의 과금 단위. 고를 목록에 없으면(다른 건물로 옮겼거나 옛 줄) 시간으로 본다 — 원래 이 칸이 시간이었다.</summary>
+    private string ChargeUnitOf(DeceasedFacility facility) =>
+        _facilityChoices.FirstOrDefault(c => c.FacilityId == facility.FacilityId)?.ChargeUnit ?? "HOUR";
+
+    private string UnitLabelOf(DeceasedFacility facility) => FacilityChargeUnits.NameOf(ChargeUnitOf(facility));
+
+    /// <summary>시작·종료를 넣으면 과금 단위로 사용량과 금액이 채워진다(1회 과금은 그대로 둔다). 손으로도 고칠 수 있다.</summary>
+    private void SetFacilityTime(DeceasedFacility facility, DateTime? start, DateTime? end)
     {
         if (start is not null)
         {
@@ -329,8 +393,16 @@ public partial class DeceasedEditor
 
         if (facility.StartTime is { } from && facility.EndTime is { } to && to > from)
         {
-            facility.UseHours = Math.Round((to - from).TotalHours, 1);
-            facility.TotalPrice = Math.Round(facility.UnitPrice * (decimal)facility.UseHours);
+            var span = to - from;
+            switch (ChargeUnitOf(facility))
+            {
+                case "HOUR":
+                    SetFacilityHours(facility, Math.Round(span.TotalHours, 1));
+                    break;
+                case "DAY":
+                    SetFacilityHours(facility, Math.Max(1, Math.Ceiling(span.TotalDays)));
+                    break;
+            }
         }
     }
 

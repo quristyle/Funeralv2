@@ -174,6 +174,74 @@ namespace funeralv2Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("funeralv2Api.Entities.BuildingFacility", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BuildingId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("building_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("FacilityId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("facility_id");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remark");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<decimal?>("UnitPrice")
+                        .HasColumnType("numeric")
+                        .HasColumnName("unit_price")
+                        .HasComment("이 건물의 단가. 비우면 시설의 기본 단가를 쓴다.");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FacilityId");
+
+                    b.HasIndex("BuildingId", "FacilityId")
+                        .IsUnique();
+
+                    b.ToTable("building_facilities", "smfr", t =>
+                        {
+                            t.HasComment("건물에 지정된 시설. 고인은 자기 호실이 속한 건물에 지정된 시설만 고른다. 지정을 풀면 줄을 지운다.");
+                        });
+                });
+
             modelBuilder.Entity("funeralv2Api.Entities.BuildingMusic", b =>
                 {
                     b.Property<string>("Id")
@@ -230,6 +298,62 @@ namespace funeralv2Api.Migrations
                     b.ToTable("building_music", "smfr", t =>
                         {
                             t.HasComment("건물에 배정한 음원. 음원 목록은 건물끼리 공유하고, 실제로 트는 건물별 연결을 담는다.");
+                        });
+                });
+
+            modelBuilder.Entity("funeralv2Api.Entities.BuildingUser", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("BuildingId")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("building_id")
+                        .HasComment("대상 건물 (smfr.buildings.id)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.Property<string>("UserId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("user_id")
+                        .HasComment("배정한 사용자 로그인 아이디 (게이트웨이 X-User-Id · scom.accounts.user_id)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("BuildingId", "UserId")
+                        .IsUnique();
+
+                    b.ToTable("building_users", "smfr", t =>
+                        {
+                            t.HasComment("건물과 포털 사용자의 다대다 배정 연결. 건물별 사용자·사용자별 건물 할당의 정본이다.");
                         });
                 });
 
@@ -459,12 +583,18 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("end_time")
                         .HasComment("시설 이용 종료 일시");
 
+                    b.Property<string>("FacilityId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("facility_id")
+                        .HasComment("공통 시설 목록(smfr.facilities)에서 고른 시설. 그 목록이 생기기 전의 줄은 비어 있다.");
+
                     b.Property<string>("FacilityType")
                         .IsRequired()
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("facility_type")
-                        .HasComment("시설 유형 (예: MORGUE, WASH_ROOM, HALL, ETC 등)");
+                        .HasComment("시설 이름(정산 항목 이름으로 쓰인다). 목록에서 고르면 그 시설의 이름이 적힌다");
 
                     b.Property<string>("Remark")
                         .HasMaxLength(500)
@@ -1335,6 +1465,93 @@ namespace funeralv2Api.Migrations
                         });
                 });
 
+            modelBuilder.Entity("funeralv2Api.Entities.Facility", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Category")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("category")
+                        .HasComment("분류 (안치 · 염습 · 의식 · 접객 · 편의 · 기타)");
+
+                    b.Property<string>("ChargeUnit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("charge_unit")
+                        .HasComment("과금 단위 — HOUR(시간) · DAY(일) · ONCE(1회)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("code")
+                        .HasComment("시설 코드 (예: MORGUE). 삭제되지 않은 것 사이에서 유일하다.");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("CreatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active")
+                        .HasComment("사용 여부. 끄면 건물 지정·고인 등록의 고르개에서 빠진다(옛 사용 내역은 남는다).");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_deleted");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name")
+                        .HasComment("시설명. 고인 시설 사용의 facility_type 과 정산 항목 이름으로 그대로 옮겨 적힌다.");
+
+                    b.Property<string>("Remark")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("remark");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer")
+                        .HasColumnName("sort_order");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasColumnType("numeric")
+                        .HasColumnName("unit_price")
+                        .HasComment("기본 단가. 건물 지정에서 따로 적으면 그 값이 앞선다.");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("updated_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasFilter("is_deleted = false");
+
+                    b.ToTable("facilities", "smfr", t =>
+                        {
+                            t.HasComment("장례 시설 공통 목록(안치실·염습실·영결식장 …). 건물과 무관한 한 벌이고, 건물마다 쓸 시설은 smfr.building_facilities 로 고른다.");
+                        });
+                });
+
             modelBuilder.Entity("funeralv2Api.Entities.Floor", b =>
                 {
                     b.Property<string>("Id")
@@ -1750,6 +1967,36 @@ namespace funeralv2Api.Migrations
                         {
                             t.HasComment("호실(빈소, 안치실, 참관실 등) 정보 엔티티 클래스");
                         });
+                });
+
+            modelBuilder.Entity("funeralv2Api.Entities.BuildingFacility", b =>
+                {
+                    b.HasOne("funeralv2Api.Entities.Building", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("funeralv2Api.Entities.Facility", "Facility")
+                        .WithMany()
+                        .HasForeignKey("FacilityId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Building");
+
+                    b.Navigation("Facility");
+                });
+
+            modelBuilder.Entity("funeralv2Api.Entities.BuildingUser", b =>
+                {
+                    b.HasOne("funeralv2Api.Entities.Building", "Building")
+                        .WithMany()
+                        .HasForeignKey("BuildingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Building");
                 });
 
             modelBuilder.Entity("funeralv2Api.Entities.Device", b =>

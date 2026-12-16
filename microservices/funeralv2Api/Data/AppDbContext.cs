@@ -73,6 +73,16 @@ public class AppDbContext : DbContext
     public DbSet<DeceasedFacility> DeceasedFacilities { get; set; } = null!;
 
     /// <summary>
+    /// 장례 시설 공통 목록 DbSet
+    /// </summary>
+    public DbSet<Facility> Facilities { get; set; } = null!;
+
+    /// <summary>
+    /// 건물별 지정 시설 DbSet
+    /// </summary>
+    public DbSet<BuildingFacility> BuildingFacilities { get; set; } = null!;
+
+    /// <summary>
     /// 고인 호실 배정 이력 DbSet
     /// </summary>
     public DbSet<DeceasedRoom> DeceasedRooms { get; set; } = null!;
@@ -178,6 +188,32 @@ public class AppDbContext : DbContext
 
         modelBuilder.Entity<MediaSourceTagMap>()
             .HasIndex(m => m.TagId);
+
+        // 시설 코드는 살아 있는 것끼리 유일하다(지운 코드는 다시 쓸 수 있다).
+        modelBuilder.Entity<Facility>()
+            .HasIndex(f => f.Code)
+            .IsUnique()
+            .HasFilter("is_deleted = false");
+
+        // 같은 건물에 같은 시설을 두 번 지정하지 않는다.
+        modelBuilder.Entity<BuildingFacility>()
+            .HasIndex(m => new { m.BuildingId, m.FacilityId })
+            .IsUnique();
+
+        modelBuilder.Entity<BuildingFacility>()
+            .HasIndex(m => m.FacilityId);
+
+        modelBuilder.Entity<BuildingFacility>()
+            .HasOne(m => m.Building)
+            .WithMany()
+            .HasForeignKey(m => m.BuildingId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        modelBuilder.Entity<BuildingFacility>()
+            .HasOne(m => m.Facility)
+            .WithMany()
+            .HasForeignKey(m => m.FacilityId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         modelBuilder.ApplyXmlComments();
     }

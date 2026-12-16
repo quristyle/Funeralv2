@@ -27,7 +27,14 @@ public class DeceasedFacility
     public string DeceasedId { get; set; } = null!;
 
     /// <summary>
-    /// 시설 유형 (예: MORGUE, WASH_ROOM, HALL, ETC 등)
+    /// 공통 시설 목록(smfr.facilities)에서 고른 시설. 그 목록이 생기기 전의 줄은 비어 있다.
+    /// </summary>
+    [Column("facility_id")]
+    [MaxLength(50)]
+    public string? FacilityId { get; set; }
+
+    /// <summary>
+    /// 시설 이름(정산 항목 이름으로 쓰인다). 목록에서 고르면 그 시설의 이름이 적힌다
     /// </summary>
     [Required]
     [Column("facility_type")]

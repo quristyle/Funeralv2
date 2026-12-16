@@ -495,6 +495,7 @@ public class DeceasedService : IDeceasedService
             .Select(f => new DeceasedFacilityDto
             {
                 Id = f.Id,
+                FacilityId = f.FacilityId,
                 FacilityType = f.FacilityType,
                 StartTime = f.StartTime,
                 EndTime = f.EndTime,
@@ -689,6 +690,7 @@ public class DeceasedService : IDeceasedService
                 {
                     Id = Guid.NewGuid().ToString(),
                     DeceasedId = id,
+                    FacilityId = string.IsNullOrWhiteSpace(fDto.FacilityId) ? null : fDto.FacilityId,
                     FacilityType = fDto.FacilityType,
                     StartTime = SpecifyUtc(fDto.StartTime),
                     EndTime = SpecifyUtc(fDto.EndTime),
@@ -704,6 +706,7 @@ public class DeceasedService : IDeceasedService
                 var existing = existingFacilities.FirstOrDefault(x => x.Id == fDto.Id);
                 if (existing != null)
                 {
+                    existing.FacilityId = string.IsNullOrWhiteSpace(fDto.FacilityId) ? null : fDto.FacilityId;
                     existing.FacilityType = fDto.FacilityType;
                     existing.StartTime = SpecifyUtc(fDto.StartTime);
                     existing.EndTime = SpecifyUtc(fDto.EndTime);

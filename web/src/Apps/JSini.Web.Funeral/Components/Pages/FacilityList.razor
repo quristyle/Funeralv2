@@ -1,0 +1,98 @@
+@page "/funeral/building/facility"
+@attribute [RouteKey("funeral.building.facility")]
+
+@* [시설] — 장례 시설 공통 목록. 건물과 무관한 한 벌이고, 건물마다 쓸 시설은 「건물별 시설」에서 고른다.
+   이름이 고인 시설 사용과 정산 항목에 그대로 옮겨 적히므로 이름을 바꿔도 이미 적힌 사용 내역은 옛 이름 그대로다. *@
+
+@inherits DataPage
+
+<PageTitle>시설 · 장례식장</PageTitle>
+
+<CommSch OnSearch="@ReloadAsync" MobileSummary="@ConditionSummary">
+    <Fields>
+        <CommSchItem Label="분류">
+            <DxComboBox Data="@CategoryOptions" @bind-Value="_category"
+                        TextFieldName="@nameof(SchOption.Text)" ValueFieldName="@nameof(SchOption.Value)"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                        Style="width: 160px" />
+        </CommSchItem>
+        <CommSchItem>
+            <DxCheckBox @bind-Checked="_activeOnly">사용 중인 것만</DxCheckBox>
+        </CommSchItem>
+    </Fields>
+</CommSch>
+
+<CommCont>
+    <CommGrd TItem="Facility"
+             Data="@Rows"
+             KeyFieldName="@nameof(Facility.Id)"
+             EditFormTitle="시설"
+             ExportName="시설"
+             PageSize="20"
+             StateKey="funeral/building/facility"
+             OnNew="@FillNew"
+             OnSave="@SaveAsync"
+             OnDelete="@DeleteAsync"
+             Reload="@ReloadAsync">
+        <Columns>
+            <DxGridDataColumn FieldName="@nameof(Facility.SortOrder)" Caption="정렬" Width="70" />
+            <DxGridDataColumn FieldName="@nameof(Facility.Code)" Caption="코드" Width="130" />
+            <DxGridDataColumn FieldName="@nameof(Facility.Name)" Caption="시설명" MinWidth="140" />
+            <DxGridDataColumn FieldName="@nameof(Facility.Category)" Caption="분류" Width="90" />
+            <DxGridDataColumn FieldName="@nameof(Facility.ChargeUnit)" Caption="과금 단위" Width="90">
+                <CellDisplayTemplate Context="cell">@FacilityChargeUnits.NameOf(((Facility)cell.DataItem).ChargeUnit)</CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn FieldName="@nameof(Facility.UnitPrice)" Caption="기본 단가" Width="110"
+                              DisplayFormat="N0" TextAlignment="GridTextAlignment.Right" />
+            <DxGridDataColumn FieldName="@nameof(Facility.BuildingCount)" Caption="지정 건물" Width="90" />
+            <DxGridDataColumn FieldName="@nameof(Facility.IsActive)" Caption="사용" Width="70">
+                <CellDisplayTemplate Context="cell">
+                    @if (((Facility)cell.DataItem).IsActive)
+                    {
+                        <span class="jsini-badge jsini-badge--on">사용</span>
+                    }
+                    else
+                    {
+                        <span class="jsini-badge jsini-badge--off">중지</span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+            <DxGridDataColumn FieldName="@nameof(Facility.Remark)" Caption="비고" MinWidth="160" />
+        </Columns>
+
+        <EditFormTemplate Context="edit">
+            @{
+                var f = (Facility)edit.EditModel;
+            }
+            <DxFormLayout CssClass="fn-editform">
+                <DxFormLayoutItem Caption="코드" ColSpanMd="6">
+                    <DxTextBox @bind-Text="f.Code" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="시설명" ColSpanMd="6">
+                    <DxTextBox @bind-Text="f.Name" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="분류" ColSpanMd="6">
+                    <DxComboBox Data="@Categories" @bind-Value="f.Category"
+                                AllowUserInput="true"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="과금 단위" ColSpanMd="6">
+                    <DxComboBox Data="@FacilityChargeUnits.All" @bind-Value="f.ChargeUnit"
+                                TextFieldName="Name" ValueFieldName="Code" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="기본 단가(원)" ColSpanMd="6">
+                    <DxSpinEdit @bind-Value="f.UnitPrice" MinValue="0m" Increment="10000m" DisplayFormat="N0" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="정렬" ColSpanMd="3">
+                    <DxSpinEdit @bind-Value="f.SortOrder" MinValue="0" />
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="사용" ColSpanMd="3">
+                    <DxCheckBox @bind-Checked="f.IsActive">사용</DxCheckBox>
+                </DxFormLayoutItem>
+                <DxFormLayoutItem Caption="비고" ColSpanMd="12">
+                    <DxMemo @bind-Text="f.Remark" Rows="3" />
+                </DxFormLayoutItem>
+            </DxFormLayout>
+        </EditFormTemplate>
+    </CommGrd>
+</CommCont>

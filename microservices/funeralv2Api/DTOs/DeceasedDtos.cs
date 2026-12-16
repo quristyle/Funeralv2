@@ -144,7 +144,8 @@ public class DeceasedManagerDto
 public class DeceasedFacilityDto
 {
     public string? Id { get; set; }
-    public string FacilityType { get; set; } = null!; // MORGUE, WASH_ROOM, HALL, ETC
+    public string? FacilityId { get; set; }
+    public string FacilityType { get; set; } = null!;
     public DateTime? StartTime { get; set; }
     public DateTime? EndTime { get; set; }
     public double UseHours { get; set; }

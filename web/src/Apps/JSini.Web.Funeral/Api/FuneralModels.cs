@@ -255,6 +255,11 @@ public sealed class DeceasedManager
 public sealed class DeceasedFacility
 {
     public string? Id { get; set; }
+
+    /// <summary>공통 시설 목록에서 고른 시설. 그 목록이 생기기 전에 적은 줄은 비어 있다.</summary>
+    public string? FacilityId { get; set; }
+
+    /// <summary>시설 이름. 정산 항목 이름으로 그대로 쓰인다.</summary>
     public string FacilityType { get; set; } = string.Empty;
     public DateTime? StartTime { get; set; }
     public DateTime? EndTime { get; set; }
@@ -781,4 +786,56 @@ public sealed class UploadedFile
 
     /// <summary>화면이 저장할 대표 주소. downloadUrl 우선, 없으면 url.</summary>
     public string? BestUrl => string.IsNullOrWhiteSpace(DownloadUrl) ? Url : DownloadUrl;
+}
+
+/// <summary>장례 시설 공통 목록 한 줄</summary>
+public sealed class Facility
+{
+    public string Id { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Category { get; set; }
+
+    /// <summary>HOUR · DAY · ONCE</summary>
+    public string ChargeUnit { get; set; } = "ONCE";
+    public decimal UnitPrice { get; set; }
+    public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Remark { get; set; }
+
+    /// <summary>이 시설을 지정한 건물 수(읽기 전용)</summary>
+    public int BuildingCount { get; set; }
+}
+
+/// <summary>건물 하나에서 본 시설 — 지정 여부와 그 건물의 단가</summary>
+public sealed class BuildingFacility
+{
+    public string FacilityId { get; set; } = string.Empty;
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Category { get; set; }
+    public string ChargeUnit { get; set; } = "ONCE";
+    public decimal DefaultPrice { get; set; }
+
+    /// <summary>이 건물에서 따로 정한 단가. 비우면 기본 단가.</summary>
+    public decimal? UnitPrice { get; set; }
+    public decimal EffectivePrice { get; set; }
+    public int SortOrder { get; set; }
+    public bool Assigned { get; set; }
+    public string? Remark { get; set; }
+}
+
+/// <summary>과금 단위 이름. 세 화면(시설 · 건물별 시설 · 고인 등록)이 같은 말을 쓰게 한 곳에 둔다.</summary>
+public static class FacilityChargeUnits
+{
+    public sealed record Option(string Code, string Name);
+
+    public static readonly IReadOnlyList<Option> All =
+    [
+        new("ONCE", "1회"),
+        new("DAY", "일"),
+        new("HOUR", "시간"),
+    ];
+
+    public static string NameOf(string? code) => All.FirstOrDefault(o => o.Code == code)?.Name ?? code ?? string.Empty;
 }
