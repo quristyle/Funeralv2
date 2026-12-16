@@ -21,7 +21,8 @@ public sealed record AiChatPart(string? Text, string? Notice, string? Kind)
 /// <param name="Id">대화 열쇠.</param>
 /// <param name="Title">주제. <c>null</c> 은 아직 말이 없는 대화다(「새 대화」로 그린다).</param>
 /// <param name="UpdatedAt">마지막으로 말이 오간 때(UTC). 목록 차례의 기준.</param>
-public sealed record AiChatSession(string Id, string? Title, DateTime UpdatedAt)
+/// <param name="Provider">이 대화에서 선택한 AI 공급자(<c>jsini</c> · <c>exaone</c> 등). <c>null</c> 은 기본 공급자.</param>
+public sealed record AiChatSession(string Id, string? Title, DateTime UpdatedAt, string? Provider = null)
 {
     /// <summary>고르개에 그릴 글자. 제목이 없으면 「새 대화」다.</summary>
     public string Label => string.IsNullOrWhiteSpace(Title) ? "새 대화" : Title;
@@ -279,13 +280,30 @@ public sealed class AiChatClient(HttpClient http)
         return rows is null ? [] : [.. rows.Select(r => new AiChatMessage(r.Role, r.Content))];
     }
 
-    /// <summary>빈 대화를 연다. 제목은 첫 질문이 들어올 때 붙는다.</summary>
-    public async Task<AiChatSession?> CreateSessionAsync(CancellationToken ct = default)
+    /// <summary>빈 대화를 연다. 제목은 첫 질문이 들어올 때 붙고, 선택한 공급자는 대화 기록에 함께 저장된다.</summary>
+    public async Task<AiChatSession?> CreateSessionAsync(
+        string? provider = null, CancellationToken ct = default)
     {
+        var selectedProvider = string.IsNullOrWhiteSpace(provider) ? null : provider.Trim();
         var rows = await UnwrapListAsync<AiChatSession>(
-            await http.PostAsync("ai/chat/sessions", content: null, ct), ct);
+            await http.PostAsJsonAsync("ai/chat/sessions", new { provider = selectedProvider }, ct), ct);
 
         return rows?.FirstOrDefault();
+    }
+
+    /// <summary>빈 대화를 연다(공급자 미지정 호출 호환).</summary>
+    public Task<AiChatSession?> CreateSessionAsync(CancellationToken ct)
+        => CreateSessionAsync(provider: null, ct);
+
+    /// <summary>아직 메시지가 없는 대화의 AI 공급자를 바꾼다. 이미 시작된 대화(409)면 거짓.</summary>
+    public async Task<bool> UpdateSessionProviderAsync(
+        string sessionId, string provider, CancellationToken ct = default)
+    {
+        using var response = await http.PutAsJsonAsync(
+            $"ai/chat/sessions/{Uri.EscapeDataString(sessionId)}/provider",
+            new { provider = provider.Trim() }, ct);
+
+        return response.IsSuccessStatusCode;
     }
 
     /// <summary>제목을 고친다. 비워 보내면 지운다.</summary>

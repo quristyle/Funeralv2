@@ -203,6 +203,13 @@ var app = builder.Build();
 _ = app.Services.GetRequiredService<AIAgentServer.Services.Rag.RagStore>()
     .LoadAllAsync(CancellationToken.None);
 
+// 대화별 AI 공급자 컬럼이 아직 없는 환경에서도 기동 시 안전하게 보강한다.
+if (!string.IsNullOrWhiteSpace(usageConnection))
+{
+    _ = app.Services.GetRequiredService<AiChatStore>()
+        .EnsureSchemaAsync(CancellationToken.None);
+}
+
 // 요청 한 줄 로그. 다른 서비스와 같은 형식으로 남긴다.
 app.UseSerilogRequestLogging();
 

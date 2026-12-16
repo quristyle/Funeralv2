@@ -101,6 +101,7 @@ public class AiUsageDbContext(DbContextOptions<AiUsageDbContext> options) : DbCo
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.Title).HasColumnName("title");
+            e.Property(x => x.Provider).HasColumnName("provider");
             e.Property(x => x.CreatedAt).HasColumnName("created_at");
             e.Property(x => x.UpdatedAt).HasColumnName("updated_at");
         });
@@ -368,6 +369,9 @@ public class AiChatSessionRow
 
     /// <summary>첫 질문에서 따온 주제. 아직 말이 없으면 <c>null</c>.</summary>
     public string? Title { get; set; }
+
+    /// <summary>대화 시작 시 선택한 AI 공급자(<c>jsini</c> · <c>exaone</c> 등). <c>null</c> 은 기본 공급자.</summary>
+    public string? Provider { get; set; }
 
     public DateTime CreatedAt { get; set; }
 

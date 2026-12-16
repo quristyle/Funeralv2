@@ -133,6 +133,118 @@ public sealed class AiChatProviderSwitchTests
         Assert.Contains(".jsini-chat__provider-btn.is-active", css);
     }
 
+    [Fact]
+    public async Task AiChatClient_세션_조회_생성_공급자변경이_대화별_AI를_유지한다()
+    {
+        string? createBody = null;
+        string? updateUrl = null;
+        string? updateBody = null;
+
+        var handler = new StubHandler(req =>
+        {
+            if (req.Method == HttpMethod.Get && req.RequestUri!.AbsolutePath.EndsWith("/ai/chat/sessions"))
+            {
+                const string listJson = """
+                    {
+                      "data": {
+                        "result": [
+                          { "id": "s-exaone", "title": "영문 번역", "updatedAt": "2026-12-16T10:00:00Z", "provider": "exaone" },
+                          { "id": "s-legacy", "title": "기존 대화", "updatedAt": "2026-12-15T10:00:00Z" }
+                        ]
+                      }
+                    }
+                    """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(listJson, Encoding.UTF8, "application/json"),
+                };
+            }
+
+            if (req.Method == HttpMethod.Post && req.RequestUri!.AbsolutePath.EndsWith("/ai/chat/sessions"))
+            {
+                createBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
+                const string createdJson = """
+                    {
+                      "data": {
+                        "result": [
+                          { "id": "s-new", "title": null, "updatedAt": "2026-12-16T11:00:00Z", "provider": "exaone" }
+                        ]
+                      }
+                    }
+                    """;
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(createdJson, Encoding.UTF8, "application/json"),
+                };
+            }
+
+            if (req.Method == HttpMethod.Put && req.RequestUri!.AbsolutePath.EndsWith("/provider"))
+            {
+                updateUrl = req.RequestUri.AbsolutePath;
+                updateBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult();
+                var status = req.RequestUri.AbsolutePath.Contains("s-locked")
+                    ? HttpStatusCode.Conflict
+                    : HttpStatusCode.OK;
+                return new HttpResponseMessage(status);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+
+        var client = new AiChatClient(new HttpClient(handler) { BaseAddress = new Uri("http://ai.test/api/") });
+
+        var sessions = await client.ListSessionsAsync();
+        Assert.Equal(2, sessions.Count);
+        Assert.Equal("exaone", sessions[0].Provider);
+        Assert.Null(sessions[1].Provider);
+
+        var created = await client.CreateSessionAsync("exaone");
+        Assert.NotNull(created);
+        Assert.Equal("exaone", created!.Provider);
+        Assert.NotNull(createBody);
+        using (var doc = JsonDocument.Parse(createBody!))
+        {
+            Assert.Equal("exaone", doc.RootElement.GetProperty("provider").GetString());
+        }
+
+        Assert.True(await client.UpdateSessionProviderAsync("s-empty", "exaone"));
+        Assert.Equal("/api/ai/chat/sessions/s-empty/provider", updateUrl);
+        using (var doc = JsonDocument.Parse(updateBody!))
+        {
+            Assert.Equal("exaone", doc.RootElement.GetProperty("provider").GetString());
+        }
+
+        Assert.False(await client.UpdateSessionProviderAsync("s-locked", "jsini"));
+    }
+
+    [Fact]
+    public void AiChatPanel_은_대화별_AI_유지와_새_대화_시작_시_AI_선택_계약을_지킨다()
+    {
+        var razor = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Layout", "AiChatPanel.razor"));
+        var cs = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Layout", "AiChatPanel.razor.cs"));
+        var css = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "wwwroot", "app.css"));
+
+        // 새 대화 시작 시 AI 선택 카드 · 헤더 새 대화 버튼 · 대화 목록 AI 배지
+        Assert.Contains("jsini-chat__welcome-provider", razor);
+        Assert.Contains("jsini-chat__header-btn--new", razor);
+        Assert.Contains("jsini-chat__history-item-ai", razor);
+        Assert.Contains("IsProviderLocked", razor);
+
+        // 코드비하인드: OpenAsync 에서 세션 provider 복원, 이미 시작된 대화 잠금, 새 세션 생성 시 provider 전달
+        Assert.Contains("private bool IsProviderLocked => _messages.Count > 0;", cs);
+        Assert.Contains("Chat.CreateSessionAsync(_selectedProvider)", cs);
+        Assert.Contains("Chat.UpdateSessionProviderAsync(_sessionId, normalized)", cs);
+        Assert.Contains("PortalBoot.NormalizeAiChatProvider(session?.Provider)", cs);
+
+        // 스타일 존재 확인
+        Assert.Contains(".jsini-chat__welcome-provider", css);
+        Assert.Contains(".jsini-chat__history-item-ai", css);
+        Assert.Contains(".jsini-chat__provider-switch.is-locked", css);
+    }
+
     private sealed class StubHandler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(

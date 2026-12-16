@@ -5524,13 +5524,24 @@ a.jsini-social__btn:focus-visible {
   cursor: not-allowed;
 }
 
-/* 좁은 폭(서랍·모바일)에서는 모델 뱃지를 접어 제목과 전환 토글 자리를 지킨다. */
-.jsini-chat--drawer .jsini-chat__model-badge {
+/* 이미 시작된 대화에서는 선택한 AI 만 선명하게 유지하고 반대쪽은 잠금 상태로 낮춘다. */
+.jsini-chat__provider-switch.is-locked .jsini-chat__provider-btn.is-active:disabled {
+  opacity: 0.92;
+}
+
+.jsini-chat__provider-switch.is-locked .jsini-chat__provider-btn:not(.is-active):disabled {
+  opacity: 0.35;
+}
+
+/* 좁은 폭(서랍·모바일)에서는 모델 뱃지와 새 대화 글자를 접어 제목과 전환 토글 자리를 지킨다. */
+.jsini-chat--drawer .jsini-chat__model-badge,
+.jsini-chat--drawer .jsini-chat__header-btn--new .jsini-chat__header-btn-text {
   display: none;
 }
 
 @media (max-width: 640px) {
-  .jsini-chat__model-badge {
+  .jsini-chat__model-badge,
+  .jsini-chat__header-btn--new .jsini-chat__header-btn-text {
     display: none;
   }
   .jsini-chat__provider-btn {
@@ -5759,13 +5770,40 @@ a.jsini-social__btn:focus-visible {
   opacity: 0.65;
 }
 
+.jsini-chat__history-item-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  min-width: 0;
+  flex: 1;
+}
+
 .jsini-chat__history-item-title {
+  width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--jsini-fs-sm);
   color: var(--jsini-text);
   font-weight: 500;
+}
+
+.jsini-chat__history-item-ai {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.4rem;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: color-mix(in srgb, var(--jsini-text-muted) 14%, transparent);
+  color: var(--jsini-text-muted);
+}
+
+.jsini-chat__history-item-ai.is-exaone {
+  background: color-mix(in srgb, var(--jsini-accent) 16%, transparent);
+  color: var(--jsini-accent);
 }
 
 .jsini-chat__history-item-meta {
@@ -5919,7 +5957,83 @@ a.jsini-social__btn:focus-visible {
   font-size: calc(var(--jsini-fs-xl) * 1.1);
   font-weight: 700;
   color: var(--jsini-text);
-  margin: 0 0 1.5rem;
+  margin: 0 0 1.25rem;
+}
+
+/* 새 대화 시작 시 AI 선택 카드 */
+.jsini-chat__welcome-provider {
+  width: 100%;
+  max-width: 42rem;
+  margin-bottom: 1.25rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--jsini-border);
+  background: var(--jsini-surface);
+}
+
+.jsini-chat__welcome-provider-label {
+  margin: 0 0 0.6rem;
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.jsini-chat__welcome-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+@media (max-width: 480px) {
+  .jsini-chat__welcome-provider-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.jsini-chat__welcome-provider-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--jsini-border);
+  background: var(--jsini-bg);
+  color: var(--jsini-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.jsini-chat__welcome-provider-card:hover:not(:disabled):not(.is-active) {
+  border-color: color-mix(in srgb, var(--jsini-accent) 55%, var(--jsini-border));
+}
+
+.jsini-chat__welcome-provider-card.is-active {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 10%, var(--jsini-bg));
+  box-shadow: 0 0 0 1px var(--jsini-accent);
+}
+
+.jsini-chat__welcome-provider-name {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 700;
+  color: var(--jsini-text);
+}
+
+.jsini-chat__welcome-provider-card.is-active .jsini-chat__welcome-provider-name {
+  color: var(--jsini-accent);
+}
+
+.jsini-chat__welcome-provider-meta {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.jsini-chat__welcome-provider-hint {
+  margin: 0.6rem 0 0;
+  font-size: 11px;
+  color: var(--jsini-text-muted);
 }
 
 /* 추천 프롬프트 그리드 (ChatGPT Prompt Cards) */

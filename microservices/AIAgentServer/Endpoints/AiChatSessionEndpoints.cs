@@ -1,3 +1,4 @@
+using System.Text.Json;
 using AIAgentServer.DTOs;
 using AIAgentServer.Services;
 using JSini.Shared.DTOs;
@@ -34,14 +35,20 @@ public static class AiChatSessionEndpoints
         //
         // 제목 없이 연다. **첫 질문이 제목이 된다**(AiChatStore) —
         // 물어보려고 연 창에서 제목부터 지으라고 하면 그 자리에서 막힌다.
+        // 본문에 provider 가 오면 이 대화의 AI 로 고정하고, 비어 있으면 서버 기본 공급자를 기록한다.
         group.MapPost("/", async (
+            HttpContext context,
             UserContext? user,
             [FromServices] AiChatStore store,
+            [FromServices] AiProviderRegistry registry,
             CancellationToken ct) =>
         {
             if (user is null) return Results.Unauthorized();
 
-            var row = await store.CreateAsync(user.UserId, ct);
+            var request = await TryReadBodyAsync<CreateAiChatSessionDto>(context, ct);
+            var provider = registry.Resolve(request?.Provider).Key;
+
+            var row = await store.CreateAsync(user.UserId, provider, ct);
             return Results.Ok(ApiResponse<AiChatSessionDto>.Ok(ToDto(row)));
         })
         .WithName("CreateAiChatSession");
@@ -96,6 +103,36 @@ public static class AiChatSessionEndpoints
         })
         .WithName("RenameAiChatSession");
 
+        // ── 빈 대화 AI 공급자 변경 ─────────────────────────
+        //
+        // 아직 말이 오가지 않은 새 대화에서만 공급자를 바꿀 수 있다.
+        // 첫 메시지가 쌓인 뒤에는 대화별 AI 를 유지하도록 409 로 막는다.
+        group.MapPut("/{id}/provider", async (
+            string id,
+            [FromBody] UpdateAiChatSessionProviderDto request,
+            UserContext? user,
+            [FromServices] AiChatStore store,
+            [FromServices] AiProviderRegistry registry,
+            CancellationToken ct) =>
+        {
+            if (user is null) return Results.Unauthorized();
+
+            var provider = registry.Resolve(request.Provider).Key;
+            var result = await store.UpdateProviderAsync(user.UserId, id, provider, ct);
+
+            return result switch
+            {
+                AiChatProviderUpdateResult.Updated =>
+                    Results.Ok(ApiResponse<object>.Ok(new { id, provider })),
+                AiChatProviderUpdateResult.Locked =>
+                    Results.Conflict(ApiResponse<object>.Fail(
+                        "이미 대화가 시작되어 AI를 변경할 수 없습니다. 새 대화를 시작하세요.", "409")),
+                _ =>
+                    Results.NotFound(ApiResponse<object>.Fail("대화를 찾을 수 없습니다.", "404")),
+            };
+        })
+        .WithName("UpdateAiChatSessionProvider");
+
         // ── 지우기 ──────────────────────────────────────────
         //
         // **표시만 해 두지 않는다.** 본인이 물어본 말이라, 지웠는데 어딘가
@@ -117,10 +154,28 @@ public static class AiChatSessionEndpoints
         .WithName("DeleteAiChatSession");
     }
 
+    private static async Task<T?> TryReadBodyAsync<T>(HttpContext context, CancellationToken ct)
+    {
+        if (!context.Request.HasJsonContentType() && (context.Request.ContentLength ?? 0) == 0)
+        {
+            return default;
+        }
+
+        try
+        {
+            return await context.Request.ReadFromJsonAsync<T>(cancellationToken: ct);
+        }
+        catch (JsonException)
+        {
+            return default;
+        }
+    }
+
     private static AiChatSessionDto ToDto(Data.AiChatSessionRow row) => new()
     {
         Id = row.Id,
         Title = row.Title,
+        Provider = row.Provider,
         CreatedAt = row.CreatedAt,
         UpdatedAt = row.UpdatedAt,
     };

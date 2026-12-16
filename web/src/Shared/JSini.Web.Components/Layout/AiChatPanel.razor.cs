@@ -52,8 +52,17 @@ public partial class AiChatPanel
     /// <summary><b>실제로 답한</b> 공급자인가. 기본값만 아는 상태와 점 색으로 가른다.</summary>
     private bool _whoLive;
 
-    /// <summary>지금 고른 AI 공급자(<c>jsini</c> · <c>exaone</c>). 기기에 남는다(PortalBoot.AiChatProviderKey).</summary>
+    /// <summary>지금 보고 있는 대화(또는 새 대화 초안)의 AI 공급자(<c>jsini</c> · <c>exaone</c>).</summary>
     private string _selectedProvider = JsiniProviderKey;
+
+    /// <summary>새 대화를 시작할 때 기본으로 제안할 AI 공급자. 기기에 남는다(PortalBoot.AiChatProviderKey).</summary>
+    private string _defaultProvider = JsiniProviderKey;
+
+    /// <summary>새 대화 초안에서 사용자가 직접 AI 를 골랐는지. 늦게 끝난 Boot 읽기가 선택을 덮지 않게 한다.</summary>
+    private bool _providerPickedInDraft;
+
+    /// <summary>이미 말이 오간 대화는 AI 를 고정한다. 다른 AI 를 쓰려면 새 대화를 시작한다.</summary>
+    private bool IsProviderLocked => _messages.Count > 0;
 
     /// <summary>서버가 내려 준 AI 공급자 상태 목록.</summary>
     private IReadOnlyList<AiChatProviderOption> _providers = [];
@@ -219,8 +228,27 @@ public partial class AiChatPanel
 
     private async Task StartNewChatAsync()
     {
+        if (_streaming) return;
+
         _historyOpen = false;
-        await NewAsync();
+        _menuSessionId = null;
+
+        _cts?.Cancel();
+        _streaming = false;
+
+        // 새 대화 초안으로 전환한다 — 첫 질문을 보내기 전까지 AI 를 고를 수 있고, 보낼 때 선택한 AI 로 세션을 만든다.
+        _sessionId = null;
+        _messages.Clear();
+        _notices.Clear();
+        _renaming = false;
+
+        _selectedProvider = _defaultProvider;
+        _providerPickedInDraft = false;
+        _whoLive = false;
+        RefreshWhoForSelection();
+
+        await RememberAsync(null);
+        StateHasChanged();
     }
 
     private async Task AskPromptAsync(string prompt)
@@ -268,7 +296,6 @@ public partial class AiChatPanel
 
         // 물어보기 전에 보여 줄 값. 못 받아도 대화는 그대로 된다 — 기본 라벨만 띄운다.
         _providers = await Chat.GetProvidersAsync();
-        RefreshWhoForSelection();
 
         await ReloadSessionsAsync();
 
@@ -281,21 +308,68 @@ public partial class AiChatPanel
         {
             await OpenAsync(open.Id);
         }
+        else
+        {
+            RefreshWhoForSelection();
+        }
     }
 
     private async Task SelectProviderAsync(string providerKey)
     {
         var normalized = PortalBoot.NormalizeAiChatProvider(providerKey);
-        if (_streaming || string.Equals(_selectedProvider, normalized, StringComparison.OrdinalIgnoreCase))
+        if (_streaming || IsProviderLocked
+            || string.Equals(_selectedProvider, normalized, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
+        // 아직 메시지가 없는 기존 빈 대화라면 서버에 저장된 공급자도 함께 맞춘다.
+        if (_sessionId is not null)
+        {
+            try
+            {
+                var updated = await Chat.UpdateSessionProviderAsync(_sessionId, normalized);
+                if (!updated)
+                {
+                    _notices.Add("이미 시작된 대화는 AI를 변경할 수 없습니다. 새 대화를 시작하세요.");
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+            {
+                _notices.Add("선택한 AI를 대화에 저장하지 못했습니다. 잠시 뒤에 다시 시도해 주세요.");
+                return;
+            }
+        }
+
         _selectedProvider = normalized;
+        _defaultProvider = normalized;
+        _providerPickedInDraft = true;
         _whoLive = false;
         RefreshWhoForSelection();
 
         await Boot.SetAiChatProviderAsync(normalized);
+
+        if (_sessionId is not null)
+        {
+            await ReloadSessionsAsync();
+        }
+    }
+
+    private static string ProviderShortLabel(string? providerKey) =>
+        PortalBoot.NormalizeAiChatProvider(providerKey) == ExaoneProviderKey
+            ? "EXAONE"
+            : "JSINI 로컬";
+
+    private string ProviderCardMeta(string key, string fallbackMeta)
+    {
+        var option = _providers.FirstOrDefault(p =>
+            string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
+
+        if (option is null) return fallbackMeta;
+        if (!option.Configured) return "설정 미완 (API 키 필요)";
+
+        return string.IsNullOrWhiteSpace(option.Model) ? fallbackMeta : option.Model;
     }
 
     private void RefreshWhoForSelection()
@@ -312,13 +386,17 @@ public partial class AiChatPanel
                 : $"{option.DisplayName} (설정 미완)";
 
             _whoHint = option.Configured
-                ? "선택한 AI 입니다. 실제로 답한 AI 는 첫 답변 뒤에 표시됩니다."
+                ? (IsProviderLocked
+                    ? "이 대화에 고정된 AI 입니다."
+                    : "선택한 AI 입니다. 첫 질문을 보내면 이 대화에 고정됩니다.")
                 : "API 키가 설정되지 않아 이 AI 로는 호출할 수 없습니다.";
             return;
         }
 
         _who = _selectedProvider == ExaoneProviderKey ? "EXAONE (K-EXAONE)" : "JSINI (로컬 LLM)";
-        _whoHint = "선택한 AI 입니다. 실제로 답한 AI 는 첫 답변 뒤에 표시됩니다.";
+        _whoHint = IsProviderLocked
+            ? "이 대화에 고정된 AI 입니다."
+            : "선택한 AI 입니다. 첫 질문을 보내면 이 대화에 고정됩니다.";
     }
 
     private string ProviderButtonTitle(string key, string fallbackLabel)
@@ -326,14 +404,23 @@ public partial class AiChatPanel
         var option = _providers.FirstOrDefault(p =>
             string.Equals(p.Key, key, StringComparison.OrdinalIgnoreCase));
 
-        if (option is null) return $"{fallbackLabel} 으로 전환";
+        var name = option is null
+            ? fallbackLabel
+            : string.IsNullOrWhiteSpace(option.Model)
+                ? option.DisplayName
+                : $"{option.DisplayName} ({option.Model})";
 
-        var name = string.IsNullOrWhiteSpace(option.Model)
-            ? option.DisplayName
-            : $"{option.DisplayName} ({option.Model})";
+        if (IsProviderLocked)
+        {
+            return string.Equals(key, _selectedProvider, StringComparison.OrdinalIgnoreCase)
+                ? $"이 대화는 {name} 으로 고정되어 있습니다."
+                : $"대화가 시작되어 AI를 바꿀 수 없습니다. {name} 을 쓰려면 새 대화를 시작하세요.";
+        }
+
+        if (option is null) return $"{fallbackLabel} 선택";
 
         return option.Configured
-            ? $"{name} 으로 전환"
+            ? $"{name} 선택"
             : $"{name} — 설정 미완(API 키 확인 필요)";
     }
 
@@ -361,16 +448,23 @@ public partial class AiChatPanel
         _messages.Clear();
         _messages.AddRange(await Chat.GetSessionAsync(sessionId));
 
+        // 대화 기록마다 저장된 AI 공급자를 복원해 유지한다.
+        var session = _sessions.FirstOrDefault(s => s.Id == sessionId);
+        _selectedProvider = PortalBoot.NormalizeAiChatProvider(session?.Provider);
+        _providerPickedInDraft = false;
+        _whoLive = false;
+        RefreshWhoForSelection();
+
         await RememberAsync(sessionId);
 
         _scrollPending = true;
         StateHasChanged();
     }
 
-    /// <summary>새 대화를 연다. 제목은 첫 질문이 붙인다.</summary>
+    /// <summary>새 대화를 연다. 제목은 첫 질문이 붙이고, 선택한 AI 공급자를 대화에 함께 기록한다.</summary>
     private async Task NewAsync()
     {
-        if (await Chat.CreateSessionAsync() is not { } created)
+        if (await Chat.CreateSessionAsync(_selectedProvider) is not { } created)
         {
             _notices.Add("새 대화를 만들지 못했습니다. 잠시 뒤에 다시 해 보세요.");
             return;
@@ -384,6 +478,10 @@ public partial class AiChatPanel
         _renaming = false;
 
         _sessionId = created.Id;
+        _selectedProvider = PortalBoot.NormalizeAiChatProvider(created.Provider ?? _selectedProvider);
+        _providerPickedInDraft = false;
+        RefreshWhoForSelection();
+
         await RememberAsync(created.Id);
         await ReloadSessionsAsync();
     }
@@ -452,6 +550,10 @@ public partial class AiChatPanel
         }
         else
         {
+            _selectedProvider = _defaultProvider;
+            _providerPickedInDraft = false;
+            _whoLive = false;
+            RefreshWhoForSelection();
             await RememberAsync(null);
         }
     }
@@ -678,9 +780,12 @@ public partial class AiChatPanel
                     if (_ragOnly) await LoadRagScopesAsync();
                     changed = true;
                 }
-                if (!string.Equals(boot.AiChatProvider, _selectedProvider, StringComparison.OrdinalIgnoreCase))
+                _defaultProvider = boot.AiChatProvider;
+                // 이미 열린 대화 기록의 AI 는 덮지 않는다. 새 대화 초안에서 아직 선택 전일 때만 기본값을 반영한다.
+                if (_sessionId is null && !_providerPickedInDraft && _messages.Count == 0
+                    && !string.Equals(_defaultProvider, _selectedProvider, StringComparison.OrdinalIgnoreCase))
                 {
-                    _selectedProvider = boot.AiChatProvider;
+                    _selectedProvider = _defaultProvider;
                     _whoLive = false;
                     RefreshWhoForSelection();
                     changed = true;

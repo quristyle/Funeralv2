@@ -682,7 +682,8 @@ public static class AIEndpoints
             UserContext? user,
             [FromServices] ILLMService llmService,
             [FromServices] AiChatStore chatStore,
-            [FromServices] RagLibrary ragLibrary) =>
+            [FromServices] RagLibrary ragLibrary,
+            [FromServices] AiProviderRegistry registry) =>
         {
             if (request.Messages == null || request.Messages.Count == 0)
             {
@@ -691,7 +692,19 @@ public static class AIEndpoints
                 return;
             }
 
+            var owner = context.Request.Headers["X-User-Id"].ToString();
             var provider = request.Provider ?? ReadProviderHeader(context);
+            if (!string.IsNullOrWhiteSpace(request.SessionId) && !string.IsNullOrWhiteSpace(owner))
+            {
+                var sessionProvider = await chatStore.GetProviderAsync(
+                    owner, request.SessionId, context.RequestAborted);
+
+                // 대화 기록에 저장된 AI 가 있으면 우선 유지하고, 없을 때만 요청 값을 따른다.
+                if (!string.IsNullOrWhiteSpace(sessionProvider))
+                {
+                    provider = sessionProvider;
+                }
+            }
 
             context.Response.Headers.ContentType = "text/event-stream";
             context.Response.Headers.CacheControl = "no-cache";
@@ -749,10 +762,11 @@ public static class AIEndpoints
 
             // 한 번만 담는다(조각마다 담으면 DB 왕복이 수십 번). 한 글자도 못 받은 실패는 담지 않는다(AiChatStore.RecordTurn).
             if (!string.IsNullOrWhiteSpace(request.SessionId)
-                && context.Request.Headers["X-User-Id"].ToString() is { Length: > 0 } owner)
+                && !string.IsNullOrWhiteSpace(owner))
             {
                 chatStore.RecordTurn(
-                    owner, request.SessionId, LastUserMessage(request.Messages), answer.ToString());
+                    owner, request.SessionId, LastUserMessage(request.Messages), answer.ToString(),
+                    registry.Resolve(provider).Key);
             }
         })
         .WithName("StreamChat");
