@@ -834,6 +834,129 @@
     },
 
     /**
+     * 마지막 사용자 질문이 채팅 영역 최상단에 설 수 있도록 피드 하단에
+     * 필요한 만큼만 임시 여백(padding-bottom)을 맞춘다.
+     *
+     * 답변이 길어질수록 여백이 자동으로 줄어 0 이 되므로, 짧은 답변에서는
+     * 질문이 상단에 유지되고 긴 답변 끝에는 불필요한 빈 공간이 남지 않는다.
+     */
+    _applyQuestionTail: function (el) {
+      if (!el) return null;
+      var feed = el.querySelector('.jsini-chat__feed-container');
+      if (!feed) return null;
+
+      var userRows = feed.querySelectorAll('.jsini-chat__row--user');
+      if (!userRows.length) {
+        if (feed.style.paddingBottom) feed.style.paddingBottom = '';
+        return null;
+      }
+
+      var lastUser = userRows[userRows.length - 1];
+      var lastChild = feed.lastElementChild;
+      if (!lastChild) {
+        if (feed.style.paddingBottom) feed.style.paddingBottom = '';
+        return null;
+      }
+
+      var cs = window.getComputedStyle(el);
+      var padTop = parseFloat(cs.paddingTop) || 0;
+      var padBottom = parseFloat(cs.paddingBottom) || 0;
+      var logRect = el.getBoundingClientRect();
+      var userRect = lastUser.getBoundingClientRect();
+      var lastRect = lastChild.getBoundingClientRect();
+
+      var yUser = userRect.top - (logRect.top + el.clientTop) + el.scrollTop;
+      var targetTop = Math.max(0, Math.round(yUser - padTop));
+
+      if (targetTop <= 0) {
+        if (feed.style.paddingBottom) feed.style.paddingBottom = '';
+        return 0;
+      }
+
+      var contentFromUser = Math.max(0, lastRect.bottom - userRect.top);
+      var neededBelowUser = el.clientHeight - padTop;
+      var extra = Math.max(0, Math.ceil(neededBelowUser - contentFromUser - padBottom));
+      var nextPad = extra > 0 ? extra + 'px' : '';
+      if (feed.style.paddingBottom !== nextPad) {
+        feed.style.paddingBottom = nextPad;
+      }
+
+      return targetTop;
+    },
+
+    /**
+     * 새 질문을 보낸 직후, 방금 보낸 질문이 채팅 영역 맨 위에 보이도록 스크롤한다.
+     * 모바일 가상 키보드가 닫히며 뷰포트 높이가 바뀌는 직후에도 상단 정렬이 무너지지 않게
+     * ResizeObserver 로 임시 여백을 보정한다.
+     */
+    scrollQuestionToTop: function (el) {
+      if (!el) return;
+      el.__jsiniTailActive = true;
+      el.__jsiniTailAt = Date.now();
+
+      if (!el.__jsiniTailObserver && typeof ResizeObserver !== 'undefined') {
+        var ro = new ResizeObserver(function () {
+          if (!el.__jsiniTailActive) return;
+          var nextTop = window.jsiniChat._applyQuestionTail(el);
+          if (nextTop !== null && (Date.now() - (el.__jsiniTailAt || 0)) < 800) {
+            var prev = el.style.scrollBehavior;
+            el.style.scrollBehavior = 'auto';
+            el.scrollTop = nextTop;
+            el.style.scrollBehavior = prev;
+          }
+        });
+        ro.observe(el);
+        el.__jsiniTailObserver = ro;
+      }
+
+      var targetTop = this._applyQuestionTail(el);
+      if (targetTop === null) return;
+
+      if (typeof el.scrollTo === 'function') {
+        el.scrollTo({ top: targetTop, behavior: 'smooth' });
+      } else {
+        el.scrollTop = targetTop;
+      }
+    },
+
+    /**
+     * 스트리밍으로 답변이 자라거나 타이핑 표시가 사라질 때
+     * 스크롤 위치는 건드리지 않고 하단 임시 여백만 최신 높이에 맞춘다.
+     */
+    syncQuestionSpacer: function (el) {
+      if (!el || !el.__jsiniTailActive) return;
+      this._applyQuestionTail(el);
+    },
+
+    /**
+     * 대화 전환·새 대화 초기화 시 임시 하단 여백을 비우고 스크롤을 맞춘다.
+     */
+    resetScroll: function (el, toBottom) {
+      if (!el) return;
+      el.__jsiniTailActive = false;
+      var feed = el.querySelector('.jsini-chat__feed-container');
+      if (feed && feed.style.paddingBottom) {
+        feed.style.paddingBottom = '';
+      }
+      var prev = el.style.scrollBehavior;
+      el.style.scrollBehavior = 'auto';
+      el.scrollTop = toBottom ? el.scrollHeight : 0;
+      el.style.scrollBehavior = prev;
+    },
+
+    /**
+     * 채팅 패널이 닫힐 때 스크롤 여백 관찰자를 정리한다.
+     */
+    disposeLog: function (el) {
+      if (!el) return;
+      el.__jsiniTailActive = false;
+      if (el.__jsiniTailObserver) {
+        try { el.__jsiniTailObserver.disconnect(); } catch (e) {}
+        delete el.__jsiniTailObserver;
+      }
+    },
+
+    /**
      * 마지막으로 열어 본 대화를 적어 둔다.
      *
      * **사람의 것이 아니라 이 브라우저의 것**이라 서버에 두지 않는다 —

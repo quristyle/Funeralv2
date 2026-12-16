@@ -240,11 +240,6 @@
 
                 <div class="jsini-chat__row @(isMe ? "jsini-chat__row--user" : "jsini-chat__row--ai")">
                     <div class="jsini-chat__message-content">
-                        @if (!isMe)
-                        {
-                            <div class="jsini-chat__author-name">@(_selectedProvider == ExaoneProviderKey ? "EXAONE" : "JSini AI")</div>
-                        }
-
                         <div class="jsini-chat__bubble">
                             @message.Content
                             @if (!isMe && _streaming && index == _messages.Count - 1)

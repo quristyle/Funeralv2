@@ -6129,13 +6129,6 @@ a.jsini-social__btn:focus-visible {
   max-width: 100%;
 }
 
-.jsini-chat__author-name {
-  font-size: var(--jsini-fs-xs);
-  font-weight: 600;
-  color: var(--jsini-text-muted);
-  margin-bottom: 0.3rem;
-}
-
 /* 말풍선 스타일 */
 .jsini-chat__bubble {
   padding: 0.75rem 1rem;

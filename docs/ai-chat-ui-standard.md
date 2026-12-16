@@ -113,8 +113,11 @@
 - **아이콘 배제 원칙**:
   - **AI 로봇/모델 아바타 아이콘을 표시하지 않습니다.** (불필요한 가로 공간 낭비 방지 및 클린 텍스트 뷰 제공).
   - 전체 너비 `max-width: 100%`를 사용하여 읽기 편안한 문단 레이아웃을 형성합니다.
-- **발신자 라벨 (`.jsini-chat__author-name`)**:
-  - `JSini AI` 등 시스템/어시스턴트 식별자를 상단에 작고 연하게(`0.75rem`, `var(--jsini-text-muted)`) 표시.
+- **발신자 라벨 배제 (세로 공간 확보)**:
+  - 상단 헤더의 AI 모델 뱃지·전환 스위치로 현재 대화의 AI가 이미 명시되므로, 각 AI 답변 상단에 `JSini AI` 등의 발신자 라벨(`.jsini-chat__author-name`)을 반복 표시하지 않습니다.
+  - 답변 버블을 질문 바로 아래에 배치해 세로 읽기 공간을 최대한 확보합니다.
+- **새 질문 최상단 정렬 스크롤**:
+  - 사용자가 새 질문을 전송하면 방금 보낸 질문이 채팅 영역 최상단에 오도록 스크롤하고, 답변이 스트리밍되는 동안에도 질문과 답변의 시작 부분이 시야에서 밀려나지 않도록 하단 임시 여백을 동적으로 조정합니다.
 - **버블 스타일**:
   - 배경: `var(--jsini-surface)` (배경 카드형) 및 미세 보더 `1px solid var(--jsini-border)`.
   - 라운드 코너: `border-radius: 1.25rem 1.25rem 1.25rem 0.25rem`.
@@ -221,10 +224,9 @@
   <!-- 2. 대화 본문 피드 -->
   <div class="jsini-chat__body">
     <div class="jsini-chat__thread">
-      <!-- AI 메시지 예시: 아바타 아이콘 없이 본문과 복사 도구 구성 -->
+      <!-- AI 메시지 예시: 아바타·발신자 라벨 없이 본문과 복사 도구 구성 -->
       <div class="jsini-chat__row jsini-chat__row--ai">
         <div class="jsini-chat__message-content">
-          <div class="jsini-chat__author-name">JSini AI</div>
           <div class="jsini-chat__bubble">
             안녕하세요! 무엇을 도와드릴까요?
           </div>

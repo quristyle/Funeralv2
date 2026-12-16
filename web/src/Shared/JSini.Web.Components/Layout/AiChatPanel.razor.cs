@@ -78,8 +78,25 @@ public partial class AiChatPanel
     /// <summary>전송·중단 등으로 단추 DOM 이 다시 그려진 뒤 JS 상태를 맞출지.</summary>
     private bool _syncInputPending;
 
-    /// <summary>새 글자가 붙을 때마다 맨 아래로 따라 내려갈지. 렌더 뒤에 본다.</summary>
-    private bool _scrollPending;
+    private enum ChatScrollAction
+    {
+        None,
+
+        /// <summary>대화 열기 — 임시 하단 여백을 비우고 최신 위치(맨 아래)로 이동한다.</summary>
+        ToBottom,
+
+        /// <summary>새 대화 초기화 — 임시 하단 여백을 비우고 맨 위로 돌린다.</summary>
+        ResetTop,
+
+        /// <summary>새 질문 전송 — 방금 보낸 질문을 채팅 영역 최상단에 맞춘다.</summary>
+        QuestionToTop,
+
+        /// <summary>스트리밍 중·완료 — 스크롤 위치는 유지하고 하단 임시 여백만 답변 높이에 맞춘다.</summary>
+        SyncQuestionSpacer,
+    }
+
+    /// <summary>렌더 뒤 수행할 채팅 영역 스크롤 동작.</summary>
+    private ChatScrollAction _pendingScroll;
 
     /// <summary>화면을 떠나면 흐르던 스트림을 끊는다. 안 끊으면 서랍을 닫아도 계속 받는다.</summary>
     private CancellationTokenSource? _cts;
@@ -248,6 +265,7 @@ public partial class AiChatPanel
         RefreshWhoForSelection();
 
         await RememberAsync(null);
+        _pendingScroll = ChatScrollAction.ResetTop;
         StateHasChanged();
     }
 
@@ -457,7 +475,7 @@ public partial class AiChatPanel
 
         await RememberAsync(sessionId);
 
-        _scrollPending = true;
+        _pendingScroll = ChatScrollAction.ToBottom;
         StateHasChanged();
     }
 
@@ -555,6 +573,7 @@ public partial class AiChatPanel
             _whoLive = false;
             RefreshWhoForSelection();
             await RememberAsync(null);
+            _pendingScroll = ChatScrollAction.ResetTop;
         }
     }
 
@@ -635,7 +654,7 @@ public partial class AiChatPanel
 
         _streaming = true;
         _sending = false;
-        _scrollPending = true;
+        _pendingScroll = ChatScrollAction.QuestionToTop;
         StateHasChanged();
 
         _cts?.Cancel();
@@ -684,7 +703,10 @@ public partial class AiChatPanel
                     await FeedSpeakAsync(piece);
                 }
 
-                _scrollPending = true;
+                if (_pendingScroll != ChatScrollAction.QuestionToTop)
+                {
+                    _pendingScroll = ChatScrollAction.SyncQuestionSpacer;
+                }
                 StateHasChanged();
             }
         }
@@ -707,7 +729,10 @@ public partial class AiChatPanel
 
             _streaming = false;
             _sending = false;
-            _scrollPending = true;
+            if (_pendingScroll != ChatScrollAction.QuestionToTop)
+            {
+                _pendingScroll = ChatScrollAction.SyncQuestionSpacer;
+            }
             _syncInputPending = true;
 
             // 음성 모드의 한 턴을 닫는다. 다음 차례를 여기서 바로 열지 않는다 — 읽는 중에 마이크를 열면 제 소리를 받아쓴다. 읽기가 끝났다는 소식은 OnSpeechStateChanged 가 준다.
@@ -825,17 +850,32 @@ public partial class AiChatPanel
             }
         }
 
-        if (!_scrollPending)
+        var scrollAction = _pendingScroll;
+        if (scrollAction == ChatScrollAction.None)
         {
             return;
         }
-        _scrollPending = false;
+        _pendingScroll = ChatScrollAction.None;
 
         try
         {
-            await Js.InvokeVoidAsync("jsiniChat.toBottom", _logRef);
+            switch (scrollAction)
+            {
+                case ChatScrollAction.QuestionToTop:
+                    await Js.InvokeVoidAsync("jsiniChat.scrollQuestionToTop", _logRef);
+                    break;
+                case ChatScrollAction.SyncQuestionSpacer:
+                    await Js.InvokeVoidAsync("jsiniChat.syncQuestionSpacer", _logRef);
+                    break;
+                case ChatScrollAction.ToBottom:
+                    await Js.InvokeVoidAsync("jsiniChat.resetScroll", _logRef, true);
+                    break;
+                case ChatScrollAction.ResetTop:
+                    await Js.InvokeVoidAsync("jsiniChat.resetScroll", _logRef, false);
+                    break;
+            }
         }
-        catch (JSException)
+        catch (Exception ex) when (ex is JSException or JSDisconnectedException or InvalidOperationException)
         {
             // 스크롤은 곁일이다. 못 해도 대화는 된다.
         }
@@ -1338,6 +1378,7 @@ public partial class AiChatPanel
             try
             {
                 await Js.InvokeVoidAsync("jsiniChat.disposeInput", _inputRef);
+                await Js.InvokeVoidAsync("jsiniChat.disposeLog", _logRef);
             }
             catch (Exception ex) when (ex is JSException or JSDisconnectedException
                 or InvalidOperationException or TaskCanceledException or ObjectDisposedException)
