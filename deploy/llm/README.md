@@ -21,6 +21,24 @@
 nginx(`/etc/nginx/sites-available/lmstudio`)가 `Bearer` 하나로 가르고 운영서버
 IP 만 받는다. **그 설정은 토큰이 평문으로 들어 있어 저장소에 두지 않는다.**
 
+## 돌고 있는 모델 (2026-12-16 실측)
+
+장비 안의 `/v1/models` 와 프로세스 인자로 확인한 것이다. 모델을 바꾸면 이 표도 고친다.
+
+| nginx 경로 | 내부 포트 | 유닛 | 모델 | 자리 |
+|---|---|---|---|---|
+| `/` | 11433 | `llama-server`(별칭 `strata`) | `qwen3.8-flash-next-iq3_s` — Qwen3.8-Flash-Next 125B MoE, IQ3_S(52G+27G 두 조각), 비전 투영 `mmproj-…-BF16`, 초안 모델 `dflash2`(추측 디코딩 6), 문맥 131072 · KV int8 | GPU 두 장 |
+| `/embed/` | 11430 | `llama-embed` | `bge-m3` Q8_0 (임베딩 1024차원, 문맥 8192) | CPU |
+| `/fim/` | 11431 | `llama-fim` | `qwen2.5-coder-1.5b` Q6_K (코드 자동완성, 문맥 4096) | GPU |
+| `/stt/` | 11437 | 도커 `jsini-stt`(speaches CPU) | `Systran/faster-whisper-small` int8 | CPU |
+
+- 추론 엔진은 llama.cpp 가 아니라 **Strata**(`strata 0.2.31`, 엔진 0.1.73 CUDA13)다.
+  유닛 이름만 옛 `llama-server` 로 남았다. 시작 인자는 `strata serve --profile launch-main`
+  이 정하고, 프로필은 `STRATA_DATA_DIR=/srv/llm/strata` 아래에 있다.
+- 같은 모델이 **`qwen/qwen3-next-80b` 별칭**으로도 답한다 — 옛 모델 이름으로
+  부르는 설정도 그대로 통한다.
+- `/srv/llm/models` 에는 임베딩·FIM 두 파일만 있다. 본 모델은 `/srv/llm/strata/models/` 다.
+
 ## 적용
 
 ```bash
