@@ -6171,35 +6171,6 @@ a.jsini-social__btn:focus-visible {
   50% { opacity: 0; }
 }
 
-/* AI 답변 하단 도구(복사 등) */
-.jsini-chat__message-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.35rem;
-  padding-left: 0.2rem;
-}
-
-.jsini-chat__tool-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 0.35rem;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--jsini-text-muted);
-  font-size: var(--jsini-fs-xs);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.jsini-chat__tool-btn:hover {
-  background: color-mix(in srgb, var(--jsini-text-muted) 12%, transparent);
-  color: var(--jsini-text);
-  border-color: var(--jsini-border);
-}
-
 /* 안내 및 노티스 */
 .jsini-chat__notices {
   display: flex;

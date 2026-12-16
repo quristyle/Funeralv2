@@ -235,29 +235,17 @@
             @for (var i = 0; i < _messages.Count; i++)
             {
                 var message = _messages[i];
-                var index = i;
                 var isMe = message.Role == "user";
 
                 <div class="jsini-chat__row @(isMe ? "jsini-chat__row--user" : "jsini-chat__row--ai")">
                     <div class="jsini-chat__message-content">
                         <div class="jsini-chat__bubble">
                             @message.Content
-                            @if (!isMe && _streaming && index == _messages.Count - 1)
+                            @if (!isMe && _streaming && i == _messages.Count - 1)
                             {
                                 <span class="jsini-chat__cursor" aria-hidden="true"></span>
                             }
                         </div>
-
-                        @if (!isMe && !string.IsNullOrWhiteSpace(message.Content))
-                        {
-                            <div class="jsini-chat__message-tools">
-                                <button type="button" class="jsini-chat__tool-btn" title="답변 복사"
-                                        @onclick="@(() => CopyMessageAsync(message.Content, index))">
-                                    <span class="@(_copiedIndex == index ? "jsini-icon-check" : "jsini-icon-copy")" aria-hidden="true"></span>
-                                    <span>@(_copiedIndex == index ? "복사됨!" : "복사")</span>
-                                </button>
-                            </div>
-                        }
                     </div>
                 </div>
             }

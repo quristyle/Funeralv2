@@ -3,7 +3,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// AI 채팅 화면의 세로 공간 확보(답변 상단 발신자 라벨 제거)와
+/// AI 채팅 화면의 세로 공간 확보(답변 상단 발신자 라벨 및 답변 하단 복사 아이콘 제거)와
 /// 새 질문 최상단 정렬 스크롤 계약 검증.
 /// </summary>
 public sealed class AiChatLayoutAndScrollTests
@@ -18,6 +18,28 @@ public sealed class AiChatLayoutAndScrollTests
 
         Assert.DoesNotContain("jsini-chat__author-name", razor, StringComparison.Ordinal);
         Assert.DoesNotContain(".jsini-chat__author-name", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AiChatPanel_답변_하단에는_복사_아이콘_도구바를_표시하지_않는다()
+    {
+        var razor = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Layout", "AiChatPanel.razor"));
+        var cs = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "Layout", "AiChatPanel.razor.cs"));
+        var css = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "wwwroot", "app.css"));
+        var js = RazorSource.Read(Path.Combine(
+            SolutionRoot(), "src", "Shared", "JSini.Web.Components", "wwwroot", "theme.js"));
+
+        Assert.DoesNotContain("jsini-chat__message-tools", razor, StringComparison.Ordinal);
+        Assert.DoesNotContain("jsini-chat__tool-btn", razor, StringComparison.Ordinal);
+        Assert.DoesNotContain("jsini-icon-copy", razor, StringComparison.Ordinal);
+        Assert.DoesNotContain("CopyMessageAsync", cs, StringComparison.Ordinal);
+        Assert.DoesNotContain("_copiedIndex", cs, StringComparison.Ordinal);
+        Assert.DoesNotContain(".jsini-chat__message-tools", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".jsini-chat__tool-btn", css, StringComparison.Ordinal);
+        Assert.DoesNotContain("copyText:", js, StringComparison.Ordinal);
     }
 
     [Fact]

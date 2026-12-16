@@ -29,9 +29,6 @@ public partial class AiChatPanel
     /// <summary>목록에서 「…」 메뉴를 펼친 대화. 한 번에 하나만 펼친다.</summary>
     private string? _menuSessionId;
 
-    /// <summary>복사 완료 피드백용 인덱스.</summary>
-    private int? _copiedIndex;
-
     /// <summary>이름 바꾸기 칸이 열려 있나.</summary>
     private bool _renaming;
 
@@ -285,22 +282,6 @@ public partial class AiChatPanel
 
         await StopSpeakingAsync();
         StateHasChanged();
-    }
-
-    private async Task CopyMessageAsync(string content, int index)
-    {
-        if (string.IsNullOrWhiteSpace(content)) return;
-        var ok = await Js.InvokeAsync<bool>("jsiniChat.copyText", content);
-        if (ok)
-        {
-            _copiedIndex = index;
-            StateHasChanged();
-            _ = Task.Delay(2000).ContinueWith(_ =>
-            {
-                _copiedIndex = null;
-                _ = InvokeAsync(StateHasChanged);
-            });
-        }
     }
 
     /// <summary>화면을 열면 보던 대화를 다시 연다. 브라우저가 적어 둔 마지막 대화가 있으면 그것, 없으면 가장 최근에 말이 오간 것. 여는 것만으로는 updated_at 이 바뀌지 않아 서버 값으로는 알 수 없어 따로 적어 둔다.</summary>
