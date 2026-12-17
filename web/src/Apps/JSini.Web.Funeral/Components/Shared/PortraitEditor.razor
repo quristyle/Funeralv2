@@ -1,0 +1,113 @@
+@* [영정사진 편집] — 사진을 고르거나 지금 사진을 불러와 비율(16:9 · 16:10 · 3:4 …)대로 자르고, 돌리고 · 뒤집고 · 밝기·대비·채도를 다듬어 그 결과 한 장만 올린다.
+끌기·자르기·보정은 portrait-editor.js 가 브라우저에서 하고(회로로 pointermove 를 보내지 않는다) 회로에는 다 만든 JPEG 한 장이 스트림으로 넘어온다.
+편집 판(stage)은 늘 그려 두고 CSS 로만 감춘다 — 렌더에서 빼면 JS 가 잡고 있던 캔버스가 죽은 DOM 이 된다. *@
+
+<div class="fn-pedit @(_editing ? "fn-pedit--editing" : null)" @ref="_root">
+    <div class="fn-pedit__view">
+        <div class="fn-portrait">
+            @if (Url is { Length: > 0 } portrait)
+            {
+                <img class="fn-portrait__img" src="@portrait" alt="영정사진" />
+            }
+            else
+            {
+                <span class="fn-portrait__none">미등록</span>
+            }
+
+            <div class="fn-portrait__tools">
+                <label class="fn-portrait__pick">
+                    @* 고른 파일은 서버로 가지 않는다 — JS 가 이 칸의 change 를 받아 브라우저 안에서 연다. *@
+                    <input type="file" accept="image/*" data-pedit-file disabled="@_busy" />
+                    <span>사진 고르기</span>
+                </label>
+
+                @if (Url is { Length: > 0 })
+                {
+                    <DxButton Text="지금 사진 편집" RenderStyle="ButtonRenderStyle.Secondary"
+                              Enabled="@(!_busy)" Click="@EditCurrentAsync" />
+                }
+
+                @if (CanClear)
+                {
+                    @* 지우는 것은 연결을 끊는 것이다. 파일은 FileServer 에 남는다(옛 주소를 든 화면이 있을 수 있다). *@
+                    <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Secondary"
+                              Enabled="@(!_busy)" Click="@(() => OnCleared.InvokeAsync())" />
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="fn-pedit__editor">
+        <div class="fn-pedit__bar" role="group" aria-label="자를 비율">
+            @foreach (var r in Ratios)
+            {
+                <button type="button"
+                        class="fn-pedit__chip @(_ratio == r.Key ? "fn-pedit__chip--on" : null)"
+                        aria-pressed="@(_ratio == r.Key ? "true" : "false")"
+                        title="@r.Title"
+                        @onclick="@(() => SetRatioAsync(r.Key))">@r.Text</button>
+            }
+            <button type="button" class="fn-pedit__chip" title="가로·세로 비율을 맞바꾼다 (16:9 ↔ 9:16)"
+                    @onclick="@SwapRatioAsync">↔ 세로/가로</button>
+        </div>
+
+        <div class="fn-pedit__stage" data-pedit-stage>
+            <canvas class="fn-pedit__canvas" data-pedit-canvas></canvas>
+            <div class="fn-pedit__box" data-pedit-box>
+                <span class="fn-pedit__grid"></span>
+                @foreach (var h in Handles)
+                {
+                    <span class="fn-pedit__handle fn-pedit__handle--@h" data-pedit-handle="@h"></span>
+                }
+            </div>
+        </div>
+
+        <div class="fn-pedit__tools">
+            <div class="fn-pedit__group" role="group" aria-label="돌리기 · 뒤집기">
+                <button type="button" class="fn-pedit__tool" title="왼쪽으로 90° 돌리기" data-pedit-act="rotl">⟲ 90°</button>
+                <button type="button" class="fn-pedit__tool" title="오른쪽으로 90° 돌리기" data-pedit-act="rotr">⟳ 90°</button>
+                <button type="button" class="fn-pedit__tool" title="좌우 뒤집기" data-pedit-act="fliph">⇋ 좌우</button>
+                <button type="button" class="fn-pedit__tool" title="상하 뒤집기" data-pedit-act="flipv">⇵ 상하</button>
+                <button type="button" class="fn-pedit__tool" title="흑백으로" data-pedit-act="gray" data-pedit-toggle>흑백</button>
+                <button type="button" class="fn-pedit__tool" title="자르기 칸을 사진 가운데 가장 크게" data-pedit-act="fit">가운데 맞춤</button>
+                <button type="button" class="fn-pedit__tool" title="돌리기·뒤집기·보정을 모두 처음으로" data-pedit-act="reset">처음으로</button>
+            </div>
+
+            @* 값은 JS 가 쥔다. 여기는 처음 값만 그리고 다시 그리지 않으므로 끌어 둔 손잡이가 튀지 않는다. *@
+            <div class="fn-pedit__sliders">
+                <label class="fn-pedit__slider">
+                    <span>밝기</span>
+                    <input type="range" min="50" max="150" step="1" value="100" data-pedit-adj="brightness" />
+                    <output data-pedit-out="brightness">100%</output>
+                </label>
+                <label class="fn-pedit__slider">
+                    <span>대비</span>
+                    <input type="range" min="50" max="150" step="1" value="100" data-pedit-adj="contrast" />
+                    <output data-pedit-out="contrast">100%</output>
+                </label>
+                <label class="fn-pedit__slider">
+                    <span>채도</span>
+                    <input type="range" min="0" max="200" step="1" value="100" data-pedit-adj="saturate" />
+                    <output data-pedit-out="saturate">100%</output>
+                </label>
+            </div>
+        </div>
+
+        <div class="fn-pedit__foot">
+            <span class="fn-pedit__info" data-pedit-info></span>
+            <label class="fn-pedit__size">
+                <span>긴 변</span>
+                <select @bind="_maxSide" disabled="@_busy">
+                    @foreach (var size in MaxSides)
+                    {
+                        <option value="@size">@($"{size}px")</option>
+                    }
+                </select>
+            </label>
+            <DxButton Text="@(_busy ? "올리는 중…" : "자르고 올리기")" RenderStyle="ButtonRenderStyle.Primary"
+                      Enabled="@(!_busy)" Click="@ApplyAsync" />
+            <DxButton Text="취소" RenderStyle="ButtonRenderStyle.Secondary"
+                      Enabled="@(!_busy)" Click="@CancelAsync" />
+        </div>
+    </div>
+</div>

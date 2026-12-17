@@ -1,0 +1,15 @@
+@page "/funeral/deceased/{DeceasedId}"
+@attribute [RouteKey("funeral.deceased.detail")]
+@attribute [ScreenAccess("funeral.deceased")]
+
+@* [고인 상세] — 고인 관리 목록에서 고인을 두 번 누르면 여는 화면이다. 한 고객의 정보를 관리하므로 팝업이 아니라 제 탭(「고인-성명」)으로 선다.
+알맹이는 목록의 등록 팝업과 같은 부품(DeceasedEditor)이라 고칠 것은 거기서 고친다.
+메뉴에 올릴 수 없는 상세 화면이라 권한은 [ScreenAccess] 로 부모 메뉴를 가리키고, 포털 탭은 스스로 연다. *@
+
+@inherits BasePage
+
+<PageTitle>@TabTitle · 장례식장</PageTitle>
+
+<DeceasedEditor Inline="true" DeceasedId="@DeceasedId"
+                OnLoaded="@OnDeceasedLoaded"
+                OnClose="@BackToList" />

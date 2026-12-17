@@ -1,337 +1,335 @@
 @* [고인 등록 · 수정] — 인적 사항과 상주·계약자·담당자를 한 번에 저장한다(funeral/building/deceased/{id}/detail). 서버가 그 묶음을 통째로 받는다.
-호실은 건물 → 층 → 호실로 좁혀 고른다. 수정에서는 바꾼 때만 보낸다 — 안 바꾼 값을 보내면 그 사이 목록에서 옮긴 호실을 되돌린다. 주민번호는 상세에서만 오므로 목록에는 흘리지 않는다. *@
+호실은 건물 → 층 → 호실로 좁혀 고른다. 수정에서는 바꾼 때만 보낸다 — 안 바꾼 값을 보내면 그 사이 목록에서 옮긴 호실을 되돌린다. 주민번호는 상세에서만 오므로 목록에는 흘리지 않는다.
+수정은 고인 화면(/funeral/deceased/{id})이 Inline 으로, 등록은 목록이 팝업으로 연다 — 알맹이는 이 한 벌이다. *@
 
 @inherits DataPage
 
-<CommPopup Visible="@Visible" VisibleChanged="@OnVisibleChanged"
-         HeaderText="@(IsNew ? "고인 등록" : "고인 수정")" Width="880px"
-         FooterCssClass="fn-decedit-footer">
-    <BodyContentTemplate Context="popup">
+@if (Inline)
+{
+    @* 화면으로 설 때는 바닥 띠가 없으므로 저장·목록 단추를 판 아래 붙박은 줄에 둔다. *@
+    <div class="fn-decpage">
+        <div class="fn-decpage__body">@FormBody</div>
+        <div class="fn-decpage__actions">@FormActions</div>
+    </div>
+}
+else
+{
+    <CommPopup Visible="@Visible" VisibleChanged="@OnVisibleChanged"
+             HeaderText="@(IsNew ? "고인 등록" : "고인 수정")" Width="880px"
+             FooterCssClass="fn-decedit-footer">
+        <BodyContentTemplate Context="popup">@FormBody</BodyContentTemplate>
+        <FooterContentTemplate Context="popup">@FormActions</FooterContentTemplate>
+    </CommPopup>
+}
 
-        @if (_form is null)
-        {
-            <p class="fn-note">읽는 중입니다 …</p>
-        }
-        else
-        {
-            @* 항목이 많아 한 판에 쌓으면 팝업이 구른다. 분류마다 탭으로 가르고 저장은 팝업 바닥 띠에서 한 번에 한다 — 묶음 전체를 한 요청으로 보내기 때문이다.
-               OnDemand: 한 번 연 탭은 살려 두어 옮겨 다녀도 올리던 사진·앨범 부품이 다시 만들어지지 않는다. *@
-            <DxTabs CssClass="fn-decedit-tabs" RenderMode="TabsRenderMode.OnDemand"
-                    @bind-ActiveTabIndex="_tab">
-            <DxTabPage Text="인적 사항">
-                <div class="fn-decedit-tabs__body fn-devsec__body">
-                    <DeviceField Label="고인명">
-                        <DxTextBox @bind-Text="_form.Name" />
-                    </DeviceField>
-                    <DeviceField Label="성별">
-                        <DxComboBox Data="@Genders" TextFieldName="Name" ValueFieldName="Code"
-                                    @bind-Value="_form.Gender" />
-                    </DeviceField>
-                    <DeviceField Label="나이">
-                        <DxSpinEdit @bind-Value="_form.Age" MinValue="0" MaxValue="150" />
-                    </DeviceField>
-                    <DeviceField Label="종교">
-                        <DxTextBox @bind-Text="_form.Religion" />
-                    </DeviceField>
-                    <DeviceField Label="주민번호">
-                        <DxTextBox @bind-Text="_form.Ssn" />
-                    </DeviceField>
-                    <DeviceField Label="사인">
-                        <DxTextBox @bind-Text="_form.CauseOfDeath" />
-                    </DeviceField>
+@code {
+    private RenderFragment FormBody => __builder =>
+    {
+                @if (_form is null)
+                {
+                    <p class="fn-note">읽는 중입니다 …</p>
+                }
+                else
+                {
+                    @* 항목이 많아 한 판에 쌓으면 팝업이 구른다. 분류마다 탭으로 가르고 저장은 팝업 바닥 띠에서 한 번에 한다 — 묶음 전체를 한 요청으로 보내기 때문이다.
+                       OnDemand: 한 번 연 탭은 살려 두어 옮겨 다녀도 올리던 사진·앨범 부품이 다시 만들어지지 않는다. *@
+                    <DxTabs CssClass="fn-decedit-tabs" RenderMode="TabsRenderMode.OnDemand"
+                            @bind-ActiveTabIndex="_tab">
+                    <DxTabPage Text="인적 사항">
+                        <div class="fn-decedit-tabs__body fn-devsec__body">
+                            <DeviceField Label="고인명">
+                                <DxTextBox @bind-Text="_form.Name" />
+                            </DeviceField>
+                            <DeviceField Label="성별">
+                                <DxComboBox Data="@Genders" TextFieldName="Name" ValueFieldName="Code"
+                                            @bind-Value="_form.Gender" />
+                            </DeviceField>
+                            <DeviceField Label="나이">
+                                <DxSpinEdit @bind-Value="_form.Age" MinValue="0" MaxValue="150" />
+                            </DeviceField>
+                            <DeviceField Label="종교">
+                                <DxTextBox @bind-Text="_form.Religion" />
+                            </DeviceField>
+                            <DeviceField Label="주민번호">
+                                <DxTextBox @bind-Text="_form.Ssn" />
+                            </DeviceField>
+                            <DeviceField Label="사인">
+                                <DxTextBox @bind-Text="_form.CauseOfDeath" />
+                            </DeviceField>
 
-                    <DeviceField Label="임종">
-                        <DxDateEdit @bind-Date="_form.DeathDate" Mask="yyyy-MM-dd" DisplayFormat="yyyy-MM-dd" Format="yyyy-MM-dd" AllowUpDownArrowKeys="true" />
-                    </DeviceField>
-                    <DeviceField Label="발인">
-                        <DxDateEdit @bind-Date="_form.FuneralDate" TimeSectionVisible="true" Mask="yyyy-MM-dd HH:mm" DisplayFormat="yyyy-MM-dd HH:mm" Format="yyyy-MM-dd HH:mm" AllowUpDownArrowKeys="true" />
-                    </DeviceField>
-                    <DeviceField Label="장지 일시">
-                        <DxDateEdit @bind-Date="_form.BurialDate" TimeSectionVisible="true" Mask="yyyy-MM-dd HH:mm" DisplayFormat="yyyy-MM-dd HH:mm" Format="yyyy-MM-dd HH:mm" AllowUpDownArrowKeys="true" />
-                    </DeviceField>
-                    <DeviceField Label="장지">
-                        <DxTextBox @bind-Text="_form.BurialPlot" />
-                    </DeviceField>
+                            <DeviceField Label="임종">
+                                <DxDateEdit @bind-Date="_form.DeathDate" Mask="yyyy-MM-dd" DisplayFormat="yyyy-MM-dd" Format="yyyy-MM-dd" AllowUpDownArrowKeys="true" />
+                            </DeviceField>
+                            <DeviceField Label="발인">
+                                <DxDateEdit @bind-Date="_form.FuneralDate" TimeSectionVisible="true" Mask="yyyy-MM-dd HH:mm" DisplayFormat="yyyy-MM-dd HH:mm" Format="yyyy-MM-dd HH:mm" AllowUpDownArrowKeys="true" />
+                            </DeviceField>
+                            <DeviceField Label="장지 일시">
+                                <DxDateEdit @bind-Date="_form.BurialDate" TimeSectionVisible="true" Mask="yyyy-MM-dd HH:mm" DisplayFormat="yyyy-MM-dd HH:mm" Format="yyyy-MM-dd HH:mm" AllowUpDownArrowKeys="true" />
+                            </DeviceField>
+                            <DeviceField Label="장지">
+                                <DxTextBox @bind-Text="_form.BurialPlot" />
+                            </DeviceField>
 
-                    @* 건물 → 층 → 호실은 한 자리를 좁혀 가는 한 값이라 한 묶음으로 세운다. label 로 감싸지 않는다 — 누름이 첫 고르개로 쏠린다. *@
-                    <div class="fn-field fn-field--wide">
-                        <span class="fn-field__label">호실 (건물 · 층 · 호실)</span>
-                        <div class="fn-decedit-room">
-                            <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
-                                        ValueFieldName="@nameof(Building.Id)"
-                                        Value="@_pickBuildingId" ValueChanged="@((string? v) => PickBuildingAsync(v))"
-                                        ValueExpression="@(() => _pickBuildingId)"
-                                        Enabled="@CanPickRoom" NullText="건물"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-                            <DxComboBox Data="@FloorChoices" TextFieldName="@nameof(Floor.Name)"
-                                        ValueFieldName="@nameof(Floor.Id)"
-                                        Value="@_pickFloorId" ValueChanged="@((string? v) => PickFloorAsync(v))"
-                                        ValueExpression="@(() => _pickFloorId)"
-                                        Enabled="@CanPickRoom" NullText="층"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-                            @* 빈 호실과 지금 호실만 나온다. 수정에서는 비우는 단추를 안 둔다 — 비우는 것은 발인이 한다. *@
-                            <DxComboBox Data="@RoomChoices" TextFieldName="@nameof(Room.Name)"
-                                        ValueFieldName="@nameof(Room.Id)"
-                                        Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoomAsync(v))"
-                                        ValueExpression="@(() => _form.RoomId)"
-                                        Enabled="@CanPickRoom" NullText="@(RoomChoices.Count == 0 ? "빈 호실 없음" : "호실")"
-                                        ClearButtonDisplayMode="@(IsNew ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
-                        </div>
-                        @if (!CanPickRoom)
-                        {
-                            <span class="fn-note">장례 진행중이 아니어서 호실을 바꿀 수 없습니다.</span>
-                        }
-                    </div>
-
-                    <DeviceField Label="비고" Wide="true">
-                        <DxMemo @bind-Text="_form.Remark" Rows="4" />
-                    </DeviceField>
-                </div>
-            </DxTabPage>
-
-            @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 달라 탭도 가른다. *@
-            <DxTabPage Text="영정사진">
-                <div class="fn-decedit-tabs__body fn-devsec__body">
-                    <DeviceField Label="영정사진">
-                        <div class="fn-portrait">
-                            @if (PortraitUrl is { Length: > 0 } portrait)
-                            {
-                                <img class="fn-portrait__img" src="@portrait" alt="영정사진" />
-                            }
-                            else
-                            {
-                                <span class="fn-portrait__none">미등록</span>
-                            }
-
-                            <div class="fn-portrait__tools">
-                                <label class="fn-portrait__pick">
-                                    <InputFile OnChange="@UploadPortraitAsync" accept="image/*" disabled="@_uploading" />
-                                    <span>@(_uploading ? "올리는 중…" : "사진 고르기")</span>
-                                </label>
-
-                                @if (!string.IsNullOrWhiteSpace(_form.MemorialPhotoFileId)
-                                     || !string.IsNullOrWhiteSpace(_form.MemorialPhotoUrl))
+                            @* 건물 → 층 → 호실은 한 자리를 좁혀 가는 한 값이라 한 묶음으로 세운다. label 로 감싸지 않는다 — 누름이 첫 고르개로 쏠린다. *@
+                            <div class="fn-field fn-field--wide">
+                                <span class="fn-field__label">호실 (건물 · 층 · 호실)</span>
+                                <div class="fn-decedit-room">
+                                    <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
+                                                ValueFieldName="@nameof(Building.Id)"
+                                                Value="@_pickBuildingId" ValueChanged="@((string? v) => PickBuildingAsync(v))"
+                                                ValueExpression="@(() => _pickBuildingId)"
+                                                Enabled="@CanPickRoom" NullText="건물"
+                                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                                    <DxComboBox Data="@FloorChoices" TextFieldName="@nameof(Floor.Name)"
+                                                ValueFieldName="@nameof(Floor.Id)"
+                                                Value="@_pickFloorId" ValueChanged="@((string? v) => PickFloorAsync(v))"
+                                                ValueExpression="@(() => _pickFloorId)"
+                                                Enabled="@CanPickRoom" NullText="층"
+                                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                                    @* 빈 호실과 지금 호실만 나온다. 수정에서는 비우는 단추를 안 둔다 — 비우는 것은 발인이 한다. *@
+                                    <DxComboBox Data="@RoomChoices" TextFieldName="@nameof(Room.Name)"
+                                                ValueFieldName="@nameof(Room.Id)"
+                                                Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoomAsync(v))"
+                                                ValueExpression="@(() => _form.RoomId)"
+                                                Enabled="@CanPickRoom" NullText="@(RoomChoices.Count == 0 ? "빈 호실 없음" : "호실")"
+                                                ClearButtonDisplayMode="@(IsNew ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
+                                </div>
+                                @if (!CanPickRoom)
                                 {
-                                    @* 지우는 것은 연결을 끊는 것이다. 파일은 FileServer 에 남는다(옛 주소를 든 화면이 있을 수 있다). *@
-                                    <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Secondary"
-                                              Enabled="@(!_uploading)" Click="@ClearPortrait" />
+                                    <span class="fn-note">장례 진행중이 아니어서 호실을 바꿀 수 없습니다.</span>
                                 }
                             </div>
-                        </div>
-                    </DeviceField>
-                </div>
-            </DxTabPage>
-
-            <DxTabPage Text="추모 앨범">
-                <div class="fn-decedit-tabs__body">
-                    <p class="fn-note">입구 모니터와 분향소 화면이 순서대로 돌립니다. 최대 20장.</p>
-                    <ImageGroup @bind-GroupId="_form.FamilyPhotoGroupId"
-                                BizType="DECEASED" Limit="20" />
-                </div>
-            </DxTabPage>
-
-            @* 시설 사용: 고인 호실이 속한 건물에 「건물별 시설」로 지정된 시설만 고른다. 체크하면 그 자리에서 사용으로 들어가고(단가는 건물 단가),
-               풀면 빠진다. 사용량·시각·단가는 아래에서 고친다. 이 값이 정산으로 그대로 간다. *@
-            <DxTabPage Text="@CountText("시설 사용", _form.Facilities.Count)">
-                <div class="fn-decedit-tabs__body">
-                @if (FacilityBuildingId is null)
-                {
-                    <p class="fn-note">인적 사항에서 호실(건물)을 먼저 고르면 그 건물의 시설이 나옵니다.</p>
-                }
-                else if (_facilityLoading)
-                {
-                    <p class="fn-note">시설 목록을 읽는 중입니다 …</p>
-                }
-                else if (_facilityChoices.Count == 0)
-                {
-                    <p class="fn-note">이 건물에 지정된 시설이 없습니다. 「건물별 시설」에서 지정하십시오.</p>
-                }
-                else
-                {
-                    <div class="fn-facility-picks">
-                        @foreach (var choice in _facilityChoices)
-                        {
-                            <DxCheckBox CssClass="fn-facility-pick"
-                                        Checked="@IsFacilityUsed(choice)"
-                                        CheckedChanged="@((bool v) => ToggleFacility(choice, v))">
-                                @choice.Name
-                                <span class="fn-note">@choice.EffectivePrice.ToString("N0")원 / @FacilityChargeUnits.NameOf(choice.ChargeUnit)</span>
-                            </DxCheckBox>
-                        }
-                    </div>
-                }
-
-                @if (_form.Facilities.Count > 0)
-                {
-                    <div class="fn-devsec__body">
-                        @foreach (var facility in _form.Facilities)
-                        {
-                            <DeviceField Label="시설">
-                                @if (string.IsNullOrEmpty(facility.FacilityId))
-                                {
-                                    @* 공통 목록이 생기기 전에 적은 줄. 이름을 그대로 고칠 수 있게 둔다. *@
-                                    <DxTextBox Text="@facility.FacilityType"
-                                               TextChanged="@((string v) => facility.FacilityType = v)" />
-                                }
-                                else
-                                {
-                                    <span class="fn-facility-name">@facility.FacilityType</span>
-                                    <span class="fn-note">@UnitLabelOf(facility)</span>
-                                }
-                            </DeviceField>
-
-                            <DeviceField Label="시작">
-                                <DxDateEdit Date="@facility.StartTime"
-                                            DateChanged="@((DateTime? v) => SetFacilityTime(facility, v, null))"
-                                            DateExpression="@(() => facility.StartTime)"
-                                            TimeSectionVisible="true"
-                                            Mask="yyyy-MM-dd HH:mm"
-                                            DisplayFormat="yyyy-MM-dd HH:mm"
-                                            Format="yyyy-MM-dd HH:mm"
-                                            AllowUpDownArrowKeys="true" />
-                            </DeviceField>
-
-                            <DeviceField Label="종료">
-                                <DxDateEdit Date="@facility.EndTime"
-                                            DateChanged="@((DateTime? v) => SetFacilityTime(facility, null, v))"
-                                            DateExpression="@(() => facility.EndTime)"
-                                            TimeSectionVisible="true"
-                                            Mask="yyyy-MM-dd HH:mm"
-                                            DisplayFormat="yyyy-MM-dd HH:mm"
-                                            Format="yyyy-MM-dd HH:mm"
-                                            AllowUpDownArrowKeys="true" />
-                            </DeviceField>
-
-                            <DeviceField Label="@($"사용량 ({UnitLabelOf(facility)})")">
-                                @* 시작·종료를 넣으면 과금 단위(시간·일)로 채워진다. 손으로도 고칠 수 있다. *@
-                                <DxSpinEdit Value="@facility.UseHours"
-                                            ValueChanged="@((double v) => SetFacilityHours(facility, v))"
-                                            ValueExpression="@(() => facility.UseHours)"
-                                            MinValue="0" />
-                            </DeviceField>
-
-                            <DeviceField Label="단가">
-                                <DxSpinEdit Value="@facility.UnitPrice"
-                                            ValueChanged="@((decimal v) => SetFacilityPrice(facility, v))"
-                                            ValueExpression="@(() => facility.UnitPrice)"
-                                            MinValue="0" DisplayFormat="N0" />
-                            </DeviceField>
-
-                            <DeviceField Label="금액">
-                                @* 사용량 × 단가. 서버가 다시 세지 않으므로 여기서 맞춘다. *@
-                                <span class="fn-note">@facility.TotalPrice.ToString("N0") 원</span>
-                            </DeviceField>
 
                             <DeviceField Label="비고" Wide="true">
-                                <div class="jsini-inline">
-                                    <DxTextBox Text="@facility.Remark"
-                                               TextChanged="@((string v) => facility.Remark = v)" />
-                                    <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Secondary"
-                                              Click="@(() => _form.Facilities.Remove(facility))" />
-                                </div>
+                                <DxMemo @bind-Text="_form.Remark" Rows="4" />
                             </DeviceField>
-                        }
-                    </div>
-                }
-                </div>
-            </DxTabPage>
+                        </div>
+                    </DxTabPage>
 
-            <DxTabPage Text="@CountText("상주", _form.Mourners.Count)">
-                <div class="fn-decedit-tabs__body">
-                <div class="jsini-toolbar">
-                    <DxButton Text="상주 추가"
-                              RenderStyle="ButtonRenderStyle.Secondary" Click="@AddMourner" />
-                </div>
+                    @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 달라 탭도 가른다. *@
+                    <DxTabPage Text="영정사진">
+                        <div class="fn-decedit-tabs__body fn-decedit-tabs__body--portrait">
+                            @* 고르거나 지금 사진을 불러와 비율대로 자르고 다듬은 결과만 올린다. 자르기·회전·색 보정은 브라우저가 하고 회로에는 다 만든 파일 한 장만 넘어온다. *@
+                            <PortraitEditor Url="@PortraitUrl"
+                                            CanClear="@(!string.IsNullOrWhiteSpace(_form.MemorialPhotoFileId) || !string.IsNullOrWhiteSpace(_form.MemorialPhotoUrl))"
+                                            OnUploaded="@OnPortraitUploaded"
+                                            OnCleared="@ClearPortrait" />
+                        </div>
+                    </DxTabPage>
 
-                @if (_form.Mourners.Count == 0)
-                {
-                    <p class="fn-note">등록된 상주가 없습니다.</p>
-                }
-                else
-                {
-                    <div class="fn-devsec__body">
-                        @foreach (var mourner in _form.Mourners)
+                    <DxTabPage Text="추모 앨범">
+                        <div class="fn-decedit-tabs__body">
+                            <p class="fn-note">입구 모니터와 분향소 화면이 순서대로 돌립니다. 최대 20장.</p>
+                            <ImageGroup @bind-GroupId="_form.FamilyPhotoGroupId"
+                                        BizType="DECEASED" Limit="20" />
+                        </div>
+                    </DxTabPage>
+
+                    @* 시설 사용: 고인 호실이 속한 건물에 「건물별 시설」로 지정된 시설만 고른다. 체크하면 그 자리에서 사용으로 들어가고(단가는 건물 단가),
+                       풀면 빠진다. 사용량·시각·단가는 아래에서 고친다. 이 값이 정산으로 그대로 간다. *@
+                    <DxTabPage Text="@CountText("시설 사용", _form.Facilities.Count)">
+                        <div class="fn-decedit-tabs__body">
+                        @if (FacilityBuildingId is null)
                         {
+                            <p class="fn-note">인적 사항에서 호실(건물)을 먼저 고르면 그 건물의 시설이 나옵니다.</p>
+                        }
+                        else if (_facilityLoading)
+                        {
+                            <p class="fn-note">시설 목록을 읽는 중입니다 …</p>
+                        }
+                        else if (_facilityChoices.Count == 0)
+                        {
+                            <p class="fn-note">이 건물에 지정된 시설이 없습니다. 「건물별 시설」에서 지정하십시오.</p>
+                        }
+                        else
+                        {
+                            <div class="fn-facility-picks">
+                                @foreach (var choice in _facilityChoices)
+                                {
+                                    <DxCheckBox CssClass="fn-facility-pick"
+                                                Checked="@IsFacilityUsed(choice)"
+                                                CheckedChanged="@((bool v) => ToggleFacility(choice, v))">
+                                        @choice.Name
+                                        <span class="fn-note">@choice.EffectivePrice.ToString("N0")원 / @FacilityChargeUnits.NameOf(choice.ChargeUnit)</span>
+                                    </DxCheckBox>
+                                }
+                            </div>
+                        }
+
+                        @if (_form.Facilities.Count > 0)
+                        {
+                            <div class="fn-devsec__body">
+                                @foreach (var facility in _form.Facilities)
+                                {
+                                    <DeviceField Label="시설">
+                                        @if (string.IsNullOrEmpty(facility.FacilityId))
+                                        {
+                                            @* 공통 목록이 생기기 전에 적은 줄. 이름을 그대로 고칠 수 있게 둔다. *@
+                                            <DxTextBox Text="@facility.FacilityType"
+                                                       TextChanged="@((string v) => facility.FacilityType = v)" />
+                                        }
+                                        else
+                                        {
+                                            <span class="fn-facility-name">@facility.FacilityType</span>
+                                            <span class="fn-note">@UnitLabelOf(facility)</span>
+                                        }
+                                    </DeviceField>
+
+                                    <DeviceField Label="시작">
+                                        <DxDateEdit Date="@facility.StartTime"
+                                                    DateChanged="@((DateTime? v) => SetFacilityTime(facility, v, null))"
+                                                    DateExpression="@(() => facility.StartTime)"
+                                                    TimeSectionVisible="true"
+                                                    Mask="yyyy-MM-dd HH:mm"
+                                                    DisplayFormat="yyyy-MM-dd HH:mm"
+                                                    Format="yyyy-MM-dd HH:mm"
+                                                    AllowUpDownArrowKeys="true" />
+                                    </DeviceField>
+
+                                    <DeviceField Label="종료">
+                                        <DxDateEdit Date="@facility.EndTime"
+                                                    DateChanged="@((DateTime? v) => SetFacilityTime(facility, null, v))"
+                                                    DateExpression="@(() => facility.EndTime)"
+                                                    TimeSectionVisible="true"
+                                                    Mask="yyyy-MM-dd HH:mm"
+                                                    DisplayFormat="yyyy-MM-dd HH:mm"
+                                                    Format="yyyy-MM-dd HH:mm"
+                                                    AllowUpDownArrowKeys="true" />
+                                    </DeviceField>
+
+                                    <DeviceField Label="@($"사용량 ({UnitLabelOf(facility)})")">
+                                        @* 시작·종료를 넣으면 과금 단위(시간·일)로 채워진다. 손으로도 고칠 수 있다. *@
+                                        <DxSpinEdit Value="@facility.UseHours"
+                                                    ValueChanged="@((double v) => SetFacilityHours(facility, v))"
+                                                    ValueExpression="@(() => facility.UseHours)"
+                                                    MinValue="0" />
+                                    </DeviceField>
+
+                                    <DeviceField Label="단가">
+                                        <DxSpinEdit Value="@facility.UnitPrice"
+                                                    ValueChanged="@((decimal v) => SetFacilityPrice(facility, v))"
+                                                    ValueExpression="@(() => facility.UnitPrice)"
+                                                    MinValue="0" DisplayFormat="N0" />
+                                    </DeviceField>
+
+                                    <DeviceField Label="금액">
+                                        @* 사용량 × 단가. 서버가 다시 세지 않으므로 여기서 맞춘다. *@
+                                        <span class="fn-note">@facility.TotalPrice.ToString("N0") 원</span>
+                                    </DeviceField>
+
+                                    <DeviceField Label="비고" Wide="true">
+                                        <div class="jsini-inline">
+                                            <DxTextBox Text="@facility.Remark"
+                                                       TextChanged="@((string v) => facility.Remark = v)" />
+                                            <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Secondary"
+                                                      Click="@(() => _form.Facilities.Remove(facility))" />
+                                        </div>
+                                    </DeviceField>
+                                }
+                            </div>
+                        }
+                        </div>
+                    </DxTabPage>
+
+                    <DxTabPage Text="@CountText("상주", _form.Mourners.Count)">
+                        <div class="fn-decedit-tabs__body">
+                        <div class="jsini-toolbar">
+                            <DxButton Text="상주 추가"
+                                      RenderStyle="ButtonRenderStyle.Secondary" Click="@AddMourner" />
+                        </div>
+
+                        @if (_form.Mourners.Count == 0)
+                        {
+                            <p class="fn-note">등록된 상주가 없습니다.</p>
+                        }
+                        else
+                        {
+                            <div class="fn-devsec__body">
+                                @foreach (var mourner in _form.Mourners)
+                                {
+                                    <DeviceField Label="이름">
+                                        <DxTextBox Text="@mourner.Name"
+                                                   TextChanged="@((string v) => mourner.Name = v)" />
+                                    </DeviceField>
+                                    <DeviceField Label="관계">
+                                        <DxTextBox Text="@mourner.Relation"
+                                                   TextChanged="@((string v) => mourner.Relation = v)" />
+                                    </DeviceField>
+                                    <DeviceField Label="연락처">
+                                        <DxTextBox Text="@mourner.Contact"
+                                                   TextChanged="@((string v) => mourner.Contact = v)" />
+                                    </DeviceField>
+                                    <DeviceField Label="대표 · 빼기">
+                                        <div class="jsini-inline">
+                                            <DxCheckBox Checked="@mourner.IsChief"
+                                                        CheckedChanged="@((bool v) => SetChief(mourner, v))">대표</DxCheckBox>
+                                            <DxButton Text="빼기"
+                                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                                      Click="@(() => _form.Mourners.Remove(mourner))" />
+                                        </div>
+                                    </DeviceField>
+                                }
+                            </div>
+                        }
+                        </div>
+                    </DxTabPage>
+
+                    <DxTabPage Text="계약자">
+                        <div class="fn-decedit-tabs__body fn-devsec__body">
                             <DeviceField Label="이름">
-                                <DxTextBox Text="@mourner.Name"
-                                           TextChanged="@((string v) => mourner.Name = v)" />
-                            </DeviceField>
-                            <DeviceField Label="관계">
-                                <DxTextBox Text="@mourner.Relation"
-                                           TextChanged="@((string v) => mourner.Relation = v)" />
+                                <DxTextBox Text="@Contractor.Name"
+                                           TextChanged="@((string v) => Contractor.Name = v)" />
                             </DeviceField>
                             <DeviceField Label="연락처">
-                                <DxTextBox Text="@mourner.Contact"
-                                           TextChanged="@((string v) => mourner.Contact = v)" />
+                                <DxTextBox Text="@Contractor.Contact"
+                                           TextChanged="@((string v) => Contractor.Contact = v)" />
                             </DeviceField>
-                            <DeviceField Label="대표 · 빼기">
-                                <div class="jsini-inline">
-                                    <DxCheckBox Checked="@mourner.IsChief"
-                                                CheckedChanged="@((bool v) => SetChief(mourner, v))">대표</DxCheckBox>
-                                    <DxButton Text="빼기"
-                                              RenderStyle="ButtonRenderStyle.Secondary"
-                                              Click="@(() => _form.Mourners.Remove(mourner))" />
-                                </div>
+                            <DeviceField Label="관계">
+                                <DxTextBox Text="@Contractor.Relation"
+                                           TextChanged="@((string v) => Contractor.Relation = v)" />
                             </DeviceField>
-                        }
-                    </div>
+                            <DeviceField Label="주소" Wide="true">
+                                <DxTextBox Text="@Contractor.Address"
+                                           TextChanged="@((string v) => Contractor.Address = v)" />
+                            </DeviceField>
+                        </div>
+                    </DxTabPage>
+
+                    <DxTabPage Text="담당">
+                        <div class="fn-decedit-tabs__body fn-devsec__body">
+                            <DeviceField Label="지도사">
+                                <DxTextBox Text="@Manager.DirectorName"
+                                           TextChanged="@((string v) => Manager.DirectorName = v)" />
+                            </DeviceField>
+                            <DeviceField Label="지도사 연락처">
+                                <DxTextBox Text="@Manager.DirectorContact"
+                                           TextChanged="@((string v) => Manager.DirectorContact = v)" />
+                            </DeviceField>
+                            <DeviceField Label="상조회사">
+                                <DxTextBox Text="@Manager.MutualAidCompany"
+                                           TextChanged="@((string v) => Manager.MutualAidCompany = v)" />
+                            </DeviceField>
+                            <DeviceField Label="상조 담당자">
+                                <DxTextBox Text="@Manager.StaffName"
+                                           TextChanged="@((string v) => Manager.StaffName = v)" />
+                            </DeviceField>
+                            <DeviceField Label="상조 연락처">
+                                <DxTextBox Text="@Manager.StaffContact"
+                                           TextChanged="@((string v) => Manager.StaffContact = v)" />
+                            </DeviceField>
+                        </div>
+                    </DxTabPage>
+                    </DxTabs>
                 }
-                </div>
-            </DxTabPage>
+    
+    };
 
-            <DxTabPage Text="계약자">
-                <div class="fn-decedit-tabs__body fn-devsec__body">
-                    <DeviceField Label="이름">
-                        <DxTextBox Text="@Contractor.Name"
-                                   TextChanged="@((string v) => Contractor.Name = v)" />
-                    </DeviceField>
-                    <DeviceField Label="연락처">
-                        <DxTextBox Text="@Contractor.Contact"
-                                   TextChanged="@((string v) => Contractor.Contact = v)" />
-                    </DeviceField>
-                    <DeviceField Label="관계">
-                        <DxTextBox Text="@Contractor.Relation"
-                                   TextChanged="@((string v) => Contractor.Relation = v)" />
-                    </DeviceField>
-                    <DeviceField Label="주소" Wide="true">
-                        <DxTextBox Text="@Contractor.Address"
-                                   TextChanged="@((string v) => Contractor.Address = v)" />
-                    </DeviceField>
-                </div>
-            </DxTabPage>
-
-            <DxTabPage Text="담당">
-                <div class="fn-decedit-tabs__body fn-devsec__body">
-                    <DeviceField Label="지도사">
-                        <DxTextBox Text="@Manager.DirectorName"
-                                   TextChanged="@((string v) => Manager.DirectorName = v)" />
-                    </DeviceField>
-                    <DeviceField Label="지도사 연락처">
-                        <DxTextBox Text="@Manager.DirectorContact"
-                                   TextChanged="@((string v) => Manager.DirectorContact = v)" />
-                    </DeviceField>
-                    <DeviceField Label="상조회사">
-                        <DxTextBox Text="@Manager.MutualAidCompany"
-                                   TextChanged="@((string v) => Manager.MutualAidCompany = v)" />
-                    </DeviceField>
-                    <DeviceField Label="상조 담당자">
-                        <DxTextBox Text="@Manager.StaffName"
-                                   TextChanged="@((string v) => Manager.StaffName = v)" />
-                    </DeviceField>
-                    <DeviceField Label="상조 연락처">
-                        <DxTextBox Text="@Manager.StaffContact"
-                                   TextChanged="@((string v) => Manager.StaffContact = v)" />
-                    </DeviceField>
-                </div>
-            </DxTabPage>
-            </DxTabs>
-        }
-    </BodyContentTemplate>
-
-    <FooterContentTemplate Context="popup">
-        <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary"
-                  Enabled="@(_form is not null)" Click="@SaveAsync" />
-        <DxButton Text="닫기" RenderStyle="ButtonRenderStyle.Secondary"
-                  Click="@(() => OnVisibleChanged(false))" />
-    </FooterContentTemplate>
-</CommPopup>
+    private RenderFragment FormActions => __builder =>
+    {
+                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary"
+                          Enabled="@(_form is not null)" Click="@SaveAsync" />
+                <DxButton Text="@(Inline ? "목록으로" : "닫기")" RenderStyle="ButtonRenderStyle.Secondary"
+                          Click="@CloseAsync" />
+    
+    };
+}

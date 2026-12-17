@@ -178,11 +178,11 @@ public partial class DeceasedList
         _editing = true;
     }
 
+    /// <summary>수정은 팝업이 아니라 고인 화면(「고인-성명」 탭)으로 연다. 등록만 팝업이다.</summary>
     private void OpenEdit(Deceased d)
     {
         CloseRoomTooltip();
-        _editingId = d.Id;
-        _editing = true;
+        Navigation.NavigateTo($"/funeral/deceased/{Uri.EscapeDataString(d.Id)}");
     }
 
     private string? GetTarget(string id) => _targets.GetValueOrDefault(id);

@@ -1,5 +1,4 @@
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Forms;
 using JSini.Web.Http;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
@@ -10,7 +9,6 @@ namespace JSini.Web.Funeral.Components.Shared;
 public partial class DeceasedEditor
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
-    [Inject] private FileUploadClient Upload { get; set; } = default!;
 
     private sealed record Option(string Code, string Name);
 
@@ -29,6 +27,15 @@ public partial class DeceasedEditor
 
     /// <summary>저장했다. 목록을 다시 읽는 것은 부모가 한다.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
+
+    /// <summary>팝업이 아니라 화면 본문으로 선다. 그때는 <see cref="Visible"/> 을 보지 않고, 저장해도 닫히지 않는다.</summary>
+    [Parameter] public bool Inline { get; set; }
+
+    /// <summary>고인 자료를 읽었다(저장 뒤 다시 읽었을 때도 온다). 화면이 탭 이름을 고인명으로 바꾸는 데 쓴다.</summary>
+    [Parameter] public EventCallback<DeceasedDetail?> OnLoaded { get; set; }
+
+    /// <summary>Inline 에서 「목록으로」를 눌렀다.</summary>
+    [Parameter] public EventCallback OnClose { get; set; }
 
     private DeceasedDetail? _form;
     private string? _loadedFor;
@@ -190,9 +197,6 @@ public partial class DeceasedEditor
             .ThenBy(r => r.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>영정사진 올리는 중인가. 두 번 고르는 것을 막는다.</summary>
-    private bool _uploading;
-
     /// <summary>지금 걸려 있는 영정사진 주소. 아이디가 있으면 그것으로 만든다 — DB 의 MemorialPhotoUrl 은 /api/file 주소라 포털에서 바로 못 쓴다.</summary>
     private string? PortraitUrl =>
         _form?.MemorialPhotoFileId is { Length: > 0 } id
@@ -206,7 +210,7 @@ public partial class DeceasedEditor
 
     protected override async Task OnParametersSetAsync()
     {
-        if (!Visible)
+        if (!Visible && !Inline)
         {
             _loadedFor = null;
             return;
@@ -258,6 +262,8 @@ public partial class DeceasedEditor
 
         _facilityChoicesFor = null;
         await LoadFacilityChoicesAsync();
+
+        await OnLoaded.InvokeAsync(_form);
 
         return 1;
     }, string.Empty, "고인 자료를 읽지 못했습니다");
@@ -339,11 +345,21 @@ public partial class DeceasedEditor
             _form.RoomId = pickedRoomId;
         }
 
-        if (saved)
+        if (!saved)
         {
-            await OnVisibleChanged(false);
-            await OnSaved.InvokeAsync();
+            return;
         }
+
+        if (Inline)
+        {
+            // 화면은 그대로 둔다. 다시 읽어야 바뀐 호실이 「열었을 때의 호실」이 되어 다음 저장이 호실을 또 보내지 않는다.
+            await LoadAsync2();
+            await OnSaved.InvokeAsync();
+            return;
+        }
+
+        await OnVisibleChanged(false);
+        await OnSaved.InvokeAsync();
     }
 
     // ── 시설 사용 ──
@@ -423,59 +439,17 @@ public partial class DeceasedEditor
 
     // ── 영정사진 ──
     // 한 장이라 파일 그룹이 아니라 파일 하나로 올린다. 저장을 안 누르면 파일만 남고 고인에는 안 붙는다.
+    // 자르기·보정·올리기는 PortraitEditor 가 하고 여기는 올린 결과를 폼에 붙이기만 한다.
 
-    private async Task UploadPortraitAsync(InputFileChangeEventArgs e)
+    private void OnPortraitUploaded(UploadedFile uploaded)
     {
         if (_form is null) return;
 
-        var file = e.File;
-
-        // 휴대폰 원본은 10MB 를 넘는 일이 흔하다. 한 장이라 상한을 넉넉히 둬도 부담이 없다.
-        const long maxBytes = 20L * 1024 * 1024;
-
-        if (file.Size > maxBytes)
-        {
-            Say("사진이 20MB 를 넘습니다.", NoticeTone.Warning);
-            return;
-        }
-
-        _uploading = true;
-
-        try
-        {
-            // 사진 한 장이라 통째로 들고 있어도 된다.
-            using var buffer = new MemoryStream();
-            await using (var source = file.OpenReadStream(maxBytes))
-            {
-                await source.CopyToAsync(buffer);
-            }
-
-            buffer.Position = 0;
-
-            // 업무 구분은 FileServer 가 저장 폴더 이름으로 쓴다. 바꾸면 옛 사진과 새 사진이 갈라진다.
-            var uploaded = await Upload.UploadAsync(
-                buffer, file.Name, file.ContentType, bizType: "DECEASED");
-
-            if (uploaded is null)
-            {
-                Say("사진을 올리지 못했습니다.", NoticeTone.Error);
-                return;
-            }
-
-            _form.MemorialPhotoFileId = uploaded.FileId ?? uploaded.Id;
-            _form.MemorialPhotoUrl = uploaded.BestUrl;
-
-            Say("사진을 올렸습니다. 저장을 눌러야 고인에 붙습니다.");
-        }
-        catch (Exception ex)
-        {
-            Say($"사진을 올리지 못했습니다 — {ex.Message}", NoticeTone.Error);
-        }
-        finally
-        {
-            _uploading = false;
-        }
+        _form.MemorialPhotoFileId = uploaded.FileId ?? uploaded.Id;
+        _form.MemorialPhotoUrl = uploaded.BestUrl;
     }
+
+    private Task CloseAsync() => Inline ? OnClose.InvokeAsync() : OnVisibleChanged(false);
 
     /// <summary>영정사진을 뺀다. 파일은 지우지 않고 연결만 끊는다 — 지우면 옛 주소를 든 화면(플레이어 캐시)이 깨진다.</summary>
     private void ClearPortrait()

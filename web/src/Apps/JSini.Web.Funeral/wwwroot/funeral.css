@@ -3911,3 +3911,252 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── 고인 상세 화면(/funeral/deceased/{id}) ── 등록 팝업과 같은 편집 부품을 본문에 세운다.
+   본문 높이를 채우고 탭 안쪽만 구르며, 저장·목록 단추 줄은 판 바닥에 붙는다(굴림 상자 밖이라 내용을 가리지 않는다). */
+.jsini-shell__content:has(> .fn-decpage) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.jsini-shell__content > .fn-decpage {
+  flex: 1;
+  min-height: 0;
+}
+
+.fn-decpage {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.5rem;
+  background: var(--jsini-surface);
+}
+
+.fn-decpage__body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 1rem 0;
+}
+
+.fn-decpage__body > .fn-decedit-tabs {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fn-decpage__body > .fn-decedit-tabs > .dxbl-tabs-content-panel,
+.fn-decpage__body > .fn-decedit-tabs > .dxbl-tabs-content-panel > .dxbl-tabs-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-decpage .fn-decedit-tabs__body {
+  height: 100%;
+}
+
+.fn-decpage__actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--jsini-border);
+}
+
+/* ── 영정사진 편집(PortraitEditor) ── 편집 판은 늘 그려 두고 감추기만 한다 — JS 가 잡은 캔버스를 살려 두려는 것이다. */
+.fn-pedit__editor {
+  display: none;
+}
+
+.fn-pedit--editing .fn-pedit__view {
+  display: none;
+}
+
+.fn-pedit--editing .fn-pedit__editor {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.fn-pedit__bar,
+.fn-pedit__group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.fn-pedit__chip,
+.fn-pedit__tool {
+  min-height: 2rem;
+  padding: 0.2rem 0.7rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  background: var(--jsini-surface);
+  color: inherit;
+  font-size: var(--jsini-fs-sm);
+  cursor: pointer;
+}
+
+.fn-pedit__tool {
+  border-radius: 0.35rem;
+}
+
+.fn-pedit__chip:hover,
+.fn-pedit__tool:hover {
+  border-color: var(--bs-primary, #206bc4);
+}
+
+.fn-pedit__chip--on,
+.fn-pedit__tool--on {
+  border-color: var(--bs-primary, #206bc4);
+  background: var(--bs-primary, #206bc4);
+  color: #fff;
+}
+
+/* 캔버스 둘레의 체크무늬 대신 어두운 바탕 — 밝은 사진의 가장자리가 어디까지인지 보인다. */
+.fn-pedit__stage {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 10rem;
+  padding: 12px; /* 가장자리 손잡이가 판에 잘리지 않을 만큼 */
+  border-radius: 0.35rem;
+  background: #2b2f36;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+}
+
+.fn-pedit__canvas {
+  display: block;
+}
+
+/* 자르기 칸. 바깥을 큰 그림자로 어둡게 덮어 잘려 나갈 자리를 보인다. */
+.fn-pedit__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  cursor: move;
+}
+
+.fn-pedit__grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(to right, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(33.333% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.333% - 0.5px), rgba(255, 255, 255, 0.45) calc(33.333% + 0.5px), transparent calc(33.333% + 0.5px),
+      transparent calc(66.666% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.666% - 0.5px), rgba(255, 255, 255, 0.45) calc(66.666% + 0.5px), transparent calc(66.666% + 0.5px));
+}
+
+.fn-pedit__handle {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border: 2px solid var(--bs-primary, #206bc4);
+  border-radius: 2px;
+  background: #fff;
+}
+
+.fn-pedit__handle--nw { left: 0; top: 0; cursor: nwse-resize; }
+.fn-pedit__handle--n { left: 50%; top: 0; cursor: ns-resize; }
+.fn-pedit__handle--ne { left: 100%; top: 0; cursor: nesw-resize; }
+.fn-pedit__handle--e { left: 100%; top: 50%; cursor: ew-resize; }
+.fn-pedit__handle--se { left: 100%; top: 100%; cursor: nwse-resize; }
+.fn-pedit__handle--s { left: 50%; top: 100%; cursor: ns-resize; }
+.fn-pedit__handle--sw { left: 0; top: 100%; cursor: nesw-resize; }
+.fn-pedit__handle--w { left: 0; top: 50%; cursor: ew-resize; }
+
+/* 손가락으로 잡을 자리를 넓힌다 — 눈에 보이는 네모는 그대로 두고 잡이만 키운다. */
+.fn-pedit__handle::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+}
+
+.fn-pedit--dragging,
+.fn-pedit--dragging * {
+  cursor: grabbing;
+}
+
+.fn-pedit__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1.2rem;
+}
+
+.fn-pedit__sliders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+}
+
+.fn-pedit__slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-pedit__slider input[type='range'] {
+  width: 7.5rem;
+}
+
+.fn-pedit__slider output {
+  min-width: 2.8rem;
+  color: var(--jsini-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-pedit__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.fn-pedit__info {
+  margin-right: auto;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-pedit__size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-pedit__size select {
+  min-height: 2rem;
+  padding: 0 0.4rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: var(--jsini-surface);
+  color: inherit;
+}
+
+@media (max-width: 767px) {
+  .fn-pedit__slider input[type='range'] {
+    width: 6rem;
+  }
+
+  .fn-pedit__tools {
+    justify-content: flex-start;
+  }
+}
