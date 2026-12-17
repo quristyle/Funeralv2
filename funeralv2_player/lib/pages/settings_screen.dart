@@ -86,6 +86,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _windowFreeMove = false;
   bool _applyingWindowMode = false;
 
+  // 「항상위표시」(Windows·Linux). 기본 켜짐. 체크하는 즉시 저장하고 창에 적용한다.
+  bool _alwaysOnTop = true;
+  bool _applyingAlwaysOnTop = false;
+
   // 새 버전 확인 결과. 화면을 열 때 조용히 한 번 확인해 두고,
   // 새 버전이 있으면 머리줄 아이콘에 점을 찍는다.
   UpdateCheck? _updateCheck;
@@ -135,6 +139,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (WindowModeService.isSupported) {
       WindowModeService.loadSaved().then((v) {
         if (mounted) setState(() => _windowFreeMove = v);
+      });
+    }
+    if (WindowModeService.isAlwaysOnTopSupported) {
+      WindowModeService.loadAlwaysOnTop().then((v) {
+        if (mounted) setState(() => _alwaysOnTop = v);
       });
     }
 
@@ -229,6 +238,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     });
     await WindowModeService.instance.setFreeMove(value);
     if (mounted) setState(() => _applyingWindowMode = false);
+  }
+
+  Future<void> _setAlwaysOnTop(bool value) async {
+    if (_applyingAlwaysOnTop) return;
+    setState(() {
+      _applyingAlwaysOnTop = true;
+      _alwaysOnTop = value;
+    });
+    await WindowModeService.instance.setAlwaysOnTop(value);
+    if (mounted) setState(() => _applyingAlwaysOnTop = false);
   }
 
   /// [위젯 설정값 변경 감지 수신]
@@ -376,6 +395,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       showWindowModeSection: WindowModeService.isSupported,
       windowFreeMove: _windowFreeMove,
       applyingWindowMode: _applyingWindowMode,
+      showAlwaysOnTopSection: WindowModeService.isAlwaysOnTopSupported,
+      alwaysOnTop: _alwaysOnTop,
+      applyingAlwaysOnTop: _applyingAlwaysOnTop,
       updateCheck: _updateCheck,
       versionText: _versionText(),
       macSource: _macSource,
@@ -391,6 +413,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onSelectFont: PlayerFontService.save,
       onToggleDebugOverlay: DebugOverlayService.save,
       onToggleWindowFreeMove: _setWindowFreeMove,
+      onToggleAlwaysOnTop: _setAlwaysOnTop,
       onCancel: widget.onCancel,
       onSave: () async {
         if (_formKey.currentState!.validate()) {
@@ -432,6 +455,9 @@ class SettingsContent extends StatelessWidget {
   final bool showWindowModeSection;
   final bool windowFreeMove;
   final bool applyingWindowMode;
+  final bool showAlwaysOnTopSection;
+  final bool alwaysOnTop;
+  final bool applyingAlwaysOnTop;
   final UpdateCheck? updateCheck;
   final String versionText;
   final DeviceMacSource macSource;
@@ -443,6 +469,7 @@ class SettingsContent extends StatelessWidget {
   final ValueChanged<PlayerFont> onSelectFont;
   final ValueChanged<bool> onToggleDebugOverlay;
   final ValueChanged<bool> onToggleWindowFreeMove;
+  final ValueChanged<bool>? onToggleAlwaysOnTop;
   final VoidCallback? onCancel;
   final VoidCallback onSave;
 
@@ -463,6 +490,9 @@ class SettingsContent extends StatelessWidget {
     required this.showWindowModeSection,
     required this.windowFreeMove,
     required this.applyingWindowMode,
+    this.showAlwaysOnTopSection = false,
+    this.alwaysOnTop = true,
+    this.applyingAlwaysOnTop = false,
     this.updateCheck,
     required this.versionText,
     required this.macSource,
@@ -474,6 +504,7 @@ class SettingsContent extends StatelessWidget {
     required this.onSelectFont,
     required this.onToggleDebugOverlay,
     required this.onToggleWindowFreeMove,
+    this.onToggleAlwaysOnTop,
     this.onCancel,
     required this.onSave,
   });
@@ -785,8 +816,42 @@ class SettingsContent extends StatelessWidget {
 
   /// [창조절과이동 영역] Windows 에서만 그린다.
   Widget _buildWindowModeSection({required bool isPortrait}) {
+    return _buildCheckRow(
+      isPortrait: isPortrait,
+      value: windowFreeMove,
+      busy: applyingWindowMode,
+      onChanged: onToggleWindowFreeMove,
+      title: '창조절과이동',
+      description: windowFreeMove
+          ? '제목줄을 끌어 창을 옮기고, 가장자리를 끌어 크기를 바꿀 수 있습니다. 위치와 크기는 기억합니다.'
+          : '전체화면 고정 창입니다. 체크하면 즉시 일반 창으로 바뀝니다.',
+    );
+  }
+
+  /// [항상위표시 영역] Windows·Linux 에서만 그린다.
+  Widget _buildAlwaysOnTopSection({required bool isPortrait}) {
+    return _buildCheckRow(
+      isPortrait: isPortrait,
+      value: alwaysOnTop,
+      busy: applyingAlwaysOnTop || onToggleAlwaysOnTop == null,
+      onChanged: (v) => onToggleAlwaysOnTop?.call(v),
+      title: '항상위표시',
+      description: alwaysOnTop
+          ? '다른 프로그램 창보다 항상 위에 표시합니다.'
+          : '다른 프로그램 창이 이 화면을 덮을 수 있습니다.',
+    );
+  }
+
+  Widget _buildCheckRow({
+    required bool isPortrait,
+    required bool value,
+    required bool busy,
+    required ValueChanged<bool> onChanged,
+    required String title,
+    required String description,
+  }) {
     return InkWell(
-      onTap: applyingWindowMode ? null : () => onToggleWindowFreeMove(!windowFreeMove),
+      onTap: busy ? null : () => onChanged(!value),
       borderRadius: BorderRadius.circular(10),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
@@ -796,10 +861,8 @@ class SettingsContent extends StatelessWidget {
             Transform.scale(
               scale: 1.25,
               child: Checkbox(
-                value: windowFreeMove,
-                onChanged: applyingWindowMode
-                    ? null
-                    : (v) => onToggleWindowFreeMove(v ?? false),
+                value: value,
+                onChanged: busy ? null : (v) => onChanged(v ?? false),
                 activeColor: _gold,
                 checkColor: Colors.black,
                 materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -811,7 +874,7 @@ class SettingsContent extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '창조절과이동',
+                    title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -822,9 +885,7 @@ class SettingsContent extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    windowFreeMove
-                        ? '제목줄을 끌어 창을 옮기고, 가장자리를 끌어 크기를 바꿀 수 있습니다. 위치와 크기는 기억합니다.'
-                        : '전체화면·항상 위 고정 창입니다. 체크하면 즉시 일반 창으로 바뀝니다.',
+                    description,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1175,6 +1236,12 @@ class SettingsContent extends StatelessWidget {
                 const SizedBox(height: 14),
                 _buildWindowModeSection(isPortrait: false),
               ],
+              if (showAlwaysOnTopSection) ...[
+                const SizedBox(height: 20),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 14),
+                _buildAlwaysOnTopSection(isPortrait: false),
+              ],
             ],
           ),
         ),
@@ -1204,6 +1271,10 @@ class SettingsContent extends StatelessWidget {
         if (showWindowModeSection) ...[
           const SizedBox(height: 18),
           _buildWindowModeSection(isPortrait: true),
+        ],
+        if (showAlwaysOnTopSection) ...[
+          const SizedBox(height: 18),
+          _buildAlwaysOnTopSection(isPortrait: true),
         ],
       ],
     );

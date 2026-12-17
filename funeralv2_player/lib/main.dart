@@ -58,6 +58,7 @@ void main() async {
       final prefs = await SharedPreferences.getInstance();
       final serverUrl = prefs.getString('serverBaseUrl') ?? '';
       final isLocal = serverUrl.contains('localhost') || serverUrl.contains('127.0.0.1');
+      final alwaysOnTop = await WindowModeService.loadAlwaysOnTop();
 
       WindowOptions windowOptions = const WindowOptions(
       );
@@ -78,15 +79,17 @@ void main() async {
         await windowManager.show();
         await windowManager.focus();
         
-        // [로컬 환경 체크] localhost가 아닐 때만 전체화면과 최상단 고정 설정을 적용합니다.
+        // [로컬 환경 체크] localhost가 아닐 때만 전체화면을 적용합니다.
+        // 최상단 고정은 환경 설정의 「항상위표시」(기본 켜짐)가 정합니다.
         if (!isLocal) {
-          debugPrint('[Main] 상용 환경 감지: 전체화면 및 최상단 고정을 적용합니다.');
+          debugPrint('[Main] 상용 환경 감지: 전체화면을 적용합니다. (항상위=$alwaysOnTop)');
           Future.delayed(const Duration(milliseconds: 200), () async {
             await windowManager.setFullScreen(true);
-            await windowManager.setAlwaysOnTop(true);
+            await windowManager.setAlwaysOnTop(alwaysOnTop);
           });
         } else {
-          debugPrint('[Main] 로컬 개발 환경 감지: 전체화면 설정을 건너뜁니다.');
+          debugPrint('[Main] 로컬 개발 환경 감지: 전체화면 설정을 건너뜁니다. (항상위=$alwaysOnTop)');
+          await windowManager.setAlwaysOnTop(alwaysOnTop);
         }
       });
     } catch (e) {

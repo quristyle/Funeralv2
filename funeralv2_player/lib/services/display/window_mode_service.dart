@@ -7,26 +7,50 @@ import 'package:window_manager/window_manager.dart';
 
 /// [Windows 창 모드 — 「창조절과이동」]
 ///
-/// 꺼짐(기본)은 사이니지 고정 창이다: 제목줄 숨김 + 전체화면 + 항상 위.
+/// 꺼짐(기본)은 사이니지 고정 창이다: 제목줄 숨김 + 전체화면.
 /// 서버 주소가 localhost 이면 개발 장비로 보고 일반 창으로 둔다.
 /// 켜짐은 제목줄이 있는 일반 창으로, 옮기고 크기를 바꿀 수 있다.
 ///
-/// Windows 전용이다. Linux(라즈베리파이)는 main.dart 의 기존 길을 그대로 탄다.
+/// 「항상위표시」는 창 모드와 따로 간다 — 일반 창이든 고정 창이든 체크값 하나가 정한다.
+///
+/// 창 모드는 Windows 전용이다. Linux(라즈베리파이)는 main.dart 의 기존 길을 타고,
+/// 항상위표시만 Windows·Linux 둘 다 받는다.
 class WindowModeService with WindowListener {
   WindowModeService._();
   static final WindowModeService instance = WindowModeService._();
 
   static const String prefsKey = 'windowFreeMove';
   static const String _boundsKey = 'windowFreeBounds';
+  static const String alwaysOnTopKey = 'windowAlwaysOnTop';
 
   static bool get isSupported => !kIsWeb && Platform.isWindows;
+  static bool get isAlwaysOnTopSupported =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux);
 
   bool _freeMove = false;
+  bool _alwaysOnTop = true;
   bool _listening = false;
 
   static Future<bool> loadSaved() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool(prefsKey) ?? false;
+  }
+
+  static Future<bool> loadAlwaysOnTop() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getBool(alwaysOnTopKey) ?? true;
+  }
+
+  /// 설정 화면의 「항상위표시」 체크박스. 저장하고 곧바로 창에 적용한다.
+  Future<void> setAlwaysOnTop(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(alwaysOnTopKey, value);
+    _alwaysOnTop = value;
+    try {
+      await windowManager.setAlwaysOnTop(value);
+    } catch (e) {
+      debugPrint('[WindowMode] 항상위표시 적용 실패: $e');
+    }
   }
 
   static Future<bool> _isLocalServer() async {
@@ -38,6 +62,7 @@ class WindowModeService with WindowListener {
   /// 앱 기동 시 저장된 값대로 창을 띄운다. windowManager.ensureInitialized() 뒤에 부른다.
   Future<void> applyOnStartup() async {
     _freeMove = await loadSaved();
+    _alwaysOnTop = await loadAlwaysOnTop();
     final isLocal = await _isLocalServer();
     _ensureListening();
 
@@ -63,14 +88,16 @@ class WindowModeService with WindowListener {
       await windowManager.focus();
 
       if (!_freeMove && !isLocal) {
-        debugPrint('[WindowMode] 고정 창: 전체화면 및 최상단 고정을 적용합니다.');
+        debugPrint('[WindowMode] 고정 창: 전체화면을 적용합니다. (항상위=$_alwaysOnTop)');
         // 창이 막 뜬 직후에 바로 전체화면을 걸면 크기가 반영되지 않는 일이 있어 잠깐 둔다.
         Future.delayed(const Duration(milliseconds: 200), () async {
           await windowManager.setFullScreen(true);
-          await windowManager.setAlwaysOnTop(true);
+          await windowManager.setAlwaysOnTop(_alwaysOnTop);
         });
       } else {
-        debugPrint('[WindowMode] 일반 창으로 띄웁니다. (창조절과이동=$_freeMove, 로컬=$isLocal)');
+        debugPrint('[WindowMode] 일반 창으로 띄웁니다. '
+            '(창조절과이동=$_freeMove, 로컬=$isLocal, 항상위=$_alwaysOnTop)');
+        await windowManager.setAlwaysOnTop(_alwaysOnTop);
       }
     });
   }
@@ -85,7 +112,6 @@ class WindowModeService with WindowListener {
 
     try {
       if (value || await _isLocalServer()) {
-        await windowManager.setAlwaysOnTop(false);
         if (await windowManager.isFullScreen()) {
           await windowManager.setFullScreen(false);
         }
@@ -98,8 +124,9 @@ class WindowModeService with WindowListener {
       } else {
         await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
         await windowManager.setFullScreen(true);
-        await windowManager.setAlwaysOnTop(true);
       }
+      // 전체화면을 오가면 창 관리자가 최상위 속성을 떨구는 일이 있어 체크값으로 다시 건다.
+      await windowManager.setAlwaysOnTop(_alwaysOnTop);
     } catch (e) {
       debugPrint('[WindowMode] 창 모드 적용 실패: $e');
     }

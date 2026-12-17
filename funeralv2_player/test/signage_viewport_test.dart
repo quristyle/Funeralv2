@@ -877,6 +877,7 @@ void main() {
       VoidCallback? onOpenUpdate,
       ValueChanged<PlayerFont>? onSelectFont,
       ValueChanged<bool>? onToggleWindow,
+      ValueChanged<bool>? onToggleAlwaysOnTop,
     }) {
       return MaterialApp(
         theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
@@ -896,6 +897,8 @@ void main() {
           showWindowModeSection: true,
           windowFreeMove: windowFreeMove,
           applyingWindowMode: false,
+          showAlwaysOnTopSection: true,
+          alwaysOnTop: true,
           updateCheck: updateCheck,
           versionText: '1.0.4 (빌드 5) · Windows Release',
           macSource: DeviceMacSource.androidId,
@@ -907,6 +910,7 @@ void main() {
           onSelectFont: onSelectFont ?? (_) {},
           onToggleDebugOverlay: (_) {},
           onToggleWindowFreeMove: onToggleWindow ?? (_) {},
+          onToggleAlwaysOnTop: onToggleAlwaysOnTop ?? (_) {},
           onCancel: onCancel ?? () {},
           onSave: onSave ?? () {},
         ),
@@ -948,6 +952,7 @@ void main() {
     int updateCount = 0;
     PlayerFont? selectedFont;
     bool? toggledWindow;
+    bool? toggledAlwaysOnTop;
 
     await tester.pumpWidget(
       buildSettings(
@@ -957,6 +962,7 @@ void main() {
         onOpenUpdate: () => updateCount++,
         onSelectFont: (f) => selectedFont = f,
         onToggleWindow: (v) => toggledWindow = v,
+        onToggleAlwaysOnTop: (v) => toggledAlwaysOnTop = v,
       ),
     );
     expect(tester.takeException(), isNull);
@@ -974,6 +980,7 @@ void main() {
     await tester.tap(find.byTooltip('화면 회전'));
     await tester.tap(find.text('명조1'));
     await tester.tap(find.text('창조절과이동'));
+    await tester.tap(find.text('항상위표시'));
     await tester.tap(find.text('업데이트'));
     await tester.tap(find.text('취소'));
     await tester.tap(find.text('저장 및 실행'));
@@ -982,6 +989,8 @@ void main() {
     expect(rotateCount, 1);
     expect(selectedFont, PlayerFont.myeongjo1);
     expect(toggledWindow, isTrue);
+    // 항상위표시는 켜짐이 기본이라 누르면 끄는 쪽으로 간다.
+    expect(toggledAlwaysOnTop, isFalse);
     expect(updateCount, 1);
     expect(cancelCount, 1);
     expect(saveCount, 1);
@@ -1031,6 +1040,8 @@ void main() {
           showWindowModeSection: true,
           windowFreeMove: true,
           applyingWindowMode: false,
+          showAlwaysOnTopSection: true,
+          alwaysOnTop: false,
           versionText: '1.0.4 (빌드 5) · Windows Release',
           macSource: DeviceMacSource.hardware,
           onRotate: () {},
@@ -1041,6 +1052,7 @@ void main() {
           onSelectFont: (_) {},
           onToggleDebugOverlay: (_) {},
           onToggleWindowFreeMove: (_) {},
+          onToggleAlwaysOnTop: (_) {},
           onCancel: () {},
           onSave: () {},
         ),
