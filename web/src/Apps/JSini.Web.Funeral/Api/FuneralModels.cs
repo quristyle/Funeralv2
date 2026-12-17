@@ -292,6 +292,9 @@ public sealed class DeceasedDetail
     public DateTime? BurialDate { get; set; }
     public string? RoomId { get; set; }
     public string? RoomName { get; set; }
+
+    /// <summary>호실이 속한 건물(서버가 채운다). 호실 고르개는 보는 사람이 맡은 건물만 담으므로 거기서 못 찾을 때 이것을 쓴다.</summary>
+    public string? BuildingId { get; set; }
     public string Status { get; set; } = "FUNERAL_IN_PROGRESS";
     public string? Remark { get; set; }
     public string? Ssn { get; set; }

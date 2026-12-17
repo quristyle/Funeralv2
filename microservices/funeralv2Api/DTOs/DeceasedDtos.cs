@@ -182,6 +182,9 @@ public class DeceasedDetailDto
     public DateTime? BurialDate { get; set; }
     public string? RoomId { get; set; }
     public string? RoomName { get; set; }
+
+    /// <summary>호실이 속한 건물. 읽기 전용 — 시설 사용 탭이 이 건물에 지정된 시설을 고른다(보는 사람이 그 건물을 고를 수 없어도).</summary>
+    public string? BuildingId { get; set; }
     public string Status { get; set; } = null!;
     public string? Remark { get; set; }
     public string? Ssn { get; set; }

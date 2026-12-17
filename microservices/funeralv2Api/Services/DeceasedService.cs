@@ -411,6 +411,7 @@ public class DeceasedService : IDeceasedService
             BurialDate = deceased.BurialDate,
             RoomId = roomId, // 올바른 RoomId 사용
             RoomName = room?.Name,
+            BuildingId = room?.BuildingId,
             Status = deceased.Status,
             Remark = deceased.Remark,
             Ssn = deceased.Ssn,

@@ -43,9 +43,12 @@ public partial class DeceasedEditor
     private string? _facilityChoicesFor;
     private bool _facilityLoading;
 
-    /// <summary>시설을 고를 건물 — 고른 호실의 건물, 호실이 없으면 건물 고르개의 값.</summary>
+    /// <summary>시설을 고를 건물 — 고른 호실의 건물. 호실을 안 바꿨으면 고인이 든 호실의 건물(서버 값)이고,
+    /// 호실이 없으면 건물 고르개의 값. 호실 고르개는 보는 사람이 맡은 건물만 담아서 거기서만 찾으면 고인의 건물을 놓친다.</summary>
     private string? FacilityBuildingId =>
-        _rooms.FirstOrDefault(r => r.Id == _form?.RoomId)?.BuildingId ?? _pickBuildingId;
+        _rooms.FirstOrDefault(r => r.Id == _form?.RoomId)?.BuildingId
+        ?? (_form?.RoomId is { Length: > 0 } roomId && roomId == _originalRoomId ? _form.BuildingId : null)
+        ?? _pickBuildingId;
 
     private bool IsNew => string.IsNullOrEmpty(DeceasedId);
 
