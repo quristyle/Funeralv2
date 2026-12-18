@@ -3887,6 +3887,87 @@
   }
 }
 
+/* 고인 인적사항의 성별 스위치 — 남/여 양쪽 글자와 스위치를 한 줄에 세우고, 인접 입력칸 높이에 맞춘다. */
+.fn-gender-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+}
+
+.fn-gender-switch__opt {
+  padding: 0.15rem 0.35rem;
+  border: 0;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.fn-gender-switch__opt:hover {
+  color: var(--jsini-text);
+  background: color-mix(in srgb, var(--jsini-accent) 8%, transparent);
+}
+
+.fn-gender-switch__opt.is-active {
+  color: var(--jsini-accent);
+  font-weight: 700;
+}
+
+.fn-gender-switch__ctrl {
+  width: auto;
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+/* 호실 선택 아래쪽의 연결 장비 목록 — 각 장비 행에서 장비 상세관리로 바로 건너간다. */
+.fn-decedit-devices {
+  gap: 0.35rem;
+}
+
+.fn-decedit-devices__head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.fn-decedit-devices__list {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fn-decedit-devices__item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 0.6rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: var(--jsini-surface);
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-decedit-devices__name {
+  font-weight: 600;
+  color: var(--jsini-text);
+}
+
+.fn-decedit-devices__meta {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-decedit-devices__link {
+  margin-left: auto;
+}
+
 /* ── 고인 등록 · 시설 사용 체크 목록 ── */
 .fn-facility-picks {
   display: grid;

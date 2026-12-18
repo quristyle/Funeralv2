@@ -40,10 +40,25 @@ else
                             <DeviceField Label="고인명">
                                 <DxTextBox @bind-Text="_form.Name" />
                             </DeviceField>
-                            <DeviceField Label="성별">
-                                <DxComboBox Data="@Genders" TextFieldName="Name" ValueFieldName="Code"
-                                            @bind-Value="_form.Gender" />
-                            </DeviceField>
+                            @* 성별은 남/여 두 값뿐이라 콤보 대신 스위치로 둔다. label 로 감싸지 않는다 — 양쪽 글자 단추가 제 값을 바로 고를 수 있어야 한다. *@
+                            <div class="fn-field">
+                                <span class="fn-field__label">성별</span>
+                                <div class="fn-field__input fn-gender-switch">
+                                    <button type="button"
+                                            class="@(IsFemale ? "fn-gender-switch__opt" : "fn-gender-switch__opt is-active")"
+                                            aria-pressed="@(IsFemale ? "false" : "true")"
+                                            @onclick="@(() => SetGender("MALE"))">남</button>
+                                    <DxCheckBox CheckType="CheckType.Switch"
+                                                CssClass="fn-gender-switch__ctrl"
+                                                Checked="@IsFemale"
+                                                CheckedChanged="@((bool v) => OnGenderSwitchChanged(v))"
+                                                Title="성별 전환 (남 / 여)" />
+                                    <button type="button"
+                                            class="@(IsFemale ? "fn-gender-switch__opt is-active" : "fn-gender-switch__opt")"
+                                            aria-pressed="@(IsFemale ? "true" : "false")"
+                                            @onclick="@(() => SetGender("FEMALE"))">여</button>
+                                </div>
+                            </div>
                             <DeviceField Label="나이">
                                 <DxSpinEdit @bind-Value="_form.Age" MinValue="0" MaxValue="150" />
                             </DeviceField>
@@ -97,6 +112,53 @@ else
                                 @if (!CanPickRoom)
                                 {
                                     <span class="fn-note">장례 진행중이 아니어서 호실을 바꿀 수 없습니다.</span>
+                                }
+                            </div>
+
+                            @* 선택한 호실에 연결된 장비 목록. 각 장비에서 장비 상세관리(/funeral/building/device/{id})로 바로 이동한다. *@
+                            <div class="fn-field fn-field--wide fn-decedit-devices">
+                                <div class="fn-decedit-devices__head">
+                                    <span class="fn-field__label">연결 장비</span>
+                                    @if (!string.IsNullOrWhiteSpace(_form.RoomId) && !_roomDevicesLoading)
+                                    {
+                                        <span class="jsini-badge">@($"{_roomDevices.Count}대")</span>
+                                    }
+                                </div>
+
+                                @if (string.IsNullOrWhiteSpace(_form.RoomId))
+                                {
+                                    <span class="fn-note">호실을 선택하면 연결된 장비 목록이 표시됩니다.</span>
+                                }
+                                else if (_roomDevicesLoading)
+                                {
+                                    <span class="fn-note">연결 장비를 읽는 중입니다 …</span>
+                                }
+                                else if (_roomDevices.Count == 0)
+                                {
+                                    <span class="fn-note">이 호실에 연결된 장비가 없습니다.</span>
+                                }
+                                else
+                                {
+                                    <ul class="fn-decedit-devices__list">
+                                        @foreach (var device in _roomDevices)
+                                        {
+                                            var meta = DeviceMetaText(device);
+                                            <li class="fn-decedit-devices__item">
+                                                <DeviceLed Status="@device.Status" />
+                                                <span class="fn-decedit-devices__name">@(string.IsNullOrWhiteSpace(device.Name) ? device.Code : device.Name)</span>
+                                                @if (!string.IsNullOrWhiteSpace(meta))
+                                                {
+                                                    <span class="fn-decedit-devices__meta">@meta</span>
+                                                }
+                                                @if (!string.IsNullOrWhiteSpace(device.Id))
+                                                {
+                                                    <a class="fn-roomdev-link fn-decedit-devices__link"
+                                                       href="@DeviceDetailHref(device.Id)"
+                                                       title="장비 상세관리로 이동">장비 상세관리</a>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
                                 }
                             </div>
 

@@ -10,13 +10,18 @@ public partial class DeceasedEditor
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
 
-    private sealed record Option(string Code, string Name);
+    /// <summary>성별 스위치 상태. false = 남(MALE), true = 여(FEMALE).</summary>
+    private bool IsFemale => string.Equals(_form?.Gender, "FEMALE", StringComparison.OrdinalIgnoreCase);
 
-    private static readonly Option[] Genders =
-    [
-        new("MALE", "남"),
-        new("FEMALE", "여"),
-    ];
+    private void OnGenderSwitchChanged(bool female) => SetGender(female ? "FEMALE" : "MALE");
+
+    private void SetGender(string code)
+    {
+        if (_form is not null)
+        {
+            _form.Gender = code;
+        }
+    }
 
     [Parameter] public bool Visible { get; set; }
 
@@ -83,6 +88,37 @@ public partial class DeceasedEditor
         [.. _rooms.Where(r => (_pickBuildingId is null || r.BuildingId == _pickBuildingId)
                               && (_pickFloorId is null || r.FloorId == _pickFloorId))];
 
+    // ── 호실 연결 장비: 고른 호실에 연결된 장비 목록 ──
+    private IReadOnlyList<Device> _roomDevices = [];
+    private string? _roomDevicesFor;
+    private bool _roomDevicesLoading;
+
+    internal static string DeviceDetailHref(string deviceId) =>
+        $"/funeral/building/device/{Uri.EscapeDataString(deviceId)}";
+
+    private static string DeviceTypeName(string? code) =>
+        string.IsNullOrWhiteSpace(code)
+            ? string.Empty
+            : DeviceDetailPanel.TypeOptions.FirstOrDefault(t => string.Equals(t.Code, code, StringComparison.Ordinal))?.Name ?? code;
+
+    private static string DeviceMetaText(Device device)
+    {
+        var parts = new List<string>(2);
+        var typeName = DeviceTypeName(device.DeviceType);
+
+        if (!string.IsNullOrWhiteSpace(typeName))
+        {
+            parts.Add(typeName);
+        }
+
+        if (!string.IsNullOrWhiteSpace(device.Code))
+        {
+            parts.Add(device.Code);
+        }
+
+        return string.Join(" · ", parts);
+    }
+
     private Task PickBuildingAsync(string? id)
     {
         _pickBuildingId = id;
@@ -93,7 +129,7 @@ public partial class DeceasedEditor
             _form.RoomId = IsNew ? null : _originalRoomId;
         }
 
-        return LoadFacilityChoicesAsync();
+        return Task.WhenAll(LoadFacilityChoicesAsync(), LoadRoomDevicesAsync());
     }
 
     private Task PickFloorAsync(string? id)
@@ -110,7 +146,7 @@ public partial class DeceasedEditor
             _form.RoomId = IsNew ? null : _originalRoomId;
         }
 
-        return LoadFacilityChoicesAsync();
+        return Task.WhenAll(LoadFacilityChoicesAsync(), LoadRoomDevicesAsync());
     }
 
     /// <summary>호실을 먼저 골라도 건물·층이 따라 채워진다.</summary>
@@ -126,7 +162,54 @@ public partial class DeceasedEditor
             _pickFloorId = room.FloorId;
         }
 
-        return LoadFacilityChoicesAsync();
+        return Task.WhenAll(LoadFacilityChoicesAsync(), LoadRoomDevicesAsync());
+    }
+
+    /// <summary>호실이 바뀌었을 때만 그 호실에 연결된 장비를 다시 읽는다. 못 읽어도 폼은 그대로 쓴다.</summary>
+    private async Task LoadRoomDevicesAsync()
+    {
+        var roomId = string.IsNullOrWhiteSpace(_form?.RoomId) ? null : _form.RoomId;
+        if (string.Equals(roomId, _roomDevicesFor, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _roomDevicesFor = roomId;
+        _roomDevices = [];
+
+        if (roomId is null)
+        {
+            _roomDevicesLoading = false;
+            return;
+        }
+
+        _roomDevicesLoading = true;
+        try
+        {
+            var list = await Api.GetDevicesAsync(roomId: roomId);
+
+            // 그 사이 호실을 또 바꿨으면 늦게 온 목록은 버린다.
+            if (string.Equals(roomId, _roomDevicesFor, StringComparison.Ordinal))
+            {
+                _roomDevices = [.. list
+                    .OrderBy(d => d.SortOrder)
+                    .ThenBy(d => d.Name, StringComparer.CurrentCulture)];
+            }
+        }
+        catch (ApiException)
+        {
+            if (string.Equals(roomId, _roomDevicesFor, StringComparison.Ordinal))
+            {
+                _roomDevices = [];
+            }
+        }
+        finally
+        {
+            if (string.Equals(roomId, _roomDevicesFor, StringComparison.Ordinal))
+            {
+                _roomDevicesLoading = false;
+            }
+        }
     }
 
     /// <summary>건물이 바뀌었을 때만 그 건물의 시설을 다시 읽는다. 못 읽어도 폼은 그대로 쓴다.</summary>
@@ -255,7 +338,8 @@ public partial class DeceasedEditor
         }
 
         _facilityChoicesFor = null;
-        await LoadFacilityChoicesAsync();
+        _roomDevicesFor = null;
+        await Task.WhenAll(LoadFacilityChoicesAsync(), LoadRoomDevicesAsync());
 
         await OnLoaded.InvokeAsync(_form);
 
@@ -524,6 +608,9 @@ public partial class DeceasedEditor
         {
             _form = null;
             _loadedFor = null;
+            _roomDevices = [];
+            _roomDevicesFor = null;
+            _roomDevicesLoading = false;
         }
 
         await VisibleChanged.InvokeAsync(visible);
