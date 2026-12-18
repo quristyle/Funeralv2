@@ -228,6 +228,10 @@ public sealed class DeceasedMourner
     public string? Address { get; set; }
     public bool IsChief { get; set; }
     public int SortOrder { get; set; }
+
+    /// <summary>표(CommGrd)가 줄을 가리는 열쇠. 새로 넣은 상주는 저장 전까지 Id 가 없어 그것으로는 못 가린다.</summary>
+    [JsonIgnore]
+    public Guid RowKey { get; } = Guid.NewGuid();
 }
 
 /// <summary>계약자</summary>

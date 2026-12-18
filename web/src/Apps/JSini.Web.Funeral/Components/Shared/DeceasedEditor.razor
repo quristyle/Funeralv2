@@ -231,46 +231,96 @@ else
                         </div>
                     </DxTabPage>
 
+                    @* 상주는 공통 그리드에 한 줄씩 두고 칸 안에서 바로 고친다. 고친 것은 표가 아니라 아래 「저장」이 묶음째 보낸다 —
+                       그래서 표의 등록·삭제(팝업 편집·아래 띠)를 쓰지 않는다. 그 길은 「저장했습니다」를 띄우고, 상세 화면 주소는
+                       권한표에 없어 단추가 아예 안 선다. 차례가 현황판의 상주 순서라 줄을 끌어 바꾼다. *@
                     <DxTabPage Text="@CountText("상주", _form.Mourners.Count)">
                         <div class="fn-decedit-tabs__body">
-                        <div class="jsini-toolbar">
-                            <DxButton Text="상주 추가"
-                                      RenderStyle="ButtonRenderStyle.Secondary" Click="@AddMourner" />
-                        </div>
+                        <CommGrd TItem="DeceasedMourner" Data="@_form.Mourners"
+                                 KeyFieldName="@nameof(DeceasedMourner.RowKey)"
+                                 ShowCheckColumn="false" ShowRowNumber="true"
+                                 ShowFilterToggle="false" ShowExcelExport="false"
+                                 PageSizeSelectorVisible="false" AutoSelectFirstRow="false"
+                                 Unit="명" EmptyText="등록된 상주가 없습니다. 「상주 추가」로 넣으십시오."
+                                 AllowDragRows="true" ItemsDropped="@OnMournerDropped">
+                            <Toolbar>
+                                <DxButton Text="상주 추가" IconCssClass="jsini-icon-plus"
+                                          RenderStyle="ButtonRenderStyle.Secondary" Click="@AddMourner" />
+                            </Toolbar>
 
-                        @if (_form.Mourners.Count == 0)
-                        {
-                            <p class="fn-note">등록된 상주가 없습니다.</p>
-                        }
-                        else
-                        {
-                            <div class="fn-devsec__body">
-                                @foreach (var mourner in _form.Mourners)
-                                {
-                                    <DeviceField Label="이름">
-                                        <DxTextBox Text="@mourner.Name"
-                                                   TextChanged="@((string v) => mourner.Name = v)" />
-                                    </DeviceField>
-                                    <DeviceField Label="관계">
-                                        <DxTextBox Text="@mourner.Relation"
-                                                   TextChanged="@((string v) => mourner.Relation = v)" />
-                                    </DeviceField>
-                                    <DeviceField Label="연락처">
-                                        <DxTextBox Text="@mourner.Contact"
-                                                   TextChanged="@((string v) => mourner.Contact = v)" />
-                                    </DeviceField>
-                                    <DeviceField Label="대표 · 빼기">
-                                        <div class="jsini-inline">
-                                            <DxCheckBox Checked="@mourner.IsChief"
-                                                        CheckedChanged="@((bool v) => SetChief(mourner, v))">대표</DxCheckBox>
-                                            <DxButton Text="빼기"
-                                                      RenderStyle="ButtonRenderStyle.Secondary"
-                                                      Click="@(() => _form.Mourners.Remove(mourner))" />
-                                        </div>
-                                    </DeviceField>
-                                }
-                            </div>
-                        }
+                            <RowActions Context="m">
+                                <DxButton Text="위로" RenderStyle="ButtonRenderStyle.Link"
+                                          Enabled="@(_form.Mourners.IndexOf(m) > 0)"
+                                          Click="@(() => MoveMourner(m, -1))" />
+                                <DxButton Text="아래로" RenderStyle="ButtonRenderStyle.Link"
+                                          Enabled="@(_form.Mourners.IndexOf(m) < _form.Mourners.Count - 1)"
+                                          Click="@(() => MoveMourner(m, 1))" />
+                                <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Link"
+                                          Click="@(() => RemoveMourner(m))" />
+                            </RowActions>
+
+                            <Columns>
+                                <DxGridDataColumn Caption="대표" Width="64" MinWidth="64" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxCheckBox Checked="@m.IsChief"
+                                                    CheckedChanged="@((bool v) => SetChief(m, v))" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+
+                                <DxGridDataColumn Caption="이름" MinWidth="120" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxTextBox Text="@m.Name" NullText="필수"
+                                                   TextChanged="@((string v) => m.Name = v)" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+
+                                <DxGridDataColumn Caption="관계" Width="110" MinWidth="90" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxTextBox Text="@m.Relation" NullText="장남 · 배우자 …"
+                                                   TextChanged="@((string v) => m.Relation = v)" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+
+                                <DxGridDataColumn Caption="연락처" Width="150" MinWidth="120" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxTextBox Text="@m.Contact"
+                                                   TextChanged="@((string v) => m.Contact = v)" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+
+                                <DxGridDataColumn Caption="이메일" MinWidth="140" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxTextBox Text="@m.Email"
+                                                   TextChanged="@((string v) => m.Email = v)" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+
+                                <DxGridDataColumn Caption="주소" MinWidth="160" AllowSort="false">
+                                    <CellDisplayTemplate Context="cell">
+                                        @{
+                                            var m = (DeceasedMourner)cell.DataItem;
+                                        }
+                                        <DxTextBox Text="@m.Address"
+                                                   TextChanged="@((string v) => m.Address = v)" />
+                                    </CellDisplayTemplate>
+                                </DxGridDataColumn>
+                            </Columns>
+                        </CommGrd>
                         </div>
                     </DxTabPage>
 

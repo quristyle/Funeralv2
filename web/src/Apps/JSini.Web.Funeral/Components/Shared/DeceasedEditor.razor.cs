@@ -268,14 +268,75 @@ public partial class DeceasedEditor
         return 1;
     }, string.Empty, "고인 자료를 읽지 못했습니다");
 
-    private void AddMourner() => _form!.Mourners.Add(new DeceasedMourner
+    private void AddMourner()
     {
-        SortOrder = _form.Mourners.Count,
+        var mourners = _form!.Mourners;
 
-        // 첫 상주는 대표로 둔다. 대표가 하나도 없으면 현황판의 「상주」 칸이
-        // 빈다 — 등록하고 나서야 알게 되는 종류의 빠짐이다.
-        IsChief = _form.Mourners.Count == 0,
-    });
+        ShowMourners([.. mourners, new DeceasedMourner
+        {
+            SortOrder = mourners.Count,
+
+            // 첫 상주는 대표로 둔다. 대표가 하나도 없으면 현황판의 「상주」 칸이
+            // 빈다 — 등록하고 나서야 알게 되는 종류의 빠짐이다.
+            IsChief = mourners.Count == 0,
+        }]);
+    }
+
+    private void RemoveMourner(DeceasedMourner mourner)
+    {
+        var rest = _form!.Mourners.Where(m => !ReferenceEquals(m, mourner)).ToList();
+
+        // 대표를 빼면 남은 첫 상주가 잇는다 — 위 AddMourner 와 같은 까닭이다.
+        if (mourner.IsChief && rest.Count > 0 && !rest.Any(m => m.IsChief))
+        {
+            rest[0].IsChief = true;
+        }
+
+        ShowMourners(rest);
+    }
+
+    private void MoveMourner(DeceasedMourner mourner, int step)
+    {
+        var order = _form!.Mourners.ToList();
+        var from = order.IndexOf(mourner);
+        var to = from + step;
+
+        if (from < 0 || to < 0 || to >= order.Count)
+        {
+            return;
+        }
+
+        (order[from], order[to]) = (order[to], order[from]);
+        ShowMourners(order);
+    }
+
+    /// <summary>줄을 끌어다 놓았다. 표는 스스로 옮기지 않으므로 목록에서 옮긴다.</summary>
+    private void OnMournerDropped(DevExpress.Blazor.GridItemsDroppedEventArgs e)
+    {
+        if (e.DroppedItems.FirstOrDefault() is not DeceasedMourner moved
+            || e.TargetItem is not DeceasedMourner target
+            || ReferenceEquals(moved, target))
+        {
+            return;
+        }
+
+        var order = _form!.Mourners.ToList();
+        order.Remove(moved);
+
+        // 뽑아낸 뒤에 자리를 찾는다. 먼저 찾으면 아래로 옮길 때 한 칸 어긋난다.
+        var at = order.IndexOf(target);
+
+        if (at < 0)
+        {
+            return;
+        }
+
+        order.Insert(e.DropPosition == DevExpress.Blazor.GridItemDropPosition.Before ? at : at + 1, moved);
+        ShowMourners(order);
+    }
+
+    /// <summary>목록을 새 것으로 갈아 끼운다. 같은 목록 안에서 넣고 빼면 표가 바뀐 줄 모르고 옛 줄을 그린다.</summary>
+    private void ShowMourners(List<DeceasedMourner> mourners) => _form!.Mourners = mourners;
 
     /// <summary>대표 상주는 한 명이다. 새로 고르면 앞의 것을 푼다 — 둘이 되면 현황판이 어느 쪽을 보일지 서버가 임의로 정한다.</summary>
     private void SetChief(DeceasedMourner mourner, bool value)
