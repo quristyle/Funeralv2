@@ -127,6 +127,13 @@ public partial class CommGrd<TItem>
     /// <summary>저장. 주면 아래 띠에 ＋ 가 생긴다 — 고칠 수 있는 목록이라는 뜻이 이 하나다. 편집 자리가 표 밖이면 화면이 SaveAsync 로 직접 부른다.</summary>
     [Parameter] public EventCallback<(TItem Item, bool IsNew)> OnSave { get; set; }
 
+    /// <summary>＋ 를 눌렀을 때 화면이 줄을 더한다. 주면 OnSave 없이도 ＋ 가 서고 팝업 편집 창을 열지 않는다 — 묶음 저장 폼 안의 표처럼 저장이 표 밖에 있는 자리에 쓴다.</summary>
+    [Parameter] public EventCallback OnCreate { get; set; }
+
+    /// <summary>아래 띠·오른쪽 클릭 창의 등록·삭제·엑셀·수정 권한을 따질 화면 경로. 비우면 지금 주소다.
+    /// 메뉴에 없는 상세 화면([ScreenAccess] 로 부모를 가리키는 주소)은 지금 주소로 따지면 전부 거짓이라, 부모 메뉴의 경로를 준다.</summary>
+    [Parameter] public string? AccessPath { get; set; }
+
     /// <summary>＋ 에 붙는 말풍선. 「새 작업」처럼 화면의 말이 따로 있으면 적는다.</summary>
     [Parameter] public string CreateTitle { get; set; } = "등록";
 
@@ -222,16 +229,23 @@ public partial class CommGrd<TItem>
         || OwnPageSizeSelector;
 
     private bool HasAnyFooterAction =>
-        (OnSave.HasDelegate && Can(MenuAction.Create))
+        (Creates && Allowed(MenuAction.Create))
         || Reload.HasDelegate
         || (ShowFilterToggle && !Carded)
         || _hasFilter
-        || (ShowExcelExport && Can(MenuAction.Excel))
-        || (DeletesRows && Can(MenuAction.Delete))
+        || (ShowExcelExport && Allowed(MenuAction.Excel))
+        || (DeletesRows && Allowed(MenuAction.Delete))
         || _screenItems.Count > 0;
 
     /// <summary>체크 칸의 이름. 카드로 펼 때 이 칸에는 이름을 적지 않는다(<c>LabelForCard</c>).</summary>
     private const string CheckColumnName = "commgrd-check";
+
+    /// <summary>아래 띠에 ＋ 를 세우는가.</summary>
+    private bool Creates => OnSave.HasDelegate || OnCreate.HasDelegate;
+
+    /// <summary>이 표에서 그 동작을 할 수 있는가. <see cref="AccessPath"/> 를 주면 그 경로로 따진다.</summary>
+    private bool Allowed(MenuAction action) =>
+        string.IsNullOrWhiteSpace(AccessPath) ? Can(action) : Permissions.Can(AccessPath, action);
 
     /// <summary>아래 띠에 「삭제」를 세우는가.</summary>
     private bool DeletesRows => OnDeleteSelected.HasDelegate || OnDelete.HasDelegate;
@@ -1136,7 +1150,7 @@ public partial class CommGrd<TItem>
             return items;
         }
 
-        if (OnSave.HasDelegate && Can(MenuAction.Create))
+        if (Creates && Allowed(MenuAction.Create))
         {
             items.Add(new(CreateTitle, "jsini-icon-plus", CreateAsync));
         }
@@ -1168,12 +1182,12 @@ public partial class CommGrd<TItem>
                 BeginGroup: !ShowFilterToggle && items.Count > 0));
         }
 
-        if (ShowExcelExport && Can(MenuAction.Excel))
+        if (ShowExcelExport && Allowed(MenuAction.Excel))
         {
             items.Add(new("엑셀로 내려받기", "jsini-icon-excel", ExportAsync, BeginGroup: items.Count > 0));
         }
 
-        if (DeletesRows && Can(MenuAction.Delete))
+        if (DeletesRows && Allowed(MenuAction.Delete))
         {
             items.Add(new(DeleteTitle, "fa-solid fa-trash-can", DeletePickedAsync,
                 BeginGroup: items.Count > 0, Enabled: PickedCount > 0));
@@ -1417,7 +1431,7 @@ public partial class CommGrd<TItem>
             return Task.CompletedTask;
         }
 
-        if ((EditsInPopup || OnEditRow.HasDelegate) && Can(MenuAction.Update))
+        if ((EditsInPopup || OnEditRow.HasDelegate) && Allowed(MenuAction.Update))
         {
             return OnEditRow.HasDelegate
                 ? OnEditRow.InvokeAsync(item)
@@ -1450,6 +1464,11 @@ public partial class CommGrd<TItem>
     /// <summary>아래 띠의 ＋. 팝업 화면은 편집 창을 열고, 표 밖에서 고치는 화면은 OnNew 로 채운 새 줄을 OnEditOpen 으로 넘긴다.</summary>
     private Task CreateAsync()
     {
+        if (OnCreate.HasDelegate)
+        {
+            return OnCreate.InvokeAsync();
+        }
+
         if (EditsInPopup)
         {
             return StartNewAsync();

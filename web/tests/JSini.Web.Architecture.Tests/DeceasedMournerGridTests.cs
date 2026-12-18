@@ -16,8 +16,8 @@ namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
 /// 고인 화면(<c>/funeral/deceased/{id}</c>)의 상주 탭은 공통 그리드(<see cref="CommGrd{TItem}"/>)에 줄마다 고치는 칸을 둔다.
-/// 그 주소는 권한표에 없어 표의 기본 단추(＋ · 아래 띠 삭제 · 두 번 눌러 고치기)가 서지 않으므로,
-/// 권한이 하나도 없는 채로 그려도 추가 단추와 줄마다 「⋮」 가 서는지 본다.
+/// 그 주소는 권한표에 없으므로 아래 띠의 아이콘(＋ · 칸별 검색 · 엑셀 · 삭제)은 부모 메뉴(<c>/funeral/deceased</c>)의 권한으로 서야 한다(<c>AccessPath</c>).
+/// 상세 주소에는 아무 권한도 없고 부모에만 있는 채로 그려 본다.
 /// </summary>
 public sealed class DeceasedMournerGridTests
 {
@@ -36,7 +36,10 @@ public sealed class DeceasedMournerGridTests
         var html = await RenderAsync(mourners);
 
         Assert.Contains("class=\"commgrd", html);
-        Assert.Contains("상주 추가", html);
+        Assert.Contains("Title=\"상주 추가\"", html);
+        Assert.Contains("칸별 검색 줄 보이기", html);
+        Assert.Contains("엑셀로 내려받기", html);
+        Assert.Contains("Title=\"선택 삭제\"", html);
 
         foreach (var caption in new[] { "대표", "이름", "관계", "연락처", "이메일", "주소" })
         {
@@ -54,7 +57,17 @@ public sealed class DeceasedMournerGridTests
         var html = await RenderAsync([]);
 
         Assert.Contains("등록된 상주가 없습니다", html);
-        Assert.Contains("상주 추가", html);
+        Assert.Contains("Title=\"상주 추가\"", html);
+    }
+
+    [Fact]
+    public async Task 부모_메뉴에_권한이_없으면_아이콘이_안_선다()
+    {
+        var html = await RenderAsync([new() { Name = "김장남", IsChief = true }], allowed: "/nowhere");
+
+        Assert.DoesNotContain("Title=\"상주 추가\"", html);
+        Assert.DoesNotContain("엑셀로 내려받기", html);
+        Assert.DoesNotContain("Title=\"선택 삭제\"", html);
     }
 
     [Fact]
@@ -78,19 +91,24 @@ public sealed class DeceasedMournerGridTests
         Assert.NotSame(before, form.Mourners);
         Assert.Same(second, form.Mourners[0]);
 
-        Call(editor, "RemoveMourner", first);
+        Call(editor, "AddMourner");
+        var third = form.Mourners[2];
+
+        before = form.Mourners;
+        Call(editor, "RemoveMourners", new List<DeceasedMourner> { first, third });
+        Assert.NotSame(before, form.Mourners);
         Assert.Single(form.Mourners);
         Assert.True(second.IsChief);
     }
 
-    private static async Task<string> RenderAsync(List<DeceasedMourner> mourners)
+    private static async Task<string> RenderAsync(List<DeceasedMourner> mourners, string allowed = "/funeral/deceased")
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDevExpressBlazor();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton<NavigationManager, Nav>();
-        services.AddSingleton<IPermissionContext, NoPermissions>();
+        services.AddSingleton<IPermissionContext>(new ParentOnly(allowed));
         services.AddSingleton<ThemeSize>();
         services.AddSingleton<ScreenState>();
         services.AddSingleton<PageTransition>();
@@ -140,11 +158,12 @@ public sealed class DeceasedMournerGridTests
     private static int Count(string text, string part) =>
         (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 
-    private sealed class NoPermissions : IPermissionContext
+    /// <summary>상세 주소에는 권한이 없고 준 경로에만 모든 권한이 있다.</summary>
+    private sealed class ParentOnly(string allowed) : IPermissionContext
     {
         public bool IsLoaded => true;
         public bool CanView(string path) => true;
-        public bool Can(string path, MenuAction action) => action == MenuAction.View;
+        public bool Can(string path, MenuAction action) => action == MenuAction.View || path == allowed;
         public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

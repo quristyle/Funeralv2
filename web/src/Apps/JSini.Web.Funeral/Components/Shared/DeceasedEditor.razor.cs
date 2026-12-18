@@ -276,16 +276,24 @@ public partial class DeceasedEditor
         }]);
     }
 
-    private void RemoveMourner(DeceasedMourner mourner)
+    /// <summary>상주 표의 아이콘 권한을 따질 메뉴. 상세 화면은 권한표에 없어 고인 관리를 따른다([ScreenAccess] 와 같은 부모).</summary>
+    private const string MournerAccessPath = "/funeral/deceased";
+
+    /// <summary>체크한 상주. 아래 띠의 삭제가 이 줄을 뺀다.</summary>
+    private DeceasedMourner? _pickedMourner;
+
+    /// <summary>아래 띠의 삭제. 저장 전 목록에서만 빼므로 묻지 않는다 — 「저장」을 안 누르면 그대로다.</summary>
+    private void RemoveMourners(IReadOnlyList<DeceasedMourner> picked)
     {
-        var rest = _form!.Mourners.Where(m => !ReferenceEquals(m, mourner)).ToList();
+        var rest = _form!.Mourners.Where(m => !picked.Contains(m)).ToList();
 
         // 대표를 빼면 남은 첫 상주가 잇는다 — 위 AddMourner 와 같은 까닭이다.
-        if (mourner.IsChief && rest.Count > 0 && !rest.Any(m => m.IsChief))
+        if (picked.Any(m => m.IsChief) && rest.Count > 0 && !rest.Any(m => m.IsChief))
         {
             rest[0].IsChief = true;
         }
 
+        _pickedMourner = null;
         ShowMourners(rest);
     }
 
