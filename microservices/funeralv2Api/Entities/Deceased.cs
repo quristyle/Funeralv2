@@ -132,6 +132,13 @@ public class Deceased
     public string? MemorialEditedPhotoFileId { get; set; }
 
     /// <summary>
+    /// 영정사진 보관함 파일 그룹 식별자 (ID). 원본과 자른 사진이 함께 담기고, 그중 대표가 MemorialPhotoFileId 다
+    /// </summary>
+    [Column("memorial_photo_group_id")]
+    [MaxLength(50)]
+    public string? MemorialPhotoGroupId { get; set; }
+
+    /// <summary>
     /// 유족 추모용 사진 파일 그룹 식별자 (ID)
     /// </summary>
     [Column("family_photo_group_id")]

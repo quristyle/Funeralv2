@@ -53,6 +53,7 @@ public class DeceasedDto
     public string? MemorialPhotoFileId { get; set; }
     public string? MemorialEditedPhotoUrl { get; set; }
     public string? MemorialEditedPhotoFileId { get; set; }
+    public string? MemorialPhotoGroupId { get; set; }
     public string? FamilyPhotoGroupId { get; set; }
     public string? ChiefMourner { get; set; }
 }
@@ -194,6 +195,7 @@ public class DeceasedDetailDto
     public string? MemorialPhotoFileId { get; set; }
     public string? MemorialEditedPhotoUrl { get; set; }
     public string? MemorialEditedPhotoFileId { get; set; }
+    public string? MemorialPhotoGroupId { get; set; }
     public string? FamilyPhotoGroupId { get; set; }
     public List<string> FamilyPhotos { get; set; } = new();
     public string? ChiefMourner { get; set; }
@@ -232,4 +234,15 @@ public class KioskGuideResponseDto
     public List<EntranceGuideRoomDto> Rooms { get; set; } = new();
     public List<string> BuildingPhotos { get; set; } = new();
     public List<string> ParkingPhotos { get; set; } = new();
+}
+
+/// <summary>
+/// 영정사진 보관함과 대표 사진만 바꾼다. 고인 화면에서 사진을 올리거나 대표를 고르는 즉시 들어간다 — 묶음 저장을 기다리면 올린 사진이 어느 고인에도 안 이어진 채 남는다.
+/// </summary>
+public class DeceasedPortraitDto
+{
+    public string? GroupId { get; set; }
+    /// <summary>대표 사진. 비우면 영정사진이 빠진다.</summary>
+    public string? FileId { get; set; }
+    public string? Url { get; set; }
 }

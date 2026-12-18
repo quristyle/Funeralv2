@@ -179,6 +179,7 @@ public class DeceasedService : IDeceasedService
                 MemorialPhotoFileId = d.MemorialPhotoFileId,
                 MemorialEditedPhotoUrl = d.MemorialEditedPhotoUrl,
                 MemorialEditedPhotoFileId = d.MemorialEditedPhotoFileId,
+                MemorialPhotoGroupId = d.MemorialPhotoGroupId,
                 FamilyPhotoGroupId = d.FamilyPhotoGroupId,
                 ChiefMourner = chief?.Name
             };
@@ -420,6 +421,7 @@ public class DeceasedService : IDeceasedService
             MemorialPhotoFileId = deceased.MemorialPhotoFileId,
             MemorialEditedPhotoUrl = deceased.MemorialEditedPhotoUrl,
             MemorialEditedPhotoFileId = deceased.MemorialEditedPhotoFileId,
+            MemorialPhotoGroupId = deceased.MemorialPhotoGroupId,
             FamilyPhotoGroupId = deceased.FamilyPhotoGroupId
         };
 
@@ -525,6 +527,46 @@ public class DeceasedService : IDeceasedService
     }
 
     /// <inheritdoc />
+    public async Task<bool> SetPortraitAsync(string id, DeceasedPortraitDto dto, string? actor)
+    {
+        var deceased = await _context.Deceaseds.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+        if (deceased == null)
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dto.GroupId)) deceased.MemorialPhotoGroupId = dto.GroupId;
+        deceased.MemorialPhotoFileId = string.IsNullOrWhiteSpace(dto.FileId) ? null : dto.FileId;
+        deceased.MemorialPhotoUrl = deceased.MemorialPhotoFileId is null ? null
+            : string.IsNullOrWhiteSpace(dto.Url) ? $"/api/file/download/{deceased.MemorialPhotoFileId}" : dto.Url;
+        // 빈소 화면은 편집본을 앞세운다(InfoService). 사람이 대표를 골랐으면 그것이 보여야 한다.
+        deceased.MemorialEditedPhotoFileId = null;
+        deceased.MemorialEditedPhotoUrl = null;
+        deceased.UpdatedBy = actor ?? "System";
+        deceased.UpdatedAt = DateTime.UtcNow;
+
+        await _context.SaveChangesAsync();
+
+        var roomIds = await _context.DeceasedRooms
+            .Where(x => x.DeceasedId == id && !x.IsDeleted && x.EndTime == null)
+            .Select(x => x.RoomId)
+            .ToListAsync();
+        foreach (var roomId in roomIds.Distinct())
+        {
+            try
+            {
+                await _deviceHubSender.SendDeviceChangedByRoomIdAsync(roomId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "SignalR 알림 전송 중 에러");
+            }
+        }
+
+        return true;
+    }
+
+    /// <inheritdoc />
     public async Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto)
     {
         _logger.LogInformation("Saving integrated deceased detail: {Id}", id);
@@ -559,6 +601,8 @@ public class DeceasedService : IDeceasedService
         deceased.MemorialPhotoFileId = dto.MemorialPhotoFileId;
         deceased.MemorialEditedPhotoUrl = dto.MemorialEditedPhotoUrl;
         deceased.MemorialEditedPhotoFileId = dto.MemorialEditedPhotoFileId;
+        // 보관함은 화면이 사진을 올리는 즉시 따로 저장한다(SetPortraitAsync). 그 값을 모르는 옛 화면이 비워 보내도 지우지 않는다.
+        if (!string.IsNullOrWhiteSpace(dto.MemorialPhotoGroupId)) deceased.MemorialPhotoGroupId = dto.MemorialPhotoGroupId;
         deceased.FamilyPhotoGroupId = dto.FamilyPhotoGroupId;
         deceased.UpdatedBy = "System";
         deceased.UpdatedAt = DateTime.UtcNow;

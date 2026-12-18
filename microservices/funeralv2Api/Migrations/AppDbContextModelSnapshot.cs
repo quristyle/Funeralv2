@@ -445,6 +445,12 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("memorial_photo_file_id")
                         .HasComment("영정사진 원본 파일 식별자 (ID)");
 
+                    b.Property<string>("MemorialPhotoGroupId")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("memorial_photo_group_id")
+                        .HasComment("영정사진 보관함 파일 그룹 식별자 (ID). 원본과 자른 사진이 함께 담기고, 그중 대표가 MemorialPhotoFileId 다");
+
                     b.Property<string>("MemorialPhotoUrl")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")

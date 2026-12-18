@@ -308,6 +308,8 @@ public sealed class DeceasedDetail
     public string? MemorialPhotoFileId { get; set; }
     public string? MemorialEditedPhotoUrl { get; set; }
     public string? MemorialEditedPhotoFileId { get; set; }
+    /// <summary>영정사진 보관함(파일 그룹). 원본과 자른 사진이 함께 담기고 그중 대표가 MemorialPhotoFileId 다.</summary>
+    public string? MemorialPhotoGroupId { get; set; }
     public string? FamilyPhotoGroupId { get; set; }
     public List<string> FamilyPhotos { get; set; } = [];
     public string? ChiefMourner { get; set; }

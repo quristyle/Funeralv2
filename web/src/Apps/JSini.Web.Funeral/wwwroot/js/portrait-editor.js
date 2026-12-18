@@ -352,7 +352,10 @@ export function attach(root, dotnet, ratioKey) {
         dotnet.invokeMethodAsync('OnImageFailed', '그림 파일이 아닙니다');
         return;
       }
+      st.file = file;
       loadSource(root, URL.createObjectURL(file), true);
+      // 원본도 보관함에 남긴다 — 바이트는 .NET 이 pickedFile 로 받아 간다.
+      dotnet.invokeMethodAsync('OnFilePicked', file.name || null, file.type || null);
     } else if (input.matches?.('.fn-pedit__size select')) {
       writeInfo(root);
     }
@@ -425,6 +428,23 @@ export function close(root) {
   if (st.objectUrl) URL.revokeObjectURL(st.objectUrl);
   st.objectUrl = null;
   st.img = null;
+  st.file = null;
+}
+
+/** 마지막으로 고른 파일의 원본 바이트. .NET 이 보관함에 올린다. 한 번 넘기면 놓는다. */
+export async function pickedFile(root) {
+  const st = instances.get(root);
+  const file = st?.file;
+  if (!file) return null;
+  st.file = null;
+  return new Uint8Array(await file.arrayBuffer());
+}
+
+/** 같은 출처(포털 중계) 주소의 파일 바이트. 보관함 전의 사진을 보관함에 옮겨 담을 때 쓴다. */
+export async function fetchFile(url) {
+  const r = await fetch(url, { credentials: 'same-origin' });
+  if (!r.ok) return null;
+  return new Uint8Array(await r.arrayBuffer());
 }
 
 /** 자른 결과를 JPEG 바이트로 돌려준다. .NET 은 IJSStreamReference 로 받는다(회로 메시지 한도에 안 걸린다). */

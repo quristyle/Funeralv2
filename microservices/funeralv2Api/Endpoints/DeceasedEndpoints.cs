@@ -150,6 +150,16 @@ public static class DeceasedEndpoints
         })
         .WithName("SaveDeceasedDetailNew");
 
+        // 영정사진 보관함 · 대표 사진
+        group.MapPut("/{id}/portrait", async (string id, [FromBody] DeceasedPortraitDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
+        {
+            var ok = await service.SetPortraitAsync(id, dto, user?.UserId);
+            return ok
+                ? Results.Ok(true)
+                : Results.NotFound(ApiResponse<bool>.Fail("고인 정보를 찾을 수 없습니다."));
+        })
+        .WithName("SetDeceasedPortrait");
+
         // 고인 호실 이동 — 배정만 바꾼다. 대상 호실 검증에 걸리면 400.
         group.MapPut("/{id}/room", async (string id, [FromQuery] string roomId, [FromServices] IDeceasedService service, UserContext? user) =>
         {

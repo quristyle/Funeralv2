@@ -197,12 +197,6 @@ public partial class DeceasedEditor
             .ThenBy(r => r.Name, StringComparer.Ordinal)];
     }
 
-    /// <summary>지금 걸려 있는 영정사진 주소. 아이디가 있으면 그것으로 만든다 — DB 의 MemorialPhotoUrl 은 /api/file 주소라 포털에서 바로 못 쓴다.</summary>
-    private string? PortraitUrl =>
-        _form?.MemorialPhotoFileId is { Length: > 0 } id
-            ? FileDownload.UrlFor(id)
-            : FileDownload.RelayUrl(_form?.MemorialPhotoUrl);
-
     // 계약자·담당은 없을 수 있다. 폼이 늘 쓸 수 있게 빈 것을 채워 둔다 —
     // null 인 채로 두면 칸마다 null 검사를 적게 되고, 한 곳은 반드시 빠진다.
     private DeceasedContractor Contractor => _form!.Contractor ??= new DeceasedContractor();
@@ -499,27 +493,20 @@ public partial class DeceasedEditor
     }
 
     // ── 영정사진 ──
-    // 한 장이라 파일 그룹이 아니라 파일 하나로 올린다. 저장을 안 누르면 파일만 남고 고인에는 안 붙는다.
-    // 자르기·보정·올리기는 PortraitEditor 가 하고 여기는 올린 결과를 폼에 붙이기만 한다.
+    // 올리기·대표 고르기는 PortraitEditor 가 하고 고인에도 바로 넣는다. 여기는 폼에 옮겨 담기만 한다 — 안 담으면 묶음 저장이 옛 값으로 되돌린다.
 
-    private void OnPortraitUploaded(UploadedFile uploaded)
+    private void OnPortraitChanged(PortraitChange change)
     {
         if (_form is null) return;
 
-        _form.MemorialPhotoFileId = uploaded.FileId ?? uploaded.Id;
-        _form.MemorialPhotoUrl = uploaded.BestUrl;
+        _form.MemorialPhotoGroupId = change.GroupId;
+        _form.MemorialPhotoFileId = change.FileId;
+        _form.MemorialPhotoUrl = change.Url;
+        _form.MemorialEditedPhotoFileId = null;
+        _form.MemorialEditedPhotoUrl = null;
     }
 
     private Task CloseAsync() => Inline ? OnClose.InvokeAsync() : OnVisibleChanged(false);
-
-    /// <summary>영정사진을 뺀다. 파일은 지우지 않고 연결만 끊는다 — 지우면 옛 주소를 든 화면(플레이어 캐시)이 깨진다.</summary>
-    private void ClearPortrait()
-    {
-        if (_form is null) return;
-
-        _form.MemorialPhotoFileId = null;
-        _form.MemorialPhotoUrl = null;
-    }
 
     private async Task OnVisibleChanged(bool visible)
     {

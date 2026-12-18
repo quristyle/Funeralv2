@@ -106,14 +106,15 @@ else
                         </div>
                     </DxTabPage>
 
-                    @* 영정사진은 한 장이라 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 도는 파일 그룹이라 부품이 달라 탭도 가른다. *@
+                    @* 영정사진은 대표 한 장을 빈소 화면이 그 자리에 띄우고, 추모 앨범은 여러 장이 돈다 — 쓰임이 달라 보관함도 탭도 가른다. *@
                     <DxTabPage Text="영정사진">
                         <div class="fn-decedit-tabs__body fn-decedit-tabs__body--portrait">
-                            @* 고르거나 지금 사진을 불러와 비율대로 자르고 다듬은 결과만 올린다. 자르기·회전·색 보정은 브라우저가 하고 회로에는 다 만든 파일 한 장만 넘어온다. *@
-                            <PortraitEditor Url="@PortraitUrl"
-                                            CanClear="@(!string.IsNullOrWhiteSpace(_form.MemorialPhotoFileId) || !string.IsNullOrWhiteSpace(_form.MemorialPhotoUrl))"
-                                            OnUploaded="@OnPortraitUploaded"
-                                            OnCleared="@ClearPortrait" />
+                            @* 원본과 자른 사진이 보관함에 함께 쌓이고 그중 대표가 영정이 된다. 고인이 있으면 누르는 즉시 들어간다. *@
+                            <PortraitEditor DeceasedId="@DeceasedId"
+                                            GroupId="@_form.MemorialPhotoGroupId"
+                                            FileId="@_form.MemorialPhotoFileId"
+                                            Url="@_form.MemorialPhotoUrl"
+                                            OnChanged="@OnPortraitChanged" />
                         </div>
                     </DxTabPage>
 

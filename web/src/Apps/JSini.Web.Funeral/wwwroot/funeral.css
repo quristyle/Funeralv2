@@ -3970,6 +3970,123 @@
 }
 
 /* ── 영정사진 편집(PortraitEditor) ── 편집 판은 늘 그려 두고 감추기만 한다 — JS 가 잡은 캔버스를 살려 두려는 것이다. */
+.fn-pedit__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.fn-pedit__empty {
+  padding: 2rem 1rem;
+  border: 1px dashed var(--jsini-border);
+  border-radius: 0.35rem;
+  text-align: center;
+  font-size: var(--jsini-fs-sm);
+  color: var(--jsini-text-muted);
+}
+
+/* 썸네일은 3:4 세로 — 빈소 화면의 영정 틀과 같아서 가로 사진은 고르기 전에 알아챈다. */
+.fn-pedit__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+  gap: 0.75rem;
+}
+
+.fn-pedit__item {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.4rem;
+  overflow: hidden;
+  background: var(--jsini-surface);
+}
+
+.fn-pedit__item--rep {
+  border-color: var(--bs-primary, #206bc4);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bs-primary, #206bc4) 35%, transparent);
+}
+
+.fn-pedit__thumb {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  background: repeating-conic-gradient(rgba(127, 127, 127, 0.12) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+
+.fn-pedit__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.fn-pedit__badge {
+  position: absolute;
+  top: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.fn-pedit__badge--rep {
+  left: 0.35rem;
+  background: var(--bs-primary, #206bc4);
+  color: #fff;
+}
+
+.fn-pedit__badge--kind {
+  right: 0.35rem;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+
+.fn-pedit__cap {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem;
+  border-top: 1px solid var(--jsini-border);
+}
+
+.fn-pedit__act {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0.25rem 0.2rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.3rem;
+  background: transparent;
+  color: inherit;
+  font-size: var(--jsini-fs-xs);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.fn-pedit__act:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.fn-pedit__act:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fn-pedit__act--main {
+  flex-grow: 1.4;
+}
+
+.fn-pedit__item--rep .fn-pedit__act--main {
+  border-color: var(--bs-primary, #206bc4);
+  color: var(--bs-primary, #206bc4);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.fn-pedit__act--danger {
+  color: var(--bs-danger, #d63939);
+}
+
 .fn-pedit__editor {
   display: none;
 }

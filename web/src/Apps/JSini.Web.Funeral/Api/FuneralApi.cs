@@ -208,6 +208,15 @@ public sealed class FuneralApi(GatewayClient gateway)
             string.IsNullOrEmpty(id) ? "funeral/building/deceased/detail" : $"funeral/building/deceased/{id}/detail",
             data, ct);
 
+    /// <summary>영정사진 보관함과 대표 사진만 바꾼다. 사진을 올리거나 대표를 고르는 즉시 부른다.</summary>
+    public Task SetDeceasedPortraitAsync(string id, string? groupId, string? fileId, CancellationToken ct = default)
+        => gateway.PutAsync($"funeral/building/deceased/{id}/portrait", new
+        {
+            groupId,
+            fileId,
+            url = string.IsNullOrWhiteSpace(fileId) ? null : $"/api/file/download/{fileId}",
+        }, ct);
+
     /// <summary>호실 이동 — 배정만 바꾸고 인적 사항은 건드리지 않는다.</summary>
     public Task MoveDeceasedRoomAsync(string id, string roomId, CancellationToken ct = default)
         => gateway.PutAsync($"funeral/building/deceased/{id}/room?roomId={Uri.EscapeDataString(roomId)}", null, ct);

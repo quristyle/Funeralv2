@@ -1,40 +1,53 @@
-@* [영정사진 편집] — 사진을 고르거나 지금 사진을 불러와 비율(16:9 · 16:10 · 3:4 …)대로 자르고, 돌리고 · 뒤집고 · 밝기·대비·채도를 다듬어 그 결과 한 장만 올린다.
-끌기·자르기·보정은 portrait-editor.js 가 브라우저에서 하고(회로로 pointermove 를 보내지 않는다) 회로에는 다 만든 JPEG 한 장이 스트림으로 넘어온다.
+@* [영정사진 보관함] — 고른 원본과 자른 사진을 고인의 파일 그룹에 함께 담아 나열하고, 그중 한 장을 대표(빈소 화면의 영정)로 고른다.
+올리기·대표 고르기·지우기는 누르는 즉시 들어간다(고인이 이미 있으면) — 묶음 저장을 기다리면 올린 사진이 어느 고인에도 안 이어진 채 남는다.
+끌기·자르기·보정은 portrait-editor.js 가 브라우저에서 하고 회로에는 다 만든 JPEG 한 장이 스트림으로 넘어온다.
 편집 판(stage)은 늘 그려 두고 CSS 로만 감춘다 — 렌더에서 빼면 JS 가 잡고 있던 캔버스가 죽은 DOM 이 된다. *@
 
 <div class="fn-pedit @(_editing ? "fn-pedit--editing" : null)" @ref="_root">
     <div class="fn-pedit__view">
-        <div class="fn-portrait">
-            @if (Url is { Length: > 0 } portrait)
-            {
-                <img class="fn-portrait__img" src="@portrait" alt="영정사진" />
-            }
-            else
-            {
-                <span class="fn-portrait__none">미등록</span>
-            }
+        <div class="fn-pedit__head">
+            <label class="fn-portrait__pick">
+                @* 고른 파일은 JS 가 이 칸의 change 를 받아 브라우저 안에서 열고, 원본 바이트는 .NET 이 받아 보관함에 올린다. *@
+                <input type="file" accept="image/*" data-pedit-file disabled="@_busy" />
+                <span>@(_busy ? "올리는 중…" : "사진 올리기")</span>
+            </label>
+            <span class="fn-note">@_items.Count 장</span>
+        </div>
 
-            <div class="fn-portrait__tools">
-                <label class="fn-portrait__pick">
-                    @* 고른 파일은 서버로 가지 않는다 — JS 가 이 칸의 change 를 받아 브라우저 안에서 연다. *@
-                    <input type="file" accept="image/*" data-pedit-file disabled="@_busy" />
-                    <span>사진 고르기</span>
-                </label>
-
-                @if (Url is { Length: > 0 })
+        @if (_items.Count == 0)
+        {
+            <div class="fn-pedit__empty">등록된 영정사진이 없습니다.</div>
+        }
+        else
+        {
+            <div class="fn-pedit__list">
+                @foreach (var item in _items)
                 {
-                    <DxButton Text="지금 사진 편집" RenderStyle="ButtonRenderStyle.Secondary"
-                              Enabled="@(!_busy)" Click="@EditCurrentAsync" />
-                }
-
-                @if (CanClear)
-                {
-                    @* 지우는 것은 연결을 끊는 것이다. 파일은 FileServer 에 남는다(옛 주소를 든 화면이 있을 수 있다). *@
-                    <DxButton Text="빼기" RenderStyle="ButtonRenderStyle.Secondary"
-                              Enabled="@(!_busy)" Click="@(() => OnCleared.InvokeAsync())" />
+                    var rep = item.Id == _fileId;
+                    <figure class="fn-pedit__item @(rep ? "fn-pedit__item--rep" : null)" @key="item.Id">
+                        <div class="fn-pedit__thumb">
+                            <img src="@FileDownload.UrlFor(item.Id)" alt="@item.Name" title="@item.Name" loading="lazy" />
+                            @if (rep)
+                            {
+                                <span class="fn-pedit__badge fn-pedit__badge--rep">대표</span>
+                            }
+                            <span class="fn-pedit__badge fn-pedit__badge--kind">@item.Kind</span>
+                        </div>
+                        <figcaption class="fn-pedit__cap">
+                            <button type="button" class="fn-pedit__act fn-pedit__act--main" disabled="@(_busy || rep)"
+                                    title="이 사진을 빈소 화면의 영정사진으로" @onclick="@(() => SetRepresentativeAsync(item))">
+                                @(rep ? "대표사진" : "대표로")
+                            </button>
+                            <button type="button" class="fn-pedit__act" disabled="@_busy"
+                                    title="이 사진을 불러와 자르기·보정" @onclick="@(() => EditAsync(item))">편집</button>
+                            <button type="button" class="fn-pedit__act fn-pedit__act--danger" disabled="@_busy"
+                                    title="@(item.InGroup ? "이 사진 지우기" : "이 사진을 영정사진에서 빼기")"
+                                    @onclick="@(() => DeleteAsync(item))">@(item.InGroup ? "삭제" : "빼기")</button>
+                        </figcaption>
+                    </figure>
                 }
             </div>
-        </div>
+        }
     </div>
 
     <div class="fn-pedit__editor">
@@ -106,8 +119,10 @@
             </label>
             <DxButton Text="@(_busy ? "올리는 중…" : "자르고 올리기")" RenderStyle="ButtonRenderStyle.Primary"
                       Enabled="@(!_busy)" Click="@ApplyAsync" />
-            <DxButton Text="취소" RenderStyle="ButtonRenderStyle.Secondary"
+            <DxButton Text="닫기" RenderStyle="ButtonRenderStyle.Secondary"
                       Enabled="@(!_busy)" Click="@CancelAsync" />
         </div>
     </div>
 </div>
+
+<ConfirmDialog @ref="_confirm" />

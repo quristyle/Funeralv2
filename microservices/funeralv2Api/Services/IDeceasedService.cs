@@ -38,6 +38,11 @@ public interface IDeceasedService
     Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto);
 
     /// <summary>
+    /// 영정사진 보관함과 대표 사진만 바꾼다. 붙은 호실의 장비에 알린다.
+    /// </summary>
+    Task<bool> SetPortraitAsync(string id, DeceasedPortraitDto dto, string? actor);
+
+    /// <summary>
     /// 호실 ID로 현재 배정된 고인의 종합 상세 정보 조회
     /// </summary>
     Task<DeceasedDetailDto?> GetDeceasedDetailByDeviceCodeAsync(string deviceCode);
