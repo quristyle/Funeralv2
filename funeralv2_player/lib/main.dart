@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -41,57 +40,11 @@ void main() async {
   await PlayerFontService.load();
   await DebugOverlayService.load();
 
-  if (Platform.isWindows) {
+  if (WindowModeService.isSupported) {
     try {
       await windowManager.ensureInitialized();
-      // 설정 화면의 「창조절과이동」 값에 따라 고정 창 또는 일반 창으로 띄운다.
+      // 설정 화면의 「창조절과이동」·「항상위표시」 값에 따라 고정 창 또는 일반 창으로 띄운다.
       await WindowModeService.instance.applyOnStartup();
-    } catch (e) {
-      debugPrint('[Main] 창 설정 실패: $e');
-    }
-  } else if (Platform.isLinux) {
-    try {
-      // 창 관리자(window_manager)를 초기화합니다.
-      await windowManager.ensureInitialized();
-
-      // 저장된 서버 URL을 확인하여 로컬 개발 환경인지 판별합니다.
-      final prefs = await SharedPreferences.getInstance();
-      final serverUrl = prefs.getString('serverBaseUrl') ?? '';
-      final isLocal = serverUrl.contains('localhost') || serverUrl.contains('127.0.0.1');
-      final alwaysOnTop = await WindowModeService.loadAlwaysOnTop();
-
-      WindowOptions windowOptions = const WindowOptions(
-      );
-
-      // [로컬 환경 체크] localhost가 아닐 때만 전체화면과 최상단 고정 설정을 적용합니다.
-      if (!isLocal) {
-        // 창의 초기 옵션을 설정합니다. (중앙 정렬, 검은 배경, 제목 표시줄 숨김 등)
-        windowOptions = const WindowOptions(
-          center: true,
-          backgroundColor: Colors.black,
-          skipTaskbar: false,
-          titleBarStyle: TitleBarStyle.hidden,
-        );
-      }
-      
-      // 설정한 옵션으로 창이 준비되면 화면에 표시합니다.
-      await windowManager.waitUntilReadyToShow(windowOptions, () async {
-        await windowManager.show();
-        await windowManager.focus();
-        
-        // [로컬 환경 체크] localhost가 아닐 때만 전체화면을 적용합니다.
-        // 최상단 고정은 환경 설정의 「항상위표시」(기본 켜짐)가 정합니다.
-        if (!isLocal) {
-          debugPrint('[Main] 상용 환경 감지: 전체화면을 적용합니다. (항상위=$alwaysOnTop)');
-          Future.delayed(const Duration(milliseconds: 200), () async {
-            await windowManager.setFullScreen(true);
-            await windowManager.setAlwaysOnTop(alwaysOnTop);
-          });
-        } else {
-          debugPrint('[Main] 로컬 개발 환경 감지: 전체화면 설정을 건너뜁니다. (항상위=$alwaysOnTop)');
-          await windowManager.setAlwaysOnTop(alwaysOnTop);
-        }
-      });
     } catch (e) {
       debugPrint('[Main] 창 설정 실패: $e');
     }

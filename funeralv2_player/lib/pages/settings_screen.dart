@@ -82,7 +82,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // 로컬 수동 화면 회전값 (0: 0도, 1: 90도, 2: 180도, 3: 270도)
   late int _screenRotationTurns;
 
-  // 「창조절과이동」(Windows 전용). 체크하는 즉시 저장하고 창에 적용한다.
+  // 「창조절과이동」(Windows·Linux). 체크하는 즉시 저장하고 창에 적용한다.
   bool _windowFreeMove = false;
   bool _applyingWindowMode = false;
 
@@ -814,7 +814,7 @@ class SettingsContent extends StatelessWidget {
     );
   }
 
-  /// [창조절과이동 영역] Windows 에서만 그린다.
+  /// [창조절과이동 영역] Windows·Linux 에서만 그린다.
   Widget _buildWindowModeSection({required bool isPortrait}) {
     return _buildCheckRow(
       isPortrait: isPortrait,
