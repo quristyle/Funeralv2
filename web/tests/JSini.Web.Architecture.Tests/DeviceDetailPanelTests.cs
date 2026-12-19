@@ -294,21 +294,72 @@ public sealed class DeviceDetailPanelTests
     }
 
     [Fact]
-    public void 여백도_트랙바로_고친다()
+    public void 여백은_시각적_여백_상자_편집기로_고친다()
     {
-        // 여백은 화면 크기에 대한 % 다(플레이어가 maxHeight·maxWidth × 값/100). 상·하·좌·우 넷 다 막대로 맞추고 숫자 칸은 안 남긴다.
+        // 화면·사진 여백은 트랙바 대신 방향별(상·하·좌·우) 미리보기 틀·테두리 끌기·스텝퍼·연동·프리셋을 갖춘 PaddingBoxEditor 로 맞춘다.
         var razor = File.ReadAllText(PanelRazor);
+        var editorRazor = File.ReadAllText(FuneralPath("Components", "Shared", "PaddingBoxEditor.razor"));
+        var editorCode = File.ReadAllText(FuneralPath("Components", "Shared", "PaddingBoxEditor.razor.cs"));
+        var editorJsPath = FuneralPath("wwwroot", "js", "padding-box-editor.js");
+
+        Assert.True(File.Exists(editorJsPath), "padding-box-editor.js 가 없습니다.");
+        Assert.DoesNotContain("type=\"range\"", editorRazor);
+        Assert.Contains("data-pad-edge=\"top\"", editorRazor);
+        Assert.Contains("data-pad-edge=\"bottom\"", editorRazor);
+        Assert.Contains("data-pad-edge=\"left\"", editorRazor);
+        Assert.Contains("data-pad-edge=\"right\"", editorRazor);
+        Assert.Contains("CommitDrag", editorCode);
+        Assert.Contains("padding-box-editor.js", editorCode);
 
         foreach (var prefix in new[] { "Display", "Memorial" })
         {
+            Assert.Matches(
+                $@"<PaddingBoxEditor\s+Top=""@attr\.{prefix}PaddingTop""\s+Bottom=""@attr\.{prefix}PaddingBottom""\s+Left=""@attr\.{prefix}PaddingLeft""\s+Right=""@attr\.{prefix}PaddingRight""\s+Max=""@PaddingMax""\s+Orientation=""@attr\.DisplayOrientation""",
+                razor);
+
             foreach (var side in new[] { "Top", "Bottom", "Left", "Right" })
             {
-                Assert.Matches($@"<NumberTrackBar Value=""@attr\.{prefix}Padding{side}"" Max=""@PaddingMax""", razor);
+                Assert.DoesNotMatch($@"<NumberTrackBar Value=""@attr\.{prefix}Padding{side}""", razor);
                 Assert.DoesNotMatch($@"<DxSpinEdit Value=""@attr\.{prefix}Padding{side}""", razor);
             }
         }
 
-        Assert.Contains(".fn-padbars", File.ReadAllText(FuneralCss));
+        var css = File.ReadAllText(FuneralCss);
+        Assert.Contains(".fn-padbox", css);
+        Assert.Contains(".fn-padbox__frame", css);
+        Assert.Contains(".fn-padbox__edge", css);
+        Assert.DoesNotContain(".fn-padbars", css);
+    }
+
+    [Fact]
+    public void 여백_편집기_연동_계산이_개별_대칭_전체와_상한을_지킨다()
+    {
+        var start = new PaddingValues(2, 4, 6, 8);
+
+        Assert.Equal(
+            new PaddingValues(10, 4, 6, 8),
+            PaddingBoxEditor.Apply(start, "top", 10, PaddingLinkMode.Individual, 50));
+
+        Assert.Equal(
+            new PaddingValues(12, 12, 6, 8),
+            PaddingBoxEditor.Apply(start, "top", 12, PaddingLinkMode.Symmetric, 50));
+
+        Assert.Equal(
+            new PaddingValues(2, 4, 15, 15),
+            PaddingBoxEditor.Apply(start, "right", 15, PaddingLinkMode.Symmetric, 50));
+
+        Assert.Equal(
+            new PaddingValues(5, 5, 5, 5),
+            PaddingBoxEditor.Apply(start, "left", 5, PaddingLinkMode.All, 50));
+
+        // 0 미만과 상한(50) 초과는 범위 안으로 잘린다.
+        Assert.Equal(
+            new PaddingValues(0, 4, 6, 8),
+            PaddingBoxEditor.Apply(start, "top", -7, PaddingLinkMode.Individual, 50));
+
+        Assert.Equal(
+            new PaddingValues(50, 50, 50, 50),
+            PaddingBoxEditor.Apply(start, "bottom", 99, PaddingLinkMode.All, 50));
     }
 
     [Fact]

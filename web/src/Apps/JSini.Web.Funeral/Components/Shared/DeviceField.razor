@@ -1,7 +1,17 @@
 @* 장비 설정 칸 하나(이름표+입력기 한 벌). 이름표를 label 로 묶어 칸마다 포커스가 갈라지지 않게 한다.
-Wide 는 한 줄을 통째로 쓰는 칸에만 준다. *@
+Wide 는 한 줄을 통째로 쓰는 칸에만, Group 은 안에 입력·단추가 여러 개 설 때(label 포커스 튐 방지) 준다. *@
 
-<label class="@(Wide ? "fn-field fn-field--wide" : "fn-field")">
-    <span class="fn-field__label">@Label</span>
-    <span class="fn-field__input">@ChildContent</span>
-</label>
+@if (Group)
+{
+    <div class="@(Wide ? "fn-field fn-field--wide" : "fn-field")" role="group" aria-label="@Label">
+        <span class="fn-field__label">@Label</span>
+        <span class="fn-field__input">@ChildContent</span>
+    </div>
+}
+else
+{
+    <label class="@(Wide ? "fn-field fn-field--wide" : "fn-field")">
+        <span class="fn-field__label">@Label</span>
+        <span class="fn-field__input">@ChildContent</span>
+    </label>
+}

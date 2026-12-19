@@ -237,21 +237,16 @@ else if (_notFound)
                                         ValueChanged="@((int v) => SetAttributeAsync(a => a.ScreensaverTimeoutSec = v))"
                                         MinValue="0" MaxValue="86400" />
                         </DeviceField>
-                        <DeviceField Label="여백 (상·하·좌·우)">
-                            <div class="fn-padbars">
-                                <NumberTrackBar Value="@attr.DisplayPaddingTop" Max="@PaddingMax" Caption="상" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingTop = v))"
-                                                AriaLabel="여백 상" />
-                                <NumberTrackBar Value="@attr.DisplayPaddingBottom" Max="@PaddingMax" Caption="하" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingBottom = v))"
-                                                AriaLabel="여백 하" />
-                                <NumberTrackBar Value="@attr.DisplayPaddingLeft" Max="@PaddingMax" Caption="좌" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingLeft = v))"
-                                                AriaLabel="여백 좌" />
-                                <NumberTrackBar Value="@attr.DisplayPaddingRight" Max="@PaddingMax" Caption="우" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.DisplayPaddingRight = v))"
-                                                AriaLabel="여백 우" />
-                            </div>
+                        <DeviceField Label="여백 (상·하·좌·우)" Wide="true" Group="true">
+                            <PaddingBoxEditor Top="@attr.DisplayPaddingTop"
+                                              Bottom="@attr.DisplayPaddingBottom"
+                                              Left="@attr.DisplayPaddingLeft"
+                                              Right="@attr.DisplayPaddingRight"
+                                              Max="@PaddingMax"
+                                              Orientation="@attr.DisplayOrientation"
+                                              Enabled="@CanUpdate"
+                                              AriaLabel="화면 여백"
+                                              OnChanged="@((PaddingValues v) => SetAttributeAsync(a => { a.DisplayPaddingTop = v.Top; a.DisplayPaddingBottom = v.Bottom; a.DisplayPaddingLeft = v.Left; a.DisplayPaddingRight = v.Right; }))" />
                         </DeviceField>
                         break;
 
@@ -287,21 +282,17 @@ else if (_notFound)
                             <DxCheckBox Checked="@attr.IsMemorialPhotoKeepAspectRatio"
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMemorialPhotoKeepAspectRatio = v))">유지</DxCheckBox>
                         </DeviceField>
-                        <DeviceField Label="사진 여백 (상·하·좌·우)">
-                            <div class="fn-padbars">
-                                <NumberTrackBar Value="@attr.MemorialPaddingTop" Max="@PaddingMax" Caption="상" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingTop = v))"
-                                                AriaLabel="사진 여백 상" />
-                                <NumberTrackBar Value="@attr.MemorialPaddingBottom" Max="@PaddingMax" Caption="하" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingBottom = v))"
-                                                AriaLabel="사진 여백 하" />
-                                <NumberTrackBar Value="@attr.MemorialPaddingLeft" Max="@PaddingMax" Caption="좌" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingLeft = v))"
-                                                AriaLabel="사진 여백 좌" />
-                                <NumberTrackBar Value="@attr.MemorialPaddingRight" Max="@PaddingMax" Caption="우" Unit="%"
-                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MemorialPaddingRight = v))"
-                                                AriaLabel="사진 여백 우" />
-                            </div>
+                        <DeviceField Label="사진 여백 (상·하·좌·우)" Wide="true" Group="true">
+                            <PaddingBoxEditor Top="@attr.MemorialPaddingTop"
+                                              Bottom="@attr.MemorialPaddingBottom"
+                                              Left="@attr.MemorialPaddingLeft"
+                                              Right="@attr.MemorialPaddingRight"
+                                              Max="@PaddingMax"
+                                              Orientation="@attr.DisplayOrientation"
+                                              ContentLabel="영정 사진"
+                                              Enabled="@CanUpdate"
+                                              AriaLabel="사진 여백"
+                                              OnChanged="@((PaddingValues v) => SetAttributeAsync(a => { a.MemorialPaddingTop = v.Top; a.MemorialPaddingBottom = v.Bottom; a.MemorialPaddingLeft = v.Left; a.MemorialPaddingRight = v.Right; }))" />
                         </DeviceField>
                         break;
 

@@ -1,0 +1,96 @@
+@* 시각적 여백 상자 편집기. 화면 방향(가로·세로)에 맞춘 미리보기 틀의 안쪽 테두리를 끌거나,
+상·하·좌·우 십자 배치된 숫자·증감 단추, 연동 모드(개별·대칭·전체), 빠른 프리셋으로 여백(%)을 맞춘다.
+끄는 동안은 브라우저가 60fps 로 미리보기만 갱신하고 손을 뗄 때 한 번만 회로에 확정한다. *@
+
+<div class="fn-padbox @(Enabled ? string.Empty : "is-disabled")"
+     @ref="_root"
+     data-top="@_top"
+     data-bottom="@_bottom"
+     data-left="@_left"
+     data-right="@_right"
+     data-max="@Max"
+     data-link-mode="@LinkModeKey"
+     data-enabled="@(Enabled ? "true" : "false")">
+
+    <div class="fn-padbox__bar">
+        <div class="fn-padbox__seg" role="group" aria-label="여백 연동 방식">
+            @foreach (var opt in LinkModes)
+            {
+                var active = _linkMode == opt.Mode;
+                <button type="button"
+                        class="fn-padbox__seg-btn @(active ? "is-active" : string.Empty)"
+                        aria-pressed="@(active ? "true" : "false")"
+                        title="@opt.Title"
+                        disabled="@(!Enabled)"
+                        @onclick="@(() => SetLinkMode(opt.Mode))">@opt.Label</button>
+            }
+        </div>
+
+        <div class="fn-padbox__presets" role="group" aria-label="여백 빠른 설정">
+            @foreach (var preset in Presets)
+            {
+                var active = IsUniform(preset);
+                <button type="button"
+                        class="fn-padbox__preset @(active ? "is-active" : string.Empty)"
+                        aria-pressed="@(active ? "true" : "false")"
+                        title="@(preset == 0 ? "네 면 여백을 모두 0%로 초기화" : $"네 면 여백을 모두 {preset}%로 설정")"
+                        disabled="@(!Enabled)"
+                        @onclick="@(() => ApplyPresetAsync(preset))">@preset%</button>
+            }
+        </div>
+    </div>
+
+    <div class="fn-padbox__cross">
+        @SideControl("top", "상", _top)
+        @SideControl("left", "좌", _left)
+
+        <div class="fn-padbox__stage">
+            <div class="fn-padbox__frame @(IsPortrait ? "fn-padbox__frame--portrait" : "fn-padbox__frame--landscape")"
+                 data-pad-frame>
+                <div class="fn-padbox__inner" data-pad-inner style="@InnerInsetStyle">
+                    <span class="fn-padbox__content-label">@ContentLabel</span>
+                    <span class="fn-padbox__dim" data-pad-dim>@VisibleWidth% × @VisibleHeight%</span>
+                    <span class="fn-padbox__edge fn-padbox__edge--top" data-pad-edge="top" aria-hidden="true"></span>
+                    <span class="fn-padbox__edge fn-padbox__edge--bottom" data-pad-edge="bottom" aria-hidden="true"></span>
+                    <span class="fn-padbox__edge fn-padbox__edge--left" data-pad-edge="left" aria-hidden="true"></span>
+                    <span class="fn-padbox__edge fn-padbox__edge--right" data-pad-edge="right" aria-hidden="true"></span>
+                </div>
+                <span class="fn-padbox__hud" data-pad-hud aria-hidden="true"></span>
+            </div>
+        </div>
+
+        @SideControl("right", "우", _right)
+        @SideControl("bottom", "하", _bottom)
+    </div>
+
+    <p class="fn-padbox__hint">안쪽 테두리를 끌거나 방향별 버튼·숫자로 조절합니다. Shift+클릭은 5%씩 바뀝니다.</p>
+</div>
+
+@code {
+    private RenderFragment SideControl(string side, string caption, int value) => __builder =>
+    {
+        <div class="fn-padbox__side fn-padbox__side--@side">
+            <span class="fn-padbox__side-label">@caption</span>
+            <div class="fn-padbox__stepper">
+                <button type="button" class="fn-padbox__step"
+                        disabled="@(!Enabled || value <= 0)"
+                        aria-label="@($"{AriaLabel} {caption} 줄이기")"
+                        title="1% 줄이기 (Shift+클릭: 5%)"
+                        @onclick="@(e => StepAsync(side, e.ShiftKey ? -5 : -1))">−</button>
+                <input type="number" class="fn-padbox__num"
+                       data-pad-input="@side"
+                       min="0" max="@Max" step="1" inputmode="numeric"
+                       value="@value"
+                       disabled="@(!Enabled)"
+                       aria-label="@($"{AriaLabel} {caption} (%)")"
+                       @onchange="@(e => OnInputChangeAsync(side, e))" />
+                <span class="fn-padbox__unit" aria-hidden="true">%</span>
+                <button type="button" class="fn-padbox__step"
+                        disabled="@(!Enabled || value >= Max)"
+                        aria-label="@($"{AriaLabel} {caption} 늘리기")"
+                        title="1% 늘리기 (Shift+클릭: 5%)"
+                        @onclick="@(e => StepAsync(side, e.ShiftKey ? 5 : 1))">+</button>
+            </div>
+        </div>
+    };
+}

@@ -1219,11 +1219,385 @@
   text-align: center;
 }
 
-/* 여백 상·하·좌·우 막대 넷. 칸이 넓으면 둘씩, 좁으면 한 줄에 하나 — 넷을 한 줄에 세우면 막대가 손가락보다 짧아진다. */
-.fn-padbars {
+/* 시각적 여백 상자 편집기 — 화면 방향에 맞춘 틀 안쪽 테두리를 끌거나 십자 배치된 방향별 스텝퍼·연동·프리셋으로 맞춘다. */
+.fn-padbox {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--jsini-surface-raised, var(--jsini-surface, #fff)) 70%, var(--jsini-border, #d1d5db) 6%);
+}
+
+.fn-padbox.is-disabled {
+  opacity: 0.6;
+}
+
+.fn-padbox__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem 0.75rem;
+}
+
+.fn-padbox__seg,
+.fn-padbox__presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+
+.fn-padbox__seg {
+  padding: 0.15rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: var(--jsini-surface, #fff);
+}
+
+.fn-padbox__seg-btn,
+.fn-padbox__preset {
+  height: 1.7rem;
+  padding: 0 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+}
+
+.fn-padbox__preset {
+  border-color: var(--jsini-border);
+  background: var(--jsini-surface, #fff);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-padbox__seg-btn:hover:not(:disabled),
+.fn-padbox__preset:hover:not(:disabled) {
+  color: var(--jsini-text);
+  background: var(--jsini-hover-bg, rgb(0 0 0 / 5%));
+}
+
+.fn-padbox__seg-btn.is-active,
+.fn-padbox__preset.is-active {
+  border-color: var(--jsini-accent, #2563eb);
+  background: color-mix(in srgb, var(--jsini-accent, #2563eb) 14%, var(--jsini-surface, #fff));
+  color: var(--jsini-accent, #2563eb);
+}
+
+.fn-padbox__seg-btn:focus-visible,
+.fn-padbox__preset:focus-visible,
+.fn-padbox__step:focus-visible {
+  outline: 2px solid var(--jsini-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.fn-padbox__seg-btn:disabled,
+.fn-padbox__preset:disabled {
+  cursor: not-allowed;
+}
+
+.fn-padbox__cross {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-  gap: 0.1rem 1rem;
+  grid-template-columns: auto auto auto;
+  grid-template-areas:
+    ".     top    ."
+    "left  stage  right"
+    ".     bottom .";
+  align-items: center;
+  justify-content: center;
+  justify-items: center;
+  gap: 0.55rem 0.75rem;
+}
+
+.fn-padbox__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fn-padbox__side--top { grid-area: top; }
+.fn-padbox__side--bottom { grid-area: bottom; }
+.fn-padbox__side--left { grid-area: left; flex-direction: column; gap: 0.2rem; }
+.fn-padbox__side--right { grid-area: right; flex-direction: column; gap: 0.2rem; }
+
+.fn-padbox__side-label {
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 700;
+  color: var(--jsini-text-muted);
+  letter-spacing: 0.04em;
+}
+
+.fn-padbox__stepper {
+  display: inline-flex;
+  align-items: center;
+  height: 1.9rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: var(--jsini-surface, #fff);
+  overflow: hidden;
+}
+
+.fn-padbox__stepper:focus-within {
+  border-color: var(--jsini-accent, #2563eb);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--jsini-accent, #2563eb) 20%, transparent);
+}
+
+.fn-padbox__step {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.65rem;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsini-text);
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.fn-padbox__step:hover:not(:disabled) {
+  background: var(--jsini-hover-bg, rgb(0 0 0 / 6%));
+  color: var(--jsini-accent, #2563eb);
+}
+
+.fn-padbox__step:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.fn-padbox__num {
+  width: 2.35rem;
+  height: 100%;
+  padding: 0 0.1rem;
+  border: 0;
+  border-left: 1px solid color-mix(in srgb, var(--jsini-border) 65%, transparent);
+  background: transparent;
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+}
+
+.fn-padbox__num:focus {
+  outline: none;
+}
+
+.fn-padbox__num::-webkit-outer-spin-button,
+.fn-padbox__num::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.fn-padbox__unit {
+  padding-right: 0.3rem;
+  border-right: 1px solid color-mix(in srgb, var(--jsini-border) 65%, transparent);
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  line-height: 1.9rem;
+  user-select: none;
+}
+
+.fn-padbox__stage {
+  grid-area: stage;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.25rem;
+}
+
+.fn-padbox__frame {
+  position: relative;
+  border: 1.5px solid color-mix(in srgb, var(--jsini-text-muted, #6b7280) 40%, var(--jsini-border, #d1d5db));
+  border-radius: 0.35rem;
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in srgb, var(--jsini-accent, #2563eb) 11%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in srgb, var(--jsini-border, #d1d5db) 22%, var(--jsini-surface, #fff));
+  user-select: none;
+  touch-action: none;
+}
+
+.fn-padbox__frame--landscape {
+  width: 224px;
+  aspect-ratio: 16 / 9;
+}
+
+.fn-padbox__frame--portrait {
+  height: 184px;
+  aspect-ratio: 9 / 16;
+}
+
+.fn-padbox__inner {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 0;
+  min-height: 0;
+  background: var(--jsini-surface, #fff);
+  border: 2px solid var(--jsini-accent, #2563eb);
+  border-radius: 0.2rem;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 10%);
+  transition: inset 80ms ease-out;
+}
+
+.fn-padbox.is-dragging .fn-padbox__inner {
+  transition: none;
+}
+
+.fn-padbox__content-label {
+  max-width: 100%;
+  padding: 0 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 700;
+  color: var(--jsini-text);
+  pointer-events: none;
+}
+
+.fn-padbox__dim {
+  max-width: 100%;
+  padding: 0 0.25rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--jsini-text-muted);
+  pointer-events: none;
+}
+
+.fn-padbox__edge {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fn-padbox__edge::after {
+  content: "";
+  border-radius: 999px;
+  background: var(--jsini-accent, #2563eb);
+  box-shadow: 0 0 0 1.5px var(--jsini-surface, #fff);
+  transition: transform 120ms ease, opacity 120ms ease;
+  opacity: 0.85;
+}
+
+.fn-padbox__edge--top,
+.fn-padbox__edge--bottom {
+  left: 8px;
+  right: 8px;
+  height: 12px;
+  cursor: ns-resize;
+}
+
+.fn-padbox__edge--top { top: -7px; }
+.fn-padbox__edge--bottom { bottom: -7px; }
+
+.fn-padbox__edge--top::after,
+.fn-padbox__edge--bottom::after {
+  width: 24px;
+  height: 4px;
+}
+
+.fn-padbox__edge--left,
+.fn-padbox__edge--right {
+  top: 8px;
+  bottom: 8px;
+  width: 12px;
+  cursor: ew-resize;
+}
+
+.fn-padbox__edge--left { left: -7px; }
+.fn-padbox__edge--right { right: -7px; }
+
+.fn-padbox__edge--left::after,
+.fn-padbox__edge--right::after {
+  width: 4px;
+  height: 24px;
+}
+
+.fn-padbox__edge:hover::after,
+.fn-padbox__edge.is-active::after {
+  opacity: 1;
+  transform: scale(1.2);
+}
+
+.fn-padbox.is-disabled .fn-padbox__edge {
+  cursor: not-allowed;
+}
+
+.fn-padbox__hud {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  transform: translate(-50%, -50%);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgb(15 23 42 / 86%);
+  color: #fff;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.fn-padbox__hud.is-visible {
+  opacity: 1;
+}
+
+.fn-padbox__hint {
+  margin: 0;
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  text-align: center;
+}
+
+@container (max-width: 470px) {
+  .fn-padbox__cross {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "stage  stage"
+      "top    bottom"
+      "left   right";
+    gap: 0.5rem 0.6rem;
+  }
+
+  .fn-padbox__side--left,
+  .fn-padbox__side--right {
+    flex-direction: row;
+    gap: 0.35rem;
+  }
+
+  .fn-padbox__frame--landscape {
+    width: min(224px, 100%);
+  }
 }
 
 /* 넓은 화면에서는 판 높이를 백분율(`height: 100%`)이 아니라 flex 로 끝까지 내려보낸다.
