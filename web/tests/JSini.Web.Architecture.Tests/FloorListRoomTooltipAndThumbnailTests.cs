@@ -117,7 +117,7 @@ public sealed class FloorListRoomTooltipAndThumbnailTests
             Id = "dev-1",
             Code = "BG-01-02",
             Name = "빈소 입구 2",
-            DeviceType = "DID",
+            DeviceType = "ROOM_GUIDE",
             Status = "OFFLINE",
             SortOrder = 2,
             RoomId = "r-101",

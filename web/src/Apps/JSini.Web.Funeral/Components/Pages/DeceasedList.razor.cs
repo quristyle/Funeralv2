@@ -38,7 +38,6 @@ public partial class DeceasedList
         ["ROOM_GUIDE"] = "층별 안내",
         ["ENTRANCE_GUIDE"] = "입구 안내",
         ["KIOSK"] = "키오스크",
-        ["DID"] = "DID",
     };
 
     /// <summary>서버가 받는 상태값. 배지와 같은 것을 쓴다. 두 벌이면 하나를 고칠 때 다른 것을 빠뜨린다.</summary>

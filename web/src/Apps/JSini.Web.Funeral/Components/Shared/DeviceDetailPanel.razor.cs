@@ -45,7 +45,7 @@ public partial class DeviceDetailPanel : IDisposable
     [
         new("layout", "화면 배치", "화면 배치", []),
         new("memorial", "영정사진 · 추모", "영정사진", ["FUNERAL_PORTRAIT"]),
-        new("media", "사진 · 영상 · 음악", "미디어", ["MULTIMEDIA", "FUNERAL_PORTRAIT", "DID"]),
+        new("media", "사진 · 영상 · 음악", "미디어", ["MULTIMEDIA", "FUNERAL_PORTRAIT"]),
         new("floorGuide", "층별 안내판", "층별 안내", ["ROOM_GUIDE"]),
         new("kiosk", "입구 정보 · 키오스크", "입구 안내", ["KIOSK", "ENTRANCE_GUIDE"]),
         new("remark", "비고", "비고", []),
@@ -98,7 +98,6 @@ public partial class DeviceDetailPanel : IDisposable
         new("ROOM_GUIDE", "층별 안내"),
         new("ENTRANCE_GUIDE", "입구 안내"),
         new("KIOSK", "키오스크"),
-        new("DID", "DID"),
     ];
 
     private static readonly Dictionary<string, string> TypeNames =

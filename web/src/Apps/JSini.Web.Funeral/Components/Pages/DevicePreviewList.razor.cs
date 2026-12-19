@@ -8,7 +8,7 @@ public partial class DevicePreviewList
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
 
-    /// <summary>smfr.devices.device_type 은 제약 없는 문자열이라 목록에 없는 값이 들어 있을 수 있다. 고르개는 아는 여섯만 세우고, 모르는 값은 이름을 못 찾아 코드 그대로 보인다.</summary>
+    /// <summary>smfr.devices.device_type 은 제약 없는 문자열이라 목록에 없는 값이 들어 있을 수 있다. 고르개는 아는 다섯만 세우고, 모르는 값은 이름을 못 찾아 코드 그대로 보인다.</summary>
     private static readonly SchOption[] DeviceTypes =
     [
         new("FUNERAL_PORTRAIT", "영정사진"),
@@ -16,7 +16,6 @@ public partial class DevicePreviewList
         new("ROOM_GUIDE", "층별 안내"),
         new("ENTRANCE_GUIDE", "입구 안내"),
         new("KIOSK", "키오스크"),
-        new("DID", "DID"),
     ];
 
     private string ConditionSummary =>

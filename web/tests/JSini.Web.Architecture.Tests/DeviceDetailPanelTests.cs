@@ -572,4 +572,23 @@ public sealed class DeviceDetailPanelTests
         Assert.Contains(".fn-devsolo", css);
         Assert.Contains(".fn-devsolo > .fn-devattr", css);
     }
+
+    [Fact]
+    public void 장비_유형_목록에_불필요한_DID는_포함하지_않는다()
+    {
+        var codes = Reflect("TypeOptions").Select(o => Read<string>(o, "Code")).ToList();
+        Assert.DoesNotContain("DID", codes);
+
+        foreach (var def in Reflect("SectionDefs"))
+        {
+            Assert.DoesNotContain("DID", Read<string[]>(def, "Types"));
+        }
+
+        // 미리보기·호실·층·고인 화면의 장비 유형 표에도 DID 항목이 남지 않아야 한다.
+        foreach (var page in new[] { "DevicePreviewList.razor.cs", "DeceasedList.razor.cs", "FloorList.razor.cs", "RoomList.razor.cs" })
+        {
+            var source = File.ReadAllText(FuneralPath("Components", "Pages", page));
+            Assert.DoesNotContain("\"DID\"", source);
+        }
+    }
 }

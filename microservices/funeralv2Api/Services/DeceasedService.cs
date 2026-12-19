@@ -1534,7 +1534,7 @@ public class DeceasedService : IDeceasedService
             lastRoomAssignment.IsDeleted = false;
             lastRoomAssignment.EndTime = null;
 
-            // DID 장비 화면 리로드 등을 위해 SignalR 알림 발송용 RoomId 기억
+            // 장비 화면 리로드 등을 위해 SignalR 알림 발송용 RoomId 기억
             var roomId = lastRoomAssignment.RoomId;
             await _context.SaveChangesAsync();
 

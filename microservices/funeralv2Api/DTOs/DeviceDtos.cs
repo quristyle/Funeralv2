@@ -11,7 +11,7 @@ public class DeviceDto
     public string Name { get; set; } = string.Empty;
     public string? ShortName { get; set; }
     public string Code { get; set; } = string.Empty;
-    public string DeviceType { get; set; } = "DID";
+    public string DeviceType { get; set; } = "FUNERAL_PORTRAIT";
     public string? IpAddress { get; set; }
     public string? MacAddress { get; set; }
     public string? PublicIpAddress { get; set; }
@@ -76,7 +76,7 @@ public class DeviceCreateDto
     public string Name { get; set; } = string.Empty;
     public string? ShortName { get; set; }
 
-    public string DeviceType { get; set; } = "DID";
+    public string DeviceType { get; set; } = "FUNERAL_PORTRAIT";
     public string? IpAddress { get; set; }
     public string? MacAddress { get; set; }
     public string Status { get; set; } = "UNKNOWN";
@@ -100,7 +100,7 @@ public class DeviceUpdateDto
     public string Name { get; set; } = string.Empty;
     public string? ShortName { get; set; }
 
-    public string DeviceType { get; set; } = "DID";
+    public string DeviceType { get; set; } = "FUNERAL_PORTRAIT";
     public string? IpAddress { get; set; }
     public string? MacAddress { get; set; }
     public string Status { get; set; } = "UNKNOWN";

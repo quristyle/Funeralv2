@@ -27,7 +27,6 @@ public partial class FloorList
         ["ROOM_GUIDE"] = "층별 안내",
         ["ENTRANCE_GUIDE"] = "입구 안내",
         ["KIOSK"] = "키오스크",
-        ["DID"] = "DID",
     };
 
     private string? _buildingId;

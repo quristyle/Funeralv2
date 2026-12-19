@@ -67,7 +67,7 @@ public sealed class Room
     }
 }
 
-/// <summary>장비 (DID · 키오스크 · 현판 등)</summary>
+/// <summary>장비 (영정사진 · 멀티미디어 · 안내판 · 키오스크 등)</summary>
 public sealed class Device
 {
     public string Id { get; set; } = string.Empty;

@@ -42,11 +42,11 @@ public class Device : BaseEntity<string>
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// 장비 유형 (예: DID, KIOSK, SIGNBOARD 등, 기본값: DID)
+    /// 장비 유형 (예: FUNERAL_PORTRAIT, MULTIMEDIA, ROOM_GUIDE, ENTRANCE_GUIDE, KIOSK, 기본값: FUNERAL_PORTRAIT)
     /// </summary>
     [Column("device_type")]
     [MaxLength(50)]
-    public string DeviceType { get; set; } = "DID";
+    public string DeviceType { get; set; } = "FUNERAL_PORTRAIT";
 
     /// <summary>
     /// IP 주소

@@ -95,7 +95,7 @@ public sealed class DeviceListGridAddTests
         Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, null).Count);
         Assert.Equal(3, JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "").Count);
         Assert.Equal(["1", "3"], JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "FUNERAL_PORTRAIT").Select(d => d.Id));
-        Assert.Empty(JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "DID"));
+        Assert.Empty(JSini.Web.Funeral.Components.Pages.DeviceList.MatchType(devices, "ROOM_GUIDE"));
     }
 
     [Fact]
