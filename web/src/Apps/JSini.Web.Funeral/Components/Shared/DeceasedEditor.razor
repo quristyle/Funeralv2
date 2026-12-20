@@ -22,6 +22,8 @@ else
     </CommPopup>
 }
 
+<ConfirmDialog @ref="_confirm" />
+
 @code {
     private RenderFragment FormBody => __builder =>
     {
@@ -39,6 +41,32 @@ else
                                 저장 시 @(string.IsNullOrWhiteSpace(ReplaceRoomName) ? "현재 호실" : ReplaceRoomName)의
                                 기존 고인 <strong>故 @ReplaceDeceasedName</strong> 님은 출상 처리되고, 새 고인이 등록됩니다.
                             </span>
+                        </div>
+                    }
+                    else if (!IsNew)
+                    {
+                        @* 고인의 현재 장례 상태와 변경 컨트롤. 어느 탭을 보고 있든 현재 상태(진행 중·발인 완료·종료)를 바로 확인하고 바꿀 수 있다. *@
+                        <div class="fn-decedit-status-bar" role="region" aria-label="고인 장례 상태">
+                            <div class="fn-decedit-status-bar__current">
+                                <span class="fn-decedit-status-bar__label">장례 상태</span>
+                                <span class="jsini-badge @StatusBadgeClass(CurrentSavedStatus)">@StatusText(CurrentSavedStatus)</span>
+                            </div>
+
+                            <PermissionView Action="MenuAction.Update" Path="@MournerAccessPath">
+                                <div class="fn-decedit-status-bar__controls">
+                                    <DxComboBox Data="@StatusOptions"
+                                                TextFieldName="@nameof(StatusOption.Name)"
+                                                ValueFieldName="@nameof(StatusOption.Code)"
+                                                Value="@_form.Status"
+                                                ValueChanged="@((string? v) => OnStatusChanged(v))"
+                                                ValueExpression="@(() => _form.Status)"
+                                                CssClass="fn-decedit-status-bar__select" />
+                                    <DxButton Text="상태 변경"
+                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                              Enabled="@(IsStatusDirty && !_statusChanging)"
+                                              Click="@ChangeStatusAsync" />
+                                </div>
+                            </PermissionView>
                         </div>
                     }
 

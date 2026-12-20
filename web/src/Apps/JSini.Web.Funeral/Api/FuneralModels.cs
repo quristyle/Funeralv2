@@ -325,6 +325,37 @@ public sealed class DeceasedDetail
     public DeceasedManager? Manager { get; set; }
     public List<DeceasedFacility> Facilities { get; set; } = [];
     public List<DeceasedRoomAssignment> Rooms { get; set; } = [];
+
+    /// <summary>발인·종료 상태의 고인을 진행 중으로 바꾸어 저장할 때 같은 호실의 입실 중인 고인을 함께 발인 처리할지 여부.</summary>
+    public bool DepartExistingOccupant { get; set; }
+}
+
+/// <summary>고인 장례 상태 변경 요청</summary>
+public sealed class DeceasedStatusChangeRequest
+{
+    public string Status { get; set; } = string.Empty;
+    public string? RoomId { get; set; }
+    public bool DepartExistingOccupant { get; set; }
+}
+
+/// <summary>고인 상태 변경 시 같은 호실에 이미 입실 중인 다른 고인 정보</summary>
+public sealed class DeceasedStatusConflict
+{
+    public string RoomId { get; set; } = string.Empty;
+    public string RoomName { get; set; } = string.Empty;
+    public string OccupyingDeceasedId { get; set; } = string.Empty;
+    public string OccupyingDeceasedName { get; set; } = string.Empty;
+}
+
+/// <summary>고인 장례 상태 변경 응답</summary>
+public sealed class DeceasedStatusChangeResult
+{
+    public bool Changed { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? RoomId { get; set; }
+    public string? RoomName { get; set; }
+    public string? DepartedOccupantName { get; set; }
+    public DeceasedStatusConflict? Conflict { get; set; }
 }
 
 /// <summary>장비 속성 — 플레이어 표시 방식 전반</summary>

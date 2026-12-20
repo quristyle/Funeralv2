@@ -1,3 +1,4 @@
+using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Http;
 using JSini.Web.Components.Data;
@@ -56,6 +57,70 @@ public partial class DeceasedEditor
 
     private DeceasedDetail? _form;
     private string? _loadedFor;
+    private ConfirmDialog? _confirm;
+    private bool _statusChanging;
+
+    /// <summary>열었을 때의 장례 상태. 상태 변경 여부와 발인 복구 판정에 쓴다.</summary>
+    private string? _originalStatus;
+
+    internal sealed record StatusOption(string Code, string Name);
+
+    internal static readonly StatusOption[] StatusOptions =
+    [
+        new("FUNERAL_IN_PROGRESS", "진행 중"),
+        new("FUNERAL_DEPARTURE_COMPLETED", "발인 완료"),
+        new("COMPLETED", "종료"),
+    ];
+
+    internal static bool IsOccupyingStatus(string? status) =>
+        string.Equals(status, "FUNERAL_IN_PROGRESS", StringComparison.Ordinal);
+
+    internal static string StatusText(string? status) => status switch
+    {
+        "FUNERAL_IN_PROGRESS" => "진행 중",
+        "FUNERAL_DEPARTURE_COMPLETED" => "발인 완료",
+        "COMPLETED" => "종료",
+        _ => status ?? "-",
+    };
+
+    internal static string StatusBadgeClass(string? status) => status switch
+    {
+        "FUNERAL_IN_PROGRESS" => "jsini-badge--warn",
+        "FUNERAL_DEPARTURE_COMPLETED" or "COMPLETED" => "jsini-badge--on",
+        _ => string.Empty,
+    };
+
+    internal static string BuildRoomConflictConfirmMessage(
+        DeceasedStatusConflict conflict, string? targetDeceasedName, string targetStatus)
+    {
+        var roomLabel = string.IsNullOrWhiteSpace(conflict.RoomName) ? "해당 호실" : conflict.RoomName;
+        var occupantLabel = string.IsNullOrWhiteSpace(conflict.OccupyingDeceasedName)
+            ? "다른 고인"
+            : $"故 {conflict.OccupyingDeceasedName}";
+        var targetLabel = string.IsNullOrWhiteSpace(targetDeceasedName)
+            ? "선택한 고인"
+            : $"故 {targetDeceasedName.Trim()}";
+        var statusLabel = StatusText(targetStatus);
+
+        return $"{roomLabel}에 현재 {occupantLabel} 님이 입실 중입니다.\n"
+             + $"{occupantLabel} 님을 발인 처리하고 {targetLabel} 님의 상태를 「{statusLabel}」(으)로 변경하시겠습니까?";
+    }
+
+    private string CurrentSavedStatus =>
+        string.IsNullOrWhiteSpace(_originalStatus) ? (_form?.Status ?? "FUNERAL_IN_PROGRESS") : _originalStatus;
+
+    private bool IsStatusDirty =>
+        _form is not null && !string.Equals(_form.Status, CurrentSavedStatus, StringComparison.Ordinal);
+
+    private void OnStatusChanged(string? status)
+    {
+        if (_form is null || string.IsNullOrWhiteSpace(status))
+        {
+            return;
+        }
+
+        _form.Status = status;
+    }
 
     /// <summary>열린 탭. 다른 고인을 열면 첫 탭으로 돌아간다 — 앞 사람을 보던 탭에 머물면 인적 사항을 못 본 채 저장하게 된다.</summary>
     private int _tab;
@@ -329,6 +394,7 @@ public partial class DeceasedEditor
 
         // 신규 등록(고인 변경 포함)에서는 미리 지정한 호실도 저장 요청에 그대로 보낸다.
         _originalRoomId = IsNew ? null : _form.RoomId;
+        _originalStatus = IsNew ? "FUNERAL_IN_PROGRESS" : _form.Status;
         _pickBuildingId = null;
         _pickFloorId = null;
 
@@ -455,6 +521,83 @@ public partial class DeceasedEditor
         mourner.IsChief = value;
     }
 
+    /// <summary>장례 상태만 즉시 변경한다. 발인·종료 고인을 진행 중으로 되돌릴 때 같은 호실에 입실 중인 고인이 있으면 확인 후 처리한다.</summary>
+    private async Task ChangeStatusAsync()
+    {
+        if (_form is null || IsNew || IsReplace || string.IsNullOrWhiteSpace(DeceasedId) || !IsStatusDirty)
+        {
+            return;
+        }
+
+        var targetStatus = _form.Status;
+        var targetRoomId = _form.RoomId;
+        var deceasedName = string.IsNullOrWhiteSpace(_form.Name) ? "고인" : $"故 {_form.Name.Trim()}";
+        var statusLabel = StatusText(targetStatus);
+
+        _statusChanging = true;
+        try
+        {
+            var result = await Api.ChangeDeceasedStatusAsync(DeceasedId, new DeceasedStatusChangeRequest
+            {
+                Status = targetStatus,
+                RoomId = targetRoomId,
+                DepartExistingOccupant = false,
+            });
+
+            if (result is null)
+            {
+                Say("고인 상태를 변경하지 못했습니다.", NoticeTone.Error);
+                return;
+            }
+
+            if (!result.Changed && result.Conflict is { } conflict)
+            {
+                if (_confirm is null || !await _confirm.AskAsync(
+                        BuildRoomConflictConfirmMessage(conflict, _form.Name, targetStatus),
+                        title: "입실 중인 고인 확인",
+                        confirmText: "발인 처리 후 변경",
+                        confirmStyle: ButtonRenderStyle.Danger))
+                {
+                    return;
+                }
+
+                result = await Api.ChangeDeceasedStatusAsync(DeceasedId, new DeceasedStatusChangeRequest
+                {
+                    Status = targetStatus,
+                    RoomId = targetRoomId,
+                    DepartExistingOccupant = true,
+                });
+
+                if (result is null || !result.Changed)
+                {
+                    Say("고인 상태를 변경하지 못했습니다.", NoticeTone.Error);
+                    return;
+                }
+
+                var departedName = string.IsNullOrWhiteSpace(result.DepartedOccupantName)
+                    ? conflict.OccupyingDeceasedName
+                    : result.DepartedOccupantName;
+
+                Say($"故 {departedName} 님을 발인 처리하고 {deceasedName} 님의 상태를 「{statusLabel}」(으)로 변경했습니다.");
+            }
+            else
+            {
+                Say($"{deceasedName} 님의 상태를 「{statusLabel}」(으)로 변경했습니다.");
+            }
+
+            await LoadAsync2();
+            await OnSaved.InvokeAsync();
+        }
+        catch (ApiException ex)
+        {
+            Say($"상태를 변경하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _statusChanging = false;
+        }
+    }
+
     private async Task SaveAsync()
     {
         if (_form is null)
@@ -489,12 +632,49 @@ public partial class DeceasedEditor
             _form.Mourners[i].SortOrder = i;
         }
 
-        // 호실은 바꾼 때만 보낸다. 안 바꾼 값을 보내면 열어 둔 사이 목록에서 옮긴 호실을 되돌린다.
         var pickedRoomId = _form.RoomId;
-        if (!IsNew && string.Equals(pickedRoomId, _originalRoomId, StringComparison.Ordinal))
+        var reenteringRoom = !IsNew && !IsReplace
+            && !IsOccupyingStatus(CurrentSavedStatus)
+            && IsOccupyingStatus(_form.Status);
+        var departExistingOccupant = false;
+        string? departedOccupantName = null;
+
+        if (reenteringRoom && !string.IsNullOrWhiteSpace(DeceasedId))
+        {
+            DeceasedStatusConflict? conflict;
+            try
+            {
+                conflict = await Api.CheckDeceasedRoomConflictAsync(DeceasedId, pickedRoomId);
+            }
+            catch (ApiException ex)
+            {
+                Say($"호실 입실 여부를 확인하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                return;
+            }
+
+            if (conflict is not null)
+            {
+                if (_confirm is null || !await _confirm.AskAsync(
+                        BuildRoomConflictConfirmMessage(conflict, _form.Name, _form.Status),
+                        title: "입실 중인 고인 확인",
+                        confirmText: "발인 처리 후 변경",
+                        confirmStyle: ButtonRenderStyle.Danger))
+                {
+                    return;
+                }
+
+                departExistingOccupant = true;
+                departedOccupantName = conflict.OccupyingDeceasedName;
+            }
+        }
+
+        // 호실은 바꾼 때(또는 발인·종료 고인이 다시 입실할 때)만 보낸다. 안 바꾼 값을 보내면 열어 둔 사이 목록에서 옮긴 호실을 되돌린다.
+        if (!IsNew && !reenteringRoom && string.Equals(pickedRoomId, _originalRoomId, StringComparison.Ordinal))
         {
             _form.RoomId = null;
         }
+
+        _form.DepartExistingOccupant = departExistingOccupant;
 
         bool saved;
         try
@@ -509,15 +689,20 @@ public partial class DeceasedEditor
             }
             else
             {
+                var okMessage = departExistingOccupant && !string.IsNullOrWhiteSpace(departedOccupantName)
+                    ? $"故 {departedOccupantName} 님을 발인 처리하고 故 {_form.Name.Trim()} 님의 상태를 「{StatusText(_form.Status)}」(으)로 저장했습니다."
+                    : IsNew ? "등록했습니다." : "저장했습니다.";
+
                 saved = await RunAsync(
                     () => Api.SaveDeceasedDetailAsync(IsNew ? null : DeceasedId, _form),
-                    IsNew ? "등록했습니다." : "저장했습니다.",
+                    okMessage,
                     IsNew ? "등록하지 못했습니다" : "저장하지 못했습니다");
             }
         }
         finally
         {
             _form.RoomId = pickedRoomId;
+            _form.DepartExistingOccupant = false;
         }
 
         if (!saved)
@@ -636,6 +821,8 @@ public partial class DeceasedEditor
         {
             _form = null;
             _loadedFor = null;
+            _originalStatus = null;
+            _statusChanging = false;
             _roomDevices = [];
             _roomDevicesFor = null;
             _roomDevicesLoading = false;

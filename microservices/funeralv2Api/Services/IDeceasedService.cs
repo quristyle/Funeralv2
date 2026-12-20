@@ -35,7 +35,18 @@ public interface IDeceasedService
     /// <summary>
     /// 고인 종합 상세 정보 저장 및 일괄 갱신. RoomId 가 지금 배정과 다르면 호실을 옮긴다(비어 있으면 그대로 둔다).
     /// </summary>
-    Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto);
+    Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto, string? actor = null);
+
+    /// <summary>
+    /// 고인의 대상(또는 마지막) 호실에 현재 입실 중인 다른 고인이 있는지 조회한다.
+    /// </summary>
+    Task<DeceasedStatusConflictDto?> CheckRoomConflictAsync(string deceasedId, string? roomId = null);
+
+    /// <summary>
+    /// 고인의 장례 상태를 변경한다. 진행 중으로 복구할 때 같은 호실에 입실 중인 다른 고인이 있고
+    /// <see cref="DeceasedStatusChangeDto.DepartExistingOccupant"/> 가 거짓이면 충돌 정보를 돌려준다.
+    /// </summary>
+    Task<DeceasedStatusChangeResultDto?> ChangeStatusAsync(string deceasedId, DeceasedStatusChangeDto dto, string? actor = null);
 
     /// <summary>
     /// 고인 변경 — 기존 고인을 출상 처리하고 새 고인을 같은 트랜잭션으로 등록·배정한다.

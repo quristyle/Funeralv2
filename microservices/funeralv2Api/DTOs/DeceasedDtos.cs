@@ -212,6 +212,51 @@ public class DeceasedDetailDto
 
     // 장비에 설정된 글자(텍스트 오버레이) 정보
     public List<DeviceTextOverlayDto> DeviceTextOverlays { get; set; } = new();
+
+    /// <summary>발인·종료 상태의 고인을 진행 중으로 바꾸어 저장할 때, 같은 호실의 기존 입실 고인을 함께 발인 처리할지 여부.</summary>
+    public bool DepartExistingOccupant { get; set; }
+}
+
+/// <summary>
+/// 고인 장례 상태 변경 요청 DTO
+/// </summary>
+public class DeceasedStatusChangeDto
+{
+    /// <summary>변경할 상태 (FUNERAL_IN_PROGRESS · FUNERAL_DEPARTURE_COMPLETED · COMPLETED)</summary>
+    public string Status { get; set; } = null!;
+
+    /// <summary>배정·복구할 호실 ID. 비어 있으면 고인의 기존(또는 마지막) 호실을 사용한다.</summary>
+    public string? RoomId { get; set; }
+
+    /// <summary>같은 호실에 이미 입실 중인 다른 고인이 있을 때, 그 고인을 발인 처리하고 상태를 변경할지 여부.</summary>
+    public bool DepartExistingOccupant { get; set; }
+}
+
+/// <summary>
+/// 고인 상태 변경 시 같은 호실에 이미 입실 중인 고인 정보 DTO
+/// </summary>
+public class DeceasedStatusConflictDto
+{
+    public string RoomId { get; set; } = string.Empty;
+    public string RoomName { get; set; } = string.Empty;
+    public string OccupyingDeceasedId { get; set; } = string.Empty;
+    public string OccupyingDeceasedName { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// 고인 상태 변경 결과 DTO
+/// </summary>
+public class DeceasedStatusChangeResultDto
+{
+    /// <summary>상태 변경이 반영되었는지 여부. false 이면 Conflict 에 기존 입실 고인 정보가 담긴다.</summary>
+    public bool Changed { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? RoomId { get; set; }
+    public string? RoomName { get; set; }
+    /// <summary>기존 호실 입실 고인을 함께 발인 처리했을 때 그 고인명.</summary>
+    public string? DepartedOccupantName { get; set; }
+    /// <summary>호실에 다른 고인이 입실 중이어서 사용자 확인이 필요할 때 채워진다.</summary>
+    public DeceasedStatusConflictDto? Conflict { get; set; }
 }
 
 /// <summary>

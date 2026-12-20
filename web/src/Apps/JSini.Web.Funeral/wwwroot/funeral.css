@@ -2722,6 +2722,58 @@ a.fn-device-card__name:focus-visible {
   color: var(--jsini-accent);
 }
 
+/* 고인 상세 상단 장례 상태 표시 및 변경 줄 */
+.fn-decedit-status-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.65rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface-alt, color-mix(in srgb, var(--jsini-surface) 92%, var(--jsini-border)));
+}
+
+.fn-decedit-status-bar__current {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fn-decedit-status-bar__label {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.fn-decedit-status-bar__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fn-decedit-status-bar__select {
+  width: 9.5rem;
+}
+
+@media (max-width: 767px) {
+  .fn-decedit-status-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .fn-decedit-status-bar__controls {
+    width: 100%;
+  }
+
+  .fn-decedit-status-bar__select {
+    flex: 1 1 auto;
+    width: auto;
+  }
+}
+
 .fn-building-link {
   display: inline-block;
   max-width: 100%;

@@ -113,11 +113,11 @@ public static class DeceasedEndpoints
         .WithName("GetKioskRoomsByDeviceCode");
 
         // 고인 종합 상세 정보 저장
-        group.MapPut("/{id}/detail", async (string id, [FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service) =>
+        group.MapPut("/{id}/detail", async (string id, [FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
         {
             try
             {
-                var result = await service.SaveDeceasedDetailAsync(id, dto);
+                var result = await service.SaveDeceasedDetailAsync(id, dto, user?.UserId);
                 if (result == null)
                 {
                     return Results.NotFound(ApiResponse<DeceasedDetailDto>.Fail("저장할 고인 정보를 찾을 수 없습니다."));
@@ -132,11 +132,11 @@ public static class DeceasedEndpoints
         .WithName("SaveDeceasedDetail");
 
         // 고인 종합 상세 정보 저장 (신규 등록 시 ID가 없을 때)
-        group.MapPut("/detail", async ([FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service) =>
+        group.MapPut("/detail", async ([FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
         {
             try
             {
-                var result = await service.SaveDeceasedDetailAsync(string.Empty, dto);
+                var result = await service.SaveDeceasedDetailAsync(string.Empty, dto, user?.UserId);
                 if (result == null)
                 {
                     return Results.NotFound(ApiResponse<DeceasedDetailDto>.Fail("저장할 고인 정보를 찾을 수 없습니다."));
@@ -149,6 +149,33 @@ public static class DeceasedEndpoints
             }
         })
         .WithName("SaveDeceasedDetailNew");
+
+        // 고인 상태 변경 전 같은 호실의 입실 중인 다른 고인 확인
+        group.MapGet("/{id}/room-conflict", async (string id, [FromQuery] string? roomId, [FromServices] IDeceasedService service) =>
+        {
+            var conflict = await service.CheckRoomConflictAsync(id, roomId);
+            return Results.Ok(ApiResponse<DeceasedStatusConflictDto?>.Ok(conflict));
+        })
+        .WithName("CheckDeceasedRoomConflict");
+
+        // 고인 장례 상태 변경 — 발인·종료 고인을 진행 중으로 바꿀 때 같은 호실에 입실 중인 고인이 있으면 충돌 정보를 돌려준다.
+        group.MapPut("/{id}/status", async (string id, [FromBody] DeceasedStatusChangeDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
+        {
+            try
+            {
+                var result = await service.ChangeStatusAsync(id, dto, user?.UserId);
+                if (result == null)
+                {
+                    return Results.NotFound(ApiResponse<DeceasedStatusChangeResultDto>.Fail("상태를 변경할 고인 정보를 찾을 수 없습니다."));
+                }
+                return Results.Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ApiResponse<DeceasedStatusChangeResultDto>.Fail(ex.Message));
+            }
+        })
+        .WithName("ChangeDeceasedStatus");
 
         // 고인 변경 — 기존 고인을 출상 처리하고 새 고인을 같은 트랜잭션으로 등록·배정한다.
         group.MapPut("/{id}/replace", async (string id, [FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service, UserContext? user) =>

@@ -392,12 +392,8 @@ public class DeceasedService : IDeceasedService
 
         if (deceased == null) return null;
 
-        var currentRoomAssignment = await _context.DeceasedRooms
-            .Where(dr => dr.DeceasedId == deceased_id && !dr.IsDeleted)
-            .OrderByDescending(dr => dr.StartTime)
-            .FirstOrDefaultAsync();
-
-        var roomId = currentRoomAssignment?.RoomId;
+        var effectiveRoomAssignment = await ResolveLastRoomAssignmentAsync(deceased_id);
+        var roomId = effectiveRoomAssignment?.RoomId;
         var room = roomId != null ? await _context.Rooms.FirstOrDefaultAsync(r => r.Id == roomId && !r.IsDeleted) : null;
 
         var detail = new DeceasedDetailDto
@@ -568,18 +564,23 @@ public class DeceasedService : IDeceasedService
     }
 
     /// <inheritdoc />
-    public async Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto)
+    public async Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto, string? actor = null)
     {
         _logger.LogInformation("Saving integrated deceased detail: {Id}", id);
 
+        var actorName = actor ?? "System";
         var deceased = await _context.Deceaseds.FirstOrDefaultAsync(x => x.Id == id && !x.IsDeleted);
+        var isNew = deceased == null;
+        var oldStatus = isNew ? null : DeceasedStatus.Normalize(deceased!.Status);
+        var newStatus = ValidateStatus(dto.Status);
+
         if (deceased == null)
         {
             id = string.IsNullOrEmpty(id) ? Guid.NewGuid().ToString() : id;
             deceased = new Deceased
             {
                 Id = id,
-                CreatedBy = "System",
+                CreatedBy = actorName,
                 CreatedAt = DateTime.UtcNow,
                 IsDeleted = false
             };
@@ -594,7 +595,7 @@ public class DeceasedService : IDeceasedService
         deceased.DeathDate = SpecifyUtc(dto.DeathDate);
         deceased.FuneralDate = SpecifyUtc(dto.FuneralDate);
         deceased.BurialDate = SpecifyUtc(dto.BurialDate);
-        deceased.Status = ValidateStatus(dto.Status);
+        deceased.Status = newStatus;
         deceased.Remark = dto.Remark;
         deceased.Ssn = dto.Ssn;
         deceased.CauseOfDeath = dto.CauseOfDeath;
@@ -606,7 +607,7 @@ public class DeceasedService : IDeceasedService
         // 보관함은 화면이 사진을 올리는 즉시 따로 저장한다(SetPortraitAsync). 그 값을 모르는 옛 화면이 비워 보내도 지우지 않는다.
         if (!string.IsNullOrWhiteSpace(dto.MemorialPhotoGroupId)) deceased.MemorialPhotoGroupId = dto.MemorialPhotoGroupId;
         deceased.FamilyPhotoGroupId = dto.FamilyPhotoGroupId;
-        deceased.UpdatedBy = "System";
+        deceased.UpdatedBy = actorName;
         deceased.UpdatedAt = DateTime.UtcNow;
 
         // 2. 상주 정보 병합 (Merge)
@@ -765,44 +766,99 @@ public class DeceasedService : IDeceasedService
             }
         }
 
-        // 6. 호실 배정. RoomId 가 비어 있으면 건드리지 않는다 — 화면은 바꾼 때만 보낸다.
+        // 6. 호실 배정 및 상태 전환. RoomId 가 비어 있으면 진행 중 고인의 현재 호실은 건드리지 않는다 — 화면은 바꾼 때만 보낸다.
         // 열어 둔 사이 목록에서 옮긴 호실을 되돌리지 않으려는 것이다. 이력(Rooms)은 받지 않는다.
         var now = DateTime.UtcNow;
-        var actives = await _context.DeceasedRooms
-            .Where(dr => dr.DeceasedId == id && !dr.IsDeleted && (dr.EndTime == null || dr.EndTime > now))
+        var activeAssignments = await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == id && !dr.IsDeleted)
+            .OrderByDescending(dr => dr.StartTime)
             .ToListAsync();
+        var actives = activeAssignments
+            .Where(dr => dr.EndTime == null || dr.EndTime > now)
+            .ToList();
         var roomIdsToNotify = new List<string>();
 
-        if (!string.IsNullOrWhiteSpace(dto.RoomId) && actives.All(a => a.RoomId != dto.RoomId))
+        if (!DeceasedStatus.IsOccupying(newStatus))
         {
-            if (!DeceasedStatus.IsOccupying(deceased.Status))
+            var lastRoomId = (activeAssignments.FirstOrDefault()
+                ?? await _context.DeceasedRooms
+                    .Where(dr => dr.DeceasedId == id)
+                    .OrderByDescending(dr => dr.StartTime)
+                    .FirstOrDefaultAsync())?.RoomId;
+
+            if (!string.IsNullOrWhiteSpace(dto.RoomId)
+                && !string.Equals(dto.RoomId, lastRoomId, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("장례 진행중인 고인만 호실을 정할 수 있습니다.");
             }
 
-            await EnsureRoomAssignableAsync(dto.RoomId, id);
-
-            foreach (var assignment in actives)
+            foreach (var assignment in activeAssignments)
             {
                 assignment.EndTime = now;
                 assignment.IsDeleted = true;
                 roomIdsToNotify.Add(assignment.RoomId);
             }
-
-            _context.DeceasedRooms.Add(new DeceasedRoom
-            {
-                Id = Guid.NewGuid().ToString(),
-                DeceasedId = id,
-                RoomId = dto.RoomId,
-                StartTime = now,
-                IsDeleted = false,
-            });
-            roomIdsToNotify.Add(dto.RoomId);
         }
         else
         {
-            // 인적 사항·사진이 바뀌었을 수 있다 — 지금 호실의 화면은 다시 그리게 한다.
-            roomIdsToNotify.AddRange(actives.Select(a => a.RoomId));
+            var lastAssignment = activeAssignments.FirstOrDefault()
+                ?? await _context.DeceasedRooms
+                    .Where(dr => dr.DeceasedId == id)
+                    .OrderByDescending(dr => dr.StartTime)
+                    .FirstOrDefaultAsync();
+
+            var wasOccupying = !isNew && DeceasedStatus.IsOccupying(oldStatus);
+            var targetRoomId = !string.IsNullOrWhiteSpace(dto.RoomId)
+                ? dto.RoomId
+                : (!wasOccupying ? lastAssignment?.RoomId : null);
+
+            if (!string.IsNullOrWhiteSpace(targetRoomId) && actives.All(a => a.RoomId != targetRoomId))
+            {
+                await GetActiveRoomOrThrowAsync(targetRoomId);
+                var occupants = await FindRoomOccupantsAsync(targetRoomId, id, now);
+
+                if (occupants.Count > 0)
+                {
+                    if (!dto.DepartExistingOccupant)
+                    {
+                        throw new InvalidOperationException(
+                            $"해당 호실에 이미 고인 [{occupants[0].Name}] 님이 입실 중입니다.");
+                    }
+
+                    await DepartOccupantsAsync(occupants, actorName, now, roomIdsToNotify);
+                }
+
+                foreach (var assignment in actives)
+                {
+                    assignment.EndTime = now;
+                    assignment.IsDeleted = true;
+                    roomIdsToNotify.Add(assignment.RoomId);
+                }
+
+                if (lastAssignment != null && lastAssignment.RoomId == targetRoomId)
+                {
+                    lastAssignment.IsDeleted = false;
+                    lastAssignment.EndTime = null;
+                }
+                else
+                {
+                    _context.DeceasedRooms.Add(new DeceasedRoom
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        DeceasedId = id,
+                        RoomId = targetRoomId,
+                        StartTime = now,
+                        IsDeleted = false,
+                    });
+                }
+
+                roomIdsToNotify.Add(targetRoomId);
+            }
+            else
+            {
+                // 인적 사항·사진이 바뀌었을 수 있다 — 지금 호실의 화면은 다시 그리게 한다.
+                roomIdsToNotify.AddRange(actives.Select(a => a.RoomId));
+            }
         }
 
         await _context.SaveChangesAsync();
@@ -1522,8 +1578,27 @@ public class DeceasedService : IDeceasedService
         return normalized;
     }
 
-    /// <summary>호실이 살아 있고(ACTIVE) 다른 고인이 점유 중이 아니어야 배정할 수 있다. 점유 판정은 RoomOccupancy 기준.</summary>
-    private async Task EnsureRoomAssignableAsync(string roomId, string? deceasedId)
+    /// <summary>활성 배정이 있으면 그것을, 없으면 발인 등으로 종료된 가장 최근 호실 배정을 돌려준다.</summary>
+    private async Task<DeceasedRoom?> ResolveLastRoomAssignmentAsync(string deceasedId)
+    {
+        var active = await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == deceasedId && !dr.IsDeleted)
+            .OrderByDescending(dr => dr.StartTime)
+            .FirstOrDefaultAsync();
+
+        if (active != null)
+        {
+            return active;
+        }
+
+        return await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == deceasedId)
+            .OrderByDescending(dr => dr.StartTime)
+            .FirstOrDefaultAsync();
+    }
+
+    /// <summary>배정 대상 호실이 존재하고 사용 중(ACTIVE)인지 확인한다.</summary>
+    private async Task<Room> GetActiveRoomOrThrowAsync(string roomId)
     {
         var room = await _context.Rooms.AsNoTracking()
             .FirstOrDefaultAsync(r => r.Id == roomId && !r.IsDeleted);
@@ -1537,18 +1612,258 @@ public class DeceasedService : IDeceasedService
             throw new InvalidOperationException($"사용 중지된 호실입니다: {room.Name}");
         }
 
-        // 점유 판정은 `RoomOccupancy` — 종료 예정일이 적힌 배정도 아직 점유다.
-        var occupancyNow = DateTime.UtcNow;
-        var occupant = await (from dr in _context.DeceasedRooms
-                              join d in _context.Deceaseds on dr.DeceasedId equals d.Id
-                              where dr.RoomId == roomId && !dr.IsDeleted
-                                    && (dr.EndTime == null || dr.EndTime > occupancyNow)
-                                    && !d.IsDeleted && d.Status == DeceasedStatus.InProgress
-                                    && (deceasedId == null || d.Id != deceasedId)
-                              select d.Name).FirstOrDefaultAsync();
-        if (occupant != null)
+        return room;
+    }
+
+    /// <summary>대상 호실에 현재 입실 중인 다른 고인 목록을 조회한다(점유 판정은 RoomOccupancy 기준).</summary>
+    private async Task<List<Deceased>> FindRoomOccupantsAsync(string roomId, string? excludeDeceasedId, DateTime now)
+    {
+        var occupyingIds = await (from dr in _context.DeceasedRooms
+                                  join d in _context.Deceaseds on dr.DeceasedId equals d.Id
+                                  where dr.RoomId == roomId && !dr.IsDeleted
+                                        && (dr.EndTime == null || dr.EndTime > now)
+                                        && !d.IsDeleted && d.Status == DeceasedStatus.InProgress
+                                        && (excludeDeceasedId == null || d.Id != excludeDeceasedId)
+                                  orderby dr.StartTime descending
+                                  select d.Id)
+            .Distinct()
+            .ToListAsync();
+
+        if (occupyingIds.Count == 0)
         {
-            throw new InvalidOperationException($"해당 호실에 이미 고인 [{occupant}] 님이 입실 중입니다.");
+            return new List<Deceased>();
+        }
+
+        return await _context.Deceaseds
+            .Where(d => occupyingIds.Contains(d.Id) && !d.IsDeleted)
+            .ToListAsync();
+    }
+
+    /// <summary>호실에 입실 중인 기존 고인들을 발인 처리하고 활성 호실 배정을 종료한다.</summary>
+    private async Task<string?> DepartOccupantsAsync(
+        List<Deceased> occupants,
+        string actorName,
+        DateTime now,
+        List<string> roomIdsToNotify)
+    {
+        if (occupants.Count == 0)
+        {
+            return null;
+        }
+
+        var occupantIds = occupants.Select(o => o.Id).ToList();
+        foreach (var occ in occupants)
+        {
+            occ.Status = DeceasedStatus.Departed;
+            occ.UpdatedBy = actorName;
+            occ.UpdatedAt = now;
+        }
+
+        var occAssignments = await _context.DeceasedRooms
+            .Where(dr => occupantIds.Contains(dr.DeceasedId) && !dr.IsDeleted)
+            .ToListAsync();
+
+        foreach (var assignment in occAssignments)
+        {
+            assignment.EndTime = now;
+            assignment.IsDeleted = true;
+            roomIdsToNotify.Add(assignment.RoomId);
+        }
+
+        return string.Join(", ", occupants.Select(o => o.Name));
+    }
+
+    /// <inheritdoc />
+    public async Task<DeceasedStatusConflictDto?> CheckRoomConflictAsync(string deceasedId, string? roomId = null)
+    {
+        var targetRoomId = !string.IsNullOrWhiteSpace(roomId)
+            ? roomId
+            : (await ResolveLastRoomAssignmentAsync(deceasedId))?.RoomId;
+
+        if (string.IsNullOrWhiteSpace(targetRoomId))
+        {
+            return null;
+        }
+
+        var room = await _context.Rooms.AsNoTracking()
+            .FirstOrDefaultAsync(r => r.Id == targetRoomId && !r.IsDeleted);
+        if (room == null)
+        {
+            return null;
+        }
+
+        var occupants = await FindRoomOccupantsAsync(targetRoomId, deceasedId, DateTime.UtcNow);
+        if (occupants.Count == 0)
+        {
+            return null;
+        }
+
+        var primary = occupants[0];
+        return new DeceasedStatusConflictDto
+        {
+            RoomId = room.Id,
+            RoomName = room.Name,
+            OccupyingDeceasedId = primary.Id,
+            OccupyingDeceasedName = string.Join(", ", occupants.Select(o => o.Name)),
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<DeceasedStatusChangeResultDto?> ChangeStatusAsync(
+        string deceasedId, DeceasedStatusChangeDto dto, string? actor = null)
+    {
+        _logger.LogInformation("Changing status for deceased {DeceasedId} to {Status} (DepartExistingOccupant={DepartExisting})",
+            deceasedId, dto.Status, dto.DepartExistingOccupant);
+
+        var deceased = await _context.Deceaseds.FirstOrDefaultAsync(x => x.Id == deceasedId && !x.IsDeleted);
+        if (deceased == null)
+        {
+            return null;
+        }
+
+        var newStatus = ValidateStatus(dto.Status);
+        var now = DateTime.UtcNow;
+        var actorName = actor ?? "System";
+        var roomIdsToNotify = new List<string>();
+
+        var activeAssignments = await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == deceasedId && !dr.IsDeleted)
+            .OrderByDescending(dr => dr.StartTime)
+            .ToListAsync();
+
+        var lastAssignment = activeAssignments.FirstOrDefault()
+            ?? await _context.DeceasedRooms
+                .Where(dr => dr.DeceasedId == deceasedId)
+                .OrderByDescending(dr => dr.StartTime)
+                .FirstOrDefaultAsync();
+
+        var targetRoomId = !string.IsNullOrWhiteSpace(dto.RoomId)
+            ? dto.RoomId
+            : lastAssignment?.RoomId;
+
+        Room? targetRoom = null;
+        string? departedOccupantName = null;
+
+        if (DeceasedStatus.IsOccupying(newStatus))
+        {
+            if (!string.IsNullOrWhiteSpace(targetRoomId))
+            {
+                targetRoom = await GetActiveRoomOrThrowAsync(targetRoomId);
+                var occupants = await FindRoomOccupantsAsync(targetRoomId, deceasedId, now);
+
+                if (occupants.Count > 0)
+                {
+                    if (!dto.DepartExistingOccupant)
+                    {
+                        var primary = occupants[0];
+                        return new DeceasedStatusChangeResultDto
+                        {
+                            Changed = false,
+                            Status = deceased.Status,
+                            RoomId = targetRoom.Id,
+                            RoomName = targetRoom.Name,
+                            Conflict = new DeceasedStatusConflictDto
+                            {
+                                RoomId = targetRoom.Id,
+                                RoomName = targetRoom.Name,
+                                OccupyingDeceasedId = primary.Id,
+                                OccupyingDeceasedName = string.Join(", ", occupants.Select(o => o.Name)),
+                            },
+                        };
+                    }
+
+                    departedOccupantName = await DepartOccupantsAsync(occupants, actorName, now, roomIdsToNotify);
+                }
+
+                foreach (var active in activeAssignments.Where(a => a.RoomId != targetRoomId))
+                {
+                    active.EndTime = now;
+                    active.IsDeleted = true;
+                    roomIdsToNotify.Add(active.RoomId);
+                }
+
+                var activeInTarget = activeAssignments.FirstOrDefault(a => a.RoomId == targetRoomId);
+                if (activeInTarget != null)
+                {
+                    if (activeInTarget.EndTime.HasValue && activeInTarget.EndTime <= now)
+                    {
+                        activeInTarget.EndTime = null;
+                    }
+                }
+                else if (lastAssignment != null && lastAssignment.RoomId == targetRoomId)
+                {
+                    lastAssignment.IsDeleted = false;
+                    lastAssignment.EndTime = null;
+                }
+                else
+                {
+                    _context.DeceasedRooms.Add(new DeceasedRoom
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        DeceasedId = deceasedId,
+                        RoomId = targetRoomId,
+                        StartTime = now,
+                        IsDeleted = false,
+                    });
+                }
+
+                roomIdsToNotify.Add(targetRoomId);
+            }
+        }
+        else
+        {
+            foreach (var assignment in activeAssignments)
+            {
+                assignment.EndTime = now;
+                assignment.IsDeleted = true;
+                roomIdsToNotify.Add(assignment.RoomId);
+            }
+
+            if (!string.IsNullOrWhiteSpace(targetRoomId))
+            {
+                targetRoom = await _context.Rooms.AsNoTracking()
+                    .FirstOrDefaultAsync(r => r.Id == targetRoomId && !r.IsDeleted);
+            }
+        }
+
+        deceased.Status = newStatus;
+        deceased.UpdatedBy = actorName;
+        deceased.UpdatedAt = now;
+
+        await _context.SaveChangesAsync();
+
+        foreach (var rId in roomIdsToNotify.Distinct())
+        {
+            try
+            {
+                await _deviceHubSender.SendDeviceChangedByRoomIdAsync(rId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "SignalR 알림 전송 중 에러");
+            }
+        }
+
+        return new DeceasedStatusChangeResultDto
+        {
+            Changed = true,
+            Status = deceased.Status,
+            RoomId = targetRoomId,
+            RoomName = targetRoom?.Name,
+            DepartedOccupantName = departedOccupantName,
+        };
+    }
+
+    /// <summary>호실이 살아 있고(ACTIVE) 다른 고인이 점유 중이 아니어야 배정할 수 있다. 점유 판정은 RoomOccupancy 기준.</summary>
+    private async Task EnsureRoomAssignableAsync(string roomId, string? deceasedId)
+    {
+        await GetActiveRoomOrThrowAsync(roomId);
+
+        // 점유 판정은 `RoomOccupancy` — 종료 예정일이 적힌 배정도 아직 점유다.
+        var occupants = await FindRoomOccupantsAsync(roomId, deceasedId, DateTime.UtcNow);
+        if (occupants.Count > 0)
+        {
+            throw new InvalidOperationException($"해당 호실에 이미 고인 [{occupants[0].Name}] 님이 입실 중입니다.");
         }
     }
 

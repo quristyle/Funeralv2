@@ -237,6 +237,18 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task CancelDeceasedDepartureAsync(string id, CancellationToken ct = default)
         => gateway.PutAsync($"funeral/building/deceased/{id}/cancel-departure", null, ct);
 
+    /// <summary>고인의 대상(또는 마지막) 호실에 현재 입실 중인 다른 고인이 있는지 확인한다.</summary>
+    public Task<DeceasedStatusConflict?> CheckDeceasedRoomConflictAsync(
+        string id, string? roomId = null, CancellationToken ct = default)
+        => gateway.GetOneAsync<DeceasedStatusConflict>(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/room-conflict" + Query(("roomId", roomId)), ct);
+
+    /// <summary>고인의 장례 상태를 변경한다. 같은 호실에 입실 중인 고인이 있으면 Conflict 를 돌려준다.</summary>
+    public Task<DeceasedStatusChangeResult?> ChangeDeceasedStatusAsync(
+        string id, DeceasedStatusChangeRequest data, CancellationToken ct = default)
+        => gateway.PutAsync<DeceasedStatusChangeResult>(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/status", data, ct);
+
     // ── 장비 속성 ───────────────────────────────────────────────
 
     public Task<DeviceAttribute?> GetDeviceAttributeAsync(string deviceId, CancellationToken ct = default)
