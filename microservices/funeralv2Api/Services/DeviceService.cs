@@ -102,15 +102,19 @@ public class DeviceService : IDeviceService
         }
         else if (!string.IsNullOrEmpty(buildingId))
         {
-            query = query.Where(d => d.BuildingId == buildingId || (d.Room != null && d.Room.BuildingId == buildingId));
+            query = query.Where(d => d.BuildingId == buildingId
+                || (d.Floor != null && d.Floor.BuildingId == buildingId)
+                || (d.Room != null && d.Room.BuildingId == buildingId));
         }
         else if (!string.IsNullOrEmpty(companyId))
         {
-            // Buildings와 조인하여 companyId로 필터링
-            query = from device in query
-                    join building in _context.Buildings on device.BuildingId equals building.Id
-                    where building.CompanyId == companyId
-                    select device;
+            var companyBuildingIds = _context.Buildings
+                .Where(b => !b.IsDeleted && b.CompanyId == companyId)
+                .Select(b => b.Id);
+            query = query.Where(d =>
+                (d.BuildingId != null && companyBuildingIds.Contains(d.BuildingId))
+                || (d.Floor != null && companyBuildingIds.Contains(d.Floor.BuildingId))
+                || (d.Room != null && companyBuildingIds.Contains(d.Room.BuildingId)));
         }
         else
         {
@@ -662,8 +666,8 @@ public class DeviceService : IDeviceService
             Status = d.Status,
             LastSeenAt = d.LastSeenAt,
             SortOrder = d.SortOrder,
-            BuildingId = d.BuildingId,
-            FloorId = d.FloorId,
+            BuildingId = d.BuildingId ?? building?.Id,
+            FloorId = d.FloorId ?? floor?.Id,
             RoomId = d.RoomId,
             CompanyId = d.CompanyId,
             BuildingName = building?.Name,

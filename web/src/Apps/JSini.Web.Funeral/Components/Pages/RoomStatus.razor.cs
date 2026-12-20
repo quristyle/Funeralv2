@@ -48,7 +48,14 @@ public partial class RoomStatus
         int UsingCount,
         int EmptyCount,
         int OfflineRoomCount,
-        BuildingLink? Link = null);
+        BuildingLink? Link = null,
+        IReadOnlyList<Device>? OtherDevices = null)
+    {
+        public IReadOnlyList<Device> OtherDeviceList => OtherDevices ?? [];
+        public int OtherDeviceCount => OtherDeviceList.Count;
+        public int OnlineOtherDeviceCount => OtherDeviceList.Count(IsDeviceOnline);
+        public int OfflineOtherDeviceCount => OtherDeviceList.Count(d => !IsDeviceOnline(d));
+    }
 
     internal sealed record BuildingLink(string Title, string Href, bool IsExternal);
 
@@ -150,6 +157,28 @@ public partial class RoomStatus
 
     private string MediaPickerTitle => _mediaPickerKind == MediaKind.Video ? "영상 선택" : "음원 선택";
     private string MediaPickerKindLabel => _mediaPickerKind == MediaKind.Video ? "영상" : "음원";
+    private string MediaPickerLocationLabel => _mediaPickerRoom is not null ? "호실" : "위치";
+
+    private string MediaPickerLocationValue
+    {
+        get
+        {
+            if (_mediaPickerRoom is not null)
+            {
+                return _mediaPickerRoom.RoomName;
+            }
+
+            if (_mediaPickerDevice is null)
+            {
+                return "-";
+            }
+
+            var scope = CommonDeviceScopeLabel(_mediaPickerDevice);
+            return string.IsNullOrWhiteSpace(_mediaPickerDevice.BuildingName)
+                ? scope
+                : $"{_mediaPickerDevice.BuildingName.Trim()} · {scope}";
+        }
+    }
 
     private string? MediaPickerCurrentId => _mediaPickerDevice is null
         ? null
@@ -180,13 +209,39 @@ public partial class RoomStatus
         }
     }
 
+    internal static bool IsDeviceOnline(Device device)
+        => string.Equals(device.Status, "ONLINE", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsDeviceOffline(Device device)
+        => string.Equals(device.Status, "OFFLINE", StringComparison.OrdinalIgnoreCase);
+
+    internal static string DeviceStatusLabel(string? status) =>
+        string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase) ? "온라인"
+        : string.Equals(status, "OFFLINE", StringComparison.OrdinalIgnoreCase) ? "오프라인"
+        : "상태 모름";
+
+    internal static string DeviceStatusCss(string? status) =>
+        string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase) ? "fn-equipment-status--ok"
+        : string.Equals(status, "OFFLINE", StringComparison.OrdinalIgnoreCase) ? "fn-equipment-status--fault"
+        : "fn-equipment-status--unknown";
+
+    internal static string OtherDeviceCardStateCss(string? status) =>
+        string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase) ? "fn-other-device-card--online"
+        : string.Equals(status, "OFFLINE", StringComparison.OrdinalIgnoreCase) ? "fn-other-device-card--offline"
+        : "fn-other-device-card--unknown";
+
+    internal static string CommonDeviceScopeLabel(Device device)
+        => !string.IsNullOrWhiteSpace(device.FloorName)
+            ? $"{device.FloorName.Trim()} 공용"
+            : "건물 공용";
+
     internal static int DeviceCountOf(FuneralStatus room)
         => room.DeviceCount > 0 ? room.DeviceCount : (room.Devices?.Count ?? 0);
 
     internal static int OnlineDeviceCountOf(FuneralStatus room)
         => room.DeviceCount > 0
             ? room.OnlineDeviceCount
-            : (room.Devices?.Count(d => string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase)) ?? 0);
+            : (room.Devices?.Count(IsDeviceOnline) ?? 0);
 
     internal static IReadOnlyList<Device> RoomDevicesOf(FuneralStatus room)
     {
@@ -274,8 +329,23 @@ public partial class RoomStatus
     /// <summary>서버가 준 원본. 조건을 바꿔도 다시 부르지 않게 들고 있는다.</summary>
     private IReadOnlyList<FuneralStatus> _rooms = [];
 
+    /// <summary>호실에 매이지 않은 건물·층 공용 장비 원본. <c>_board</c> 에서 직접 읽어 테스트 주입과 어긋나지 않게 한다.</summary>
+    private IReadOnlyList<Device> CommonDevices => _board?.CommonDevices ?? [];
+
     /// <summary>장비가 다 안 붙은 호실 수. 요약 줄에 적는다.</summary>
     private int OfflineRooms => _rooms.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
+
+    /// <summary>온라인이 아닌 그외 장비 수.</summary>
+    private int OfflineCommonDevices => CommonDevices.Count(d => string.IsNullOrWhiteSpace(d.RoomId) && !IsDeviceOnline(d));
+
+    private bool HasAnyOfflineAlert => OfflineRooms > 0 || OfflineCommonDevices > 0;
+
+    private string OfflineAlertMessage => (OfflineRooms, OfflineCommonDevices) switch
+    {
+        ( > 0, > 0) => $"장비가 다 안 붙은 호실이 {OfflineRooms}곳, 온라인이 아닌 그외 장비가 {OfflineCommonDevices}대 있습니다.",
+        ( > 0, _) => $"장비가 다 안 붙은 호실이 {OfflineRooms}곳 있습니다.",
+        _ => $"온라인이 아닌 그외 장비가 {OfflineCommonDevices}대 있습니다.",
+    };
 
     /// <summary>화면에 보일 호실. 거르기는 서버에 넘기지 않는다 — 요약 숫자(전체·빈 호실)는 거르기 전 기준이어야 한다.</summary>
     private IReadOnlyList<FuneralStatus> Shown
@@ -298,35 +368,155 @@ public partial class RoomStatus
         }
     }
 
-    /// <summary>화면에 보일 호실을 건물별 섹션으로 묶는다. 건물 미지정 호실은 맨 뒤로 보낸다.</summary>
-    internal static IReadOnlyList<BuildingRoomSection> BuildBuildingSections(IEnumerable<FuneralStatus> rooms)
+    /// <summary>화면에 보일 그외 장비. 장비 이상만 조건을 적용하고, 사용 중만 조건이면 표시되는 건물 범위로 좁힌다.</summary>
+    internal IReadOnlyList<Device> ShownOtherDevices(IReadOnlyList<FuneralStatus> shownRooms)
     {
-        return [.. rooms
-            .GroupBy(BuildingKeyOf, StringComparer.Ordinal)
-            .OrderBy(g => string.Equals(g.Key, UnassignedBuildingKey, StringComparison.Ordinal) ? 1 : 0)
-            .Select(g =>
-            {
-                var list = g.ToList();
-                var name = list
-                    .Select(r => r.BuildingName?.Trim())
-                    .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
-                    ?? "건물 미지정";
-                var usingCount = list.Count(r => r.Occupied);
-                var offlineRoomCount = list.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
-                var link = list
-                    .Select(ResolveBuildingLink)
-                    .FirstOrDefault(l => l is not null);
+        IEnumerable<Device> devices = CommonDevices.Where(d => string.IsNullOrWhiteSpace(d.RoomId));
 
-                return new BuildingRoomSection(
-                    Key: g.Key,
-                    Name: name,
-                    Rooms: list,
-                    TotalCount: list.Count,
-                    UsingCount: usingCount,
-                    EmptyCount: list.Count - usingCount,
-                    OfflineRoomCount: offlineRoomCount,
-                    Link: link);
-            })];
+        if (_onlyAlert)
+        {
+            devices = devices.Where(d => !IsDeviceOnline(d));
+        }
+
+        if (_onlyInUse)
+        {
+            var visibleKeys = shownRooms
+                .Select(BuildingKeyOf)
+                .ToHashSet(StringComparer.Ordinal);
+            var visibleNames = shownRooms
+                .Select(r => r.BuildingName?.Trim())
+                .Where(n => !string.IsNullOrWhiteSpace(n))
+                .ToHashSet(StringComparer.Ordinal);
+
+            devices = devices.Where(d =>
+            {
+                var key = BuildingKeyOf(d);
+                if (visibleKeys.Contains(key))
+                {
+                    return true;
+                }
+
+                return string.IsNullOrWhiteSpace(d.BuildingId)
+                    && !string.IsNullOrWhiteSpace(d.BuildingName)
+                    && visibleNames.Contains(d.BuildingName.Trim());
+            });
+        }
+
+        return [.. devices
+            .OrderBy(d => d.SortOrder)
+            .ThenBy(d => d.Name, StringComparer.Ordinal)];
+    }
+
+    /// <summary>화면에 보일 호실과 그외 장비를 건물별 섹션으로 묶는다. 건물 미지정 섹션은 맨 뒤로 보낸다.</summary>
+    internal static IReadOnlyList<BuildingRoomSection> BuildBuildingSections(
+        IEnumerable<FuneralStatus> rooms,
+        IEnumerable<Device>? commonDevices = null)
+    {
+        var roomGroups = new Dictionary<string, List<FuneralStatus>>(StringComparer.Ordinal);
+        var roomOrder = new List<string>();
+        var roomKeyByName = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        foreach (var room in rooms)
+        {
+            var key = BuildingKeyOf(room);
+            if (!roomGroups.TryGetValue(key, out var list))
+            {
+                list = [];
+                roomGroups[key] = list;
+                roomOrder.Add(key);
+            }
+
+            list.Add(room);
+
+            if (!string.IsNullOrWhiteSpace(room.BuildingName))
+            {
+                roomKeyByName.TryAdd(room.BuildingName.Trim(), key);
+            }
+        }
+
+        var otherGroups = new Dictionary<string, List<Device>>(StringComparer.Ordinal);
+        var otherOnlyKeys = new List<string>();
+
+        if (commonDevices is not null)
+        {
+            foreach (var device in commonDevices.Where(d => string.IsNullOrWhiteSpace(d.RoomId)))
+            {
+                var key = BuildingKeyOf(device, roomKeyByName);
+                if (!otherGroups.TryGetValue(key, out var list))
+                {
+                    list = [];
+                    otherGroups[key] = list;
+                    if (!roomGroups.ContainsKey(key))
+                    {
+                        otherOnlyKeys.Add(key);
+                    }
+                }
+
+                list.Add(device);
+            }
+        }
+
+        var orderedKeys = roomOrder
+            .Where(k => !string.Equals(k, UnassignedBuildingKey, StringComparison.Ordinal))
+            .Concat(otherOnlyKeys
+                .Where(k => !string.Equals(k, UnassignedBuildingKey, StringComparison.Ordinal))
+                .OrderBy(k => BuildingNameOf(null, otherGroups[k]), StringComparer.Ordinal))
+            .ToList();
+
+        if (roomGroups.ContainsKey(UnassignedBuildingKey) || otherGroups.ContainsKey(UnassignedBuildingKey))
+        {
+            orderedKeys.Add(UnassignedBuildingKey);
+        }
+
+        var sections = new List<BuildingRoomSection>(orderedKeys.Count);
+        foreach (var key in orderedKeys)
+        {
+            var roomList = roomGroups.TryGetValue(key, out var rList) ? rList : [];
+            var deviceList = otherGroups.TryGetValue(key, out var dList)
+                ? dList.OrderBy(d => d.SortOrder).ThenBy(d => d.Name, StringComparer.Ordinal).ToList()
+                : [];
+
+            var name = BuildingNameOf(roomList, deviceList);
+            var usingCount = roomList.Count(r => r.Occupied);
+            var offlineRoomCount = roomList.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
+            var link = roomList
+                .Select(ResolveBuildingLink)
+                .FirstOrDefault(l => l is not null);
+
+            sections.Add(new BuildingRoomSection(
+                Key: key,
+                Name: name,
+                Rooms: roomList,
+                TotalCount: roomList.Count,
+                UsingCount: usingCount,
+                EmptyCount: roomList.Count - usingCount,
+                OfflineRoomCount: offlineRoomCount,
+                Link: link,
+                OtherDevices: deviceList));
+        }
+
+        return sections;
+    }
+
+    private static string BuildingNameOf(IReadOnlyList<FuneralStatus>? rooms, IReadOnlyList<Device>? devices)
+    {
+        var fromRoom = rooms?
+            .Select(r => r.BuildingName?.Trim())
+            .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+        if (!string.IsNullOrWhiteSpace(fromRoom))
+        {
+            return fromRoom;
+        }
+
+        var fromDevice = devices?
+            .Select(d => d.BuildingName?.Trim())
+            .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n));
+        if (!string.IsNullOrWhiteSpace(fromDevice))
+        {
+            return fromDevice;
+        }
+
+        return "건물 미지정";
     }
 
     private static string BuildingKeyOf(FuneralStatus room)
@@ -339,6 +529,27 @@ public partial class RoomStatus
         if (!string.IsNullOrWhiteSpace(room.BuildingName))
         {
             return $"name:{room.BuildingName.Trim()}";
+        }
+
+        return UnassignedBuildingKey;
+    }
+
+    private static string BuildingKeyOf(Device device, IReadOnlyDictionary<string, string>? roomKeyByName = null)
+    {
+        if (!string.IsNullOrWhiteSpace(device.BuildingId))
+        {
+            return device.BuildingId.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(device.BuildingName))
+        {
+            var trimmed = device.BuildingName.Trim();
+            if (roomKeyByName is not null && roomKeyByName.TryGetValue(trimmed, out var matchedKey))
+            {
+                return matchedKey;
+            }
+
+            return $"name:{trimmed}";
         }
 
         return UnassignedBuildingKey;
@@ -459,7 +670,7 @@ public partial class RoomStatus
         _lastRefreshAt = AppTime.UtcNow;
         _backgroundRefreshError = false;
 
-        return _rooms.Count;
+        return _rooms.Count + CommonDevices.Count;
     }, "조건에 맞는 호실이 없습니다.", "빈소현황을 읽지 못했습니다");
 
     private Task ClearDatesAsync()
@@ -620,7 +831,7 @@ public partial class RoomStatus
     }
 
     /// <summary>기기 카드의 영상 또는 음원 버튼을 눌러 다른 미디어를 선택하는 팝업을 연다.</summary>
-    internal async Task OpenMediaPickerAsync(FuneralStatus room, Device device, MediaKind kind)
+    internal async Task OpenMediaPickerAsync(FuneralStatus? room, Device device, MediaKind kind)
     {
         if (!CanUpdate || string.IsNullOrWhiteSpace(device.Id))
         {
@@ -753,6 +964,14 @@ public partial class RoomStatus
                 {
                     Patch(candidate, kind, mediaId, abbreviation);
                 }
+            }
+        }
+
+        foreach (var candidate in CommonDevices)
+        {
+            if (string.Equals(candidate.Id, device.Id, StringComparison.Ordinal))
+            {
+                Patch(candidate, kind, mediaId, abbreviation);
             }
         }
     }

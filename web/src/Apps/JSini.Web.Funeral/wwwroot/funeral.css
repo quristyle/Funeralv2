@@ -306,6 +306,12 @@
   color: var(--jsini-text-muted);
 }
 
+.fn-building-pill--other-device {
+  border-color: color-mix(in srgb, var(--jsini-accent) 34%, var(--jsini-border));
+  background: color-mix(in srgb, var(--jsini-accent) 8%, var(--jsini-surface));
+  color: var(--jsini-accent);
+}
+
 .fn-building-pill--alert {
   border-color: color-mix(in srgb, #c62828 42%, var(--jsini-border));
   background: color-mix(in srgb, #c62828 10%, var(--jsini-surface));
@@ -313,7 +319,219 @@
 }
 
 .fn-building-section__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
   padding: 1rem;
+}
+
+/* ── 건물 섹션 내부 호실별 · 그외 장비 묶음 ────────────────── */
+
+.fn-building-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.fn-building-group--other {
+  padding-top: 1rem;
+  border-top: 1px dashed var(--jsini-border);
+}
+
+.fn-building-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+}
+
+.fn-building-group__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: var(--jsini-fs-md);
+  font-weight: 700;
+  color: var(--jsini-text);
+}
+
+.fn-building-group__title [class*='jsini-icon-'] {
+  color: var(--jsini-accent);
+}
+
+.fn-building-group--other .fn-building-group__title [class*='jsini-icon-'] {
+  color: var(--jsini-text-muted);
+}
+
+.fn-building-group__count {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  background: var(--jsini-surface-raised, var(--jsini-surface));
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-building-group__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-building-group__empty {
+  padding: 0.75rem 0.9rem;
+  border: 1px dashed var(--jsini-border);
+  border-radius: 0.45rem;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  background: color-mix(in srgb, var(--jsini-border) 12%, var(--jsini-surface));
+}
+
+.fn-other-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 0.85rem;
+  align-items: stretch;
+}
+
+.fn-other-device-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.65rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.55rem;
+  padding: 0.9rem;
+  background: var(--jsini-surface-raised, var(--jsini-surface));
+  box-shadow: 0 1px 2px rgb(20 35 55 / 7%);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fn-other-device-card:hover {
+  border-color: var(--jsini-accent);
+  box-shadow: 0 4px 14px rgb(20 35 55 / 11%);
+}
+
+.fn-other-device-card--online {
+  border-top: 3px solid #2e7d32;
+}
+
+.fn-other-device-card--offline {
+  border-top: 3px solid #c62828;
+  border-color: color-mix(in srgb, #d32f2f 45%, var(--jsini-border));
+}
+
+.fn-other-device-card--unknown {
+  border-top: 3px solid var(--jsini-border);
+}
+
+.fn-other-device-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.fn-other-device-card__title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.fn-other-device-card__identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.fn-other-device-card__name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-md);
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.fn-other-device-card__name:hover {
+  color: var(--jsini-accent);
+  text-decoration: underline;
+}
+
+.fn-other-device-card__tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.fn-other-device-card__scope {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jsini-accent) 10%, var(--jsini-surface));
+  color: var(--jsini-accent);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.fn-equipment-status--unknown {
+  color: var(--jsini-text-muted);
+}
+
+.fn-other-device-card__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.65rem;
+  margin: 0;
+  padding-top: 0.55rem;
+  border-top: 1px dashed var(--jsini-border);
+  font-size: var(--jsini-fs-xs);
+}
+
+.fn-other-device-card__facts dt {
+  color: var(--jsini-text-muted);
+}
+
+.fn-other-device-card__facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-other-device-card__foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--jsini-border);
+  font-size: var(--jsini-fs-xs);
+}
+
+.fn-other-device-card__foot a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 
 .fn-board-empty {
@@ -2371,6 +2589,7 @@ a.fn-device-card__name:hover {
 
 @media (max-width: 575px) {
   .fn-board { grid-template-columns: 1fr; }
+  .fn-other-board { grid-template-columns: 1fr; }
   .fn-card { padding: 0.85rem; }
   .fn-card__head { gap: 0.5rem; }
   .fn-card__badges { max-width: 52%; }
@@ -2397,6 +2616,7 @@ a.fn-device-card__name:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .fn-card,
+  .fn-other-device-card,
   .fn-device-media-btn,
   .fn-media-picker__item,
   .fn-building-section__toggle,

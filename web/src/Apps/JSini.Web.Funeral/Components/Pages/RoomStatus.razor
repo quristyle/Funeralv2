@@ -91,26 +91,31 @@
                 <div class="jsini-stat__label"><span class="jsini-icon-subtract" aria-hidden="true"></span>빈 호실</div>
                 <div class="jsini-stat__value">@_board.Summary.EmptyRooms</div>
             </div>
-            <div class="jsini-stat @(OfflineRooms > 0 ? "fn-stat--alert" : "fn-stat--online")">
+            <div class="jsini-stat @(HasAnyOfflineAlert ? "fn-stat--alert" : "fn-stat--online")">
                 <div class="jsini-stat__label"><span class="jsini-icon-image" aria-hidden="true"></span>장비 온라인</div>
                 <div class="jsini-stat__value">@_board.Summary.OnlineDevices / @_board.Summary.TotalDevices</div>
             </div>
         </div>
     </section>
 
-    @if (OfflineRooms > 0)
+    @if (HasAnyOfflineAlert)
     {
         @* 장비 상태. 이 화면을 띄워 두는 이유의 절반이라 맨 위에 둔다. *@
         <PageNotice Tone="NoticeTone.Warning"
-                    Text="@($"장비가 다 안 붙은 호실이 {OfflineRooms}곳 있습니다.")" />
+                    Text="@OfflineAlertMessage" />
     }
 
     var shown = Shown;
-    var buildingSections = BuildBuildingSections(shown);
+    var shownOtherDevices = ShownOtherDevices(shown);
+    var buildingSections = BuildBuildingSections(shown, shownOtherDevices);
 
     <div class="fn-board-toolbar">
         <div class="fn-board-toolbar__result" role="status" aria-live="polite">
             <strong>@shown.Count</strong>개 호실 표시
+            @if (shownOtherDevices.Count > 0)
+            {
+                <span>· <strong>@shownOtherDevices.Count</strong>대 그외 장비</span>
+            }
             <span class="fn-board-toolbar__hint">
                 전체 @(_board.Summary.TotalRooms)개 중 조건에 맞는 호실
                 @if (buildingSections.Count > 0)
@@ -149,7 +154,7 @@
         </div>
     </div>
 
-    @if (shown.Count == 0)
+    @if (buildingSections.Count == 0)
     {
         <div class="fn-board-empty" role="status">
             <span class="jsini-icon-search" aria-hidden="true"></span>
@@ -184,11 +189,22 @@
                                 <span class="fn-building-pill fn-building-pill--total">전체 @building.TotalCount</span>
                                 <span class="fn-building-pill fn-building-pill--in-use">사용 중 @building.UsingCount</span>
                                 <span class="fn-building-pill fn-building-pill--empty">빈 호실 @building.EmptyCount</span>
+                                @if (building.OtherDeviceCount > 0)
+                                {
+                                    <span class="fn-building-pill fn-building-pill--other-device">그외 장비 @building.OtherDeviceCount</span>
+                                }
                                 @if (building.OfflineRoomCount > 0)
                                 {
                                     <span class="fn-building-pill fn-building-pill--alert">
                                         <span class="jsini-icon-close-circle" aria-hidden="true"></span>
                                         장비 이상 @building.OfflineRoomCount
+                                    </span>
+                                }
+                                @if (building.OfflineOtherDeviceCount > 0)
+                                {
+                                    <span class="fn-building-pill fn-building-pill--alert">
+                                        <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                                        그외 이상 @building.OfflineOtherDeviceCount
                                     </span>
                                 }
                             </span>
@@ -211,7 +227,24 @@
                     @if (!collapsed)
                     {
                         <div id="@panelId" class="fn-building-section__body">
-                            <div class="fn-board" aria-label="@($"{building.Name} 빈소 카드 목록")">
+                            <div class="fn-building-group fn-building-group--rooms" aria-label="@($"{building.Name} 호실별 묶음")">
+                                <div class="fn-building-group__head">
+                                    <h3 class="fn-building-group__title">
+                                        <span class="jsini-icon-home" aria-hidden="true"></span>
+                                        <span>호실별</span>
+                                        <span class="fn-building-group__count">@($"{building.Rooms.Count}개")</span>
+                                    </h3>
+                                    @if (building.Rooms.Count > 0)
+                                    {
+                                        <span class="fn-building-group__summary">
+                                            사용 중 @building.UsingCount · 빈 호실 @building.EmptyCount
+                                        </span>
+                                    }
+                                </div>
+
+                                @if (building.Rooms.Count > 0)
+                                {
+                                    <div class="fn-board" aria-label="@($"{building.Name} 빈소 카드 목록")">
                                 @foreach (var room in building.Rooms)
                                 {
                                     var roomDevices = RoomDevicesOf(room);
@@ -401,6 +434,39 @@
                                         }
                                     </article>
                                 }
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="fn-building-group__empty" role="status">조건에 맞는 호실이 없습니다.</div>
+                                }
+                            </div>
+
+                            <div class="fn-building-group fn-building-group--other" aria-label="@($"{building.Name} 그외 장비 묶음")">
+                                <div class="fn-building-group__head">
+                                    <h3 class="fn-building-group__title">
+                                        <span class="jsini-icon-image" aria-hidden="true"></span>
+                                        <span>그외 장비</span>
+                                        <span class="fn-building-group__count">@($"{building.OtherDeviceCount}대")</span>
+                                    </h3>
+                                    @if (building.OtherDeviceCount > 0)
+                                    {
+                                        <span class="fn-building-group__summary">
+                                            온라인 @building.OnlineOtherDeviceCount/@building.OtherDeviceCount
+                                        </span>
+                                    }
+                                </div>
+
+                                @if (building.OtherDeviceCount > 0)
+                                {
+                                    @RenderOtherDeviceCards(building.Name, building.OtherDeviceList)
+                                }
+                                else
+                                {
+                                    <div class="fn-building-group__empty" role="status">
+                                        @(_onlyAlert ? "이상이 있는 그외 장비가 없습니다." : "등록된 그외 장비가 없습니다.")
+                                    </div>
+                                }
                             </div>
                         </div>
                     }
@@ -486,8 +552,8 @@
 
             <div class="fn-media-picker">
                 <dl class="fn-media-picker__meta">
-                    <dt>호실</dt>
-                    <dd>@(_mediaPickerRoom?.RoomName ?? "-")</dd>
+                    <dt>@MediaPickerLocationLabel</dt>
+                    <dd>@MediaPickerLocationValue</dd>
                     <dt>기기</dt>
                     <dd>@DeviceDisplayName(targetDevice)</dd>
                     <dt>현재 @MediaPickerKindLabel</dt>
@@ -642,6 +708,128 @@
                         </div>
                     </section>
                 }
+            }
+        </div>
+    };
+
+    /// <summary>건물 섹션의 그외 묶음에 배치할 호실 외 장비 카드 목록.</summary>
+    private RenderFragment RenderOtherDeviceCards(string buildingName, IReadOnlyList<Device> devices) => __builder =>
+    {
+        <div class="fn-other-board" aria-label="@($"{buildingName} 그외 장비 카드 목록")">
+            @foreach (var device in devices)
+            {
+                var deviceName = DeviceDisplayName(device);
+                var typeLabel = DeviceTypeLabel(device.DeviceType);
+                var scopeLabel = CommonDeviceScopeLabel(device);
+                var statusLabel = DeviceStatusLabel(device.Status);
+                var statusCss = DeviceStatusCss(device.Status);
+                var cardStateCss = OtherDeviceCardStateCss(device.Status);
+                var isOnline = IsDeviceOnline(device);
+                var isOffline = IsDeviceOffline(device);
+                var videoAbbr = ResolveActiveVideoAbbreviation(device);
+                var musicAbbr = ResolveActiveMusicAbbreviation(device);
+                var hasVideo = !string.IsNullOrWhiteSpace(videoAbbr);
+                var hasMusic = !string.IsNullOrWhiteSpace(musicAbbr);
+
+                <article class="fn-other-device-card @cardStateCss"
+                         @key="device.Id"
+                         aria-label="@($"{deviceName} 그외 장비 카드")">
+                    <header class="fn-other-device-card__head">
+                        <div class="fn-other-device-card__title-wrap">
+                            <div class="fn-other-device-card__identity">
+                                <DeviceLed Status="@device.Status" />
+                                @if (!string.IsNullOrWhiteSpace(device.Id))
+                                {
+                                    <a class="fn-other-device-card__name"
+                                       href="@($"/funeral/building/device/{device.Id}")"
+                                       title="@($"{deviceName}{(string.IsNullOrWhiteSpace(device.Code) ? "" : $" ({device.Code})")}")">
+                                        @deviceName
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="fn-other-device-card__name">@deviceName</span>
+                                }
+                            </div>
+                            <div class="fn-other-device-card__tags">
+                                <span class="fn-other-device-card__scope">@scopeLabel</span>
+                                @if (!string.IsNullOrWhiteSpace(typeLabel))
+                                {
+                                    <span class="fn-device-card__type">@typeLabel</span>
+                                }
+                            </div>
+                        </div>
+                        <span class="fn-equipment-status @statusCss">
+                            @if (isOnline)
+                            {
+                                <span class="jsini-icon-check-circle" aria-hidden="true"></span>
+                            }
+                            else if (isOffline)
+                            {
+                                <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                            }
+                            else
+                            {
+                                <span class="jsini-icon-alert" aria-hidden="true"></span>
+                            }
+                            <span>@statusLabel</span>
+                        </span>
+                    </header>
+
+                    <dl class="fn-other-device-card__facts">
+                        <dt>코드</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(device.Code) ? "-" : device.Code)</dd>
+                        <dt>위치</dt>
+                        <dd>@(string.IsNullOrWhiteSpace(device.FloorName) ? "건물 전체" : device.FloorName)</dd>
+                        @if (!string.IsNullOrWhiteSpace(device.IpAddress))
+                        {
+                            <dt>IP</dt>
+                            <dd>@device.IpAddress</dd>
+                        }
+                        @if (device.LastSeenAt is not null)
+                        {
+                            <dt>최근 접속</dt>
+                            <dd>@device.LastSeenAt.Kst("yyyy-MM-dd HH:mm")</dd>
+                        }
+                    </dl>
+
+                    <div class="fn-device-card__media" role="group" aria-label="@($"{deviceName} 영상 및 음원")">
+                        <button type="button"
+                                class="fn-device-media-btn fn-device-media-btn--video @(hasVideo ? "is-active" : "is-empty")"
+                                disabled="@(!CanUpdate)"
+                                title="@(CanUpdate ? (hasVideo ? $"영상 변경 · 현재 {videoAbbr}" : "영상 선택") : "수정 권한이 없습니다")"
+                                aria-label="@($"{deviceName} 영상 · {(hasVideo ? videoAbbr : "미사용")}")"
+                                @onclick="@(() => OpenMediaPickerAsync(null, device, MediaKind.Video))">
+                            <span class="fn-device-media-btn__label">
+                                <span class="jsini-icon-video" aria-hidden="true"></span>
+                                <span>영상</span>
+                            </span>
+                            <span class="fn-device-media-btn__value">@(hasVideo ? videoAbbr : "미사용")</span>
+                        </button>
+
+                        <button type="button"
+                                class="fn-device-media-btn fn-device-media-btn--audio @(hasMusic ? "is-active" : "is-empty")"
+                                disabled="@(!CanUpdate)"
+                                title="@(CanUpdate ? (hasMusic ? $"음원 변경 · 현재 {musicAbbr}" : "음원 선택") : "수정 권한이 없습니다")"
+                                aria-label="@($"{deviceName} 음원 · {(hasMusic ? musicAbbr : "미사용")}")"
+                                @onclick="@(() => OpenMediaPickerAsync(null, device, MediaKind.Audio))">
+                            <span class="fn-device-media-btn__label">
+                                <span class="jsini-icon-music" aria-hidden="true"></span>
+                                <span>음원</span>
+                            </span>
+                            <span class="fn-device-media-btn__value">@(hasMusic ? musicAbbr : "미사용")</span>
+                        </button>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(device.Id))
+                    {
+                        <div class="fn-other-device-card__foot">
+                            <a href="@($"/funeral/building/device/{device.Id}")">
+                                <span class="jsini-icon-image" aria-hidden="true"></span>장비 상세
+                            </a>
+                        </div>
+                    }
+                </article>
             }
         </div>
     };

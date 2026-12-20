@@ -92,7 +92,9 @@ public class StatusService : IStatusService
                         Status = d.Status,
                         SortOrder = d.SortOrder,
                         BuildingId = d.BuildingId,
+                        BuildingName = d.BuildingName,
                         FloorId = d.FloorId,
+                        FloorName = d.FloorName,
                     })
                     .ToList(),
                 Summary = BuildSummary(rows, live.Count, live.Count(d => d.Status == "ONLINE")),
@@ -136,7 +138,11 @@ public class StatusService : IStatusService
         {
             Rooms = rows,
             // 호실에 매이지 않은 장비 — 건물 공용 (입구 안내 등)
-            CommonDevices = devices.Where(d => string.IsNullOrEmpty(d.RoomId)).ToList(),
+            CommonDevices = devices
+                .Where(d => string.IsNullOrEmpty(d.RoomId))
+                .OrderBy(d => d.SortOrder)
+                .ThenBy(d => d.Name)
+                .ToList(),
             Summary = BuildSummary(rows, devices.Count, devices.Count(d => d.Status == "ONLINE")),
         };
     }
@@ -169,6 +175,7 @@ public class StatusService : IStatusService
         if (allowedBuildingIds is not null)
         {
             q = q.Where(d => (d.BuildingId != null && allowedBuildingIds.Contains(d.BuildingId))
+                || (d.Floor != null && !d.Floor.IsDeleted && allowedBuildingIds.Contains(d.Floor.BuildingId))
                 || (d.Room != null && !d.Room.IsDeleted && allowedBuildingIds.Contains(d.Room.BuildingId)));
         }
 
@@ -180,6 +187,7 @@ public class StatusService : IStatusService
         else if (!string.IsNullOrWhiteSpace(query.BuildingId))
         {
             q = q.Where(d => d.BuildingId == query.BuildingId
+                || (d.Floor != null && !d.Floor.IsDeleted && d.Floor.BuildingId == query.BuildingId)
                 || (d.Room != null && !d.Room.IsDeleted && d.Room.BuildingId == query.BuildingId));
         }
         else if (!string.IsNullOrWhiteSpace(query.CompanyId))
@@ -188,13 +196,16 @@ public class StatusService : IStatusService
                 .Where(b => !b.IsDeleted && b.CompanyId == query.CompanyId)
                 .Select(b => b.Id);
             q = q.Where(d => (d.BuildingId != null && companyBuildingIds.Contains(d.BuildingId))
+                || (d.Floor != null && !d.Floor.IsDeleted && companyBuildingIds.Contains(d.Floor.BuildingId))
                 || (d.Room != null && !d.Room.IsDeleted && companyBuildingIds.Contains(d.Room.BuildingId)));
         }
 
         return await q
             .Select(d => new DeviceStateRow(
                 d.Id, d.Name, d.Code, d.DeviceType, d.Status, d.SortOrder,
-                d.RoomId, d.FloorId, d.BuildingId))
+                d.RoomId, d.FloorId, d.BuildingId ?? (d.Floor != null ? d.Floor.BuildingId : null),
+                d.Building != null ? d.Building.Name : (d.Floor != null && d.Floor.Building != null ? d.Floor.Building.Name : null),
+                d.Floor != null ? d.Floor.Name : null))
             .AsNoTracking()
             .ToListAsync();
     }
@@ -205,7 +216,8 @@ public class StatusService : IStatusService
     /// </summary>
     private sealed record DeviceStateRow(
         string Id, string Name, string Code, string DeviceType, string Status,
-        int SortOrder, string? RoomId, string? FloorId, string? BuildingId);
+        int SortOrder, string? RoomId, string? FloorId, string? BuildingId,
+        string? BuildingName, string? FloorName);
 
     /// <summary>호실 축으로 배정과 장비 수를 붙인다. 한 번에 엮으면 행이 불어 같은 고인을 여러 번 세므로 조회를 나눠 메모리에서 맞춘다.</summary>
     private async Task<List<FuneralStatusDto>> BuildAsync(
