@@ -191,20 +191,20 @@ public sealed class RoomStatusOtherDevicesTests
         Assert.Contains("온라인 1/2", mainOtherChunk);
         Assert.Equal(2, Regex.Matches(mainOtherChunk, @"<article class=""fn-other-device-card ").Count);
 
-        Assert.Contains("로비 입구 안내", mainOtherChunk);
+        Assert.Matches(@"<a class=""fn-other-device-card__name fn-other-device-card__name-link""[^>]*href=""/funeral/building/device/common-1""[^>]*>\s*로비 입구 안내\s*</a>", mainOtherChunk);
         Assert.Contains("건물 공용", mainOtherChunk);
         Assert.Contains("입구 안내", mainOtherChunk);
         Assert.Contains("MAIN-01-0010", mainOtherChunk);
-        Assert.Contains("href=\"/funeral/building/device/common-1\"", mainOtherChunk);
         Assert.Contains("국화", mainOtherChunk);
 
-        Assert.Contains("2층 층별 안내", mainOtherChunk);
+        Assert.Matches(@"<a class=""fn-other-device-card__name fn-other-device-card__name-link""[^>]*href=""/funeral/building/device/common-2""[^>]*>\s*2층 층별 안내\s*</a>", mainOtherChunk);
         Assert.Contains("2층 공용", mainOtherChunk);
         Assert.Contains("층별 안내", mainOtherChunk);
         Assert.Contains("MAIN-01-0020", mainOtherChunk);
         Assert.Contains("fn-other-device-card--offline", mainOtherChunk);
         Assert.Contains("오프라인", mainOtherChunk);
-        Assert.Contains("href=\"/funeral/building/device/common-2\"", mainOtherChunk);
+        Assert.DoesNotContain("fn-other-device-card__foot\"", mainOtherChunk);
+        Assert.DoesNotContain(">장비 상세<", mainOtherChunk);
 
         // 신관: 그외 장비가 없으면 호실별 묶음과 빈 그외 장비 묶음을 함께 표시한다.
         var annexRoomsGroupIdx = annexSection.IndexOf("fn-building-group--rooms", StringComparison.Ordinal);

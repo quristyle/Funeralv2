@@ -232,12 +232,15 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.Equal(2, Regex.Matches(html, @"<section class=""fn-device-card""").Count);
         Assert.Contains("연꽃", html);
         Assert.Contains("찬송", html);
-        Assert.Contains("href=\"/funeral/building/device\"", html);
-        Assert.Contains("기기 2 대", html);
+        Assert.Contains("href=\"/funeral/building/device/dev-a\"", html);
+        Assert.Contains("href=\"/funeral/building/device/dev-b\"", html);
+        Assert.DoesNotContain("fn-card__links", html);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", html);
+        Assert.DoesNotContain("기기 2 대", html);
     }
 
     [Fact]
-    public async Task 사용중과_빈호실_모두_연결된_기기가_있으면_카드_하단에_기기대수_링크를_표시한다()
+    public async Task 고인사진과_이름_및_기기카드_제목이_링크로_동작하고_하단_고인_및_기기_링크는_표시하지_않는다()
     {
         var board = new RoomBoard
         {
@@ -252,9 +255,31 @@ public sealed class RoomStatusDeviceCardsTests
                     Status = "USING",
                     DeceasedId = "dec-1",
                     DeceasedName = "김철수",
+                    PhotoUrl = "/api/file/download/photo-kim",
                     UseDays = 1,
-                    DeviceCount = 3,
-                    OnlineDeviceCount = 3,
+                    DeviceCount = 2,
+                    OnlineDeviceCount = 2,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-vip1-1",
+                            Name = "vip1 영정",
+                            Code = "MAIN-01-0101",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                        new Device
+                        {
+                            Id = "dev-vip1-2",
+                            Name = "vip1 미디어",
+                            Code = "MAIN-01-0102",
+                            DeviceType = "MULTIMEDIA",
+                            Status = "ONLINE",
+                            SortOrder = 2,
+                        },
+                    ],
                 },
                 new FuneralStatus
                 {
@@ -265,9 +290,21 @@ public sealed class RoomStatusDeviceCardsTests
                     Status = "USING",
                     DeceasedId = "dec-2",
                     DeceasedName = "이영희",
+                    PhotoUrl = null,
                     UseDays = 1,
-                    DeviceCount = 2,
-                    OnlineDeviceCount = 2,
+                    DeviceCount = 1,
+                    OnlineDeviceCount = 1,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-vip2-1",
+                            Name = "vip2 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
                 },
                 new FuneralStatus
                 {
@@ -328,8 +365,8 @@ public sealed class RoomStatusDeviceCardsTests
                 TotalRooms = 5,
                 UsingRooms = 2,
                 EmptyRooms = 3,
-                TotalDevices = 7,
-                OnlineDevices = 7,
+                TotalDevices = 5,
+                OnlineDevices = 5,
             },
         };
 
@@ -348,24 +385,44 @@ public sealed class RoomStatusDeviceCardsTests
         var js202Card = html[js202Start..js203Start];
         var js203Card = html[js203Start..];
 
-        Assert.Contains("href=\"/funeral/building/device\"", vip1Card);
-        Assert.Contains("기기 3 대", vip1Card);
+        // 1. 사진이 있는 사용 중 호실(vip1호실): 사진과 이름 모두 고인 링크로 이동하고 하단 고인/기기 링크는 없다.
+        var vip1Href = RoomStatus.DeceasedLinkHref(board.Rooms[0]);
+        Assert.Matches($@"<a class=""fn-card__portrait fn-card__portrait-link""[^>]*href=""{Regex.Escape(vip1Href)}""", vip1Card);
+        Assert.Matches($@"<a class=""fn-card__name fn-card__name-link""[^>]*href=""{Regex.Escape(vip1Href)}""[^>]*>\s*故 김철수\s*</a>", vip1Card);
+        Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-vip1-1""[^>]*>\s*vip1 영정\s*</a>", vip1Card);
+        Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-vip1-2""[^>]*>\s*vip1 미디어\s*</a>", vip1Card);
+        Assert.DoesNotContain("fn-card__links", vip1Card);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", vip1Card);
+        Assert.DoesNotContain("기기 2 대", vip1Card);
 
-        Assert.Contains("href=\"/funeral/building/device\"", vip2Card);
-        Assert.Contains("기기 2 대", vip2Card);
+        // 2. 사진이 없는 사용 중 호실(vip2호실): 기본 사진 영역과 이름 모두 고인 링크로 이동한다.
+        var vip2Href = RoomStatus.DeceasedLinkHref(board.Rooms[1]);
+        Assert.Matches($@"<a class=""fn-card__portrait fn-card__portrait-link""[^>]*href=""{Regex.Escape(vip2Href)}""", vip2Card);
+        Assert.Contains("fn-card__photo-placeholder", vip2Card);
+        Assert.Matches($@"<a class=""fn-card__name fn-card__name-link""[^>]*href=""{Regex.Escape(vip2Href)}""[^>]*>\s*故 이영희\s*</a>", vip2Card);
+        Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-vip2-1""[^>]*>\s*vip2 영정\s*</a>", vip2Card);
+        Assert.DoesNotContain("fn-card__links", vip2Card);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", vip2Card);
 
-        // 빈 호실(js201호실)에도 연결 장비가 1대 있으면 하단 기기대수 링크를 표시한다.
-        Assert.Contains("fn-card__links", js201Card);
-        Assert.Contains("href=\"/funeral/building/device\"", js201Card);
-        Assert.Contains("기기 1 대", js201Card);
+        // 3. 빈 호실(js201호실, js202호실): 하단 기기대수 링크 없이 기기 카드 제목만 링크로 제공한다.
+        Assert.DoesNotContain("fn-card__links", js201Card);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", js201Card);
+        Assert.DoesNotContain("기기 1 대", js201Card);
+        Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-js201""[^>]*>\s*js201 영정\s*</a>", js201Card);
 
-        // DeviceCount가 0이어도 Devices 목록에 장비가 있으면 대수를 복원해 표시한다.
-        Assert.Contains("fn-card__links", js202Card);
-        Assert.Contains("기기 1 대", js202Card);
+        Assert.DoesNotContain("fn-card__links", js202Card);
+        Assert.DoesNotContain("기기 1 대", js202Card);
+        Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-js202""[^>]*>\s*js202 영정\s*</a>", js202Card);
 
-        // 연결 장비가 없는 빈 호실에는 하단 링크 영역을 그리지 않는다.
+        // 4. 연결 장비가 없는 빈 호실에는 하단 링크 영역을 그리지 않는다.
         Assert.DoesNotContain("fn-card__links", js203Card);
         Assert.DoesNotContain("href=\"/funeral/building/device\"", js203Card);
+
+        // 5. 헬퍼 URL 계약 검증
+        Assert.Equal("/funeral/building/device/dev%201", RoomStatus.DeviceDetailHref(new Device { Id = " dev 1 " }));
+        Assert.Null(RoomStatus.DeviceDetailHref(new Device { Id = "   " }));
+        Assert.Equal("영정 1 장비 상세 (MAIN-01)", RoomStatus.DeviceDetailTitle(new Device { Code = "MAIN-01" }, "영정 1"));
+        Assert.Equal("영정 1 장비 상세", RoomStatus.DeviceDetailTitle(new Device { Code = string.Empty }, "영정 1"));
 
         // 백엔드 StatusService 도 호실(d.Room) 경유로 연결된 장비를 범위 조회에서 누락하지 않는다.
         var statusService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "StatusService.cs"));

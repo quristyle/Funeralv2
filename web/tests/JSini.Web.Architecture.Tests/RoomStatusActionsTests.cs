@@ -105,7 +105,7 @@ public sealed class RoomStatusActionsTests
     }
 
     [Fact]
-    public async Task 호실별_카드와_그외_장비_카드는_본문_길이와_무관하게_버튼과_링크를_카드_하단_푸터로_묶어_배치한다()
+    public async Task 호실별_카드와_그외_장비_카드는_본문_길이와_무관하게_하단_버튼을_푸터에_고정하고_하단_링크를_표시하지_않는다()
     {
         var board = new RoomBoard
         {
@@ -125,6 +125,17 @@ public sealed class RoomStatusActionsTests
                     UseDays = 2,
                     DeviceCount = 1,
                     OnlineDeviceCount = 1,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-1",
+                            Name = "특1 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
                 },
                 new FuneralStatus
                 {
@@ -163,8 +174,29 @@ public sealed class RoomStatusActionsTests
                 },
                 new FuneralStatus
                 {
-                    RoomId = "room-empty-plain",
+                    RoomId = "room-empty-dev-only",
                     RoomName = "특4호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    DeviceCount = 1,
+                    OnlineDeviceCount = 1,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-4",
+                            Name = "특4 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-empty-plain",
+                    RoomName = "특5호실",
                     BuildingId = "bld-1",
                     BuildingName = "본관",
                     Status = "EMPTY",
@@ -187,11 +219,11 @@ public sealed class RoomStatusActionsTests
             ],
             Summary = new StatusSummary
             {
-                TotalRooms = 4,
+                TotalRooms = 5,
                 UsingRooms = 1,
-                EmptyRooms = 3,
-                TotalDevices = 3,
-                OnlineDevices = 3,
+                EmptyRooms = 4,
+                TotalDevices = 4,
+                OnlineDevices = 4,
             },
         };
 
@@ -201,10 +233,11 @@ public sealed class RoomStatusActionsTests
         var r2Start = html.IndexOf("특2호실", StringComparison.Ordinal);
         var r3Start = html.IndexOf("특3호실", StringComparison.Ordinal);
         var r4Start = html.IndexOf("특4호실", StringComparison.Ordinal);
+        var r5Start = html.IndexOf("특5호실", StringComparison.Ordinal);
         var otherStart = html.IndexOf("fn-other-device-card", StringComparison.Ordinal);
-        Assert.True(r1Start >= 0 && r2Start > r1Start && r3Start > r2Start && r4Start > r3Start && otherStart > r4Start);
+        Assert.True(r1Start >= 0 && r2Start > r1Start && r3Start > r2Start && r4Start > r3Start && r5Start > r4Start && otherStart > r5Start);
 
-        // 1. 사용 중 호실 카드: 본문(fn-card__facts) 뒤에 fn-card__footer 가 있고, 그 안에 버튼(fn-card__actions)과 링크(fn-card__links)가 함께 들어간다.
+        // 1. 사용 중 호실 카드: 본문(fn-card__facts) 뒤에 fn-card__footer 가 있고 관리 버튼만 들어가며, 하단 고인/기기 링크는 제거된다.
         var r1Chunk = html[r1Start..r2Start];
         var r1FactsIdx = r1Chunk.IndexOf("fn-card__facts", StringComparison.Ordinal);
         var r1FooterStart = r1Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
@@ -215,11 +248,13 @@ public sealed class RoomStatusActionsTests
         Assert.Contains("고인출상", r1Footer);
         Assert.Contains("고인변경", r1Footer);
         Assert.Contains("호실변경", r1Footer);
-        Assert.Contains("fn-card__links", r1Footer);
-        Assert.Contains("고인 자료", r1Footer);
-        Assert.Contains("기기 1 대", r1Footer);
+        Assert.DoesNotContain("fn-card__links", r1Chunk);
+        Assert.DoesNotContain("기기 1 대", r1Chunk);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", r1Chunk);
+        Assert.Contains($"href=\"{RoomStatus.DeceasedLinkHref(board.Rooms[0])}\"", r1Chunk);
+        Assert.Contains("href=\"/funeral/building/device/dev-1\"", r1Chunk);
 
-        // 2. 기기 있는 빈 호실(출상 취소 가능): 출상 취소 버튼이 왼쪽 열(fn-card__empty-col)이 아닌 하단 푸터(fn-card__footer)에 링크와 함께 배치된다.
+        // 2. 기기 있는 빈 호실(출상 취소 가능): 출상 취소 버튼이 하단 푸터(fn-card__footer)에 배치되고 하단 기기대수 링크는 없다.
         var r2Chunk = html[r2Start..r3Start];
         var r2FooterStart = r2Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
         var r2FooterEnd = r2Chunk.IndexOf("</footer>", r2FooterStart, StringComparison.Ordinal);
@@ -228,34 +263,45 @@ public sealed class RoomStatusActionsTests
         var r2Footer = r2Chunk[r2FooterStart..r2FooterEnd];
         Assert.DoesNotContain("출상 취소", r2BeforeFooter);
         Assert.Contains("故 김철수 출상 취소", r2Footer);
-        Assert.Contains("fn-card__links", r2Footer);
-        Assert.Contains("기기 1 대", r2Footer);
+        Assert.DoesNotContain("fn-card__links", r2Chunk);
+        Assert.DoesNotContain("기기 1 대", r2Chunk);
+        Assert.Contains("href=\"/funeral/building/device/dev-2\"", r2BeforeFooter);
 
-        // 3. 기기 없는 빈 호실(출상 취소 가능): 출상 취소 버튼만 있어도 하단 푸터(fn-card__footer)에 배치된다.
+        // 3. 기기 없는 빈 호실(출상 취소 가능): 출상 취소 버튼이 하단 푸터(fn-card__footer)에 배치된다.
         var r3Chunk = html[r3Start..r4Start];
         var r3FooterStart = r3Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
         var r3FooterEnd = r3Chunk.IndexOf("</footer>", r3FooterStart, StringComparison.Ordinal);
         Assert.True(r3FooterStart >= 0 && r3FooterEnd > r3FooterStart);
         var r3Footer = r3Chunk[r3FooterStart..r3FooterEnd];
         Assert.Contains("故 이영희 출상 취소", r3Footer);
-        Assert.DoesNotContain("fn-card__links", r3Footer);
+        Assert.DoesNotContain("fn-card__links", r3Chunk);
 
-        // 4. 버튼도 링크도 없는 빈 호실: 하단 푸터를 그리지 않는다.
-        var r4Chunk = html[r4Start..otherStart];
+        // 4. 기기만 있고 출상 취소 없는 빈 호실: 하단 푸터와 기기대수 링크는 그리지 않고 기기 카드 제목만 링크로 제공한다.
+        var r4Chunk = html[r4Start..r5Start];
         Assert.DoesNotContain("fn-card__footer", r4Chunk);
         Assert.DoesNotContain("fn-card__links", r4Chunk);
+        Assert.DoesNotContain("기기 1 대", r4Chunk);
+        Assert.Contains("href=\"/funeral/building/device/dev-4\"", r4Chunk);
 
-        // 5. 그외 장비 카드도 미디어 버튼과 상세 링크를 하단 푸터(fn-other-device-card__footer)로 묶는다.
+        // 5. 버튼도 기기도 없는 빈 호실: 하단 푸터를 그리지 않는다.
+        var r5Chunk = html[r5Start..otherStart];
+        Assert.DoesNotContain("fn-card__footer", r5Chunk);
+        Assert.DoesNotContain("fn-card__links", r5Chunk);
+
+        // 6. 그외 장비 카드: 미디어 버튼은 하단 푸터(fn-other-device-card__footer)에 고정되고 장비 상세 하단 링크는 제거된다.
         var otherChunk = html[otherStart..];
         var otherFooterStart = otherChunk.IndexOf("<footer class=\"fn-other-device-card__footer\"", StringComparison.Ordinal);
         var otherFooterEnd = otherChunk.IndexOf("</footer>", otherFooterStart, StringComparison.Ordinal);
         Assert.True(otherFooterStart >= 0 && otherFooterEnd > otherFooterStart);
+        var otherHeader = otherChunk[..otherFooterStart];
         var otherFooter = otherChunk[otherFooterStart..otherFooterEnd];
+        Assert.Contains("fn-other-device-card__name-link", otherHeader);
+        Assert.Contains("href=\"/funeral/building/device/common-1\"", otherHeader);
         Assert.Contains("fn-device-card__media", otherFooter);
-        Assert.Contains("fn-other-device-card__foot", otherFooter);
-        Assert.Contains("장비 상세", otherFooter);
+        Assert.DoesNotContain("fn-other-device-card__foot\"", otherChunk);
+        Assert.DoesNotContain(">장비 상세<", otherChunk);
 
-        // 6. CSS 규칙 검증: 카드 푸터가 margin-top: auto 로 본문 길이와 무관하게 아래쪽에 붙는다.
+        // 7. CSS 규칙 검증: 카드 푸터가 margin-top: auto 로 본문 길이와 무관하게 아래쪽에 붙는다.
         var funeralCss = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
         Assert.Contains(".fn-card__footer {", funeralCss, StringComparison.Ordinal);
         Assert.Contains(".fn-other-device-card__footer {", funeralCss, StringComparison.Ordinal);

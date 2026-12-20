@@ -276,10 +276,16 @@
 
                                         @if (room.Occupied)
                                         {
+                                            var deceasedHref = DeceasedLinkHref(room);
+                                            var deceasedTitle = $"故 {room.DeceasedName} 고인 자료";
+
                                             <div class="fn-card__body">
                                                 <div class="fn-card__main">
                                                     <div class="fn-card__deceased">
-                                                        <div class="fn-card__portrait">
+                                                        <a class="fn-card__portrait fn-card__portrait-link"
+                                                           href="@deceasedHref"
+                                                           title="@deceasedTitle"
+                                                           aria-label="@deceasedTitle">
                                                             @if (room.PhotoUrl is { Length: > 0 } photo)
                                                             {
                                                                 @* 영정. 서버가 보정본을 골라 준다. *@
@@ -291,10 +297,14 @@
                                                                     <span class="jsini-icon-user"></span>
                                                                 </div>
                                                             }
-                                                        </div>
+                                                        </a>
 
                                                         <div class="fn-card__person-info">
-                                                            <div class="fn-card__name">故 @room.DeceasedName</div>
+                                                            <a class="fn-card__name fn-card__name-link"
+                                                               href="@deceasedHref"
+                                                               title="@deceasedTitle">
+                                                                故 @room.DeceasedName
+                                                            </a>
                                                             <div class="fn-card__age-line">
                                                                 @if (room.DeceasedAge is not null)
                                                                 {
@@ -327,8 +337,8 @@
                                                     <dt>사용</dt><dd>@room.UseDays 일</dd>
                                                 </dl>
 
-                                                <footer class="fn-card__footer">
-                                                    <PermissionView Action="MenuAction.Update">
+                                                <PermissionView Action="MenuAction.Update">
+                                                    <footer class="fn-card__footer">
                                                         <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
                                                             <DxButton Text="고인출상"
                                                                       RenderStyle="ButtonRenderStyle.Danger"
@@ -346,20 +356,8 @@
                                                                       IconCssClass="jsini-icon-home"
                                                                       Click="@(() => OpenMoveRoomAsync(room))" />
                                                         </div>
-                                                    </PermissionView>
-
-                                                    <div class="fn-card__links">
-                                                        <a href="/funeral/deceased?keyword=@Uri.EscapeDataString(room.DeceasedName ?? string.Empty)">
-                                                            <span class="jsini-icon-user" aria-hidden="true"></span>고인 자료
-                                                        </a>
-                                                        @if (deviceCount > 0)
-                                                        {
-                                                            <a href="/funeral/building/device">
-                                                                <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
-                                                            </a>
-                                                        }
-                                                    </div>
-                                                </footer>
+                                                    </footer>
+                                                </PermissionView>
                                             </div>
                                         }
                                         else
@@ -398,35 +396,23 @@
                                                     }
                                                 }
 
-                                                @if (hasCancelDeparture || deviceCount > 0)
+                                                @if (hasCancelDeparture)
                                                 {
                                                     <footer class="fn-card__footer">
-                                                        @if (hasCancelDeparture)
-                                                        {
-                                                            <div class="fn-card__cancel-box">
-                                                                <div class="fn-card__cancel-note">
-                                                                    <span class="jsini-icon-undo" aria-hidden="true"></span>
-                                                                    출상 취소 가능
+                                                        <div class="fn-card__cancel-box">
+                                                            <div class="fn-card__cancel-note">
+                                                                <span class="jsini-icon-undo" aria-hidden="true"></span>
+                                                                출상 취소 가능
+                                                            </div>
+                                                            <PermissionView Action="MenuAction.Update">
+                                                                <div class="fn-card__actions fn-card__actions--cancel" role="group" aria-label="출상 취소">
+                                                                    <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                                                              IconCssClass="jsini-icon-undo"
+                                                                              Click="@(() => CancelDepartureAsync(room))" />
                                                                 </div>
-                                                                <PermissionView Action="MenuAction.Update">
-                                                                    <div class="fn-card__actions fn-card__actions--cancel" role="group" aria-label="출상 취소">
-                                                                        <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                                                                  RenderStyle="ButtonRenderStyle.Secondary"
-                                                                                  IconCssClass="jsini-icon-undo"
-                                                                                  Click="@(() => CancelDepartureAsync(room))" />
-                                                                    </div>
-                                                                </PermissionView>
-                                                            </div>
-                                                        }
-
-                                                        @if (deviceCount > 0)
-                                                        {
-                                                            <div class="fn-card__links">
-                                                                <a href="/funeral/building/device">
-                                                                    <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
-                                                                </a>
-                                                            </div>
-                                                        }
+                                                            </PermissionView>
+                                                        </div>
                                                     </footer>
                                                 }
                                             </div>
@@ -649,6 +635,7 @@
                 @foreach (var device in devices)
                 {
                     var deviceName = DeviceDisplayName(device);
+                    var deviceDetailHref = DeviceDetailHref(device);
                     var typeLabel = DeviceTypeLabel(device.DeviceType);
                     var videoAbbr = ResolveActiveVideoAbbreviation(device);
                     var musicAbbr = ResolveActiveMusicAbbreviation(device);
@@ -659,11 +646,11 @@
                         <header class="fn-device-card__head">
                             <span class="fn-device-card__identity">
                                 <DeviceLed Status="@device.Status" />
-                                @if (!string.IsNullOrWhiteSpace(device.Id))
+                                @if (deviceDetailHref is not null)
                                 {
-                                    <a class="fn-device-card__name"
-                                       href="@($"/funeral/building/device/{device.Id}")"
-                                       title="@($"{deviceName}{(string.IsNullOrWhiteSpace(device.Code) ? "" : $" ({device.Code})")}")">
+                                    <a class="fn-device-card__name fn-device-card__name-link"
+                                       href="@deviceDetailHref"
+                                       title="@DeviceDetailTitle(device, deviceName)">
                                         @deviceName
                                     </a>
                                 }
@@ -718,6 +705,7 @@
             @foreach (var device in devices)
             {
                 var deviceName = DeviceDisplayName(device);
+                var deviceDetailHref = DeviceDetailHref(device);
                 var typeLabel = DeviceTypeLabel(device.DeviceType);
                 var scopeLabel = CommonDeviceScopeLabel(device);
                 var statusLabel = DeviceStatusLabel(device.Status);
@@ -737,11 +725,11 @@
                         <div class="fn-other-device-card__title-wrap">
                             <div class="fn-other-device-card__identity">
                                 <DeviceLed Status="@device.Status" />
-                                @if (!string.IsNullOrWhiteSpace(device.Id))
+                                @if (deviceDetailHref is not null)
                                 {
-                                    <a class="fn-other-device-card__name"
-                                       href="@($"/funeral/building/device/{device.Id}")"
-                                       title="@($"{deviceName}{(string.IsNullOrWhiteSpace(device.Code) ? "" : $" ({device.Code})")}")">
+                                    <a class="fn-other-device-card__name fn-other-device-card__name-link"
+                                       href="@deviceDetailHref"
+                                       title="@DeviceDetailTitle(device, deviceName)">
                                         @deviceName
                                     </a>
                                 }
@@ -820,15 +808,6 @@
                                 <span class="fn-device-media-btn__value">@(hasMusic ? musicAbbr : "미사용")</span>
                             </button>
                         </div>
-
-                        @if (!string.IsNullOrWhiteSpace(device.Id))
-                        {
-                            <div class="fn-other-device-card__foot">
-                                <a href="@($"/funeral/building/device/{device.Id}")">
-                                    <span class="jsini-icon-image" aria-hidden="true"></span>장비 상세
-                                </a>
-                            </div>
-                        }
                     </footer>
                 </article>
             }

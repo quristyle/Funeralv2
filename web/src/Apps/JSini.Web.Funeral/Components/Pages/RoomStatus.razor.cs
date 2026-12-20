@@ -270,6 +270,19 @@ public partial class RoomStatus
         return string.IsNullOrWhiteSpace(device.Code) ? "기기" : device.Code.Trim();
     }
 
+    internal static string DeceasedLinkHref(FuneralStatus room)
+        => $"/funeral/deceased?keyword={Uri.EscapeDataString(room.DeceasedName ?? string.Empty)}";
+
+    internal static string? DeviceDetailHref(Device device)
+        => string.IsNullOrWhiteSpace(device.Id)
+            ? null
+            : $"/funeral/building/device/{Uri.EscapeDataString(device.Id.Trim())}";
+
+    internal static string DeviceDetailTitle(Device device, string deviceName)
+        => string.IsNullOrWhiteSpace(device.Code)
+            ? $"{deviceName} 장비 상세"
+            : $"{deviceName} 장비 상세 ({device.Code.Trim()})";
+
     internal static string DeviceTypeLabel(string? deviceType)
     {
         if (string.IsNullOrWhiteSpace(deviceType))
