@@ -47,15 +47,16 @@ public partial class RoomStatus
         int TotalCount,
         int UsingCount,
         int EmptyCount,
-        int OfflineRoomCount);
+        int OfflineRoomCount,
+        BuildingLink? Link = null);
 
-    internal sealed record BuildingCardLink(string Title, string Href, bool IsExternal);
+    internal sealed record BuildingLink(string Title, string Href, bool IsExternal);
 
-    /// <summary>해당 건물의 링크 제목과 URL 이 모두 있고 안전한 주소일 때만 카드 링크 정보를 만든다.</summary>
-    internal static BuildingCardLink? ResolveBuildingLink(FuneralStatus room)
+    /// <summary>해당 건물의 링크 제목과 URL 이 모두 있고 안전한 주소일 때만 건물 링크 정보를 만든다.</summary>
+    internal static BuildingLink? ResolveBuildingLink(FuneralStatus room)
         => ResolveBuildingLink(room.BuildingLinkTitle, room.BuildingLinkUrl);
 
-    internal static BuildingCardLink? ResolveBuildingLink(string? title, string? rawUrl)
+    internal static BuildingLink? ResolveBuildingLink(string? title, string? rawUrl)
     {
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(rawUrl))
         {
@@ -71,7 +72,7 @@ public partial class RoomStatus
         var isExternal = href.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
             || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
-        return new BuildingCardLink(title.Trim(), href, isExternal);
+        return new BuildingLink(title.Trim(), href, isExternal);
     }
 
     internal static string? NormalizeSafeUrl(string? rawUrl)
@@ -312,6 +313,9 @@ public partial class RoomStatus
                     ?? "건물 미지정";
                 var usingCount = list.Count(r => r.Occupied);
                 var offlineRoomCount = list.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
+                var link = list
+                    .Select(ResolveBuildingLink)
+                    .FirstOrDefault(l => l is not null);
 
                 return new BuildingRoomSection(
                     Key: g.Key,
@@ -320,7 +324,8 @@ public partial class RoomStatus
                     TotalCount: list.Count,
                     UsingCount: usingCount,
                     EmptyCount: list.Count - usingCount,
-                    OfflineRoomCount: offlineRoomCount);
+                    OfflineRoomCount: offlineRoomCount,
+                    Link: link);
             })];
     }
 

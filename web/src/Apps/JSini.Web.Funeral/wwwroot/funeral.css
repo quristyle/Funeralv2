@@ -159,19 +159,28 @@
 }
 
 .fn-building-section__head {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
   margin: 0;
+  background: color-mix(in srgb, var(--jsini-accent) 4%, var(--jsini-surface));
+}
+
+.fn-building-section.is-expanded .fn-building-section__head {
+  border-bottom: 1px solid var(--jsini-border);
 }
 
 .fn-building-section__toggle {
   display: flex;
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 0.65rem 1rem;
   padding: 0.8rem 1rem;
   border: 0;
-  background: color-mix(in srgb, var(--jsini-accent) 4%, var(--jsini-surface));
+  background: transparent;
   color: var(--jsini-text);
   text-align: left;
   cursor: pointer;
@@ -187,8 +196,51 @@
   outline-offset: -3px;
 }
 
-.fn-building-section.is-expanded .fn-building-section__toggle {
-  border-bottom: 1px solid var(--jsini-border);
+.fn-building-section__actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  max-width: 40%;
+  padding: 0.45rem 1rem 0.45rem 0.65rem;
+  border-left: 1px solid var(--jsini-border);
+}
+
+.fn-building-section__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 35%, var(--jsini-border));
+  border-radius: 999px;
+  background: var(--jsini-surface-raised, var(--jsini-surface));
+  color: var(--jsini-accent);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.fn-building-section__link:hover {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 10%, var(--jsini-surface));
+  text-decoration: none;
+}
+
+.fn-building-section__link:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--jsini-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+.fn-building-section__link [class*='jsini-icon-'] {
+  flex: 0 0 auto;
+}
+
+.fn-building-section__link-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .fn-building-section__title {
@@ -2295,7 +2347,6 @@ a.fn-device-card__name:hover {
   font-size: var(--jsini-fs-xs);
 }
 .fn-card__links a { display: inline-flex; align-items: center; gap: 0.25rem; }
-.fn-card__building-link { max-width: 100%; overflow-wrap: anywhere; }
 .fn-building-link {
   display: inline-block;
   max-width: 100%;
@@ -2326,7 +2377,16 @@ a.fn-device-card__name:hover {
   .fn-card__main { grid-template-columns: minmax(84px, 96px) minmax(0, 1fr); gap: 0.6rem; }
   .fn-equipment-status { white-space: normal; text-align: right; }
   .fn-board-toolbar { padding: 0.6rem; }
+  .fn-building-section__head { flex-wrap: wrap; }
   .fn-building-section__toggle { padding: 0.7rem 0.85rem; }
+  .fn-building-section__actions {
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-end;
+    padding: 0.45rem 0.85rem;
+    border-left: 0;
+    border-top: 1px solid var(--jsini-border);
+  }
   .fn-building-section__body { padding: 0.75rem; }
 }
 
@@ -2340,7 +2400,8 @@ a.fn-device-card__name:hover {
   .fn-device-media-btn,
   .fn-media-picker__item,
   .fn-building-section__toggle,
-  .fn-building-section__chevron { transition: none; }
+  .fn-building-section__chevron,
+  .fn-building-section__link { transition: none; }
 }
 
 /* 자료실 첨부 목록 안의 「빼기」 단추 자리. */

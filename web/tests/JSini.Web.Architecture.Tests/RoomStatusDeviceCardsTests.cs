@@ -363,7 +363,7 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.Contains("fn-card__links", js202Card);
         Assert.Contains("기기 1 대", js202Card);
 
-        // 연결 장비도 건물 링크도 없는 빈 호실에는 하단 링크 영역을 그리지 않는다.
+        // 연결 장비가 없는 빈 호실에는 하단 링크 영역을 그리지 않는다.
         Assert.DoesNotContain("fn-card__links", js203Card);
         Assert.DoesNotContain("href=\"/funeral/building/device\"", js203Card);
 

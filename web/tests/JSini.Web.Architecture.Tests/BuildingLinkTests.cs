@@ -20,7 +20,7 @@ namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
 /// 건물관리(<c>/funeral/building/info</c>)의 링크제목·링크URL 관리와
-/// 빈소현황(<c>/funeral/room-status</c>) 카드의 건물 링크 표시 계약을 검증한다.
+/// 빈소현황(<c>/funeral/room-status</c>) 건물 아코디언 헤더 오른쪽의 건물 링크 표시 계약을 검증한다.
 /// </summary>
 public sealed class BuildingLinkTests
 {
@@ -92,7 +92,7 @@ public sealed class BuildingLinkTests
     }
 
     [Fact]
-    public async Task 빈소현황_카드는_해당_건물의_링크제목과_URL이_있으면_사용중과_빈호실_모두에_링크를_표시한다()
+    public async Task 빈소현황은_건물_링크를_각_카드가_아니라_건물_아코디언_헤더_오른쪽에_표시한다()
     {
         var board = new RoomBoard
         {
@@ -150,41 +150,106 @@ public sealed class BuildingLinkTests
             },
         };
 
+        var sections = RoomStatus.BuildBuildingSections(board.Rooms);
+        Assert.Equal(3, sections.Count);
+        Assert.NotNull(sections[0].Link);
+        Assert.Equal("본관 홈페이지", sections[0].Link!.Title);
+        Assert.Equal("https://example.com/main", sections[0].Link!.Href);
+        Assert.True(sections[0].Link!.IsExternal);
+        Assert.Null(sections[1].Link);
+        Assert.NotNull(sections[2].Link);
+        Assert.Equal("내부 안내", sections[2].Link!.Title);
+        Assert.Equal("/funeral/info/room-history", sections[2].Link!.Href);
+        Assert.False(sections[2].Link!.IsExternal);
+
         var html = await RenderRoomStatusAsync(board);
 
-        var card1Start = html.IndexOf("특1호실", StringComparison.Ordinal);
-        var card2Start = html.IndexOf("특2호실", StringComparison.Ordinal);
-        var card3Start = html.IndexOf("신관 101호", StringComparison.Ordinal);
-        var card4Start = html.IndexOf("별관 101호", StringComparison.Ordinal);
-        Assert.True(card1Start >= 0 && card2Start > card1Start && card3Start > card2Start && card4Start > card3Start);
+        var mainStart = html.IndexOf("본관 빈소 현황", StringComparison.Ordinal);
+        var annexStart = html.IndexOf("신관 빈소 현황", StringComparison.Ordinal);
+        var sideStart = html.IndexOf("별관 빈소 현황", StringComparison.Ordinal);
+        Assert.True(mainStart >= 0 && annexStart > mainStart && sideStart > annexStart);
 
-        var card1 = html[card1Start..card2Start];
-        var card2 = html[card2Start..card3Start];
-        var card3 = html[card3Start..card4Start];
-        var card4 = html[card4Start..];
+        var mainSection = html[mainStart..annexStart];
+        var annexSection = html[annexStart..sideStart];
+        var sideSection = html[sideStart..];
 
-        // 본관 사용 중 카드: 외부 링크 + 새 창 + 링크제목
-        Assert.Contains("fn-card__building-link", card1);
-        Assert.Contains("href=\"https://example.com/main\"", card1);
-        Assert.Contains("target=\"_blank\"", card1);
-        Assert.Contains("rel=\"noopener noreferrer\"", card1);
-        Assert.Contains("본관 홈페이지", card1);
+        // 본관: 아코디언 헤더의 토글 버튼 뒤에 오른쪽 링크 영역이 한 번 표시되고, 개별 호실 카드에는 표시되지 않는다.
+        var mainHeaderEnd = mainSection.IndexOf("</header>", StringComparison.Ordinal);
+        Assert.True(mainHeaderEnd > 0);
+        var mainHeader = mainSection[..mainHeaderEnd];
+        var mainBody = mainSection[mainHeaderEnd..];
 
-        // 본관 빈 호실 카드: 동일하게 건물 링크 표시
-        Assert.Contains("fn-card__building-link", card2);
-        Assert.Contains("href=\"https://example.com/main\"", card2);
-        Assert.Contains("target=\"_blank\"", card2);
-        Assert.Contains("본관 홈페이지", card2);
+        var mainToggleEnd = mainHeader.IndexOf("</button>", StringComparison.Ordinal);
+        var mainActionsIdx = mainHeader.IndexOf("fn-building-section__actions", StringComparison.Ordinal);
+        Assert.True(mainToggleEnd > 0 && mainActionsIdx > mainToggleEnd);
 
-        // 신관 카드: URL 이 없으므로 건물 링크를 표시하지 않는다.
-        Assert.DoesNotContain("fn-card__building-link", card3);
-        Assert.DoesNotContain("제목만 있음", card3);
+        Assert.Contains("fn-building-section__link", mainHeader);
+        Assert.Contains("href=\"https://example.com/main\"", mainHeader);
+        Assert.Contains("target=\"_blank\"", mainHeader);
+        Assert.Contains("rel=\"noopener noreferrer\"", mainHeader);
+        Assert.Contains("본관 홈페이지", mainHeader);
 
-        // 별관 카드: 내부 경로는 target="_blank" 없이 링크 표시
-        Assert.Contains("fn-card__building-link", card4);
-        Assert.Contains("href=\"/funeral/info/room-history\"", card4);
-        Assert.DoesNotContain("target=\"_blank\"", card4);
-        Assert.Contains("내부 안내", card4);
+        Assert.Contains("특1호실", mainBody);
+        Assert.Contains("특2호실", mainBody);
+        Assert.DoesNotContain("fn-card__building-link", mainBody);
+        Assert.DoesNotContain("fn-building-section__link", mainBody);
+        Assert.DoesNotContain("https://example.com/main", mainBody);
+        Assert.DoesNotContain("본관 홈페이지", mainBody);
+
+        // 신관: URL 이 없으므로 헤더와 본문 모두 링크를 표시하지 않는다.
+        Assert.DoesNotContain("fn-building-section__actions", annexSection);
+        Assert.DoesNotContain("fn-building-section__link", annexSection);
+        Assert.DoesNotContain("제목만 있음", annexSection);
+
+        // 별관: 내부 경로는 아코디언 헤더 오른쪽에 target="_blank" 없이 표시되고 카드에는 표시되지 않는다.
+        var sideHeaderEnd = sideSection.IndexOf("</header>", StringComparison.Ordinal);
+        Assert.True(sideHeaderEnd > 0);
+        var sideHeader = sideSection[..sideHeaderEnd];
+        var sideBody = sideSection[sideHeaderEnd..];
+
+        Assert.Contains("fn-building-section__link", sideHeader);
+        Assert.Contains("href=\"/funeral/info/room-history\"", sideHeader);
+        Assert.DoesNotContain("target=\"_blank\"", sideHeader);
+        Assert.Contains("내부 안내", sideHeader);
+
+        Assert.Contains("별관 101호", sideBody);
+        Assert.DoesNotContain("내부 안내", sideBody);
+        Assert.DoesNotContain("/funeral/info/room-history", sideBody);
+    }
+
+    [Fact]
+    public async Task 건물_아코디언을_접어도_헤더_오른쪽의_건물_링크는_계속_표시된다()
+    {
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-1",
+                    RoomName = "특1호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    BuildingLinkTitle = "본관 홈페이지",
+                    BuildingLinkUrl = "https://example.com/main",
+                    Status = "EMPTY",
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 1,
+                UsingRooms = 0,
+                EmptyRooms = 1,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board, collapsedKeys: ["bld-1"]);
+
+        Assert.Contains("aria-expanded=\"false\"", html);
+        Assert.Contains("fn-building-section__link", html);
+        Assert.Contains("href=\"https://example.com/main\"", html);
+        Assert.Contains("본관 홈페이지", html);
+        Assert.DoesNotContain("특1호실", html);
     }
 
     [Fact]
@@ -229,12 +294,13 @@ public sealed class BuildingLinkTests
         return services.BuildServiceProvider();
     }
 
-    private static async Task<string> RenderRoomStatusAsync(RoomBoard board)
+    private static async Task<string> RenderRoomStatusAsync(RoomBoard board, IReadOnlyList<string>? collapsedKeys = null)
     {
         await using var provider = CreateServices();
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
 
         StubRoomStatus.NextBoard = board;
+        StubRoomStatus.InitialCollapsedKeys = collapsedKeys ?? [];
 
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
@@ -247,6 +313,7 @@ public sealed class BuildingLinkTests
     private sealed class StubRoomStatus : RoomStatus
     {
         public static RoomBoard? NextBoard { get; set; }
+        public static IReadOnlyList<string> InitialCollapsedKeys { get; set; } = [];
 
         protected override Task OnInitializedAsync()
         {
@@ -254,6 +321,12 @@ public sealed class BuildingLinkTests
                 .SetValue(this, NextBoard);
             typeof(RoomStatus).GetField("_rooms", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(this, (IReadOnlyList<FuneralStatus>)(NextBoard?.Rooms ?? []));
+
+            foreach (var key in InitialCollapsedKeys)
+            {
+                ToggleBuilding(key);
+            }
+
             return Task.CompletedTask;
         }
     }

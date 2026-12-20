@@ -193,6 +193,19 @@
                                 }
                             </span>
                         </button>
+                        @if (building.Link is { } buildingLink)
+                        {
+                            <div class="fn-building-section__actions">
+                                <a class="fn-building-section__link"
+                                   href="@buildingLink.Href"
+                                   target="@(buildingLink.IsExternal ? "_blank" : null)"
+                                   rel="@(buildingLink.IsExternal ? "noopener noreferrer" : null)"
+                                   title="@buildingLink.Title">
+                                    <span class="@(buildingLink.IsExternal ? "jsini-icon-open-in-new" : "jsini-icon-link")" aria-hidden="true"></span>
+                                    <span class="fn-building-section__link-text">@buildingLink.Title</span>
+                                </a>
+                            </div>
+                        }
                     </header>
 
                     @if (!collapsed)
@@ -205,7 +218,6 @@
                                     var deviceCount = DeviceCountOf(room);
                                     var onlineDeviceCount = OnlineDeviceCountOf(room);
                                     var hasDeviceAlert = deviceCount > 0 && onlineDeviceCount < deviceCount;
-                                    var buildingLink = ResolveBuildingLink(room);
 
                                     <article class="fn-card @(room.Occupied ? "fn-card--in-use" : "fn-card--empty") @(hasDeviceAlert ? "fn-card--device-alert" : "")"
                                              aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
@@ -312,15 +324,6 @@
                                                             <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
                                                         </a>
                                                     }
-                                                    @if (buildingLink is not null)
-                                                    {
-                                                        <a class="fn-card__building-link"
-                                                           href="@buildingLink.Href"
-                                                           target="@(buildingLink.IsExternal ? "_blank" : null)"
-                                                           rel="@(buildingLink.IsExternal ? "noopener noreferrer" : null)">
-                                                            <span class="@(buildingLink.IsExternal ? "jsini-icon-open-in-new" : "jsini-icon-link")" aria-hidden="true"></span>@buildingLink.Title
-                                                        </a>
-                                                    }
                                                 </div>
                                             </div>
                                         }
@@ -386,24 +389,12 @@
                                                     }
                                                 }
 
-                                                @if (deviceCount > 0 || buildingLink is not null)
+                                                @if (deviceCount > 0)
                                                 {
                                                     <div class="fn-card__links">
-                                                        @if (deviceCount > 0)
-                                                        {
-                                                            <a href="/funeral/building/device">
-                                                                <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
-                                                            </a>
-                                                        }
-                                                        @if (buildingLink is not null)
-                                                        {
-                                                            <a class="fn-card__building-link"
-                                                               href="@buildingLink.Href"
-                                                               target="@(buildingLink.IsExternal ? "_blank" : null)"
-                                                               rel="@(buildingLink.IsExternal ? "noopener noreferrer" : null)">
-                                                                <span class="@(buildingLink.IsExternal ? "jsini-icon-open-in-new" : "jsini-icon-link")" aria-hidden="true"></span>@buildingLink.Title
-                                                            </a>
-                                                        }
+                                                        <a href="/funeral/building/device">
+                                                            <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
+                                                        </a>
                                                     </div>
                                                 }
                                             </div>
