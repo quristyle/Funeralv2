@@ -105,25 +105,51 @@
                     Text="@($"장비가 다 안 붙은 호실이 {OfflineRooms}곳 있습니다.")" />
     }
 
+    var shown = Shown;
+    var buildingSections = BuildBuildingSections(shown);
+
     <div class="fn-board-toolbar">
         <div class="fn-board-toolbar__result" role="status" aria-live="polite">
-            <strong>@Shown.Count</strong>개 호실 표시
-            <span class="fn-board-toolbar__hint">전체 @(_board.Summary.TotalRooms)개 중 조건에 맞는 호실</span>
+            <strong>@shown.Count</strong>개 호실 표시
+            <span class="fn-board-toolbar__hint">
+                전체 @(_board.Summary.TotalRooms)개 중 조건에 맞는 호실
+                @if (buildingSections.Count > 0)
+                {
+                    <span>· @(buildingSections.Count)개 건물</span>
+                }
+            </span>
         </div>
-        <div class="jsini-refresh-status" aria-label="자료 갱신 상태">
-            <span class="jsini-icon-refresh" aria-hidden="true"></span>
-            <span>마지막 갱신: @_lastRefreshAt.Kst("yyyy-MM-dd HH:mm:ss", "아직 없음")</span>
-            @if (_backgroundRefreshError)
+        <div class="fn-board-toolbar__right">
+            @if (buildingSections.Count > 0)
             {
-                <span class="jsini-refresh-status__error">
-                    <span class="jsini-icon-close-circle" aria-hidden="true"></span>
-                    자동 갱신 실패 · 마지막 자료 표시 중
-                </span>
+                <div class="fn-board-toolbar__accordion" role="group" aria-label="건물 섹션 펼침 제어">
+                    <DxButton Text="모두 펼치기"
+                              RenderStyle="ButtonRenderStyle.Secondary"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Enabled="@(!AllBuildingsExpanded(buildingSections))"
+                              Click="@ExpandAllBuildings" />
+                    <DxButton Text="모두 접기"
+                              RenderStyle="ButtonRenderStyle.Secondary"
+                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                              Enabled="@(!AllBuildingsCollapsed(buildingSections))"
+                              Click="@(() => CollapseAllBuildings(buildingSections))" />
+                </div>
             }
+            <div class="jsini-refresh-status" aria-label="자료 갱신 상태">
+                <span class="jsini-icon-refresh" aria-hidden="true"></span>
+                <span>마지막 갱신: @_lastRefreshAt.Kst("yyyy-MM-dd HH:mm:ss", "아직 없음")</span>
+                @if (_backgroundRefreshError)
+                {
+                    <span class="jsini-refresh-status__error">
+                        <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                        자동 갱신 실패 · 마지막 자료 표시 중
+                    </span>
+                }
+            </div>
         </div>
     </div>
 
-    @if (Shown.Count == 0)
+    @if (shown.Count == 0)
     {
         <div class="fn-board-empty" role="status">
             <span class="jsini-icon-search" aria-hidden="true"></span>
@@ -132,134 +158,179 @@
     }
     else
     {
-        <div class="fn-board" aria-label="빈소 카드 목록">
-        @foreach (var room in Shown)
-        {
-            var hasDeviceAlert = room.DeviceCount > 0 && room.OnlineDeviceCount < room.DeviceCount;
+        <div class="fn-building-sections" aria-label="건물별 빈소 현황">
+            @for (var sectionIndex = 0; sectionIndex < buildingSections.Count; sectionIndex++)
+            {
+                var building = buildingSections[sectionIndex];
+                var buildingKey = building.Key;
+                var collapsed = IsBuildingCollapsed(buildingKey);
+                var panelId = $"fn-building-panel-{sectionIndex}";
 
-            <article class="fn-card @(room.Occupied ? "fn-card--in-use" : "fn-card--empty") @(hasDeviceAlert ? "fn-card--device-alert" : "")"
-                     aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
-                <header class="fn-card__head">
-                    <div class="fn-card__room-wrap">
-                        <span class="fn-card__room">@room.RoomName</span>
-                        <span class="fn-card__occupancy">
-                            <span class="@(room.Occupied ? "jsini-icon-user" : "jsini-icon-subtract")" aria-hidden="true"></span>
-                            @(room.Occupied ? "사용 중" : "빈 호실")
-                        </span>
-                    </div>
-                    <div class="fn-card__badges" aria-label="호실 상태">
-                        @if (room.DeviceCount > 0)
-                        {
-                            <span class="fn-equipment-status @(hasDeviceAlert ? "fn-equipment-status--fault" : "fn-equipment-status--ok")">
-                                <span class="@(hasDeviceAlert ? "jsini-icon-close-circle" : "jsini-icon-check-circle")" aria-hidden="true"></span>
-                                <span>@(hasDeviceAlert ? "장비 이상" : "장비 정상")</span>
-                                <span class="fn-equipment-status__count">@room.OnlineDeviceCount/@room.DeviceCount</span>
+                <section class="fn-building-section @(collapsed ? "is-collapsed" : "is-expanded")"
+                         @key="buildingKey"
+                         aria-label="@($"{building.Name} 빈소 현황")">
+                    <header class="fn-building-section__head">
+                        <button type="button"
+                                class="fn-building-section__toggle"
+                                aria-expanded="@(collapsed ? "false" : "true")"
+                                aria-controls="@panelId"
+                                @onclick="@(() => ToggleBuilding(buildingKey))">
+                            <span class="fn-building-section__title">
+                                <span class="fn-building-section__chevron jsini-icon-chevron-down" aria-hidden="true"></span>
+                                <span class="fn-building-section__icon jsini-icon-home" aria-hidden="true"></span>
+                                <span class="fn-building-section__name">@building.Name</span>
                             </span>
-                        }
-                    </div>
-                </header>
+                            <span class="fn-building-section__stats" aria-label="@($"{building.Name} 호실 요약")">
+                                <span class="fn-building-pill fn-building-pill--total">전체 @building.TotalCount</span>
+                                <span class="fn-building-pill fn-building-pill--in-use">사용 중 @building.UsingCount</span>
+                                <span class="fn-building-pill fn-building-pill--empty">빈 호실 @building.EmptyCount</span>
+                                @if (building.OfflineRoomCount > 0)
+                                {
+                                    <span class="fn-building-pill fn-building-pill--alert">
+                                        <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                                        장비 이상 @building.OfflineRoomCount
+                                    </span>
+                                }
+                            </span>
+                        </button>
+                    </header>
 
-                @if (room.Occupied)
-                {
-                    <div class="fn-card__body">
-                        <div class="fn-card__person">
-                            @if (room.PhotoUrl is { Length: > 0 } photo)
-                            {
-                                @* 영정. 서버가 보정본을 골라 준다. *@
-                                <img class="fn-card__photo" src="@FileDownload.RelayUrl(photo)" alt="" loading="lazy" />
-                            }
+                    @if (!collapsed)
+                    {
+                        <div id="@panelId" class="fn-building-section__body">
+                            <div class="fn-board" aria-label="@($"{building.Name} 빈소 카드 목록")">
+                                @foreach (var room in building.Rooms)
+                                {
+                                    var hasDeviceAlert = room.DeviceCount > 0 && room.OnlineDeviceCount < room.DeviceCount;
 
-                            <div class="fn-card__person-info">
-                                <div class="fn-card__name">故 @room.DeceasedName</div>
-                                <div class="fn-card__sub">
-                                    @Gender(room.DeceasedGender)
-                                    @if (room.DeceasedAge is not null)
-                                    {
-                                        @* `is { } age` 로 잡은 이름은 Razor 조각 안에서 안 보여 값을 다시 읽는다. *@
-                                        <span>· @room.DeceasedAge 세</span>
-                                    }
-                                    @if (!string.IsNullOrWhiteSpace(room.Religion))
-                                    {
-                                        <span>· @room.Religion</span>
-                                    }
-                                </div>
+                                    <article class="fn-card @(room.Occupied ? "fn-card--in-use" : "fn-card--empty") @(hasDeviceAlert ? "fn-card--device-alert" : "")"
+                                             aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
+                                        <header class="fn-card__head">
+                                            <div class="fn-card__room-wrap">
+                                                <span class="fn-card__room">@room.RoomName</span>
+                                                <span class="fn-card__occupancy">
+                                                    <span class="@(room.Occupied ? "jsini-icon-user" : "jsini-icon-subtract")" aria-hidden="true"></span>
+                                                    @(room.Occupied ? "사용 중" : "빈 호실")
+                                                </span>
+                                            </div>
+                                            <div class="fn-card__badges" aria-label="호실 상태">
+                                                @if (room.DeviceCount > 0)
+                                                {
+                                                    <span class="fn-equipment-status @(hasDeviceAlert ? "fn-equipment-status--fault" : "fn-equipment-status--ok")">
+                                                        <span class="@(hasDeviceAlert ? "jsini-icon-close-circle" : "jsini-icon-check-circle")" aria-hidden="true"></span>
+                                                        <span>@(hasDeviceAlert ? "장비 이상" : "장비 정상")</span>
+                                                        <span class="fn-equipment-status__count">@room.OnlineDeviceCount/@room.DeviceCount</span>
+                                                    </span>
+                                                }
+                                            </div>
+                                        </header>
+
+                                        @if (room.Occupied)
+                                        {
+                                            <div class="fn-card__body">
+                                                <div class="fn-card__person">
+                                                    @if (room.PhotoUrl is { Length: > 0 } photo)
+                                                    {
+                                                        @* 영정. 서버가 보정본을 골라 준다. *@
+                                                        <img class="fn-card__photo" src="@FileDownload.RelayUrl(photo)" alt="" loading="lazy" />
+                                                    }
+
+                                                    <div class="fn-card__person-info">
+                                                        <div class="fn-card__name">故 @room.DeceasedName</div>
+                                                        <div class="fn-card__sub">
+                                                            @Gender(room.DeceasedGender)
+                                                            @if (room.DeceasedAge is not null)
+                                                            {
+                                                                @* `is { } age` 로 잡은 이름은 Razor 조각 안에서 안 보여 값을 다시 읽는다. *@
+                                                                <span>· @room.DeceasedAge 세</span>
+                                                            }
+                                                            @if (!string.IsNullOrWhiteSpace(room.Religion))
+                                                            {
+                                                                <span>· @room.Religion</span>
+                                                            }
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <dl class="fn-card__facts">
+                                                    <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
+                                                    <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
+                                                    <dt>입관</dt><dd>@Fmt(room.CoffinTime)</dd>
+                                                    <dt>발인</dt><dd>@Fmt(room.DischargeTime)</dd>
+                                                    <dt>장지</dt><dd>@(room.BurialPlace ?? "-")</dd>
+                                                    <dt>사용</dt><dd>@room.UseDays 일</dd>
+                                                </dl>
+
+                                                <PermissionView Action="MenuAction.Update">
+                                                    <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
+                                                        <DxButton Text="고인출상"
+                                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  IconCssClass="jsini-icon-export"
+                                                                  Click="@(() => DepartAsync(room))" />
+                                                        <DxButton Text="고인변경"
+                                                                  RenderStyle="ButtonRenderStyle.Primary"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  IconCssClass="jsini-icon-user"
+                                                                  Click="@(() => OpenReplaceDeceased(room))" />
+                                                        <DxButton Text="호실변경"
+                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  IconCssClass="jsini-icon-home"
+                                                                  Click="@(() => OpenMoveRoomAsync(room))" />
+                                                    </div>
+                                                </PermissionView>
+
+                                                <div class="fn-card__links">
+                                                    <a href="/funeral/deceased?keyword=@Uri.EscapeDataString(room.DeceasedName ?? string.Empty)">
+                                                        <span class="jsini-icon-user" aria-hidden="true"></span>고인 자료
+                                                    </a>
+                                                    @if (room.DeviceCount > 0)
+                                                    {
+                                                        <a href="/funeral/building/device">
+                                                            <span class="jsini-icon-image" aria-hidden="true"></span>기기 @room.DeviceCount 대
+                                                        </a>
+                                                    }
+                                                </div>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <div class="fn-card__body fn-card__body--empty">
+                                                <div class="fn-empty-state">
+                                                    <span class="jsini-icon-check-circle" aria-hidden="true"></span>
+                                                    <strong>현재 비어 있습니다</strong>
+                                                </div>
+
+                                                @if (room.LastVacatedAt is not null)
+                                                {
+                                                    <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
+                                                }
+
+                                                @if (room.LastDepartedDeceasedId is { Length: > 0 })
+                                                {
+                                                    <div class="fn-card__cancel-note">
+                                                        <span class="jsini-icon-undo" aria-hidden="true"></span>
+                                                        출상 취소 가능
+                                                    </div>
+                                                    <PermissionView Action="MenuAction.Update">
+                                                        <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                  IconCssClass="jsini-icon-undo"
+                                                                  Click="@(() => CancelDepartureAsync(room))" />
+                                                    </PermissionView>
+                                                }
+                                            </div>
+                                        }
+                                    </article>
+                                }
                             </div>
                         </div>
-
-                        <dl class="fn-card__facts">
-                            <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
-                            <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
-                            <dt>입관</dt><dd>@Fmt(room.CoffinTime)</dd>
-                            <dt>발인</dt><dd>@Fmt(room.DischargeTime)</dd>
-                            <dt>장지</dt><dd>@(room.BurialPlace ?? "-")</dd>
-                            <dt>사용</dt><dd>@room.UseDays 일</dd>
-                        </dl>
-
-                        <PermissionView Action="MenuAction.Update">
-                            <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
-                                <DxButton Text="고인출상"
-                                          RenderStyle="ButtonRenderStyle.Danger"
-                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                          IconCssClass="jsini-icon-export"
-                                          Click="@(() => DepartAsync(room))" />
-                                <DxButton Text="고인변경"
-                                          RenderStyle="ButtonRenderStyle.Primary"
-                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                          IconCssClass="jsini-icon-user"
-                                          Click="@(() => OpenReplaceDeceased(room))" />
-                                <DxButton Text="호실변경"
-                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                          IconCssClass="jsini-icon-home"
-                                          Click="@(() => OpenMoveRoomAsync(room))" />
-                            </div>
-                        </PermissionView>
-
-                        <div class="fn-card__links">
-                            <a href="/funeral/deceased?keyword=@Uri.EscapeDataString(room.DeceasedName ?? string.Empty)">
-                                <span class="jsini-icon-user" aria-hidden="true"></span>고인 자료
-                            </a>
-                            @if (room.DeviceCount > 0)
-                            {
-                                <a href="/funeral/building/device">
-                                    <span class="jsini-icon-image" aria-hidden="true"></span>기기 @room.DeviceCount 대
-                                </a>
-                            }
-                        </div>
-                    </div>
-                }
-                else
-                {
-                    <div class="fn-card__body fn-card__body--empty">
-                        <div class="fn-empty-state">
-                            <span class="jsini-icon-check-circle" aria-hidden="true"></span>
-                            <strong>현재 비어 있습니다</strong>
-                        </div>
-
-                        @if (room.LastVacatedAt is not null)
-                        {
-                            <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
-                        }
-
-                        @if (room.LastDepartedDeceasedId is { Length: > 0 })
-                        {
-                            <div class="fn-card__cancel-note">
-                                <span class="jsini-icon-undo" aria-hidden="true"></span>
-                                출상 취소 가능
-                            </div>
-                            <PermissionView Action="MenuAction.Update">
-                                <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                          IconCssClass="jsini-icon-undo"
-                                          Click="@(() => CancelDepartureAsync(room))" />
-                            </PermissionView>
-                        }
-                        </div>
-                }
-            </article>
-        }
-    </div>
-}
+                    }
+                </section>
+            }
+        </div>
+    }
 }
 
 <DeceasedEditor Visible="@_replaceOpen"

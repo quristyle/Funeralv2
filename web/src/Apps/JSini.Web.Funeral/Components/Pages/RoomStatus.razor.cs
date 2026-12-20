@@ -36,6 +36,21 @@ public partial class RoomStatus
     private RoomBoard? _board;
     private ConfirmDialog? _confirm;
 
+    // ── 건물별 섹션 아코디언 ──
+    internal const string UnassignedBuildingKey = "__unassigned__";
+
+    internal sealed record BuildingRoomSection(
+        string Key,
+        string Name,
+        IReadOnlyList<FuneralStatus> Rooms,
+        int TotalCount,
+        int UsingCount,
+        int EmptyCount,
+        int OfflineRoomCount);
+
+    /// <summary>접어 둔 건물 열쇠. 기본은 모두 펼침이며, 자동 갱신이 와도 사용자가 접은 상태를 유지한다.</summary>
+    private readonly HashSet<string> _collapsedBuildings = new(StringComparer.Ordinal);
+
     // ── 고인 변경 (기존 고인 출상 + 새 고인 등록) ──
     private bool _replaceOpen;
     private string? _replaceRoomId;
@@ -78,6 +93,74 @@ public partial class RoomStatus
             return [.. rows];
         }
     }
+
+    /// <summary>화면에 보일 호실을 건물별 섹션으로 묶는다. 건물 미지정 호실은 맨 뒤로 보낸다.</summary>
+    internal static IReadOnlyList<BuildingRoomSection> BuildBuildingSections(IEnumerable<FuneralStatus> rooms)
+    {
+        return [.. rooms
+            .GroupBy(BuildingKeyOf, StringComparer.Ordinal)
+            .OrderBy(g => string.Equals(g.Key, UnassignedBuildingKey, StringComparison.Ordinal) ? 1 : 0)
+            .Select(g =>
+            {
+                var list = g.ToList();
+                var name = list
+                    .Select(r => r.BuildingName?.Trim())
+                    .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
+                    ?? "건물 미지정";
+                var usingCount = list.Count(r => r.Occupied);
+                var offlineRoomCount = list.Count(r => r.DeviceCount > 0 && r.OnlineDeviceCount < r.DeviceCount);
+
+                return new BuildingRoomSection(
+                    Key: g.Key,
+                    Name: name,
+                    Rooms: list,
+                    TotalCount: list.Count,
+                    UsingCount: usingCount,
+                    EmptyCount: list.Count - usingCount,
+                    OfflineRoomCount: offlineRoomCount);
+            })];
+    }
+
+    private static string BuildingKeyOf(FuneralStatus room)
+    {
+        if (!string.IsNullOrWhiteSpace(room.BuildingId))
+        {
+            return room.BuildingId.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(room.BuildingName))
+        {
+            return $"name:{room.BuildingName.Trim()}";
+        }
+
+        return UnassignedBuildingKey;
+    }
+
+    internal bool IsBuildingCollapsed(string key) => _collapsedBuildings.Contains(key);
+
+    internal void ToggleBuilding(string key)
+    {
+        if (!_collapsedBuildings.Remove(key))
+        {
+            _collapsedBuildings.Add(key);
+        }
+    }
+
+    internal void ExpandAllBuildings() => _collapsedBuildings.Clear();
+
+    internal void CollapseAllBuildings(IEnumerable<BuildingRoomSection> sections)
+    {
+        foreach (var section in sections)
+        {
+            _collapsedBuildings.Add(section.Key);
+        }
+    }
+
+    private bool AllBuildingsExpanded(IReadOnlyList<BuildingRoomSection> sections)
+        => sections.Count == 0 || sections.All(s => !_collapsedBuildings.Contains(s.Key));
+
+    private bool AllBuildingsCollapsed(IReadOnlyList<BuildingRoomSection> sections)
+        => sections.Count > 0 && sections.All(s => _collapsedBuildings.Contains(s.Key));
 
     // ── 스스로 새로 고친다 ──
     // 상황판으로 띄워 두는 화면이라 사람이 새로 고치지 않는다. 60초 폴링은 방송을 놓쳤을 때의 보험이다.
