@@ -320,6 +320,105 @@ public sealed class RoomStatusActionsTests
     }
 
     [Fact]
+    public async Task 호실카드_사용여부는_호실명_옆에_가로배치되어_세로공간을_줄인다()
+    {
+        var board = new RoomBoard
+        {
+            Summary = new StatusSummary { TotalRooms = 2, UsingRooms = 1, EmptyRooms = 1, TotalDevices = 1, OnlineDevices = 1 },
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    RoomId = "room-1",
+                    RoomName = "특1호실",
+                    Status = "USING",
+                    DeceasedId = "dec-1",
+                    DeceasedName = "홍길동",
+                    DeviceCount = 1,
+                    OnlineDeviceCount = 1,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-1",
+                            Name = "빈소 모니터",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
+                },
+                new FuneralStatus
+                {
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    RoomId = "room-2",
+                    RoomName = "102호",
+                    Status = "EMPTY",
+                    DeviceCount = 0,
+                    OnlineDeviceCount = 0,
+                    Devices = [],
+                },
+            ],
+        };
+
+        var html = await RenderRoomStatusAsync(board);
+
+        // 1. 사용 중 호실(기기 있음): 호실명과 사용여부가 같은 fn-card__room-wrap 안에 순서대로 들어가고, 장비 배지가 함께 표시된다.
+        var r1Start = html.IndexOf("aria-label=\"특1호실", StringComparison.Ordinal);
+        var r2Start = html.IndexOf("aria-label=\"102호", StringComparison.Ordinal);
+        Assert.True(r1Start >= 0 && r2Start > r1Start);
+
+        var r1HeadStart = html.IndexOf("<header class=\"fn-card__head\"", r1Start, StringComparison.Ordinal);
+        var r1HeadEnd = html.IndexOf("</header>", r1HeadStart, StringComparison.Ordinal);
+        Assert.True(r1HeadStart >= 0 && r1HeadEnd > r1HeadStart);
+        var r1Head = html[r1HeadStart..r1HeadEnd];
+
+        var r1RoomIdx = r1Head.IndexOf("class=\"fn-card__room\"", StringComparison.Ordinal);
+        var r1OccIdx = r1Head.IndexOf("fn-card__occupancy fn-card__occupancy--in-use", StringComparison.Ordinal);
+        Assert.True(r1RoomIdx >= 0 && r1OccIdx > r1RoomIdx);
+        Assert.Contains("사용 중", r1Head);
+        Assert.Contains("fn-card__badges", r1Head);
+
+        // 2. 빈 호실(기기 없음): 빈 호실 상태가 호실명 옆에 표시되고 빈 fn-card__badges 영역은 렌더링하지 않는다.
+        var r2HeadStart = html.IndexOf("<header class=\"fn-card__head\"", r2Start, StringComparison.Ordinal);
+        var r2HeadEnd = html.IndexOf("</header>", r2HeadStart, StringComparison.Ordinal);
+        Assert.True(r2HeadStart >= 0 && r2HeadEnd > r2HeadStart);
+        var r2Head = html[r2HeadStart..r2HeadEnd];
+
+        var r2RoomIdx = r2Head.IndexOf("class=\"fn-card__room\"", StringComparison.Ordinal);
+        var r2OccIdx = r2Head.IndexOf("fn-card__occupancy fn-card__occupancy--empty", StringComparison.Ordinal);
+        Assert.True(r2RoomIdx >= 0 && r2OccIdx > r2RoomIdx);
+        Assert.Contains("빈 호실", r2Head);
+        Assert.DoesNotContain("fn-card__badges", r2Head);
+
+        // 3. CSS 규칙 검증: fn-card__room-wrap 이 가로 flex 배치이고, fn-card__head 에 2줄 기준 min-height 가 없다.
+        var funeralCss = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
+
+        var headRuleStart = funeralCss.IndexOf(".fn-card__head {", StringComparison.Ordinal);
+        var headRuleEnd = funeralCss.IndexOf('}', headRuleStart);
+        var headRule = funeralCss[headRuleStart..headRuleEnd];
+        Assert.Contains("align-items: center;", headRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("min-height: 2.5rem;", headRule, StringComparison.Ordinal);
+
+        var wrapRuleStart = funeralCss.IndexOf(".fn-card__room-wrap {", StringComparison.Ordinal);
+        var wrapRuleEnd = funeralCss.IndexOf('}', wrapRuleStart);
+        var wrapRule = funeralCss[wrapRuleStart..wrapRuleEnd];
+        Assert.Contains("display: flex;", wrapRule, StringComparison.Ordinal);
+        Assert.Contains("flex-wrap: wrap;", wrapRule, StringComparison.Ordinal);
+        Assert.Contains("align-items: center;", wrapRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("display: grid;", wrapRule, StringComparison.Ordinal);
+
+        var occRuleStart = funeralCss.IndexOf(".fn-card__occupancy {", StringComparison.Ordinal);
+        var occRuleEnd = funeralCss.IndexOf('}', occRuleStart);
+        var occRule = funeralCss[occRuleStart..occRuleEnd];
+        Assert.Contains("white-space: nowrap;", occRule, StringComparison.Ordinal);
+        Assert.Contains("flex-shrink: 0;", occRule, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void 호실변경_후보는_같은_건물의_현재호실을_제외한_빈호실만_반환한다()
     {
         var rooms = new List<Room>

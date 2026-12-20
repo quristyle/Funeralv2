@@ -257,21 +257,21 @@
                                         <header class="fn-card__head">
                                             <div class="fn-card__room-wrap">
                                                 <span class="fn-card__room">@room.RoomName</span>
-                                                <span class="fn-card__occupancy">
+                                                <span class="fn-card__occupancy @(room.Occupied ? "fn-card__occupancy--in-use" : "fn-card__occupancy--empty")">
                                                     <span class="@(room.Occupied ? "jsini-icon-user" : "jsini-icon-subtract")" aria-hidden="true"></span>
                                                     @(room.Occupied ? "사용 중" : "빈 호실")
                                                 </span>
                                             </div>
-                                            <div class="fn-card__badges" aria-label="호실 상태">
-                                                @if (deviceCount > 0)
-                                                {
+                                            @if (deviceCount > 0)
+                                            {
+                                                <div class="fn-card__badges" aria-label="호실 상태">
                                                     <span class="fn-equipment-status @(hasDeviceAlert ? "fn-equipment-status--fault" : "fn-equipment-status--ok")">
                                                         <span class="@(hasDeviceAlert ? "jsini-icon-close-circle" : "jsini-icon-check-circle")" aria-hidden="true"></span>
                                                         <span>@(hasDeviceAlert ? "장비 이상" : "장비 정상")</span>
                                                         <span class="fn-equipment-status__count">@onlineDeviceCount/@deviceCount</span>
                                                     </span>
-                                                }
-                                            </div>
+                                                </div>
+                                            }
                                         </header>
 
                                         @if (room.Occupied)
