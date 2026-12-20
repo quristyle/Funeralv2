@@ -518,11 +518,18 @@ a.fn-other-device-card__name:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.fn-other-device-card__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: auto;
+}
+
 .fn-other-device-card__foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  margin-top: auto;
+  margin-top: 0;
   padding-top: 0.55rem;
   border-top: 1px solid var(--jsini-border);
   font-size: var(--jsini-fs-xs);
@@ -2501,20 +2508,51 @@ a.fn-device-card__name:hover {
   gap: 0.25rem;
 }
 
+/* 호실 카드 하단 영역: 본문 길이와 무관하게 관리 버튼과 링크를 카드 맨 아래에 고정 배치한다. */
+.fn-card__footer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding-top: 0.75rem;
+}
+
+.fn-card__body--empty .fn-card__footer {
+  padding-top: 0.2rem;
+}
+
+.fn-card__cancel-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--jsini-border);
+}
+
 .fn-card__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin-top: 0.75rem;
+  margin-top: 0;
   padding-top: 0.65rem;
   border-top: 1px dashed var(--jsini-border);
 }
+
+.fn-card__actions--cancel {
+  padding-top: 0;
+  border-top: 0;
+}
+
 .fn-card__actions .dxbl-btn {
   flex: 1 1 auto;
   min-width: 0;
   padding-inline: 0.55rem;
   font-size: var(--jsini-fs-xs);
   white-space: nowrap;
+}
+
+.fn-card__actions--cancel .dxbl-btn {
+  white-space: normal;
 }
 
 .fn-room-move {
@@ -2559,8 +2597,8 @@ a.fn-device-card__name:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-  margin-top: auto;
-  padding-top: 0.75rem;
+  margin-top: 0;
+  padding-top: 0.65rem;
   border-top: 1px solid var(--jsini-border);
   font-size: var(--jsini-fs-xs);
 }
