@@ -259,7 +259,8 @@ public class StatusService : IStatusService
         var buildings = await _dbContext.Buildings
             .Where(b => !b.IsDeleted)
             .AsNoTracking()
-            .ToDictionaryAsync(b => b.Id, b => b.Name);
+            .Select(b => new { b.Id, b.Name, b.LinkTitle, b.LinkUrl })
+            .ToDictionaryAsync(b => b.Id);
 
         var floors = await _dbContext.Floors
             .Where(f => !f.IsDeleted)
@@ -379,6 +380,7 @@ public class StatusService : IStatusService
 
         foreach (var room in rooms)
         {
+            var buildingInfo = buildings.TryGetValue(room.BuildingId, out var bInfo) ? bInfo : null;
             var dto = new FuneralStatusDto
             {
                 RoomId = room.Id,
@@ -387,7 +389,9 @@ public class StatusService : IStatusService
                 FloorId = room.FloorId,
                 FloorName = floors.TryGetValue(room.FloorId, out var fn) ? fn : null,
                 BuildingId = room.BuildingId,
-                BuildingName = buildings.TryGetValue(room.BuildingId, out var bn) ? bn : null,
+                BuildingName = buildingInfo?.Name,
+                BuildingLinkTitle = buildingInfo?.LinkTitle,
+                BuildingLinkUrl = buildingInfo?.LinkUrl,
                 SortOrder = room.SortOrder,
                 Status = "EMPTY",
                 UpdatedAt = room.UpdatedAt ?? room.CreatedAt,

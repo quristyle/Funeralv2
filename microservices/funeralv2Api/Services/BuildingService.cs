@@ -63,6 +63,8 @@ public class BuildingService : IBuildingService
                 Remark = b.Remark,
                 BuildingPhotoGroupId = b.BuildingPhotoGroupId,
                 ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+                LinkTitle = b.LinkTitle,
+                LinkUrl = b.LinkUrl,
                 BuildingPhotos = buildingPhotosTask.Result,
                 ParkingPhotos = parkingPhotosTask.Result,
                 CreatedAt = b.CreatedAt
@@ -116,6 +118,8 @@ public class BuildingService : IBuildingService
             Remark = b.Remark,
             BuildingPhotoGroupId = b.BuildingPhotoGroupId,
             ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+            LinkTitle = b.LinkTitle,
+            LinkUrl = b.LinkUrl,
             CreatedAt = b.CreatedAt
         }).ToList();
     }
@@ -144,6 +148,8 @@ public class BuildingService : IBuildingService
             Remark = b.Remark,
             BuildingPhotoGroupId = b.BuildingPhotoGroupId,
             ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+            LinkTitle = b.LinkTitle,
+            LinkUrl = b.LinkUrl,
             CreatedAt = b.CreatedAt
         };
 
@@ -159,6 +165,8 @@ public class BuildingService : IBuildingService
     public async Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto)
     {
         _logger.LogInformation("Creating new building. Name: {Name}, ShortName: {ShortName}, CompanyId: {CompanyId}", dto.Name, dto.ShortName, dto.CompanyId);
+        var linkTitle = NormalizeAndValidateLinkTitle(dto.LinkTitle);
+        var linkUrl = NormalizeAndValidateLinkUrl(dto.LinkUrl);
         var b = new Building
         {
             CompanyId = dto.CompanyId,
@@ -170,7 +178,9 @@ public class BuildingService : IBuildingService
             AddressDetail = dto.AddressDetail,
             Remark = dto.Remark,
             BuildingPhotoGroupId = dto.BuildingPhotoGroupId,
-            ParkingPhotoGroupId = dto.ParkingPhotoGroupId
+            ParkingPhotoGroupId = dto.ParkingPhotoGroupId,
+            LinkTitle = linkTitle,
+            LinkUrl = linkUrl
         };
 
         _context.Buildings.Add(b);
@@ -189,6 +199,8 @@ public class BuildingService : IBuildingService
             Remark = b.Remark,
             BuildingPhotoGroupId = b.BuildingPhotoGroupId,
             ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+            LinkTitle = b.LinkTitle,
+            LinkUrl = b.LinkUrl,
             CreatedAt = b.CreatedAt
         };
 
@@ -209,6 +221,9 @@ public class BuildingService : IBuildingService
 
         if (b == null) return null;
 
+        var linkTitle = NormalizeAndValidateLinkTitle(dto.LinkTitle);
+        var linkUrl = NormalizeAndValidateLinkUrl(dto.LinkUrl);
+
         b.Name = dto.Name;
         b.ShortName = dto.ShortName;
         b.Abbreviation = dto.Abbreviation;
@@ -218,6 +233,8 @@ public class BuildingService : IBuildingService
         b.Remark = dto.Remark;
         b.BuildingPhotoGroupId = dto.BuildingPhotoGroupId;
         b.ParkingPhotoGroupId = dto.ParkingPhotoGroupId;
+        b.LinkTitle = linkTitle;
+        b.LinkUrl = linkUrl;
         b.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -235,6 +252,8 @@ public class BuildingService : IBuildingService
             Remark = b.Remark,
             BuildingPhotoGroupId = b.BuildingPhotoGroupId,
             ParkingPhotoGroupId = b.ParkingPhotoGroupId,
+            LinkTitle = b.LinkTitle,
+            LinkUrl = b.LinkUrl,
             CreatedAt = b.CreatedAt
         };
 
@@ -260,6 +279,50 @@ public class BuildingService : IBuildingService
 
         await _context.SaveChangesAsync();
         return true;
+    }
+
+    private static string? NormalizeAndValidateLinkTitle(string? rawTitle)
+    {
+        if (string.IsNullOrWhiteSpace(rawTitle))
+        {
+            return null;
+        }
+
+        var trimmed = rawTitle.Trim();
+        if (trimmed.Length > 200)
+        {
+            throw new ArgumentException("링크 제목은 200자 이하로 입력해 주십시오.");
+        }
+
+        return trimmed;
+    }
+
+    private static string? NormalizeAndValidateLinkUrl(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        var trimmed = rawUrl.Trim();
+        if (trimmed.Length > 2000)
+        {
+            throw new ArgumentException("링크 URL은 2000자 이하로 입력해 주십시오.");
+        }
+
+        if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            return trimmed;
+        }
+
+        throw new ArgumentException("링크 URL은 http://, https:// 또는 / 로 시작하는 주소여야 합니다.");
     }
 
     private string ResolveFileServerUrl()

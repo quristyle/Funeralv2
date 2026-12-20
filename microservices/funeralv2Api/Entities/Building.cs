@@ -88,4 +88,18 @@ public class Building : BaseEntity<string>
     /// </summary>
     [Column("parking_photo_group_id")]
     public string? ParkingPhotoGroupId { get; set; }
+
+    /// <summary>
+    /// 링크 제목 (빈소현황 카드에 표시할 건물 링크 문구)
+    /// </summary>
+    [Column("link_title")]
+    [MaxLength(200)]
+    public string? LinkTitle { get; set; }
+
+    /// <summary>
+    /// 링크 URL (빈소현황 카드에 연결할 건물 링크 주소)
+    /// </summary>
+    [Column("link_url")]
+    [MaxLength(2000)]
+    public string? LinkUrl { get; set; }
 }

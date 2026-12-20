@@ -31,7 +31,9 @@ public partial class BuildingList
             var k = _keyword.Trim();
             return [.. _all.Where(b =>
                 b.Name.Contains(k, StringComparison.OrdinalIgnoreCase)
-                || (b.Address?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
+                || (b.Address?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (b.LinkTitle?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (b.LinkUrl?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
         }
     }
 
@@ -209,15 +211,34 @@ public partial class BuildingList
         ImgPreview.OpenAll(items, 0);
     }
 
+    internal static string? SafeLinkHrefOf(string? rawUrl)
+        => RoomStatus.NormalizeSafeUrl(rawUrl);
+
+    internal static bool IsExternalUrl(string? href)
+        => !string.IsNullOrWhiteSpace(href)
+           && (href.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+               || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase));
+
     private void FillNew(Building b)
     {
         // 회사 식별자는 서버가 토큰에서 정한다. 화면이 넣으면 남의 회사에 건물을 만들 수 있다.
         b.CompanyId = string.Empty;
     }
 
-    private Task SaveAsync((Building Item, bool IsNew) e) => e.IsNew
-        ? Api.CreateBuildingAsync(e.Item)
-        : Api.UpdateBuildingAsync(e.Item.Id, e.Item);
+    private Task SaveAsync((Building Item, bool IsNew) e)
+    {
+        e.Item.LinkTitle = string.IsNullOrWhiteSpace(e.Item.LinkTitle) ? null : e.Item.LinkTitle.Trim();
+        e.Item.LinkUrl = string.IsNullOrWhiteSpace(e.Item.LinkUrl) ? null : e.Item.LinkUrl.Trim();
+
+        if (e.Item.LinkUrl is not null && SafeLinkHrefOf(e.Item.LinkUrl) is null)
+        {
+            throw new ApiException("링크URL은 http://, https:// 또는 / 로 시작하는 주소여야 합니다.");
+        }
+
+        return e.IsNew
+            ? Api.CreateBuildingAsync(e.Item)
+            : Api.UpdateBuildingAsync(e.Item.Id, e.Item);
+    }
 
     private async Task DeleteAsync(Building b)
     {

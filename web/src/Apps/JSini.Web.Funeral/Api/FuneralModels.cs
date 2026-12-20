@@ -19,6 +19,8 @@ public sealed class Building
     public string? Remark { get; set; }
     public string? BuildingPhotoGroupId { get; set; }
     public string? ParkingPhotoGroupId { get; set; }
+    public string? LinkTitle { get; set; }
+    public string? LinkUrl { get; set; }
 
     /// <summary>전경 사진 주소들. 서버가 세어 주며 보내지 않는다 — 그룹 아이디가 정본이다.</summary>
     public List<string> BuildingPhotos { get; set; } = [];
@@ -463,6 +465,8 @@ public sealed class FuneralStatus
     public string? FloorName { get; set; }
     public string? BuildingId { get; set; }
     public string? BuildingName { get; set; }
+    public string? BuildingLinkTitle { get; set; }
+    public string? BuildingLinkUrl { get; set; }
     public int SortOrder { get; set; }
 
     /// <summary>EMPTY 비어 있음 · USING 사용 중</summary>

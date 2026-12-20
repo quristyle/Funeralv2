@@ -15,6 +15,8 @@ public class FuneralStatusDto
     public string? FloorName { get; set; }
     public string? BuildingId { get; set; }
     public string? BuildingName { get; set; }
+    public string? BuildingLinkTitle { get; set; }
+    public string? BuildingLinkUrl { get; set; }
     public int SortOrder { get; set; }
 
     /// <summary>EMPTY 비어 있음 · USING 사용 중. 예약 상태는 실사용이 없어 두지 않았다.</summary>

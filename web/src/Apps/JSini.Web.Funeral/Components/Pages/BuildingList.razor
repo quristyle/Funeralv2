@@ -87,6 +87,31 @@
                 </CellDisplayTemplate>
             </DxGridDataColumn>
 
+            <DxGridDataColumn FieldName="@nameof(Building.LinkTitle)" Caption="링크제목" MinWidth="130" />
+
+            <DxGridDataColumn FieldName="@nameof(Building.LinkUrl)" Caption="링크URL" MinWidth="200">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var b = (Building)cell.DataItem;
+                        var href = SafeLinkHrefOf(b.LinkUrl);
+                        var isExternal = IsExternalUrl(href);
+                    }
+                    @if (!string.IsNullOrWhiteSpace(href))
+                    {
+                        <a class="fn-building-link"
+                           href="@href"
+                           title="@href"
+                           target="@(isExternal ? "_blank" : null)"
+                           rel="@(isExternal ? "noopener noreferrer" : null)"
+                           @onclick:stopPropagation="true">@b.LinkUrl</a>
+                    }
+                    else if (!string.IsNullOrWhiteSpace(b.LinkUrl))
+                    {
+                        <span>@b.LinkUrl</span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+
             <DxGridDataColumn FieldName="@nameof(Building.Remark)" Caption="비고" MinWidth="140" />
         </Columns>
 
@@ -119,6 +144,19 @@
 
                 <DxFormLayoutItem Caption="상세 주소" ColSpanMd="12">
                     <DxTextBox @bind-Text="b.AddressDetail" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="링크제목" ColSpanMd="4">
+                    <DxTextBox @bind-Text="b.LinkTitle"
+                               MaxLength="200"
+                               ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="링크URL" ColSpanMd="8">
+                    <DxTextBox @bind-Text="b.LinkUrl"
+                               MaxLength="2000"
+                               NullText="https://..."
+                               ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="비고" ColSpanMd="12">

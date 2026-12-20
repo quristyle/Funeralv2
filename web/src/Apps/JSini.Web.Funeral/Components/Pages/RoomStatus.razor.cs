@@ -48,6 +48,54 @@ public partial class RoomStatus
         int EmptyCount,
         int OfflineRoomCount);
 
+    internal sealed record BuildingCardLink(string Title, string Href, bool IsExternal);
+
+    /// <summary>해당 건물의 링크 제목과 URL 이 모두 있고 안전한 주소일 때만 카드 링크 정보를 만든다.</summary>
+    internal static BuildingCardLink? ResolveBuildingLink(FuneralStatus room)
+        => ResolveBuildingLink(room.BuildingLinkTitle, room.BuildingLinkUrl);
+
+    internal static BuildingCardLink? ResolveBuildingLink(string? title, string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        var href = NormalizeSafeUrl(rawUrl);
+        if (href is null)
+        {
+            return null;
+        }
+
+        var isExternal = href.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || href.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
+
+        return new BuildingCardLink(title.Trim(), href, isExternal);
+    }
+
+    internal static string? NormalizeSafeUrl(string? rawUrl)
+    {
+        if (string.IsNullOrWhiteSpace(rawUrl))
+        {
+            return null;
+        }
+
+        var trimmed = rawUrl.Trim();
+        if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        if (Uri.TryCreate(trimmed, UriKind.Absolute, out var uri)
+            && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase)))
+        {
+            return trimmed;
+        }
+
+        return null;
+    }
+
     /// <summary>접어 둔 건물 열쇠. 기본은 모두 펼침이며, 자동 갱신이 와도 사용자가 접은 상태를 유지한다.</summary>
     private readonly HashSet<string> _collapsedBuildings = new(StringComparer.Ordinal);
 

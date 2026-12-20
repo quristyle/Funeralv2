@@ -1985,6 +1985,15 @@
   font-size: var(--jsini-fs-xs);
 }
 .fn-card__links a { display: inline-flex; align-items: center; gap: 0.25rem; }
+.fn-card__building-link { max-width: 100%; overflow-wrap: anywhere; }
+.fn-building-link {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
 .fn-card__links a:focus-visible,
 .fn-card button:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--jsini-accent) 55%, transparent);

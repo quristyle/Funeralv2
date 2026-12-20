@@ -127,6 +127,18 @@ namespace funeralv2Api.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("isdeleted");
 
+                    b.Property<string>("LinkTitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("link_title")
+                        .HasComment("링크 제목 (빈소현황 카드에 표시할 건물 링크 문구)");
+
+                    b.Property<string>("LinkUrl")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("link_url")
+                        .HasComment("링크 URL (빈소현황 카드에 연결할 건물 링크 주소)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text")
@@ -841,7 +853,7 @@ namespace funeralv2Api.Migrations
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
                         .HasColumnName("device_type")
-                        .HasComment("장비 유형 (예: DID, KIOSK, SIGNBOARD 등, 기본값: DID)");
+                        .HasComment("장비 유형 (예: FUNERAL_PORTRAIT, MULTIMEDIA, ROOM_GUIDE, ENTRANCE_GUIDE, KIOSK, 기본값: FUNERAL_PORTRAIT)");
 
                     b.Property<string>("FloorId")
                         .HasColumnType("text")
