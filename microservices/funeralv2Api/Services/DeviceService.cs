@@ -51,13 +51,13 @@ public class DeviceService : IDeviceService
         var backgroundIds = attributes.Where(a => !string.IsNullOrEmpty(a.BackgroundImageId)).Select(a => a.BackgroundImageId!).Distinct().ToList();
         var mediaIds = videoIds.Concat(musicIds).Concat(backgroundIds).Distinct().ToList();
         
-        var mediaMap = await _context.MediaSources
+        var mediaSources = await _context.MediaSources
             .Where(m => mediaIds.Contains(m.Id) && !m.IsDeleted)
-            .ToDictionaryAsync(m => m.Id, m => m.ShortName ?? m.Name);
+            .Select(m => new { m.Id, m.ShortName, m.Name, m.Url })
+            .ToListAsync();
 
-        var mediaUrlMap = await _context.MediaSources
-            .Where(m => mediaIds.Contains(m.Id) && !m.IsDeleted)
-            .ToDictionaryAsync(m => m.Id, m => m.Url);
+        var mediaMap = mediaSources.ToDictionary(m => m.Id, m => MediaDisplayName(m.ShortName, m.Name));
+        var mediaUrlMap = mediaSources.ToDictionary(m => m.Id, m => m.Url);
 
         return devices.Select(d => {
             var dto = MapToDto(d);
@@ -138,13 +138,13 @@ public class DeviceService : IDeviceService
         var backgroundIds = attributes.Where(a => !string.IsNullOrEmpty(a.BackgroundImageId)).Select(a => a.BackgroundImageId!).Distinct().ToList();
         var mediaIds = videoIds.Concat(musicIds).Concat(backgroundIds).Distinct().ToList();
         
-        var mediaMap = await _context.MediaSources
+        var mediaSources = await _context.MediaSources
             .Where(m => mediaIds.Contains(m.Id) && !m.IsDeleted)
-            .ToDictionaryAsync(m => m.Id, m => m.ShortName ?? m.Name);
+            .Select(m => new { m.Id, m.ShortName, m.Name, m.Url })
+            .ToListAsync();
 
-        var mediaUrlMap = await _context.MediaSources
-            .Where(m => mediaIds.Contains(m.Id) && !m.IsDeleted)
-            .ToDictionaryAsync(m => m.Id, m => m.Url);
+        var mediaMap = mediaSources.ToDictionary(m => m.Id, m => MediaDisplayName(m.ShortName, m.Name));
+        var mediaUrlMap = mediaSources.ToDictionary(m => m.Id, m => m.Url);
 
         return devices.Select(d => {
             var dto = MapToDto(d);
@@ -236,17 +236,17 @@ public class DeviceService : IDeviceService
             if (!string.IsNullOrEmpty(attr.VideoId))
             {
                 var video = await _context.MediaSources.FindAsync(attr.VideoId);
-                dto.VideoName = video?.ShortName ?? video?.Name;
+                dto.VideoName = MediaDisplayName(video?.ShortName, video?.Name);
             }
             if (!string.IsNullOrEmpty(attr.MusicId))
             {
                 var music = await _context.MediaSources.FindAsync(attr.MusicId);
-                dto.MusicName = music?.ShortName ?? music?.Name;
+                dto.MusicName = MediaDisplayName(music?.ShortName, music?.Name);
             }
             if (!string.IsNullOrEmpty(attr.BackgroundImageId))
             {
                 var bgImage = await _context.MediaSources.FindAsync(attr.BackgroundImageId);
-                dto.BackgroundImageName = bgImage?.ShortName ?? bgImage?.Name;
+                dto.BackgroundImageName = MediaDisplayName(bgImage?.ShortName, bgImage?.Name);
                 dto.BackgroundImageUrl = bgImage?.Url;
             }
         }
@@ -314,17 +314,17 @@ public class DeviceService : IDeviceService
             if (!string.IsNullOrEmpty(attr.VideoId))
             {
                 var video = await _context.MediaSources.FindAsync(attr.VideoId);
-                dto.VideoName = video?.ShortName ?? video?.Name;
+                dto.VideoName = MediaDisplayName(video?.ShortName, video?.Name);
             }
             if (!string.IsNullOrEmpty(attr.MusicId))
             {
                 var music = await _context.MediaSources.FindAsync(attr.MusicId);
-                dto.MusicName = music?.ShortName ?? music?.Name;
+                dto.MusicName = MediaDisplayName(music?.ShortName, music?.Name);
             }
             if (!string.IsNullOrEmpty(attr.BackgroundImageId))
             {
                 var bgImage = await _context.MediaSources.FindAsync(attr.BackgroundImageId);
-                dto.BackgroundImageName = bgImage?.ShortName ?? bgImage?.Name;
+                dto.BackgroundImageName = MediaDisplayName(bgImage?.ShortName, bgImage?.Name);
                 dto.BackgroundImageUrl = bgImage?.Url;
             }
         }
@@ -633,6 +633,16 @@ public class DeviceService : IDeviceService
         System.Net.IPAddress.TryParse(ip, out var addr)
         && !System.Net.IPAddress.IsLoopback(addr)
         && !addr.Equals(System.Net.IPAddress.Any);
+
+    private static string? MediaDisplayName(string? shortName, string? name)
+    {
+        if (!string.IsNullOrWhiteSpace(shortName))
+        {
+            return shortName.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(name) ? null : name.Trim();
+    }
 
     private static DeviceDto MapToDto(Device d)
     {

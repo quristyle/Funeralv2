@@ -203,6 +203,7 @@
                                 {
                                     var hasDeviceAlert = room.DeviceCount > 0 && room.OnlineDeviceCount < room.DeviceCount;
                                     var buildingLink = ResolveBuildingLink(room);
+                                    var roomDevices = RoomDevicesOf(room);
 
                                     <article class="fn-card @(room.Occupied ? "fn-card--in-use" : "fn-card--empty") @(hasDeviceAlert ? "fn-card--device-alert" : "")"
                                              aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
@@ -229,28 +230,45 @@
                                         @if (room.Occupied)
                                         {
                                             <div class="fn-card__body">
-                                                <div class="fn-card__person">
-                                                    @if (room.PhotoUrl is { Length: > 0 } photo)
-                                                    {
-                                                        @* 영정. 서버가 보정본을 골라 준다. *@
-                                                        <img class="fn-card__photo" src="@FileDownload.RelayUrl(photo)" alt="" loading="lazy" />
-                                                    }
-
-                                                    <div class="fn-card__person-info">
-                                                        <div class="fn-card__name">故 @room.DeceasedName</div>
-                                                        <div class="fn-card__sub">
-                                                            @Gender(room.DeceasedGender)
-                                                            @if (room.DeceasedAge is not null)
+                                                <div class="fn-card__main">
+                                                    <div class="fn-card__deceased">
+                                                        <div class="fn-card__portrait">
+                                                            @if (room.PhotoUrl is { Length: > 0 } photo)
                                                             {
-                                                                @* `is { } age` 로 잡은 이름은 Razor 조각 안에서 안 보여 값을 다시 읽는다. *@
-                                                                <span>· @room.DeceasedAge 세</span>
+                                                                @* 영정. 서버가 보정본을 골라 준다. *@
+                                                                <img class="fn-card__photo" src="@FileDownload.RelayUrl(photo)" alt="@($"故 {room.DeceasedName} 영정사진")" loading="lazy" />
                                                             }
-                                                            @if (!string.IsNullOrWhiteSpace(room.Religion))
+                                                            else
                                                             {
-                                                                <span>· @room.Religion</span>
+                                                                <div class="fn-card__photo-placeholder" aria-hidden="true">
+                                                                    <span class="jsini-icon-user"></span>
+                                                                </div>
                                                             }
                                                         </div>
+
+                                                        <div class="fn-card__person-info">
+                                                            <div class="fn-card__name">故 @room.DeceasedName</div>
+                                                            <div class="fn-card__age-line">
+                                                                @if (room.DeceasedAge is not null)
+                                                                {
+                                                                    <span class="fn-card__age">@($"{room.DeceasedAge}세")</span>
+                                                                }
+                                                                @{
+                                                                    var gender = Gender(room.DeceasedGender);
+                                                                }
+                                                                @if (gender != "-")
+                                                                {
+                                                                    <span class="fn-card__sub">@gender</span>
+                                                                }
+                                                                @if (!string.IsNullOrWhiteSpace(room.Religion))
+                                                                {
+                                                                    <span class="fn-card__sub">@room.Religion</span>
+                                                                }
+                                                            </div>
+                                                        </div>
                                                     </div>
+
+                                                    @RenderDeviceCards(room, roomDevices)
                                                 </div>
 
                                                 <dl class="fn-card__facts">
@@ -307,28 +325,63 @@
                                         else
                                         {
                                             <div class="fn-card__body fn-card__body--empty">
-                                                <div class="fn-empty-state">
-                                                    <span class="jsini-icon-check-circle" aria-hidden="true"></span>
-                                                    <strong>현재 비어 있습니다</strong>
-                                                </div>
-
-                                                @if (room.LastVacatedAt is not null)
+                                                @if (roomDevices.Count > 0)
                                                 {
-                                                    <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
-                                                }
+                                                    <div class="fn-card__main">
+                                                        <div class="fn-card__empty-col">
+                                                            <div class="fn-empty-state">
+                                                                <span class="jsini-icon-check-circle" aria-hidden="true"></span>
+                                                                <strong>현재 비어 있습니다</strong>
+                                                            </div>
 
-                                                @if (room.LastDepartedDeceasedId is { Length: > 0 })
-                                                {
-                                                    <div class="fn-card__cancel-note">
-                                                        <span class="jsini-icon-undo" aria-hidden="true"></span>
-                                                        출상 취소 가능
+                                                            @if (room.LastVacatedAt is not null)
+                                                            {
+                                                                <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
+                                                            }
+
+                                                            @if (room.LastDepartedDeceasedId is { Length: > 0 })
+                                                            {
+                                                                <div class="fn-card__cancel-note">
+                                                                    <span class="jsini-icon-undo" aria-hidden="true"></span>
+                                                                    출상 취소 가능
+                                                                </div>
+                                                                <PermissionView Action="MenuAction.Update">
+                                                                    <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                                                              IconCssClass="jsini-icon-undo"
+                                                                              Click="@(() => CancelDepartureAsync(room))" />
+                                                                </PermissionView>
+                                                            }
+                                                        </div>
+
+                                                        @RenderDeviceCards(room, roomDevices)
                                                     </div>
-                                                    <PermissionView Action="MenuAction.Update">
-                                                        <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                                                  RenderStyle="ButtonRenderStyle.Secondary"
-                                                                  IconCssClass="jsini-icon-undo"
-                                                                  Click="@(() => CancelDepartureAsync(room))" />
-                                                    </PermissionView>
+                                                }
+                                                else
+                                                {
+                                                    <div class="fn-empty-state">
+                                                        <span class="jsini-icon-check-circle" aria-hidden="true"></span>
+                                                        <strong>현재 비어 있습니다</strong>
+                                                    </div>
+
+                                                    @if (room.LastVacatedAt is not null)
+                                                    {
+                                                        <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
+                                                    }
+
+                                                    @if (room.LastDepartedDeceasedId is { Length: > 0 })
+                                                    {
+                                                        <div class="fn-card__cancel-note">
+                                                            <span class="jsini-icon-undo" aria-hidden="true"></span>
+                                                            출상 취소 가능
+                                                        </div>
+                                                        <PermissionView Action="MenuAction.Update">
+                                                            <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                                                      IconCssClass="jsini-icon-undo"
+                                                                      Click="@(() => CancelDepartureAsync(room))" />
+                                                        </PermissionView>
+                                                    }
                                                 }
 
                                                 @if (buildingLink is not null)
@@ -416,4 +469,178 @@
     </FooterContentTemplate>
 </CommPopup>
 
+<CommPopup Visible="@_mediaPickerOpen"
+           VisibleChanged="@OnMediaPickerVisibleChanged"
+           HeaderText="@MediaPickerTitle"
+           Width="480px"
+           FullOnMobile="false"
+           AllowResize="false">
+    <BodyContentTemplate Context="popup">
+        @if (_mediaPickerDevice is { } targetDevice)
+        {
+            var currentId = MediaPickerCurrentId;
+            var currentAbbr = MediaPickerCurrentAbbreviation;
+            var filtered = FilteredMediaSources;
+
+            <div class="fn-media-picker">
+                <dl class="fn-media-picker__meta">
+                    <dt>호실</dt>
+                    <dd>@(_mediaPickerRoom?.RoomName ?? "-")</dd>
+                    <dt>기기</dt>
+                    <dd>@DeviceDisplayName(targetDevice)</dd>
+                    <dt>현재 @MediaPickerKindLabel</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(currentAbbr) ? "미사용" : currentAbbr)</dd>
+                </dl>
+
+                @if (_mediaPickerLoading)
+                {
+                    <p class="fn-note">@($"{MediaPickerKindLabel} 목록을 읽는 중입니다 …")</p>
+                }
+                else
+                {
+                    <DxTextBox @bind-Text="_mediaPickerKeyword"
+                               BindValueMode="BindValueMode.OnInput"
+                               NullText="약어 또는 이름으로 검색"
+                               ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+
+                    <div class="fn-media-picker__list" role="listbox" aria-label="@($"{MediaPickerKindLabel} 선택 목록")">
+                        <button type="button"
+                                class="fn-media-picker__item @(string.IsNullOrWhiteSpace(currentId) ? "is-selected" : string.Empty)"
+                                disabled="@_mediaPickerSaving"
+                                @onclick="@(() => SelectMediaAsync(null))">
+                            <span class="fn-media-picker__item-main">
+                                <span class="fn-media-picker__abbr fn-media-picker__abbr--clear">미사용</span>
+                                <span class="fn-media-picker__name">@($"{MediaPickerKindLabel} 해제")</span>
+                            </span>
+                            @if (string.IsNullOrWhiteSpace(currentId))
+                            {
+                                <span class="fn-media-picker__check">
+                                    <span class="jsini-icon-check" aria-hidden="true"></span>
+                                    <span>사용 중</span>
+                                </span>
+                            }
+                        </button>
+
+                        @if (filtered.Count == 0)
+                        {
+                            <p class="fn-note">@($"선택할 수 있는 {MediaPickerKindLabel}이 없습니다.")</p>
+                        }
+                        else
+                        {
+                            @foreach (var item in filtered)
+                            {
+                                var abbr = MediaAbbreviationOf(item) ?? item.Name;
+                                var selected = string.Equals(item.Id, currentId, StringComparison.Ordinal);
+
+                                <button type="button"
+                                        class="fn-media-picker__item @(selected ? "is-selected" : string.Empty)"
+                                        disabled="@_mediaPickerSaving"
+                                        @onclick="@(() => SelectMediaAsync(item))">
+                                    <span class="fn-media-picker__item-main">
+                                        <span class="fn-media-picker__abbr">@abbr</span>
+                                        @if (!string.Equals(item.Name?.Trim(), abbr, StringComparison.Ordinal))
+                                        {
+                                            <span class="fn-media-picker__name">@item.Name</span>
+                                        }
+                                    </span>
+                                    @if (selected)
+                                    {
+                                        <span class="fn-media-picker__check">
+                                            <span class="jsini-icon-check" aria-hidden="true"></span>
+                                            <span>사용 중</span>
+                                        </span>
+                                    }
+                                </button>
+                            }
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="popup">
+        <DxButton Text="닫기"
+                  RenderStyle="ButtonRenderStyle.Secondary"
+                  Enabled="@(!_mediaPickerSaving)"
+                  Click="@CloseMediaPicker" />
+    </FooterContentTemplate>
+</CommPopup>
+
 <ConfirmDialog @ref="_confirm" />
+
+@code {
+    /// <summary>호실 카드 오른쪽에 배치할 기기 카드 목록. 기기가 여러 대면 기기 수만큼 카드를 나열한다.</summary>
+    private RenderFragment RenderDeviceCards(FuneralStatus room, IReadOnlyList<Device> devices) => __builder =>
+    {
+        <div class="fn-card__devices" aria-label="@($"{room.RoomName} 기기 목록")">
+            @if (devices.Count == 0)
+            {
+                <div class="fn-device-empty">등록된 기기 없음</div>
+            }
+            else
+            {
+                @foreach (var device in devices)
+                {
+                    var deviceName = DeviceDisplayName(device);
+                    var typeLabel = DeviceTypeLabel(device.DeviceType);
+                    var videoAbbr = ResolveActiveVideoAbbreviation(device);
+                    var musicAbbr = ResolveActiveMusicAbbreviation(device);
+                    var hasVideo = !string.IsNullOrWhiteSpace(videoAbbr);
+                    var hasMusic = !string.IsNullOrWhiteSpace(musicAbbr);
+
+                    <section class="fn-device-card" @key="device.Id" aria-label="@($"{deviceName} 기기 카드")">
+                        <header class="fn-device-card__head">
+                            <span class="fn-device-card__identity">
+                                <DeviceLed Status="@device.Status" />
+                                @if (!string.IsNullOrWhiteSpace(device.Id))
+                                {
+                                    <a class="fn-device-card__name"
+                                       href="@($"/funeral/building/device/{device.Id}")"
+                                       title="@($"{deviceName}{(string.IsNullOrWhiteSpace(device.Code) ? "" : $" ({device.Code})")}")">
+                                        @deviceName
+                                    </a>
+                                }
+                                else
+                                {
+                                    <span class="fn-device-card__name">@deviceName</span>
+                                }
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(typeLabel))
+                            {
+                                <span class="fn-device-card__type">@typeLabel</span>
+                            }
+                        </header>
+
+                        <div class="fn-device-card__media" role="group" aria-label="@($"{deviceName} 영상 및 음원")">
+                            <button type="button"
+                                    class="fn-device-media-btn fn-device-media-btn--video @(hasVideo ? "is-active" : "is-empty")"
+                                    disabled="@(!CanUpdate)"
+                                    title="@(CanUpdate ? (hasVideo ? $"영상 변경 · 현재 {videoAbbr}" : "영상 선택") : "수정 권한이 없습니다")"
+                                    aria-label="@($"{deviceName} 영상 · {(hasVideo ? videoAbbr : "미사용")}")"
+                                    @onclick="@(() => OpenMediaPickerAsync(room, device, MediaKind.Video))">
+                                <span class="fn-device-media-btn__label">
+                                    <span class="jsini-icon-video" aria-hidden="true"></span>
+                                    <span>영상</span>
+                                </span>
+                                <span class="fn-device-media-btn__value">@(hasVideo ? videoAbbr : "미사용")</span>
+                            </button>
+
+                            <button type="button"
+                                    class="fn-device-media-btn fn-device-media-btn--audio @(hasMusic ? "is-active" : "is-empty")"
+                                    disabled="@(!CanUpdate)"
+                                    title="@(CanUpdate ? (hasMusic ? $"음원 변경 · 현재 {musicAbbr}" : "음원 선택") : "수정 권한이 없습니다")"
+                                    aria-label="@($"{deviceName} 음원 · {(hasMusic ? musicAbbr : "미사용")}")"
+                                    @onclick="@(() => OpenMediaPickerAsync(room, device, MediaKind.Audio))">
+                                <span class="fn-device-media-btn__label">
+                                    <span class="jsini-icon-music" aria-hidden="true"></span>
+                                    <span>음원</span>
+                                </span>
+                                <span class="fn-device-media-btn__value">@(hasMusic ? musicAbbr : "미사용")</span>
+                            </button>
+                        </div>
+                    </section>
+                }
+            }
+        </div>
+    };
+}

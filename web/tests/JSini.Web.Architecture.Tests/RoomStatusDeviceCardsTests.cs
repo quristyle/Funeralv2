@@ -1,0 +1,493 @@
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using JSini.Web.Abstractions;
+using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
+using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Pages;
+using JSini.Web.Http;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.JSInterop;
+using Xunit;
+
+namespace JSini.Web.Architecture.Tests;
+
+/// <summary>
+/// 빈소현황(<c>/funeral/room-status</c>) 카드의 고인사진 아래 성명·나이 배치,
+/// 오른쪽 기기별 카드(다중 기기 포함), 그리고 영상·음원 약어 표시 및 변경 동작을 검증한다.
+/// </summary>
+public sealed class RoomStatusDeviceCardsTests
+{
+    private static string WebRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return dir!.FullName;
+    }
+
+    private static string RepoRoot() => Directory.GetParent(WebRoot())!.FullName;
+
+    private static string ApiRoot => Path.Combine(RepoRoot(), "microservices", "funeralv2Api");
+
+    [Fact]
+    public async Task 사용중_호실_카드는_고인사진_아래에_성명과_나이를_표시하고_오른쪽에_기기_수만큼_카드를_보여준다()
+    {
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-1",
+                    RoomName = "특1호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-1",
+                    DeceasedName = "홍길동",
+                    DeceasedGender = "MALE",
+                    DeceasedAge = 82,
+                    PhotoUrl = "/api/file/download/photo-1",
+                    UseDays = 2,
+                    DeviceCount = 3,
+                    OnlineDeviceCount = 2,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-2",
+                            Name = "멀티미디어 1",
+                            Code = "MAIN-01-0002",
+                            DeviceType = "MULTIMEDIA",
+                            Status = "ONLINE",
+                            SortOrder = 2,
+                            VideoId = "vid-2",
+                            IsVideoEnabled = true,
+                            VideoName = "산수",
+                            MusicId = "mus-2",
+                            IsMusicEnabled = false,
+                            MusicName = "꺼진음원",
+                        },
+                        new Device
+                        {
+                            Id = "dev-1",
+                            Name = "영정 1",
+                            Code = "MAIN-01-0001",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                            VideoId = "vid-1",
+                            IsVideoEnabled = true,
+                            VideoName = "국화",
+                            MusicId = "mus-1",
+                            IsMusicEnabled = true,
+                            MusicName = "추모1",
+                        },
+                        new Device
+                        {
+                            Id = "dev-3",
+                            Name = "입구 안내",
+                            Code = "MAIN-01-0003",
+                            DeviceType = "ROOM_GUIDE",
+                            Status = "OFFLINE",
+                            SortOrder = 3,
+                            VideoId = null,
+                            IsVideoEnabled = false,
+                            MusicId = null,
+                            IsMusicEnabled = false,
+                        },
+                    ],
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 1,
+                UsingRooms = 1,
+                EmptyRooms = 0,
+                TotalDevices = 3,
+                OnlineDevices = 2,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board);
+
+        // 1. 왼쪽 고인 영역(사진 아래 성명·나이) → 오른쪽 기기 영역 순서
+        var mainIdx = html.IndexOf("fn-card__main", StringComparison.Ordinal);
+        var deceasedIdx = html.IndexOf("fn-card__deceased", StringComparison.Ordinal);
+        var portraitIdx = html.IndexOf("fn-card__portrait", StringComparison.Ordinal);
+        var photoIdx = html.IndexOf("fn-card__photo", StringComparison.Ordinal);
+        var personInfoIdx = html.IndexOf("fn-card__person-info", StringComparison.Ordinal);
+        var nameIdx = html.IndexOf("故 홍길동", personInfoIdx, StringComparison.Ordinal);
+        var ageIdx = html.IndexOf("82세", nameIdx, StringComparison.Ordinal);
+        var devicesIdx = html.IndexOf("fn-card__devices", personInfoIdx, StringComparison.Ordinal);
+
+        Assert.True(mainIdx >= 0);
+        Assert.True(deceasedIdx > mainIdx);
+        Assert.True(portraitIdx > deceasedIdx);
+        Assert.True(photoIdx > portraitIdx);
+        Assert.True(personInfoIdx > photoIdx);
+        Assert.True(nameIdx > personInfoIdx);
+        Assert.True(ageIdx > nameIdx);
+        Assert.True(devicesIdx > ageIdx);
+
+        // 2. 기기 3대 → 기기 카드 3개 (SortOrder 순: 영정 1 → 멀티미디어 1 → 입구 안내)
+        var deviceCardMatches = Regex.Matches(html, @"<section class=""fn-device-card""");
+        Assert.Equal(3, deviceCardMatches.Count);
+
+        var dev1Idx = html.IndexOf("영정 1 기기 카드", StringComparison.Ordinal);
+        var dev2Idx = html.IndexOf("멀티미디어 1 기기 카드", StringComparison.Ordinal);
+        var dev3Idx = html.IndexOf("입구 안내 기기 카드", StringComparison.Ordinal);
+        Assert.True(dev1Idx > devicesIdx && dev2Idx > dev1Idx && dev3Idx > dev2Idx);
+
+        var dev1Chunk = html[dev1Idx..dev2Idx];
+        var dev2Chunk = html[dev2Idx..dev3Idx];
+        var dev3Chunk = html[dev3Idx..];
+
+        // 기기 1: 영상 약어 '국화', 음원 약어 '추모1'
+        Assert.Contains("fn-device-media-btn--video is-active", dev1Chunk);
+        Assert.Contains("국화", dev1Chunk);
+        Assert.Contains("fn-device-media-btn--audio is-active", dev1Chunk);
+        Assert.Contains("추모1", dev1Chunk);
+
+        // 기기 2: 영상 약어 '산수', 음원은 IsMusicEnabled=false 이므로 '미사용' (꺼진음원 미표시)
+        Assert.Contains("fn-device-media-btn--video is-active", dev2Chunk);
+        Assert.Contains("산수", dev2Chunk);
+        Assert.Contains("fn-device-media-btn--audio is-empty", dev2Chunk);
+        Assert.DoesNotContain("꺼진음원", dev2Chunk);
+
+        // 기기 3: 영상·음원 모두 미사용
+        Assert.Contains("fn-device-media-btn--video is-empty", dev3Chunk);
+        Assert.Contains("fn-device-media-btn--audio is-empty", dev3Chunk);
+    }
+
+    [Fact]
+    public async Task 빈_호실도_연결된_기기가_있으면_오른쪽에_기기_카드를_표시한다()
+    {
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-empty",
+                    RoomName = "특2호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    DeviceCount = 2,
+                    OnlineDeviceCount = 2,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-a",
+                            Name = "대기 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                            VideoId = "vid-1",
+                            IsVideoEnabled = true,
+                            VideoName = "연꽃",
+                        },
+                        new Device
+                        {
+                            Id = "dev-b",
+                            Name = "대기 미디어",
+                            DeviceType = "MULTIMEDIA",
+                            Status = "ONLINE",
+                            SortOrder = 2,
+                            MusicId = "mus-1",
+                            IsMusicEnabled = true,
+                            MusicName = "찬송",
+                        },
+                    ],
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 1,
+                UsingRooms = 0,
+                EmptyRooms = 1,
+                TotalDevices = 2,
+                OnlineDevices = 2,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board);
+
+        Assert.Contains("현재 비어 있습니다", html);
+        Assert.Equal(2, Regex.Matches(html, @"<section class=""fn-device-card""").Count);
+        Assert.Contains("연꽃", html);
+        Assert.Contains("찬송", html);
+    }
+
+    [Fact]
+    public async Task 기기_영상과_음원을_선택하거나_해제하면_기존_속성을_보존해_저장하고_약어를_즉시_갱신한다()
+    {
+        var handler = new RecordingMediaHandler();
+        await using var provider = CreateServices(handler);
+
+        var page = new RoomStatus();
+        InjectServices(page, provider);
+
+        var device = new Device
+        {
+            Id = "dev-1",
+            Name = "영정 1",
+            Code = "MAIN-01-0001",
+            DeviceType = "FUNERAL_PORTRAIT",
+            Status = "ONLINE",
+            VideoId = "vid-1",
+            IsVideoEnabled = true,
+            VideoName = "국화",
+            MusicId = "mus-1",
+            IsMusicEnabled = true,
+            MusicName = "추모1",
+        };
+        var room = new FuneralStatus
+        {
+            RoomId = "room-1",
+            RoomName = "특1호실",
+            Status = "USING",
+            DeceasedId = "dec-1",
+            DeceasedName = "홍길동",
+            Devices = [device],
+        };
+
+        typeof(RoomStatus).GetField("_rooms", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(page, (IReadOnlyList<FuneralStatus>)[room]);
+
+        // 1. 영상 버튼 클릭 → 다른 영상(산수) 선택
+        await page.OpenMediaPickerAsync(room, device, RoomStatus.MediaKind.Video);
+        Assert.Contains(handler.Requests, r => r.Contains("funeral/building/source/list?type=VIDEO", StringComparison.Ordinal));
+
+        var nextVideo = new MediaSource { Id = "vid-2", Name = "산수 배경 영상", ShortName = "산수", SourceType = "VIDEO" };
+        await page.SelectMediaAsync(nextVideo);
+
+        Assert.NotNull(handler.LastPutAttribute);
+        Assert.Equal("vid-2", handler.LastPutAttribute!.VideoId);
+        Assert.True(handler.LastPutAttribute.IsVideoEnabled);
+        // 기존 속성(볼륨·방향·음원)은 그대로 보존돼야 한다.
+        Assert.Equal(72, handler.LastPutAttribute.MusicVolume);
+        Assert.Equal("PORTRAIT", handler.LastPutAttribute.DisplayOrientation);
+        Assert.Equal("mus-1", handler.LastPutAttribute.MusicId);
+        Assert.True(handler.LastPutAttribute.IsMusicEnabled);
+
+        Assert.Equal("vid-2", device.VideoId);
+        Assert.True(device.IsVideoEnabled);
+        Assert.Equal("산수", page.ResolveActiveVideoAbbreviation(device));
+
+        // 2. 음원 버튼 클릭 → 다른 음원(성가) 선택
+        await page.OpenMediaPickerAsync(room, device, RoomStatus.MediaKind.Audio);
+        Assert.Contains(handler.Requests, r => r.Contains("funeral/building/source/list?type=AUDIO", StringComparison.Ordinal));
+
+        var nextAudio = new MediaSource { Id = "mus-2", Name = "고요한 성가", ShortName = "성가", SourceType = "AUDIO" };
+        await page.SelectMediaAsync(nextAudio);
+
+        Assert.Equal("mus-2", handler.LastPutAttribute!.MusicId);
+        Assert.True(handler.LastPutAttribute.IsMusicEnabled);
+        Assert.Equal("vid-2", handler.LastPutAttribute.VideoId);
+        Assert.Equal("성가", page.ResolveActiveMusicAbbreviation(device));
+
+        // 3. 음원 해제(미사용) 선택
+        await page.OpenMediaPickerAsync(room, device, RoomStatus.MediaKind.Audio);
+        await page.SelectMediaAsync(null);
+
+        Assert.Null(handler.LastPutAttribute!.MusicId);
+        Assert.False(handler.LastPutAttribute.IsMusicEnabled);
+        Assert.Null(page.ResolveActiveMusicAbbreviation(device));
+    }
+
+    [Fact]
+    public void 약어가_비어있거나_공백이면_미디어_이름으로_대체하고_백엔드도_동일_규칙을_쓴다()
+    {
+        var withShort = new MediaSource { Id = "m1", Name = "국화 배경 영상", ShortName = "  국화  " };
+        var blankShort = new MediaSource { Id = "m2", Name = "연꽃 영상", ShortName = "   " };
+        var nullShort = new MediaSource { Id = "m3", Name = "추모곡", ShortName = null };
+
+        Assert.Equal("국화", RoomStatus.MediaAbbreviationOf(withShort));
+        Assert.Equal("연꽃 영상", RoomStatus.MediaAbbreviationOf(blankShort));
+        Assert.Equal("추모곡", RoomStatus.MediaAbbreviationOf(nullShort));
+        Assert.Null(RoomStatus.ResolveActiveMediaAbbreviation(false, "m1", "국화", [withShort]));
+
+        var deviceService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "DeviceService.cs"));
+        Assert.Contains("MediaDisplayName(", deviceService, StringComparison.Ordinal);
+        Assert.DoesNotContain("m.ShortName ?? m.Name", deviceService, StringComparison.Ordinal);
+    }
+
+    private static void InjectServices(RoomStatus page, IServiceProvider provider)
+    {
+        void SetProp(Type owner, string name, object value)
+        {
+            var prop = owner.GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            Assert.NotNull(prop);
+            prop!.SetValue(page, value);
+        }
+
+        SetProp(typeof(RoomStatus), "Api", provider.GetRequiredService<FuneralApi>());
+        SetProp(typeof(RoomStatus), "Status", provider.GetRequiredService<DeviceStatusRelay>());
+        SetProp(typeof(BasePage), "Permissions", provider.GetRequiredService<IPermissionContext>());
+        SetProp(typeof(BasePage), "Navigation", provider.GetRequiredService<NavigationManager>());
+        SetProp(typeof(DataPage), "Toasts", provider.GetRequiredService<Toasts>());
+    }
+
+    private static ServiceProvider CreateServices(HttpMessageHandler? handler = null)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddDevExpressBlazor();
+        services.AddSingleton<IJSRuntime, NoJs>();
+        services.AddSingleton<NavigationManager, Nav>();
+        services.AddSingleton<IPermissionContext>(new AllowAll());
+        services.AddSingleton<ThemeSize>();
+        services.AddSingleton<ScreenState>();
+        services.AddSingleton<PageTransition>();
+        services.AddSingleton<Toasts>();
+        services.AddSingleton<ImagePreview>();
+        services.AddSingleton(new GatewayClient(new HttpClient(handler ?? new EmptyJsonHandler()) { BaseAddress = new Uri("http://localhost/") }));
+        services.AddSingleton<FuneralApi>();
+        services.AddSingleton(new FileUploadClient(new HttpClient { BaseAddress = new Uri("http://127.0.0.1:59999/") }));
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+        services.AddSingleton<DeviceStatusRelay>();
+        return services.BuildServiceProvider();
+    }
+
+    private static async Task<string> RenderRoomStatusAsync(RoomBoard board)
+    {
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        StubRoomStatus.NextBoard = board;
+
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<StubRoomStatus>();
+            await root.QuiescenceTask;
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+    }
+
+    private sealed class StubRoomStatus : RoomStatus
+    {
+        public static RoomBoard? NextBoard { get; set; }
+
+        protected override Task OnInitializedAsync()
+        {
+            typeof(RoomStatus).GetField("_board", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(this, NextBoard);
+            typeof(RoomStatus).GetField("_rooms", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(this, (IReadOnlyList<FuneralStatus>)(NextBoard?.Rooms ?? []));
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class RecordingMediaHandler : HttpMessageHandler
+    {
+        private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+        public List<string> Requests { get; } = [];
+        public DeviceAttribute? LastPutAttribute { get; private set; }
+
+        private DeviceAttribute _stored = new()
+        {
+            Id = "attr-1",
+            DeviceId = "dev-1",
+            DisplayOrientation = "PORTRAIT",
+            MusicVolume = 72,
+            VideoId = "vid-1",
+            IsVideoEnabled = true,
+            MusicId = "mus-1",
+            IsMusicEnabled = true,
+        };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri?.PathAndQuery.TrimStart('/') ?? string.Empty;
+            Requests.Add(path);
+
+            if (request.Method == HttpMethod.Get && path.StartsWith("funeral/building/source/list?type=VIDEO", StringComparison.Ordinal))
+            {
+                var videos = new[]
+                {
+                    new MediaSource { Id = "vid-1", Name = "국화 배경 영상", ShortName = "국화", SourceType = "VIDEO" },
+                    new MediaSource { Id = "vid-2", Name = "산수 배경 영상", ShortName = "산수", SourceType = "VIDEO" },
+                };
+                return OkJson(new { success = true, data = new { result = videos } });
+            }
+
+            if (request.Method == HttpMethod.Get && path.StartsWith("funeral/building/source/list?type=AUDIO", StringComparison.Ordinal))
+            {
+                var audios = new[]
+                {
+                    new MediaSource { Id = "mus-1", Name = "추모 1번 곡", ShortName = "추모1", SourceType = "AUDIO" },
+                    new MediaSource { Id = "mus-2", Name = "고요한 성가", ShortName = "성가", SourceType = "AUDIO" },
+                };
+                return OkJson(new { success = true, data = new { result = audios } });
+            }
+
+            if (request.Method == HttpMethod.Get && path.StartsWith("funeral/building/device-attribute/", StringComparison.Ordinal))
+            {
+                return OkJson(new { success = true, data = new { result = new[] { _stored } } });
+            }
+
+            if (request.Method == HttpMethod.Put && path.StartsWith("funeral/building/device-attribute", StringComparison.Ordinal))
+            {
+                var body = await request.Content!.ReadAsStringAsync(cancellationToken);
+                var updated = JsonSerializer.Deserialize<DeviceAttribute>(body, JsonOptions);
+                Assert.NotNull(updated);
+                LastPutAttribute = updated;
+                _stored = updated!;
+                return OkJson(new { success = true, data = new { result = new[] { _stored } } });
+            }
+
+            return OkJson(new { success = true, data = new { result = Array.Empty<object>() } });
+        }
+
+        private static HttpResponseMessage OkJson(object payload) =>
+            new(HttpStatusCode.OK)
+            {
+                Content = new StringContent(JsonSerializer.Serialize(payload, JsonOptions), Encoding.UTF8, "application/json"),
+            };
+    }
+
+    private sealed class AllowAll : IPermissionContext
+    {
+        public bool IsLoaded => true;
+        public bool CanView(string path) => true;
+        public bool Can(string path, MenuAction action) => true;
+        public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class NoJs : IJSRuntime
+    {
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => default;
+        public ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args) => default;
+    }
+
+    private sealed class Nav : NavigationManager
+    {
+        public Nav() => Initialize("http://localhost/", "http://localhost/funeral/room-status");
+    }
+
+    private sealed class EmptyJsonHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{\"success\":true,\"data\":{\"result\":[]}}", Encoding.UTF8, "application/json"),
+            });
+    }
+}

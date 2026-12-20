@@ -1,5 +1,6 @@
 using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
+using JSini.Web.Abstractions;
 using JSini.Web.Http;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
@@ -114,6 +115,152 @@ public partial class RoomStatus
     private bool _moveRoomsLoading;
     private IReadOnlyList<MoveRoomOption> _moveRoomChoices = [];
     private string? _moveTargetRoomId;
+
+    // ── 기기별 영상 · 음원 선택 팝업 ──
+    internal enum MediaKind
+    {
+        Video,
+        Audio,
+    }
+
+    private static readonly Dictionary<string, string> DeviceTypeLabels = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["FUNERAL_PORTRAIT"] = "영정사진",
+        ["MULTIMEDIA"] = "멀티미디어",
+        ["ROOM_GUIDE"] = "층별 안내",
+        ["ENTRANCE_GUIDE"] = "입구 안내",
+        ["KIOSK"] = "키오스크",
+    };
+
+    private bool _mediaPickerOpen;
+    private FuneralStatus? _mediaPickerRoom;
+    private Device? _mediaPickerDevice;
+    private MediaKind _mediaPickerKind = MediaKind.Video;
+    private string? _mediaPickerKeyword;
+    private bool _mediaPickerLoading;
+    private bool _mediaPickerSaving;
+
+    private IReadOnlyList<MediaSource> _videoSources = [];
+    private IReadOnlyList<MediaSource> _audioSources = [];
+    private bool _videoSourcesLoaded;
+    private bool _audioSourcesLoaded;
+
+    private bool CanUpdate => Can(MenuAction.Update);
+
+    private string MediaPickerTitle => _mediaPickerKind == MediaKind.Video ? "영상 선택" : "음원 선택";
+    private string MediaPickerKindLabel => _mediaPickerKind == MediaKind.Video ? "영상" : "음원";
+
+    private string? MediaPickerCurrentId => _mediaPickerDevice is null
+        ? null
+        : _mediaPickerKind == MediaKind.Video
+            ? (_mediaPickerDevice.IsVideoEnabled == false ? null : _mediaPickerDevice.VideoId)
+            : (_mediaPickerDevice.IsMusicEnabled == false ? null : _mediaPickerDevice.MusicId);
+
+    private string? MediaPickerCurrentAbbreviation => _mediaPickerDevice is null
+        ? null
+        : _mediaPickerKind == MediaKind.Video
+            ? ResolveActiveVideoAbbreviation(_mediaPickerDevice)
+            : ResolveActiveMusicAbbreviation(_mediaPickerDevice);
+
+    private IReadOnlyList<MediaSource> FilteredMediaSources
+    {
+        get
+        {
+            var sources = _mediaPickerKind == MediaKind.Video ? _videoSources : _audioSources;
+            if (string.IsNullOrWhiteSpace(_mediaPickerKeyword))
+            {
+                return sources;
+            }
+
+            var keyword = _mediaPickerKeyword.Trim();
+            return [.. sources.Where(m =>
+                (!string.IsNullOrWhiteSpace(m.ShortName) && m.ShortName.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+                || (!string.IsNullOrWhiteSpace(m.Name) && m.Name.Contains(keyword, StringComparison.OrdinalIgnoreCase)))];
+        }
+    }
+
+    internal static IReadOnlyList<Device> RoomDevicesOf(FuneralStatus room)
+    {
+        if (room.Devices is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        return [.. room.Devices
+            .OrderBy(d => d.SortOrder)
+            .ThenBy(d => d.Name, StringComparer.Ordinal)];
+    }
+
+    internal static string DeviceDisplayName(Device device)
+    {
+        if (!string.IsNullOrWhiteSpace(device.Name))
+        {
+            return device.Name.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(device.ShortName))
+        {
+            return device.ShortName.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(device.Code) ? "기기" : device.Code.Trim();
+    }
+
+    internal static string DeviceTypeLabel(string? deviceType)
+    {
+        if (string.IsNullOrWhiteSpace(deviceType))
+        {
+            return string.Empty;
+        }
+
+        var trimmed = deviceType.Trim();
+        return DeviceTypeLabels.TryGetValue(trimmed, out var label) ? label : trimmed;
+    }
+
+    internal static string? MediaAbbreviationOf(MediaSource? source)
+    {
+        if (source is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(source.ShortName))
+        {
+            return source.ShortName.Trim();
+        }
+
+        return string.IsNullOrWhiteSpace(source.Name) ? null : source.Name.Trim();
+    }
+
+    internal string? ResolveActiveVideoAbbreviation(Device device)
+        => ResolveActiveMediaAbbreviation(device.IsVideoEnabled, device.VideoId, device.VideoName, _videoSources);
+
+    internal string? ResolveActiveMusicAbbreviation(Device device)
+        => ResolveActiveMediaAbbreviation(device.IsMusicEnabled, device.MusicId, device.MusicName, _audioSources);
+
+    internal static string? ResolveActiveMediaAbbreviation(
+        bool? isEnabled,
+        string? mediaId,
+        string? deviceMediaName,
+        IReadOnlyList<MediaSource>? sources = null)
+    {
+        if (isEnabled == false)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(mediaId) && sources is { Count: > 0 })
+        {
+            var matched = sources.FirstOrDefault(m => string.Equals(m.Id, mediaId, StringComparison.Ordinal));
+            var abbr = MediaAbbreviationOf(matched);
+            if (!string.IsNullOrWhiteSpace(abbr))
+            {
+                return abbr;
+            }
+        }
+
+        return string.IsNullOrWhiteSpace(deviceMediaName) ? null : deviceMediaName.Trim();
+    }
 
     /// <summary>서버가 준 원본. 조건을 바꿔도 다시 부르지 않게 들고 있는다.</summary>
     private IReadOnlyList<FuneralStatus> _rooms = [];
@@ -458,6 +605,186 @@ public partial class RoomStatus
         _moveRoomChoices = [];
         _moveTargetRoomId = null;
     }
+
+    /// <summary>기기 카드의 영상 또는 음원 버튼을 눌러 다른 미디어를 선택하는 팝업을 연다.</summary>
+    internal async Task OpenMediaPickerAsync(FuneralStatus room, Device device, MediaKind kind)
+    {
+        if (!CanUpdate || string.IsNullOrWhiteSpace(device.Id))
+        {
+            return;
+        }
+
+        _mediaPickerRoom = room;
+        _mediaPickerDevice = device;
+        _mediaPickerKind = kind;
+        _mediaPickerKeyword = null;
+        _mediaPickerSaving = false;
+        _mediaPickerOpen = true;
+
+        var alreadyLoaded = kind == MediaKind.Video ? _videoSourcesLoaded : _audioSourcesLoaded;
+        if (alreadyLoaded)
+        {
+            return;
+        }
+
+        _mediaPickerLoading = true;
+        try
+        {
+            var type = kind == MediaKind.Video ? "VIDEO" : "AUDIO";
+            var list = await Api.GetMediaSourcesAsync(type);
+
+            if (kind == MediaKind.Video)
+            {
+                _videoSources = list;
+                _videoSourcesLoaded = true;
+            }
+            else
+            {
+                _audioSources = list;
+                _audioSourcesLoaded = true;
+            }
+        }
+        catch (ApiException ex)
+        {
+            Say($"{MediaPickerKindLabel} 목록을 읽지 못했습니다: {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _mediaPickerLoading = false;
+        }
+    }
+
+    /// <summary>선택한 영상 또는 음원(null이면 미사용 해제)을 기기 속성에 저장하고 카드 표시를 즉시 갱신한다.</summary>
+    internal async Task SelectMediaAsync(MediaSource? selected)
+    {
+        if (_mediaPickerDevice is not { } device
+            || string.IsNullOrWhiteSpace(device.Id)
+            || _mediaPickerSaving)
+        {
+            return;
+        }
+
+        var kind = _mediaPickerKind;
+        var kindLabel = kind == MediaKind.Video ? "영상" : "음원";
+        var mediaId = selected?.Id;
+        var abbr = MediaAbbreviationOf(selected);
+
+        _mediaPickerSaving = true;
+        try
+        {
+            var attr = await Api.GetDeviceAttributeAsync(device.Id) ?? DefaultDeviceAttribute(device.Id);
+            attr.DeviceId = device.Id;
+
+            if (kind == MediaKind.Video)
+            {
+                attr.VideoId = mediaId;
+                attr.IsVideoEnabled = !string.IsNullOrWhiteSpace(mediaId);
+            }
+            else
+            {
+                attr.MusicId = mediaId;
+                attr.IsMusicEnabled = !string.IsNullOrWhiteSpace(mediaId);
+            }
+
+            await Api.UpsertDeviceAttributeAsync(attr);
+
+            ApplyLocalDeviceMedia(device, kind, mediaId, abbr);
+
+            var deviceName = DeviceDisplayName(device);
+            Say(selected is null
+                ? $"{deviceName}의 {kindLabel}을 해제했습니다."
+                : $"{deviceName}의 {kindLabel}을 '{abbr}'(으)로 변경했습니다.");
+
+            CloseMediaPicker();
+        }
+        catch (ApiException ex)
+        {
+            Say($"{kindLabel}을 변경하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _mediaPickerSaving = false;
+        }
+    }
+
+    internal void ApplyLocalDeviceMedia(Device device, MediaKind kind, string? mediaId, string? abbreviation)
+    {
+        static void Patch(Device target, MediaKind mediaKind, string? id, string? abbr)
+        {
+            if (mediaKind == MediaKind.Video)
+            {
+                target.VideoId = id;
+                target.IsVideoEnabled = !string.IsNullOrWhiteSpace(id);
+                target.VideoName = abbr;
+            }
+            else
+            {
+                target.MusicId = id;
+                target.IsMusicEnabled = !string.IsNullOrWhiteSpace(id);
+                target.MusicName = abbr;
+            }
+        }
+
+        Patch(device, kind, mediaId, abbreviation);
+
+        foreach (var room in _rooms)
+        {
+            if (room.Devices is null)
+            {
+                continue;
+            }
+
+            foreach (var candidate in room.Devices)
+            {
+                if (string.Equals(candidate.Id, device.Id, StringComparison.Ordinal))
+                {
+                    Patch(candidate, kind, mediaId, abbreviation);
+                }
+            }
+        }
+    }
+
+    private void OnMediaPickerVisibleChanged(bool visible)
+    {
+        if (!visible)
+        {
+            CloseMediaPicker();
+        }
+    }
+
+    private void CloseMediaPicker()
+    {
+        _mediaPickerOpen = false;
+        _mediaPickerRoom = null;
+        _mediaPickerDevice = null;
+        _mediaPickerKeyword = null;
+        _mediaPickerLoading = false;
+        _mediaPickerSaving = false;
+    }
+
+    private static DeviceAttribute DefaultDeviceAttribute(string deviceId) => new()
+    {
+        DeviceId = deviceId,
+        DisplayOrientation = "LANDSCAPE",
+        PortraitOrientation = "HORIZONTAL",
+        VideoOrientation = "HORIZONTAL",
+        BackgroundOrientation = "HORIZONTAL",
+        ContentIntervalSec = 10,
+        ScreensaverTimeoutSec = 300,
+        MemorialPhotoEffect = "FADE",
+        PhotoVerticalAlignment = "TOP",
+        PhotoHorizontalAlignment = "CENTER",
+        IsDeceasedNameVisible = true,
+        IsMemorialPhotoKeepAspectRatio = true,
+        IsMediaLoop = true,
+        IsRoomAssignmentVisible = true,
+        IsActiveRoomsOnly = true,
+        FloorGuideRefreshSec = 30,
+        IsBuildingMapVisible = true,
+        IsNoticeVisible = true,
+        NoticeScrollSpeed = 2,
+        MusicVolume = 50,
+    };
 
     /// <summary>출상 취소. 되돌아갈 호실에 다른 고인이 있으면 서버가 거절한다. 화면이 미리 판단하면 두 판단이 어긋나므로 서버에만 둔다.</summary>
     private async Task CancelDepartureAsync(FuneralStatus room)
