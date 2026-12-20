@@ -98,9 +98,10 @@ public class RoomService : IRoomService
         var rooms = await GetRoomsAsync(companyId, buildingId, null);
 
         // 점유 판정은 현황과 같은 기준 — 배정이 살아 있고 고인이 장례 진행중.
+        var nowUtc = DateTime.UtcNow;
         var occupiedRoomIds = await (from dr in _context.DeceasedRooms
                                      join d in _context.Deceaseds on dr.DeceasedId equals d.Id
-                                     where !dr.IsDeleted && dr.EndTime == null
+                                     where !dr.IsDeleted && (dr.EndTime == null || dr.EndTime > nowUtc)
                                            && !d.IsDeleted && d.Status == DeceasedStatus.InProgress
                                      select dr.RoomId).Distinct().ToListAsync();
 

@@ -1783,6 +1783,59 @@
   gap: 0.25rem;
 }
 
+.fn-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding-top: 0.65rem;
+  border-top: 1px dashed var(--jsini-border);
+}
+.fn-card__actions .dxbl-btn {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 0.55rem;
+  font-size: var(--jsini-fs-xs);
+  white-space: nowrap;
+}
+
+.fn-room-move {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.fn-room-move__info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 0.9rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.45rem;
+  background: var(--jsini-surface);
+  font-size: var(--jsini-fs-sm);
+}
+.fn-room-move__info dt { color: var(--jsini-text-muted); }
+.fn-room-move__info dd { margin: 0; font-weight: 600; }
+
+.fn-decedit-replace-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 40%, var(--jsini-border));
+  border-radius: 0.45rem;
+  background: color-mix(in srgb, var(--jsini-accent) 9%, var(--jsini-surface));
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-sm);
+}
+.fn-decedit-replace-notice [class*='jsini-icon-'] {
+  flex: 0 0 auto;
+  color: var(--jsini-accent);
+}
+
 /* 카드에서 고치러 가는 길. 배지처럼 보이면 상태로 읽히므로 링크로 둔다. */
 .fn-card__links {
   display: flex;

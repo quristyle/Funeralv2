@@ -416,6 +416,7 @@ public class DeceasedService : IDeceasedService
             Status = deceased.Status,
             Remark = deceased.Remark,
             Ssn = deceased.Ssn,
+            CauseOfDeath = deceased.CauseOfDeath,
             BurialPlot = deceased.BurialPlot,
             MemorialPhotoUrl = deceased.MemorialPhotoUrl,
             MemorialPhotoFileId = deceased.MemorialPhotoFileId,
@@ -597,6 +598,7 @@ public class DeceasedService : IDeceasedService
         deceased.Remark = dto.Remark;
         deceased.Ssn = dto.Ssn;
         deceased.CauseOfDeath = dto.CauseOfDeath;
+        deceased.BurialPlot = dto.BurialPlot;
         deceased.MemorialPhotoUrl = dto.MemorialPhotoUrl;
         deceased.MemorialPhotoFileId = dto.MemorialPhotoFileId;
         deceased.MemorialEditedPhotoUrl = dto.MemorialEditedPhotoUrl;
@@ -818,6 +820,181 @@ public class DeceasedService : IDeceasedService
         }
 
         return await GetDeceasedDetailAsync(id);
+    }
+
+    /// <inheritdoc />
+    public async Task<DeceasedDetailDto?> ReplaceDeceasedAsync(string departingDeceasedId, DeceasedDetailDto dto, string? actor = null)
+    {
+        _logger.LogInformation("Replacing deceased {DepartingId} with {NewName}", departingDeceasedId, dto.Name);
+
+        var existing = await _context.Deceaseds.FirstOrDefaultAsync(x => x.Id == departingDeceasedId && !x.IsDeleted);
+        if (existing == null)
+        {
+            return null;
+        }
+
+        if (!DeceasedStatus.IsOccupying(existing.Status))
+        {
+            throw new InvalidOperationException("이미 출상 처리된 고인입니다. 화면을 새로 고친 뒤 다시 확인하십시오.");
+        }
+
+        var now = DateTime.UtcNow;
+        var oldAssignments = await _context.DeceasedRooms
+            .Where(dr => dr.DeceasedId == departingDeceasedId && !dr.IsDeleted)
+            .ToListAsync();
+
+        var targetRoomId = !string.IsNullOrWhiteSpace(dto.RoomId)
+            ? dto.RoomId
+            : oldAssignments.OrderByDescending(a => a.StartTime).FirstOrDefault()?.RoomId;
+
+        if (string.IsNullOrWhiteSpace(targetRoomId))
+        {
+            throw new InvalidOperationException("새 고인을 배정할 호실이 지정되지 않았습니다.");
+        }
+
+        var newStatus = ValidateStatus(dto.Status);
+        if (!DeceasedStatus.IsOccupying(newStatus))
+        {
+            throw new InvalidOperationException("장례 진행중인 고인만 호실을 정할 수 있습니다.");
+        }
+
+        // 기존 고인은 같은 트랜잭션에서 출상하므로 본인 점유만 예외로 두고 대상 호실 유효성을 먼저 확인한다.
+        await EnsureRoomAssignableAsync(targetRoomId, departingDeceasedId);
+
+        var actorName = actor ?? "System";
+
+        // 1. 기존 고인 출상 처리 및 활성 호실 배정 종료
+        existing.Status = DeceasedStatus.Departed;
+        existing.UpdatedBy = actorName;
+        existing.UpdatedAt = now;
+
+        var roomIdsToNotify = new List<string>();
+        foreach (var assignment in oldAssignments)
+        {
+            assignment.EndTime = now;
+            assignment.IsDeleted = true;
+            roomIdsToNotify.Add(assignment.RoomId);
+        }
+
+        // 2. 새 고인 및 부속 정보 일괄 등록
+        var newId = Guid.NewGuid().ToString();
+        var created = new Deceased
+        {
+            Id = newId,
+            Name = dto.Name,
+            Gender = dto.Gender,
+            Age = dto.Age,
+            Religion = dto.Religion,
+            DeathDate = SpecifyUtc(dto.DeathDate),
+            FuneralDate = SpecifyUtc(dto.FuneralDate),
+            BurialDate = SpecifyUtc(dto.BurialDate),
+            Status = newStatus,
+            Remark = dto.Remark,
+            Ssn = dto.Ssn,
+            CauseOfDeath = dto.CauseOfDeath,
+            BurialPlot = dto.BurialPlot,
+            MemorialPhotoUrl = dto.MemorialPhotoUrl,
+            MemorialPhotoFileId = dto.MemorialPhotoFileId,
+            MemorialEditedPhotoUrl = dto.MemorialEditedPhotoUrl,
+            MemorialEditedPhotoFileId = dto.MemorialEditedPhotoFileId,
+            MemorialPhotoGroupId = string.IsNullOrWhiteSpace(dto.MemorialPhotoGroupId) ? null : dto.MemorialPhotoGroupId,
+            FamilyPhotoGroupId = dto.FamilyPhotoGroupId,
+            CreatedBy = actorName,
+            CreatedAt = now,
+            UpdatedBy = actorName,
+            UpdatedAt = now,
+            IsDeleted = false,
+        };
+        _context.Deceaseds.Add(created);
+
+        foreach (var mDto in dto.Mourners)
+        {
+            _context.DeceasedMourners.Add(new DeceasedMourner
+            {
+                Id = Guid.NewGuid().ToString(),
+                DeceasedId = newId,
+                Name = mDto.Name,
+                Relation = mDto.Relation,
+                Contact = mDto.Contact,
+                Email = mDto.Email,
+                Address = mDto.Address,
+                IsChief = mDto.IsChief,
+                SortOrder = mDto.SortOrder,
+                IsDeleted = false,
+            });
+        }
+
+        if (dto.Contractor != null)
+        {
+            _context.DeceasedContractors.Add(new DeceasedContractor
+            {
+                Id = Guid.NewGuid().ToString(),
+                DeceasedId = newId,
+                Name = dto.Contractor.Name,
+                Contact = dto.Contractor.Contact,
+                Relation = dto.Contractor.Relation,
+                Address = dto.Contractor.Address,
+                Remark = dto.Contractor.Remark,
+                SignatureFileId = dto.Contractor.SignatureFileId,
+            });
+        }
+
+        if (dto.Manager != null)
+        {
+            _context.DeceasedManagers.Add(new DeceasedManager
+            {
+                Id = Guid.NewGuid().ToString(),
+                DeceasedId = newId,
+                DirectorName = dto.Manager.DirectorName,
+                DirectorContact = dto.Manager.DirectorContact,
+                MutualAidCompany = dto.Manager.MutualAidCompany,
+                StaffName = dto.Manager.StaffName,
+                StaffContact = dto.Manager.StaffContact,
+            });
+        }
+
+        foreach (var fDto in dto.Facilities)
+        {
+            _context.DeceasedFacilities.Add(new DeceasedFacility
+            {
+                Id = Guid.NewGuid().ToString(),
+                DeceasedId = newId,
+                FacilityId = string.IsNullOrWhiteSpace(fDto.FacilityId) ? null : fDto.FacilityId,
+                FacilityType = fDto.FacilityType,
+                StartTime = SpecifyUtc(fDto.StartTime),
+                EndTime = SpecifyUtc(fDto.EndTime),
+                UseHours = fDto.UseHours,
+                UnitPrice = fDto.UnitPrice,
+                TotalPrice = fDto.TotalPrice,
+                Remark = fDto.Remark,
+            });
+        }
+
+        _context.DeceasedRooms.Add(new DeceasedRoom
+        {
+            Id = Guid.NewGuid().ToString(),
+            DeceasedId = newId,
+            RoomId = targetRoomId,
+            StartTime = now,
+            IsDeleted = false,
+        });
+        roomIdsToNotify.Add(targetRoomId);
+
+        await _context.SaveChangesAsync();
+
+        foreach (var rId in roomIdsToNotify.Distinct())
+        {
+            try
+            {
+                await _deviceHubSender.SendDeviceChangedByRoomIdAsync(rId);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "SignalR 알림 전송 중 에러");
+            }
+        }
+
+        return await GetDeceasedDetailAsync(newId);
     }
 
     /// <inheritdoc />
@@ -1386,7 +1563,7 @@ public class DeceasedService : IDeceasedService
         return dt.Value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(dt.Value, DateTimeKind.Utc) : dt;
     }
     /// <inheritdoc />
-    public async Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null)
+    public async Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null, bool sameBuildingOnly = false)
     {
         _logger.LogInformation("Moving deceased {DeceasedId} to room {RoomId}", deceasedId, newRoomId);
 
@@ -1410,14 +1587,36 @@ public class DeceasedService : IDeceasedService
             .Where(dr => dr.DeceasedId == deceasedId && !dr.IsDeleted
                          && (dr.EndTime == null || dr.EndTime > now))
             .ToListAsync();
+
+        if (actives.Any(a => a.RoomId == newRoomId))
+        {
+            throw new InvalidOperationException("이미 해당 호실에 입실 중입니다.");
+        }
+
+        if (sameBuildingOnly)
+        {
+            var currentRoomId = actives.OrderByDescending(a => a.StartTime).FirstOrDefault()?.RoomId;
+            if (string.IsNullOrWhiteSpace(currentRoomId))
+            {
+                throw new InvalidOperationException("현재 배정된 호실이 없어 같은 건물의 호실로 변경할 수 없습니다.");
+            }
+
+            var roomBuildings = await _context.Rooms.AsNoTracking()
+                .Where(r => !r.IsDeleted && (r.Id == currentRoomId || r.Id == newRoomId))
+                .Select(r => new { r.Id, r.BuildingId })
+                .ToDictionaryAsync(r => r.Id, r => r.BuildingId);
+
+            if (!roomBuildings.TryGetValue(currentRoomId, out var currentBuildingId)
+                || !roomBuildings.TryGetValue(newRoomId, out var targetBuildingId)
+                || !string.Equals(currentBuildingId, targetBuildingId, StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("같은 건물의 빈 호실로만 변경할 수 있습니다.");
+            }
+        }
+
         var oldRoomIds = new List<string>();
         foreach (var assignment in actives)
         {
-            if (assignment.RoomId == newRoomId)
-            {
-                throw new InvalidOperationException("이미 해당 호실에 입실 중입니다.");
-            }
-
             assignment.EndTime = now;
             assignment.IsDeleted = true;
             oldRoomIds.Add(assignment.RoomId);

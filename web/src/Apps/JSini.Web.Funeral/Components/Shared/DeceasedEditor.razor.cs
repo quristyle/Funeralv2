@@ -30,6 +30,18 @@ public partial class DeceasedEditor
     /// <summary>고칠 고인. <c>null</c> 이면 새로 등록한다.</summary>
     [Parameter] public string? DeceasedId { get; set; }
 
+    /// <summary>신규 등록·고인 변경 시 미리 선택해 둘 호실 ID.</summary>
+    [Parameter] public string? PresetRoomId { get; set; }
+
+    /// <summary>고인 변경 시 동시에 출상 처리할 기존 고인 ID. 값이 있으면 저장 시 기존 고인을 출상하고 새 고인을 등록한다.</summary>
+    [Parameter] public string? ReplaceDeceasedId { get; set; }
+
+    /// <summary>고인 변경 안내 문구에 표시할 기존 고인명.</summary>
+    [Parameter] public string? ReplaceDeceasedName { get; set; }
+
+    /// <summary>고인 변경 안내 문구에 표시할 호실명.</summary>
+    [Parameter] public string? ReplaceRoomName { get; set; }
+
     /// <summary>저장했다. 목록을 다시 읽는 것은 부모가 한다.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -64,6 +76,10 @@ public partial class DeceasedEditor
 
     private bool IsNew => string.IsNullOrEmpty(DeceasedId);
 
+    private bool IsReplace => !string.IsNullOrWhiteSpace(ReplaceDeceasedId);
+
+    private string PopupTitle => IsReplace ? "고인 변경" : IsNew ? "고인 등록" : "고인 수정";
+
     // ── 호실 고르기: 할당된 건물 → 층 → 호실 ──
     private IReadOnlyList<Building> _buildings = [];
     private IReadOnlyList<Floor> _floors = [];
@@ -77,8 +93,8 @@ public partial class DeceasedEditor
     /// <summary>열었을 때의 호실. 저장할 때 이것과 같으면 호실을 보내지 않는다.</summary>
     private string? _originalRoomId;
 
-    /// <summary>발인한 고인은 서버가 호실 지정을 거절한다. 미리 막는다.</summary>
-    private bool CanPickRoom => IsNew || _form?.Status == "FUNERAL_IN_PROGRESS";
+    /// <summary>발인한 고인은 서버가 호실 지정을 거절하고, 고인 변경에서는 기존 고인의 호실로 고정한다.</summary>
+    private bool CanPickRoom => !IsReplace && (IsNew || _form?.Status == "FUNERAL_IN_PROGRESS");
 
     private IReadOnlyList<Floor> FloorChoices =>
         [.. _floors.Where(f => _pickBuildingId is null || f.BuildingId == _pickBuildingId)
@@ -294,7 +310,7 @@ public partial class DeceasedEditor
         }
 
         // 같은 대상을 다시 열면 그대로 둔다 — 다시 읽으면 쓰던 값이 날아간다.
-        var key = DeceasedId ?? "(new)";
+        var key = $"{DeceasedId ?? "(new)"}|{ReplaceDeceasedId ?? string.Empty}|{PresetRoomId ?? string.Empty}";
         if (string.Equals(_loadedFor, key, StringComparison.Ordinal))
         {
             return;
@@ -308,10 +324,11 @@ public partial class DeceasedEditor
     private Task LoadAsync2() => LoadAsync(async () =>
     {
         _form = IsNew
-            ? new DeceasedDetail { Age = 70 }
+            ? new DeceasedDetail { Age = 70, RoomId = string.IsNullOrWhiteSpace(PresetRoomId) ? null : PresetRoomId }
             : await Api.GetDeceasedDetailAsync(DeceasedId!) ?? new DeceasedDetail { Id = DeceasedId! };
 
-        _originalRoomId = _form.RoomId;
+        // 신규 등록(고인 변경 포함)에서는 미리 지정한 호실도 저장 요청에 그대로 보낸다.
+        _originalRoomId = IsNew ? null : _form.RoomId;
         _pickBuildingId = null;
         _pickFloorId = null;
 
@@ -474,7 +491,7 @@ public partial class DeceasedEditor
 
         // 호실은 바꾼 때만 보낸다. 안 바꾼 값을 보내면 열어 둔 사이 목록에서 옮긴 호실을 되돌린다.
         var pickedRoomId = _form.RoomId;
-        if (string.Equals(pickedRoomId, _originalRoomId, StringComparison.Ordinal))
+        if (!IsNew && string.Equals(pickedRoomId, _originalRoomId, StringComparison.Ordinal))
         {
             _form.RoomId = null;
         }
@@ -482,10 +499,21 @@ public partial class DeceasedEditor
         bool saved;
         try
         {
-            saved = await RunAsync(
-                () => Api.SaveDeceasedDetailAsync(IsNew ? null : DeceasedId, _form),
-                IsNew ? "등록했습니다." : "저장했습니다.",
-                IsNew ? "등록하지 못했습니다" : "저장하지 못했습니다");
+            if (IsReplace)
+            {
+                var oldName = string.IsNullOrWhiteSpace(ReplaceDeceasedName) ? "기존 고인" : $"故 {ReplaceDeceasedName}";
+                saved = await RunAsync(
+                    () => Api.ReplaceDeceasedAsync(ReplaceDeceasedId!, _form),
+                    $"{oldName} 님을 출상 처리하고 故 {_form.Name.Trim()} 님을 등록했습니다.",
+                    "고인을 변경하지 못했습니다");
+            }
+            else
+            {
+                saved = await RunAsync(
+                    () => Api.SaveDeceasedDetailAsync(IsNew ? null : DeceasedId, _form),
+                    IsNew ? "등록했습니다." : "저장했습니다.",
+                    IsNew ? "등록하지 못했습니다" : "저장하지 못했습니다");
+            }
         }
         finally
         {

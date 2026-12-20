@@ -208,6 +208,12 @@ public sealed class FuneralApi(GatewayClient gateway)
             string.IsNullOrEmpty(id) ? "funeral/building/deceased/detail" : $"funeral/building/deceased/{id}/detail",
             data, ct);
 
+    /// <summary>고인 변경 — 기존 고인을 출상 처리하고 새 고인을 등록·배정한다.</summary>
+    public Task<DeceasedDetail?> ReplaceDeceasedAsync(string departingDeceasedId, DeceasedDetail data, CancellationToken ct = default)
+        => gateway.PutAsync<DeceasedDetail>(
+            $"funeral/building/deceased/{Uri.EscapeDataString(departingDeceasedId)}/replace",
+            data, ct);
+
     /// <summary>영정사진 보관함과 대표 사진만 바꾼다. 사진을 올리거나 대표를 고르는 즉시 부른다.</summary>
     public Task SetDeceasedPortraitAsync(string id, string? groupId, string? fileId, CancellationToken ct = default)
         => gateway.PutAsync($"funeral/building/deceased/{id}/portrait", new
@@ -218,8 +224,11 @@ public sealed class FuneralApi(GatewayClient gateway)
         }, ct);
 
     /// <summary>호실 이동 — 배정만 바꾸고 인적 사항은 건드리지 않는다.</summary>
-    public Task MoveDeceasedRoomAsync(string id, string roomId, CancellationToken ct = default)
-        => gateway.PutAsync($"funeral/building/deceased/{id}/room?roomId={Uri.EscapeDataString(roomId)}", null, ct);
+    public Task MoveDeceasedRoomAsync(string id, string roomId, bool sameBuildingOnly = false, CancellationToken ct = default)
+        => gateway.PutAsync(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/room"
+            + Query(("roomId", roomId), ("sameBuildingOnly", sameBuildingOnly ? true : null)),
+            null, ct);
 
     /// <summary>출상 처리 — 상태 전환과 배정 해제만 한다.</summary>
     public Task DepartDeceasedAsync(string id, CancellationToken ct = default)

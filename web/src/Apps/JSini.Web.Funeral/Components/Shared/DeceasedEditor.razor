@@ -15,7 +15,7 @@
 else
 {
     <CommPopup Visible="@Visible" VisibleChanged="@OnVisibleChanged"
-             HeaderText="@(IsNew ? "고인 등록" : "고인 수정")" Width="880px"
+             HeaderText="@PopupTitle" Width="880px"
              FooterCssClass="fn-decedit-footer">
         <BodyContentTemplate Context="popup">@FormBody</BodyContentTemplate>
         <FooterContentTemplate Context="popup">@FormActions</FooterContentTemplate>
@@ -31,6 +31,17 @@ else
                 }
                 else
                 {
+                    @if (IsReplace)
+                    {
+                        <div class="fn-decedit-replace-notice" role="status">
+                            <span class="jsini-icon-alert" aria-hidden="true"></span>
+                            <span>
+                                저장 시 @(string.IsNullOrWhiteSpace(ReplaceRoomName) ? "현재 호실" : ReplaceRoomName)의
+                                기존 고인 <strong>故 @ReplaceDeceasedName</strong> 님은 출상 처리되고, 새 고인이 등록됩니다.
+                            </span>
+                        </div>
+                    }
+
                     @* 항목이 많아 한 판에 쌓으면 팝업이 구른다. 분류마다 탭으로 가르고 저장은 팝업 바닥 띠에서 한 번에 한다 — 묶음 전체를 한 요청으로 보내기 때문이다.
                        OnDemand: 한 번 연 탭은 살려 두어 옮겨 다녀도 올리던 사진·앨범 부품이 다시 만들어지지 않는다. *@
                     <DxTabs CssClass="fn-decedit-tabs" RenderMode="TabsRenderMode.OnDemand"
@@ -107,9 +118,13 @@ else
                                                 Value="@_form.RoomId" ValueChanged="@((string? v) => PickRoomAsync(v))"
                                                 ValueExpression="@(() => _form.RoomId)"
                                                 Enabled="@CanPickRoom" NullText="@(RoomChoices.Count == 0 ? "빈 호실 없음" : "호실")"
-                                                ClearButtonDisplayMode="@(IsNew ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
+                                                ClearButtonDisplayMode="@(IsNew && !IsReplace ? DataEditorClearButtonDisplayMode.Auto : DataEditorClearButtonDisplayMode.Never)" />
                                 </div>
-                                @if (!CanPickRoom)
+                                @if (IsReplace)
+                                {
+                                    <span class="fn-note">고인 변경 시 기존 고인이 입실 중인 호실로 고정됩니다.</span>
+                                }
+                                else if (!CanPickRoom)
                                 {
                                     <span class="fn-note">장례 진행중이 아니어서 호실을 바꿀 수 없습니다.</span>
                                 }
@@ -436,7 +451,7 @@ else
 
     private RenderFragment FormActions => __builder =>
     {
-                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary"
+                <DxButton Text="@(IsReplace ? "변경 저장" : "저장")" RenderStyle="ButtonRenderStyle.Primary"
                           Enabled="@(_form is not null)" Click="@SaveAsync" />
                 <DxButton Text="@(Inline ? "목록으로" : "닫기")" RenderStyle="ButtonRenderStyle.Secondary"
                           Click="@CloseAsync" />

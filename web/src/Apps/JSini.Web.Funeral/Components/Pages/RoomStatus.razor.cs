@@ -1,6 +1,8 @@
+using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Http;
 using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
 
 namespace JSini.Web.Funeral.Components.Pages;
@@ -32,6 +34,23 @@ public partial class RoomStatus
     private DateTime? _burialTo;
 
     private RoomBoard? _board;
+    private ConfirmDialog? _confirm;
+
+    // ── 고인 변경 (기존 고인 출상 + 새 고인 등록) ──
+    private bool _replaceOpen;
+    private string? _replaceRoomId;
+    private string? _replaceRoomName;
+    private string? _replaceDeceasedId;
+    private string? _replaceDeceasedName;
+
+    // ── 호실 변경 (같은 건물 내 빈 호실로 이동) ──
+    internal sealed record MoveRoomOption(string Id, string Label);
+
+    private bool _movePopupOpen;
+    private FuneralStatus? _moveRoom;
+    private bool _moveRoomsLoading;
+    private IReadOnlyList<MoveRoomOption> _moveRoomChoices = [];
+    private string? _moveTargetRoomId;
 
     /// <summary>서버가 준 원본. 조건을 바꿔도 다시 부르지 않게 들고 있는다.</summary>
     private IReadOnlyList<FuneralStatus> _rooms = [];
@@ -160,6 +179,153 @@ public partial class RoomStatus
         _burialTo = null;
 
         return ReloadAsync();
+    }
+
+    /// <summary>고인 출상 처리. 확인 후 출상하고 현황판을 다시 읽는다.</summary>
+    private async Task DepartAsync(FuneralStatus room)
+    {
+        if (room.DeceasedId is not { Length: > 0 } id)
+        {
+            return;
+        }
+
+        if (_confirm is not null && !await _confirm.AskAsync(
+                $"{room.RoomName}의 故 {room.DeceasedName} 님을 출상 처리하시겠습니까?",
+                title: "고인 출상 확인",
+                confirmText: "고인출상",
+                confirmStyle: ButtonRenderStyle.Danger))
+        {
+            return;
+        }
+
+        if (await RunAsync(() => Api.DepartDeceasedAsync(id),
+                           $"故 {room.DeceasedName} 님을 출상 처리했습니다.",
+                           "출상 처리를 하지 못했습니다"))
+        {
+            await ReloadAsync();
+        }
+    }
+
+    /// <summary>고인 변경 팝업을 연다. 고인 등록 화면을 재사용해 기존 고인 출상과 새 고인 등록을 한 번에 처리한다.</summary>
+    private void OpenReplaceDeceased(FuneralStatus room)
+    {
+        if (string.IsNullOrWhiteSpace(room.DeceasedId))
+        {
+            return;
+        }
+
+        _replaceRoomId = room.RoomId;
+        _replaceRoomName = room.RoomName;
+        _replaceDeceasedId = room.DeceasedId;
+        _replaceDeceasedName = room.DeceasedName;
+        _replaceOpen = true;
+    }
+
+    private void OnReplaceVisibleChanged(bool visible)
+    {
+        _replaceOpen = visible;
+
+        if (!visible)
+        {
+            _replaceRoomId = null;
+            _replaceRoomName = null;
+            _replaceDeceasedId = null;
+            _replaceDeceasedName = null;
+        }
+    }
+
+    /// <summary>같은 건물의 빈 호실 목록을 읽어 호실 변경 팝업을 연다.</summary>
+    private async Task OpenMoveRoomAsync(FuneralStatus room)
+    {
+        if (string.IsNullOrWhiteSpace(room.DeceasedId))
+        {
+            return;
+        }
+
+        _moveRoom = room;
+        _moveTargetRoomId = null;
+        _moveRoomChoices = [];
+        _moveRoomsLoading = true;
+        _movePopupOpen = true;
+
+        if (string.IsNullOrWhiteSpace(room.BuildingId))
+        {
+            _moveRoomsLoading = false;
+            return;
+        }
+
+        try
+        {
+            var rooms = await Api.GetAvailableRoomsAsync(
+                buildingId: room.BuildingId,
+                excludeRoomId: room.RoomId);
+
+            _moveRoomChoices = BuildSameBuildingEmptyRoomOptions(rooms, room.BuildingId, room.RoomId);
+        }
+        catch (ApiException ex)
+        {
+            Say($"빈 호실 목록을 읽지 못했습니다: {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _moveRoomsLoading = false;
+        }
+    }
+
+    /// <summary>같은 건물에 속한 빈 호실만 추려 층·호실 표시 목록을 만든다.</summary>
+    internal static IReadOnlyList<MoveRoomOption> BuildSameBuildingEmptyRoomOptions(
+        IEnumerable<Room> rooms, string? buildingId, string? currentRoomId)
+    {
+        if (string.IsNullOrWhiteSpace(buildingId))
+        {
+            return [];
+        }
+
+        return [.. rooms
+            .Where(r => string.Equals(r.BuildingId, buildingId, StringComparison.Ordinal)
+                        && !string.Equals(r.Id, currentRoomId, StringComparison.Ordinal))
+            .Select(r => new MoveRoomOption(
+                r.Id,
+                string.IsNullOrWhiteSpace(r.FloorName) ? r.Name : $"{r.FloorName} · {r.Name}"))];
+    }
+
+    private async Task ConfirmMoveRoomAsync()
+    {
+        if (_moveRoom?.DeceasedId is not { Length: > 0 } deceasedId
+            || string.IsNullOrWhiteSpace(_moveTargetRoomId))
+        {
+            Say("변경할 빈 호실을 고르십시오.", NoticeTone.Warning);
+            return;
+        }
+
+        var targetName = _moveRoomChoices.FirstOrDefault(r => r.Id == _moveTargetRoomId)?.Label ?? "선택한 호실";
+        var deceasedName = _moveRoom.DeceasedName;
+        var targetRoomId = _moveTargetRoomId;
+
+        if (await RunAsync(() => Api.MoveDeceasedRoomAsync(deceasedId, targetRoomId, sameBuildingOnly: true),
+                           $"故 {deceasedName} 님을 {targetName}(으)로 이동했습니다.",
+                           "호실을 변경하지 못했습니다"))
+        {
+            CloseMoveRoomPopup();
+            await ReloadAsync();
+        }
+    }
+
+    private void OnMovePopupVisibleChanged(bool visible)
+    {
+        if (!visible)
+        {
+            CloseMoveRoomPopup();
+        }
+    }
+
+    private void CloseMoveRoomPopup()
+    {
+        _movePopupOpen = false;
+        _moveRoom = null;
+        _moveRoomsLoading = false;
+        _moveRoomChoices = [];
+        _moveTargetRoomId = null;
     }
 
     /// <summary>출상 취소. 되돌아갈 호실에 다른 고인이 있으면 서버가 거절한다. 화면이 미리 판단하면 두 판단이 어긋나므로 서버에만 둔다.</summary>

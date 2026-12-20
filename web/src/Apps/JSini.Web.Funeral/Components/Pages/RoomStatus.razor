@@ -2,7 +2,7 @@
 @attribute [RouteKey("funeral.room-status")]
 
 @* [빈소현황] — DB 메뉴 `/room_status`. 호실·고인·장비를 서버가 room-board 한 번에 준다. 화면이 따로 조인하면 짝이 어긋난다.
-상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 고치기는 여기서 하지 않고 해당 화면으로 가는 길만 건다. 빈 호실의 출상 취소만 여기서 되돌린다. *@
+상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 사용 중 호실에서는 고인출상·고인변경·호실변경을, 빈 호실에서는 출상 취소를 바로 처리한다. *@
 
 @inherits DataPage
 @implements IDisposable
@@ -195,7 +195,26 @@
                             <dt>사용</dt><dd>@room.UseDays 일</dd>
                         </dl>
 
-                        @* 고치러 가는 길만 건다. 같은 일을 두 자리에 두면 한쪽에만 규칙이 붙는다. 가운데 클릭으로 새 탭에 열린다. *@
+                        <PermissionView Action="MenuAction.Update">
+                            <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
+                                <DxButton Text="고인출상"
+                                          RenderStyle="ButtonRenderStyle.Danger"
+                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          IconCssClass="jsini-icon-export"
+                                          Click="@(() => DepartAsync(room))" />
+                                <DxButton Text="고인변경"
+                                          RenderStyle="ButtonRenderStyle.Primary"
+                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          IconCssClass="jsini-icon-user"
+                                          Click="@(() => OpenReplaceDeceased(room))" />
+                                <DxButton Text="호실변경"
+                                          RenderStyle="ButtonRenderStyle.Secondary"
+                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          IconCssClass="jsini-icon-home"
+                                          Click="@(() => OpenMoveRoomAsync(room))" />
+                            </div>
+                        </PermissionView>
+
                         <div class="fn-card__links">
                             <a href="/funeral/deceased?keyword=@Uri.EscapeDataString(room.DeceasedName ?? string.Empty)">
                                 <span class="jsini-icon-user" aria-hidden="true"></span>고인 자료
@@ -242,3 +261,66 @@
     </div>
 }
 }
+
+<DeceasedEditor Visible="@_replaceOpen"
+                VisibleChanged="@OnReplaceVisibleChanged"
+                PresetRoomId="@_replaceRoomId"
+                ReplaceDeceasedId="@_replaceDeceasedId"
+                ReplaceDeceasedName="@_replaceDeceasedName"
+                ReplaceRoomName="@_replaceRoomName"
+                OnSaved="@ReloadAsync" />
+
+<CommPopup Visible="@_movePopupOpen"
+           VisibleChanged="@OnMovePopupVisibleChanged"
+           HeaderText="호실 변경"
+           Width="440px"
+           FullOnMobile="false"
+           AllowResize="false">
+    <BodyContentTemplate Context="popup">
+        @if (_moveRoom is { } target)
+        {
+            <div class="fn-room-move">
+                <dl class="fn-room-move__info">
+                    <dt>건물</dt>
+                    <dd>@(target.BuildingName ?? "-")</dd>
+                    <dt>현재 호실</dt>
+                    <dd>@target.RoomName</dd>
+                    <dt>고인</dt>
+                    <dd>故 @target.DeceasedName</dd>
+                </dl>
+
+                @if (_moveRoomsLoading)
+                {
+                    <p class="fn-note">같은 건물의 빈 호실을 읽는 중입니다 …</p>
+                }
+                else if (_moveRoomChoices.Count == 0)
+                {
+                    <PageNotice Tone="NoticeTone.Warning" Text="같은 건물에 이동할 수 있는 빈 호실이 없습니다." />
+                }
+                else
+                {
+                    <div class="fn-field">
+                        <span class="fn-field__label">변경할 빈 호실</span>
+                        <DxComboBox Data="@_moveRoomChoices"
+                                    TextFieldName="@nameof(MoveRoomOption.Label)"
+                                    ValueFieldName="@nameof(MoveRoomOption.Id)"
+                                    @bind-Value="_moveTargetRoomId"
+                                    NullText="빈 호실을 선택하십시오"
+                                    ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                    </div>
+                }
+            </div>
+        }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="popup">
+        <DxButton Text="호실 변경"
+                  RenderStyle="ButtonRenderStyle.Primary"
+                  Enabled="@(!_moveRoomsLoading && !string.IsNullOrWhiteSpace(_moveTargetRoomId))"
+                  Click="@ConfirmMoveRoomAsync" />
+        <DxButton Text="닫기"
+                  RenderStyle="ButtonRenderStyle.Secondary"
+                  Click="@CloseMoveRoomPopup" />
+    </FooterContentTemplate>
+</CommPopup>
+
+<ConfirmDialog @ref="_confirm" />

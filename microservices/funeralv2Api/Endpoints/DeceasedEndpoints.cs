@@ -150,6 +150,25 @@ public static class DeceasedEndpoints
         })
         .WithName("SaveDeceasedDetailNew");
 
+        // 고인 변경 — 기존 고인을 출상 처리하고 새 고인을 같은 트랜잭션으로 등록·배정한다.
+        group.MapPut("/{id}/replace", async (string id, [FromBody] DeceasedDetailDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
+        {
+            try
+            {
+                var result = await service.ReplaceDeceasedAsync(id, dto, user?.UserId);
+                if (result == null)
+                {
+                    return Results.NotFound(ApiResponse<DeceasedDetailDto>.Fail("변경할 기존 고인 정보를 찾을 수 없습니다."));
+                }
+                return Results.Ok(result);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ApiResponse<DeceasedDetailDto>.Fail(ex.Message));
+            }
+        })
+        .WithName("ReplaceDeceased");
+
         // 영정사진 보관함 · 대표 사진
         group.MapPut("/{id}/portrait", async (string id, [FromBody] DeceasedPortraitDto dto, [FromServices] IDeceasedService service, UserContext? user) =>
         {
@@ -161,7 +180,7 @@ public static class DeceasedEndpoints
         .WithName("SetDeceasedPortrait");
 
         // 고인 호실 이동 — 배정만 바꾼다. 대상 호실 검증에 걸리면 400.
-        group.MapPut("/{id}/room", async (string id, [FromQuery] string roomId, [FromServices] IDeceasedService service, UserContext? user) =>
+        group.MapPut("/{id}/room", async (string id, [FromQuery] string roomId, [FromQuery] bool? sameBuildingOnly, [FromServices] IDeceasedService service, UserContext? user) =>
         {
             if (string.IsNullOrWhiteSpace(roomId))
             {
@@ -170,7 +189,7 @@ public static class DeceasedEndpoints
 
             try
             {
-                var success = await service.MoveRoomAsync(id, roomId, user?.UserId);
+                var success = await service.MoveRoomAsync(id, roomId, user?.UserId, sameBuildingOnly ?? false);
                 if (!success)
                 {
                     return Results.NotFound(ApiResponse<bool>.Fail("호실을 옮길 고인 정보를 찾을 수 없습니다."));

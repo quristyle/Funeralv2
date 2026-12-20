@@ -38,6 +38,12 @@ public interface IDeceasedService
     Task<DeceasedDetailDto?> SaveDeceasedDetailAsync(string id, DeceasedDetailDto dto);
 
     /// <summary>
+    /// 고인 변경 — 기존 고인을 출상 처리하고 새 고인을 같은 트랜잭션으로 등록·배정한다.
+    /// 기존 고인이 없으면 null, 이미 출상했거나 대상 호실이 배정 불가하면 InvalidOperationException 을 던진다.
+    /// </summary>
+    Task<DeceasedDetailDto?> ReplaceDeceasedAsync(string departingDeceasedId, DeceasedDetailDto dto, string? actor = null);
+
+    /// <summary>
     /// 영정사진 보관함과 대표 사진만 바꾼다. 붙은 호실의 장비에 알린다.
     /// </summary>
     Task<bool> SetPortraitAsync(string id, DeceasedPortraitDto dto, string? actor);
@@ -59,8 +65,9 @@ public interface IDeceasedService
 
     /// <summary>
     /// 고인의 호실 이동 — 배정만 바꾸고 인적 사항은 건드리지 않는다. 대상 호실이 배정 불가하면 InvalidOperationException 을 던진다.
+    /// <paramref name="sameBuildingOnly"/> 가 참이면 현재 배정된 호실과 같은 건물의 빈 호실로만 이동한다.
     /// </summary>
-    Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null);
+    Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null, bool sameBuildingOnly = false);
 
     /// <summary>
     /// 고인의 출상 처리 — 상태를 출상 완료로 바꾸고 활성 배정을 끝낸다. 인적 사항은 건드리지 않는다(전체 PUT 이면 목록 DTO 에 없는 칸이 지워진다).
