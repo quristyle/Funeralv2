@@ -232,6 +232,146 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.Equal(2, Regex.Matches(html, @"<section class=""fn-device-card""").Count);
         Assert.Contains("연꽃", html);
         Assert.Contains("찬송", html);
+        Assert.Contains("href=\"/funeral/building/device\"", html);
+        Assert.Contains("기기 2 대", html);
+    }
+
+    [Fact]
+    public async Task 사용중과_빈호실_모두_연결된_기기가_있으면_카드_하단에_기기대수_링크를_표시한다()
+    {
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-vip1",
+                    RoomName = "vip1호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-1",
+                    DeceasedName = "김철수",
+                    UseDays = 1,
+                    DeviceCount = 3,
+                    OnlineDeviceCount = 3,
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-vip2",
+                    RoomName = "vip2호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-2",
+                    DeceasedName = "이영희",
+                    UseDays = 1,
+                    DeviceCount = 2,
+                    OnlineDeviceCount = 2,
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-js201",
+                    RoomName = "js201호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    DeviceCount = 1,
+                    OnlineDeviceCount = 1,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-js201",
+                            Name = "js201 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-empty-fallback",
+                    RoomName = "js202호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    DeviceCount = 0,
+                    OnlineDeviceCount = 0,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-js202",
+                            Name = "js202 영정",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 1,
+                        },
+                    ],
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-no-dev",
+                    RoomName = "js203호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    DeviceCount = 0,
+                    OnlineDeviceCount = 0,
+                    Devices = [],
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 5,
+                UsingRooms = 2,
+                EmptyRooms = 3,
+                TotalDevices = 7,
+                OnlineDevices = 7,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board);
+
+        var vip1Start = html.IndexOf("vip1호실", StringComparison.Ordinal);
+        var vip2Start = html.IndexOf("vip2호실", StringComparison.Ordinal);
+        var js201Start = html.IndexOf("js201호실", StringComparison.Ordinal);
+        var js202Start = html.IndexOf("js202호실", StringComparison.Ordinal);
+        var js203Start = html.IndexOf("js203호실", StringComparison.Ordinal);
+        Assert.True(vip1Start >= 0 && vip2Start > vip1Start && js201Start > vip2Start && js202Start > js201Start && js203Start > js202Start);
+
+        var vip1Card = html[vip1Start..vip2Start];
+        var vip2Card = html[vip2Start..js201Start];
+        var js201Card = html[js201Start..js202Start];
+        var js202Card = html[js202Start..js203Start];
+        var js203Card = html[js203Start..];
+
+        Assert.Contains("href=\"/funeral/building/device\"", vip1Card);
+        Assert.Contains("기기 3 대", vip1Card);
+
+        Assert.Contains("href=\"/funeral/building/device\"", vip2Card);
+        Assert.Contains("기기 2 대", vip2Card);
+
+        // 빈 호실(js201호실)에도 연결 장비가 1대 있으면 하단 기기대수 링크를 표시한다.
+        Assert.Contains("fn-card__links", js201Card);
+        Assert.Contains("href=\"/funeral/building/device\"", js201Card);
+        Assert.Contains("기기 1 대", js201Card);
+
+        // DeviceCount가 0이어도 Devices 목록에 장비가 있으면 대수를 복원해 표시한다.
+        Assert.Contains("fn-card__links", js202Card);
+        Assert.Contains("기기 1 대", js202Card);
+
+        // 연결 장비도 건물 링크도 없는 빈 호실에는 하단 링크 영역을 그리지 않는다.
+        Assert.DoesNotContain("fn-card__links", js203Card);
+        Assert.DoesNotContain("href=\"/funeral/building/device\"", js203Card);
+
+        // 백엔드 StatusService 도 호실(d.Room) 경유로 연결된 장비를 범위 조회에서 누락하지 않는다.
+        var statusService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "StatusService.cs"));
+        Assert.Contains("d.Room != null && !d.Room.IsDeleted && allowedBuildingIds.Contains(d.Room.BuildingId)", statusService, StringComparison.Ordinal);
+        Assert.Contains("d.Room != null && !d.Room.IsDeleted && d.Room.BuildingId == query.BuildingId", statusService, StringComparison.Ordinal);
+        Assert.Contains("d.Room != null && !d.Room.IsDeleted && d.Room.FloorId == query.FloorId", statusService, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -179,6 +179,14 @@ public partial class RoomStatus
         }
     }
 
+    internal static int DeviceCountOf(FuneralStatus room)
+        => room.DeviceCount > 0 ? room.DeviceCount : (room.Devices?.Count ?? 0);
+
+    internal static int OnlineDeviceCountOf(FuneralStatus room)
+        => room.DeviceCount > 0
+            ? room.OnlineDeviceCount
+            : (room.Devices?.Count(d => string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase)) ?? 0);
+
     internal static IReadOnlyList<Device> RoomDevicesOf(FuneralStatus room)
     {
         if (room.Devices is not { Count: > 0 })
@@ -266,7 +274,7 @@ public partial class RoomStatus
     private IReadOnlyList<FuneralStatus> _rooms = [];
 
     /// <summary>장비가 다 안 붙은 호실 수. 요약 줄에 적는다.</summary>
-    private int OfflineRooms => _rooms.Count(r => r.DeviceCount > 0 && r.OnlineDeviceCount < r.DeviceCount);
+    private int OfflineRooms => _rooms.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
 
     /// <summary>화면에 보일 호실. 거르기는 서버에 넘기지 않는다 — 요약 숫자(전체·빈 호실)는 거르기 전 기준이어야 한다.</summary>
     private IReadOnlyList<FuneralStatus> Shown
@@ -282,7 +290,7 @@ public partial class RoomStatus
 
             if (_onlyAlert)
             {
-                rows = rows.Where(r => r.DeviceCount > 0 && r.OnlineDeviceCount < r.DeviceCount);
+                rows = rows.Where(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
             }
 
             return [.. rows];
@@ -303,7 +311,7 @@ public partial class RoomStatus
                     .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))
                     ?? "건물 미지정";
                 var usingCount = list.Count(r => r.Occupied);
-                var offlineRoomCount = list.Count(r => r.DeviceCount > 0 && r.OnlineDeviceCount < r.DeviceCount);
+                var offlineRoomCount = list.Count(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
 
                 return new BuildingRoomSection(
                     Key: g.Key,

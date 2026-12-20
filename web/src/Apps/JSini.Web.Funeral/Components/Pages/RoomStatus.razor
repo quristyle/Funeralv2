@@ -201,9 +201,11 @@
                             <div class="fn-board" aria-label="@($"{building.Name} 빈소 카드 목록")">
                                 @foreach (var room in building.Rooms)
                                 {
-                                    var hasDeviceAlert = room.DeviceCount > 0 && room.OnlineDeviceCount < room.DeviceCount;
-                                    var buildingLink = ResolveBuildingLink(room);
                                     var roomDevices = RoomDevicesOf(room);
+                                    var deviceCount = DeviceCountOf(room);
+                                    var onlineDeviceCount = OnlineDeviceCountOf(room);
+                                    var hasDeviceAlert = deviceCount > 0 && onlineDeviceCount < deviceCount;
+                                    var buildingLink = ResolveBuildingLink(room);
 
                                     <article class="fn-card @(room.Occupied ? "fn-card--in-use" : "fn-card--empty") @(hasDeviceAlert ? "fn-card--device-alert" : "")"
                                              aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
@@ -216,12 +218,12 @@
                                                 </span>
                                             </div>
                                             <div class="fn-card__badges" aria-label="호실 상태">
-                                                @if (room.DeviceCount > 0)
+                                                @if (deviceCount > 0)
                                                 {
                                                     <span class="fn-equipment-status @(hasDeviceAlert ? "fn-equipment-status--fault" : "fn-equipment-status--ok")">
                                                         <span class="@(hasDeviceAlert ? "jsini-icon-close-circle" : "jsini-icon-check-circle")" aria-hidden="true"></span>
                                                         <span>@(hasDeviceAlert ? "장비 이상" : "장비 정상")</span>
-                                                        <span class="fn-equipment-status__count">@room.OnlineDeviceCount/@room.DeviceCount</span>
+                                                        <span class="fn-equipment-status__count">@onlineDeviceCount/@deviceCount</span>
                                                     </span>
                                                 }
                                             </div>
@@ -304,10 +306,10 @@
                                                     <a href="/funeral/deceased?keyword=@Uri.EscapeDataString(room.DeceasedName ?? string.Empty)">
                                                         <span class="jsini-icon-user" aria-hidden="true"></span>고인 자료
                                                     </a>
-                                                    @if (room.DeviceCount > 0)
+                                                    @if (deviceCount > 0)
                                                     {
                                                         <a href="/funeral/building/device">
-                                                            <span class="jsini-icon-image" aria-hidden="true"></span>기기 @room.DeviceCount 대
+                                                            <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
                                                         </a>
                                                     }
                                                     @if (buildingLink is not null)
@@ -384,15 +386,24 @@
                                                     }
                                                 }
 
-                                                @if (buildingLink is not null)
+                                                @if (deviceCount > 0 || buildingLink is not null)
                                                 {
                                                     <div class="fn-card__links">
-                                                        <a class="fn-card__building-link"
-                                                           href="@buildingLink.Href"
-                                                           target="@(buildingLink.IsExternal ? "_blank" : null)"
-                                                           rel="@(buildingLink.IsExternal ? "noopener noreferrer" : null)">
-                                                            <span class="@(buildingLink.IsExternal ? "jsini-icon-open-in-new" : "jsini-icon-link")" aria-hidden="true"></span>@buildingLink.Title
-                                                        </a>
+                                                        @if (deviceCount > 0)
+                                                        {
+                                                            <a href="/funeral/building/device">
+                                                                <span class="jsini-icon-image" aria-hidden="true"></span>기기 @deviceCount 대
+                                                            </a>
+                                                        }
+                                                        @if (buildingLink is not null)
+                                                        {
+                                                            <a class="fn-card__building-link"
+                                                               href="@buildingLink.Href"
+                                                               target="@(buildingLink.IsExternal ? "_blank" : null)"
+                                                               rel="@(buildingLink.IsExternal ? "noopener noreferrer" : null)">
+                                                                <span class="@(buildingLink.IsExternal ? "jsini-icon-open-in-new" : "jsini-icon-link")" aria-hidden="true"></span>@buildingLink.Title
+                                                            </a>
+                                                        }
                                                     </div>
                                                 }
                                             </div>

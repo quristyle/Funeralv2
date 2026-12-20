@@ -168,23 +168,27 @@ public class StatusService : IStatusService
 
         if (allowedBuildingIds is not null)
         {
-            q = q.Where(d => d.BuildingId != null && allowedBuildingIds.Contains(d.BuildingId));
+            q = q.Where(d => (d.BuildingId != null && allowedBuildingIds.Contains(d.BuildingId))
+                || (d.Room != null && !d.Room.IsDeleted && allowedBuildingIds.Contains(d.Room.BuildingId)));
         }
 
         if (!string.IsNullOrWhiteSpace(query.FloorId))
         {
-            q = q.Where(d => d.FloorId == query.FloorId);
+            q = q.Where(d => d.FloorId == query.FloorId
+                || (d.Room != null && !d.Room.IsDeleted && d.Room.FloorId == query.FloorId));
         }
         else if (!string.IsNullOrWhiteSpace(query.BuildingId))
         {
-            q = q.Where(d => d.BuildingId == query.BuildingId);
+            q = q.Where(d => d.BuildingId == query.BuildingId
+                || (d.Room != null && !d.Room.IsDeleted && d.Room.BuildingId == query.BuildingId));
         }
         else if (!string.IsNullOrWhiteSpace(query.CompanyId))
         {
             var companyBuildingIds = _dbContext.Buildings
                 .Where(b => !b.IsDeleted && b.CompanyId == query.CompanyId)
                 .Select(b => b.Id);
-            q = q.Where(d => d.BuildingId != null && companyBuildingIds.Contains(d.BuildingId));
+            q = q.Where(d => (d.BuildingId != null && companyBuildingIds.Contains(d.BuildingId))
+                || (d.Room != null && !d.Room.IsDeleted && companyBuildingIds.Contains(d.Room.BuildingId)));
         }
 
         return await q
