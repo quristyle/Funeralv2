@@ -112,6 +112,8 @@ public static class AnonymousDisplayProjection
         source.IpAddress = null;
         source.MacAddress = null;
         source.PublicIpAddress = null;
+        source.CpuTemperature = null;
+        source.CpuTemperatureReportedAt = null;
         return source;
     }
 }

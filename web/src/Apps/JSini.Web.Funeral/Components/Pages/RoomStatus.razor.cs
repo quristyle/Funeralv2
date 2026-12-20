@@ -1,3 +1,4 @@
+using System.Globalization;
 using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Abstractions;
@@ -293,6 +294,31 @@ public partial class RoomStatus
         var trimmed = deviceType.Trim();
         return DeviceTypeLabels.TryGetValue(trimmed, out var label) ? label : trimmed;
     }
+
+    internal static string? FormatCpuTemperature(double? celsius)
+    {
+        if (celsius is null || double.IsNaN(celsius.Value) || double.IsInfinity(celsius.Value))
+        {
+            return null;
+        }
+
+        if (celsius.Value <= 0 || celsius.Value > 150)
+        {
+            return null;
+        }
+
+        return $"{celsius.Value.ToString("0.0", CultureInfo.InvariantCulture)}°C";
+    }
+
+    internal static string DeviceCpuTempCss(double? celsius) =>
+        celsius >= 80.0 ? "fn-device-temp--hot"
+        : celsius >= 65.0 ? "fn-device-temp--warn"
+        : "fn-device-temp--normal";
+
+    internal static string DeviceCpuTempTitle(Device device, string tempText)
+        => device.CpuTemperatureReportedAt is not null
+            ? $"CPU 온도 {tempText} (측정: {device.CpuTemperatureReportedAt.Kst("yyyy-MM-dd HH:mm:ss")})"
+            : $"CPU 온도 {tempText}";
 
     internal static string? MediaAbbreviationOf(MediaSource? source)
     {

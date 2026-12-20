@@ -637,6 +637,8 @@
                     var deviceName = DeviceDisplayName(device);
                     var deviceDetailHref = DeviceDetailHref(device);
                     var typeLabel = DeviceTypeLabel(device.DeviceType);
+                    var cpuTempText = FormatCpuTemperature(device.CpuTemperature);
+                    var cpuTempCss = DeviceCpuTempCss(device.CpuTemperature);
                     var videoAbbr = ResolveActiveVideoAbbreviation(device);
                     var musicAbbr = ResolveActiveMusicAbbreviation(device);
                     var hasVideo = !string.IsNullOrWhiteSpace(videoAbbr);
@@ -659,9 +661,22 @@
                                     <span class="fn-device-card__name">@deviceName</span>
                                 }
                             </span>
-                            @if (!string.IsNullOrWhiteSpace(typeLabel))
+                            @if (cpuTempText is not null || !string.IsNullOrWhiteSpace(typeLabel))
                             {
-                                <span class="fn-device-card__type">@typeLabel</span>
+                                <span class="fn-device-card__meta">
+                                    @if (cpuTempText is not null)
+                                    {
+                                        <span class="fn-device-temp @cpuTempCss"
+                                              title="@DeviceCpuTempTitle(device, cpuTempText)"
+                                              aria-label="@($"CPU 온도 {cpuTempText}")">
+                                            @cpuTempText
+                                        </span>
+                                    }
+                                    @if (!string.IsNullOrWhiteSpace(typeLabel))
+                                    {
+                                        <span class="fn-device-card__type">@typeLabel</span>
+                                    }
+                                </span>
                             }
                         </header>
 
@@ -707,6 +722,8 @@
                 var deviceName = DeviceDisplayName(device);
                 var deviceDetailHref = DeviceDetailHref(device);
                 var typeLabel = DeviceTypeLabel(device.DeviceType);
+                var cpuTempText = FormatCpuTemperature(device.CpuTemperature);
+                var cpuTempCss = DeviceCpuTempCss(device.CpuTemperature);
                 var scopeLabel = CommonDeviceScopeLabel(device);
                 var statusLabel = DeviceStatusLabel(device.Status);
                 var statusCss = DeviceStatusCss(device.Status);
@@ -743,6 +760,14 @@
                                 @if (!string.IsNullOrWhiteSpace(typeLabel))
                                 {
                                     <span class="fn-device-card__type">@typeLabel</span>
+                                }
+                                @if (cpuTempText is not null)
+                                {
+                                    <span class="fn-device-temp @cpuTempCss"
+                                          title="@DeviceCpuTempTitle(device, cpuTempText)"
+                                          aria-label="@($"CPU 온도 {cpuTempText}")">
+                                        @cpuTempText
+                                    </span>
                                 }
                             </div>
                         </div>

@@ -1,6 +1,7 @@
 using funeralv2Api.Data;
 using funeralv2Api.DTOs;
 using funeralv2Api.Entities;
+using funeralv2Api.Hubs;
 using JSini.Shared.Infrastructure.Time;
 using Microsoft.EntityFrameworkCore;
 
@@ -525,6 +526,10 @@ public class DeviceService : IDeviceService
             {
                 await ReleaseSameMachineAsync(entity, macAddress, ipAddress, now);
             }
+            else
+            {
+                DeviceHub.ClearCpuTemperature(entity.Code);
+            }
 
             // 실시간 변경 알림 송신
             try
@@ -599,6 +604,7 @@ public class DeviceService : IDeviceService
         {
             other.Status = "OFFLINE";
             other.UpdatedAt = now;
+            DeviceHub.ClearCpuTemperature(other.Code);
             _logger.LogInformation("동일 기기 감지로 옛 장비코드를 비우고 오프라인 처리. OldCode: {OtherCode}, NewCode: {Code}", other.Code, entity.Code);
         }
         await _context.SaveChangesAsync();
@@ -652,6 +658,9 @@ public class DeviceService : IDeviceService
     {
         var floor = d.Floor ?? d.Room?.Floor;
         var building = d.Building ?? floor?.Building;
+        var cpuTemp = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase)
+            ? DeviceHub.GetCpuTemperature(d.Code)
+            : null;
 
         return new()
         {
@@ -665,6 +674,8 @@ public class DeviceService : IDeviceService
             PublicIpAddress = d.PublicIpAddress,
             Status = d.Status,
             LastSeenAt = d.LastSeenAt,
+            CpuTemperature = cpuTemp?.TemperatureCelsius,
+            CpuTemperatureReportedAt = cpuTemp?.ReportedAt,
             SortOrder = d.SortOrder,
             BuildingId = d.BuildingId ?? building?.Id,
             FloorId = d.FloorId ?? floor?.Id,

@@ -60,6 +60,54 @@ public class DeviceHub : Hub
         return Task.CompletedTask;
     }
 
+    // ── CPU 온도 보고 ─────────────────────────────────────────────────────
+    // 플레이어가 접속 및 60초 하트비트마다 보고하는 CPU 온도(°C).
+    // 실시간 상태 값이라 DB 스키마를 건드리지 않고 메모리에 보관하며, 연결 해제·만료 시 비운다.
+
+    /// <summary>CPU 온도 캐시 유효 시간. 60초 하트비트 기준 5분 이상 갱신이 없으면 만료로 본다.</summary>
+    public static readonly TimeSpan CpuTemperatureStaleThreshold = TimeSpan.FromMinutes(5);
+
+    /// <summary>장비코드 → (CPU 온도 °C, 보고 시각 UTC). 메모리 보관.</summary>
+    private static readonly ConcurrentDictionary<string, (double TemperatureCelsius, DateTime ReportedAt)>
+        _deviceCpuTemperatures = new();
+
+    /// <summary>장비코드로 유효한 최신 CPU 온도(°C)를 조회한다. 없거나 만료됐으면 null.</summary>
+    public static (double TemperatureCelsius, DateTime ReportedAt)? GetCpuTemperature(string? deviceCode)
+    {
+        if (string.IsNullOrEmpty(deviceCode)) return null;
+        if (!_deviceCpuTemperatures.TryGetValue(deviceCode, out var entry)) return null;
+        if (DateTime.UtcNow - entry.ReportedAt > CpuTemperatureStaleThreshold) return null;
+        return entry;
+    }
+
+    /// <summary>보고된 CPU 온도 전체 스냅샷 복사본.</summary>
+    public static IReadOnlyDictionary<string, (double TemperatureCelsius, DateTime ReportedAt)> DeviceCpuTemperatures()
+        => new Dictionary<string, (double, DateTime)>(_deviceCpuTemperatures);
+
+    /// <summary>오프라인·장비코드 교체 시 이전 CPU 온도 캐시를 제거한다.</summary>
+    public static void ClearCpuTemperature(string? deviceCode)
+    {
+        if (!string.IsNullOrEmpty(deviceCode))
+        {
+            _deviceCpuTemperatures.TryRemove(deviceCode, out _);
+        }
+    }
+
+    /// <summary>
+    /// 플레이어가 현재 장비의 CPU 온도(°C)를 보고한다.
+    /// </summary>
+    public Task ReportCpuTemperature(string deviceCode, double temperatureCelsius)
+    {
+        if (string.IsNullOrWhiteSpace(deviceCode)) return Task.CompletedTask;
+        if (double.IsNaN(temperatureCelsius) || double.IsInfinity(temperatureCelsius)) return Task.CompletedTask;
+        if (temperatureCelsius <= 0 || temperatureCelsius > 150) return Task.CompletedTask;
+
+        var rounded = Math.Round(temperatureCelsius, 1, MidpointRounding.AwayFromZero);
+        _deviceCpuTemperatures[deviceCode] = (rounded, DateTime.UtcNow);
+        _logger.LogDebug("장비 CPU 온도 보고: {DeviceCode} = {Temperature:F1}°C", deviceCode, rounded);
+        return Task.CompletedTask;
+    }
+
     public DeviceHub(ILogger<DeviceHub> logger, IServiceScopeFactory scopeFactory)
     {
         _logger = logger;
@@ -102,6 +150,7 @@ public class DeviceHub : Hub
                 }
 
                 // 3. 기존 장비는 즉시 OFFLINE으로 상태 갱신
+                ClearCpuTemperature(oldDeviceCode);
                 using (var scope = _scopeFactory.CreateScope())
                 {
                     var deviceService = scope.ServiceProvider.GetRequiredService<IDeviceService>();
@@ -144,6 +193,7 @@ public class DeviceHub : Hub
 
         await Groups.RemoveFromGroupAsync(Context.ConnectionId, deviceCode);
         _connectionDeviceMap.TryRemove(Context.ConnectionId, out _);
+        ClearCpuTemperature(deviceCode);
 
         // 사용자가 명시적으로 퇴장할 때(Unregister)는 즉시 OFFLINE 처리
         if (_disconnectTimeouts.TryRemove(deviceCode, out var cts))
@@ -184,6 +234,7 @@ public class DeviceHub : Hub
                     // 30초 경과 시점에도 딕셔너리에 대기 중인 항목이 있다면 (중간에 Cancel되지 않았다면)
                     if (_disconnectTimeouts.TryRemove(deviceCode, out _))
                     {
+                        ClearCpuTemperature(deviceCode);
                         using (var scope = _scopeFactory.CreateScope())
                         {
                             var deviceService = scope.ServiceProvider.GetRequiredService<IDeviceService>();

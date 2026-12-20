@@ -57,6 +57,8 @@ public partial class DeviceInfoForm
         CompanyId = source.CompanyId,
         Status = source.Status,
         LastSeenAt = source.LastSeenAt,
+        CpuTemperature = source.CpuTemperature,
+        CpuTemperatureReportedAt = source.CpuTemperatureReportedAt,
         PublicIpAddress = source.PublicIpAddress,
         BuildingName = source.BuildingName,
         FloorName = source.FloorName,

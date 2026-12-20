@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import '../auth/device_auth.dart';
+import '../device_temperature_service.dart';
 import '../display/display_mode_service.dart';
 import '../update/update_service.dart';
 import 'package:signalr_netcore/signalr_client.dart';
@@ -275,6 +276,7 @@ class SignalRService {
         // 앱 버전 보고 (D-P4). 포털이 장비별 현재 버전을 볼 수 있게 한다.
         // 옛 서버(이 메서드가 없는)에서는 실패하는데, 등록과 무관하므로 조용히 넘어간다.
         unawaited(_reportVersion(deviceCode));
+        unawaited(_reportCpuTemperature(deviceCode));
         return true;
       } catch (e) {
         debugPrint('[SignalR] !! RegisterDevice 실패 ($attempt/3): $e');
@@ -302,6 +304,22 @@ class SignalRService {
       debugPrint('[SignalR] >> ReportVersion: $version');
     } catch (e) {
       debugPrint('[SignalR] ReportVersion 실패(무시 — 옛 서버일 수 있음): $e');
+    }
+  }
+
+  /// [CPU 온도 보고]
+  /// 접속 및 60초 하트비트마다 현재 기기의 CPU 온도(°C)를 읽어 서버에 전달한다.
+  /// 센서가 없거나 옛 서버(메서드 없음)라도 표출·등록 흐름에 영향을 주지 않는다.
+  Future<void> _reportCpuTemperature(String deviceCode) async {
+    try {
+      final celsius = await DeviceTemperatureService.readCelsius();
+      if (celsius == null || !isConnected) return;
+      await _hubConnection
+          ?.invoke('ReportCpuTemperature', args: [deviceCode, celsius])
+          .timeout(const Duration(seconds: 10));
+      debugPrint('[SignalR] >> ReportCpuTemperature: ${celsius.toStringAsFixed(1)}°C');
+    } catch (e) {
+      debugPrint('[SignalR] ReportCpuTemperature 실패(무시 — 옛 서버일 수 있음): $e');
     }
   }
 
@@ -438,6 +456,7 @@ class SignalRService {
               args: [deviceCode, _lastIpAddress ?? '', _lastMacAddress ?? '', _lastPublicIpAddress ?? ''])
           .timeout(const Duration(seconds: 10));
       _lastActivityAt = DateTime.now();
+      unawaited(_reportCpuTemperature(deviceCode));
       debugPrint('[SignalR][워치독] 탐침 성공. 연결 정상.');
     } catch (e) {
       debugPrint('[SignalR][워치독] 탐침 실패 -> 좀비 연결로 판단, 강제 재연결: $e');

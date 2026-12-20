@@ -1,6 +1,7 @@
 using funeralv2Api.Data;
 using funeralv2Api.DTOs;
 using funeralv2Api.Entities;
+using funeralv2Api.Hubs;
 using Microsoft.EntityFrameworkCore;
 
 namespace funeralv2Api.Services;
@@ -83,18 +84,26 @@ public class StatusService : IStatusService
                     .Where(d => string.IsNullOrEmpty(d.RoomId))
                     .OrderBy(d => d.SortOrder)
                     .ThenBy(d => d.Name)
-                    .Select(d => new DeviceDto
+                    .Select(d =>
                     {
-                        Id = d.Id,
-                        Name = d.Name,
-                        Code = d.Code,
-                        DeviceType = d.DeviceType,
-                        Status = d.Status,
-                        SortOrder = d.SortOrder,
-                        BuildingId = d.BuildingId,
-                        BuildingName = d.BuildingName,
-                        FloorId = d.FloorId,
-                        FloorName = d.FloorName,
+                        var cpuTemp = string.Equals(d.Status, "ONLINE", StringComparison.OrdinalIgnoreCase)
+                            ? DeviceHub.GetCpuTemperature(d.Code)
+                            : null;
+                        return new DeviceDto
+                        {
+                            Id = d.Id,
+                            Name = d.Name,
+                            Code = d.Code,
+                            DeviceType = d.DeviceType,
+                            Status = d.Status,
+                            CpuTemperature = cpuTemp?.TemperatureCelsius,
+                            CpuTemperatureReportedAt = cpuTemp?.ReportedAt,
+                            SortOrder = d.SortOrder,
+                            BuildingId = d.BuildingId,
+                            BuildingName = d.BuildingName,
+                            FloorId = d.FloorId,
+                            FloorName = d.FloorName,
+                        };
                     })
                     .ToList(),
                 Summary = BuildSummary(rows, live.Count, live.Count(d => d.Status == "ONLINE")),

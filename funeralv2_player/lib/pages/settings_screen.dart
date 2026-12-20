@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth/device_auth.dart';
+import '../services/device_temperature_service.dart';
 import '../services/display/debug_overlay_service.dart';
 import '../services/display/player_font_service.dart';
 import '../services/display/window_mode_service.dart';
@@ -99,6 +100,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   // MAC 주소 출처 (Android 11+ 가상 MAC 일 때 배지 표시용)
   DeviceMacSource _macSource = DeviceMacSource.unknown;
+
+  // CPU 온도 텍스트 (예: 48.5°C, 조회 중..., 알 수 없음)
+  String _cpuTempText = '조회 중...';
 
   /// [화면 방향성과 회전 각도 턴수 정합성 보정]
   /// displayOrientation 속성값에 맞추어 수동 회전 각도 상태(_screenRotationTurns)가 모순되지 않도록 맞춥니다.
@@ -311,12 +315,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       debugPrint('[Network] 공인 IP 획득 실패: $e');
     }
 
+    // 4. CPU 온도 조회
+    final cpuCelsius = await DeviceTemperatureService.readCelsius();
+
     if (mounted) {
       setState(() {
         _ipController.text = localIp;
         _macController.text = mac;
         _macSource = macResult.source;
         _publicIpController.text = publicIp;
+        _cpuTempText = DeviceTemperatureService.formatCelsius(cpuCelsius);
       });
     }
   }
@@ -401,6 +409,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       updateCheck: _updateCheck,
       versionText: _versionText(),
       macSource: _macSource,
+      cpuTempText: _cpuTempText,
       onRotate: () {
         setState(() {
           _screenRotationTurns = (_screenRotationTurns + 1) % 4;
@@ -461,6 +470,7 @@ class SettingsContent extends StatelessWidget {
   final UpdateCheck? updateCheck;
   final String versionText;
   final DeviceMacSource macSource;
+  final String cpuTempText;
   final VoidCallback onRotate;
   final VoidCallback onServerChanged;
   final VoidCallback onTestConnection;
@@ -496,6 +506,7 @@ class SettingsContent extends StatelessWidget {
     this.updateCheck,
     required this.versionText,
     required this.macSource,
+    this.cpuTempText = DeviceTemperatureService.unknownValue,
     required this.onRotate,
     required this.onServerChanged,
     required this.onTestConnection,
@@ -1084,6 +1095,7 @@ class SettingsContent extends StatelessWidget {
                 isPortrait: isPortrait,
                 trailing: _macStatus(isPortrait: isPortrait),
               ),
+              _buildInfoRow('CPU 온도', cpuTempText, isPortrait: isPortrait),
               _buildInfoRow(
                 '앱 버전',
                 versionText,

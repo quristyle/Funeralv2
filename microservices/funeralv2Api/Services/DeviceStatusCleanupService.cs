@@ -1,4 +1,5 @@
 using funeralv2Api.Data;
+using funeralv2Api.Hubs;
 using Microsoft.EntityFrameworkCore;
 
 namespace funeralv2Api.Services;
@@ -104,6 +105,7 @@ public class DeviceStatusCleanupService : BackgroundService
         {
             device.Status = "OFFLINE";
             device.UpdatedAt = DateTime.UtcNow;
+            DeviceHub.ClearCpuTemperature(device.Code);
 
             _logger.LogWarning(
                 "[DeviceStatusCleanupService] OFFLINE 자동 전환: Code={Code}, LastSeenAt={LastSeenAt}",

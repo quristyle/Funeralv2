@@ -84,6 +84,10 @@ public sealed class Device
     public string Status { get; set; } = "UNKNOWN";
     /// <summary>장비가 마지막으로 SignalR 에 붙은 시각</summary>
     public DateTime? LastSeenAt { get; set; }
+    /// <summary>장비 CPU 온도(°C). 플레이어가 보고하지 않았거나 오프라인이면 null.</summary>
+    public double? CpuTemperature { get; set; }
+    /// <summary>장비 CPU 온도 마지막 보고 시각(UTC).</summary>
+    public DateTime? CpuTemperatureReportedAt { get; set; }
     public int SortOrder { get; set; }
     public string? CompanyId { get; set; }
     public string? BuildingId { get; set; }

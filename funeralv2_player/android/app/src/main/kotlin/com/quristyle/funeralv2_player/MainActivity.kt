@@ -46,6 +46,9 @@ class MainActivity : FlutterActivity() {
                     val (mac, _) = resolveDeviceIdentity()
                     result.success(mac)
                 }
+                "getCpuTemperature" -> {
+                    result.success(readCpuTemperatureCelsius())
+                }
                 else -> result.notImplemented()
             }
         }
@@ -244,4 +247,75 @@ class MainActivity : FlutterActivity() {
 
     private fun isValidMac(mac: String): Boolean =
         MAC_REGEX.matches(mac) && mac !in INVALID_MACS
+
+    /**
+     * Android 기기의 CPU 온도(°C)를 thermal sysfs 에서 읽는다.
+     * CPU 관련 thermal_zone 을 우선 선택하며, SELinux 제한이나 센서 부재 시 null 을 반환한다.
+     */
+    private fun readCpuTemperatureCelsius(): Double? {
+        val candidates = mutableListOf<Pair<Int, Double>>()
+        val thermalDir = File("/sys/class/thermal")
+        val zones = try {
+            thermalDir.listFiles { f -> f.name.startsWith("thermal_zone") }
+        } catch (_: Exception) {
+            null
+        }
+
+        if (zones != null) {
+            for (zone in zones) {
+                val type = readFileTrimmed(File(zone, "type"))?.lowercase(Locale.ROOT) ?: ""
+                val priority = thermalTypePriority(type)
+                if (priority >= 99) continue
+                val temp = parseThermalRaw(readFileTrimmed(File(zone, "temp")))
+                if (temp != null) {
+                    candidates.add(priority to temp)
+                }
+            }
+        }
+
+        if (candidates.isNotEmpty()) {
+            candidates.sortBy { it.first }
+            return candidates.first().second
+        }
+
+        val fallbackPaths = listOf(
+            "/sys/devices/virtual/thermal/thermal_zone0/temp",
+            "/sys/class/hwmon/hwmon0/temp1_input",
+        )
+        for (path in fallbackPaths) {
+            val temp = parseThermalRaw(readFileTrimmed(File(path)))
+            if (temp != null) return temp
+        }
+        return null
+    }
+
+    private fun readFileTrimmed(file: File): String? {
+        return try {
+            if (!file.canRead()) null else file.readText().trim()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun thermalTypePriority(type: String): Int {
+        if (type.isEmpty()) return 3
+        val ignored = listOf("battery", "charger", "wifi", "wlan", "usb", "backlight", "ambient", "skin")
+        if (ignored.any { type.contains(it) }) return 99
+        if (type.contains("cpu") || type.contains("x86_pkg") || type.contains("coretemp")) return 0
+        if (type.contains("soc") || type.contains("tsens") || type.contains("mtkts") ||
+            type.contains("exynos") || type.contains("aml_thermal") || type.contains("rockchip")) return 1
+        return 2
+    }
+
+    private fun parseThermalRaw(raw: String?): Double? {
+        if (raw.isNullOrEmpty()) return null
+        val value = raw.toDoubleOrNull() ?: return null
+        val celsius = when {
+            kotlin.math.abs(value) >= 1000.0 -> value / 1000.0
+            kotlin.math.abs(value) >= 200.0 -> value / 10.0
+            else -> value
+        }
+        if (celsius <= 0.0 || celsius > 150.0) return null
+        return kotlin.math.round(celsius * 10.0) / 10.0
+    }
 }

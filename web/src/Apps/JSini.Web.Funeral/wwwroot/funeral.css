@@ -1294,6 +1294,45 @@ a.fn-device-card__name:focus-visible {
   border-radius: 0.2rem;
 }
 
+.fn-device-card__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+}
+
+.fn-device-temp {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0.1rem 0.42rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 650;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fn-device-temp--normal {
+  border-color: color-mix(in srgb, #0284c7 30%, var(--jsini-border));
+  background: color-mix(in srgb, #0284c7 9%, var(--jsini-surface));
+  color: #0369a1;
+}
+
+.fn-device-temp--warn {
+  border-color: color-mix(in srgb, #d97706 42%, var(--jsini-border));
+  background: color-mix(in srgb, #d97706 12%, var(--jsini-surface));
+  color: #b45309;
+}
+
+.fn-device-temp--hot {
+  border-color: color-mix(in srgb, #c62828 45%, var(--jsini-border));
+  background: color-mix(in srgb, #c62828 12%, var(--jsini-surface));
+  color: #c62828;
+}
+
 .fn-device-card__type {
   flex: 0 0 auto;
   padding: 0.1rem 0.4rem;
