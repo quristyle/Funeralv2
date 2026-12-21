@@ -632,7 +632,7 @@
                     <section class="fn-device-card" @key="device.Id" aria-label="@($"{deviceName} 기기 카드")">
                         <header class="fn-device-card__head">
                             <span class="fn-device-card__identity">
-                                <DeviceLed Status="@device.Status" />
+                                <DeviceLed Status="@device.Status" LastSeenAt="@device.LastSeenAt" />
                                 @if (deviceDetailHref is not null)
                                 {
                                     <a class="fn-device-card__name fn-device-card__name-link"
@@ -732,7 +732,7 @@
                     <header class="fn-other-device-card__head">
                         <div class="fn-other-device-card__title-wrap">
                             <div class="fn-other-device-card__identity">
-                                <DeviceLed Status="@device.Status" />
+                                <DeviceLed Status="@device.Status" LastSeenAt="@device.LastSeenAt" />
                                 @if (deviceDetailHref is not null)
                                 {
                                     <a class="fn-other-device-card__name fn-other-device-card__name-link"
