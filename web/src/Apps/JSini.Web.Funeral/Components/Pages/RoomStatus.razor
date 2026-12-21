@@ -331,10 +331,6 @@
                                                 <dl class="fn-card__facts">
                                                     <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
                                                     <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
-                                                    <dt>입관</dt><dd>@Fmt(room.CoffinTime)</dd>
-                                                    <dt>발인</dt><dd>@Fmt(room.DischargeTime)</dd>
-                                                    <dt>장지</dt><dd>@(room.BurialPlace ?? "-")</dd>
-                                                    <dt>사용</dt><dd>@room.UseDays 일</dd>
                                                 </dl>
 
                                                 <PermissionView Action="MenuAction.Update">
@@ -691,7 +687,10 @@
                                     <span class="jsini-icon-video" aria-hidden="true"></span>
                                     <span>영상</span>
                                 </span>
-                                <span class="fn-device-media-btn__value">@(hasVideo ? videoAbbr : "미사용")</span>
+                                @if (hasVideo)
+                                {
+                                    <span class="fn-device-media-btn__value">@videoAbbr</span>
+                                }
                             </button>
 
                             <button type="button"
@@ -704,7 +703,10 @@
                                     <span class="jsini-icon-music" aria-hidden="true"></span>
                                     <span>음원</span>
                                 </span>
-                                <span class="fn-device-media-btn__value">@(hasMusic ? musicAbbr : "미사용")</span>
+                                @if (hasMusic)
+                                {
+                                    <span class="fn-device-media-btn__value">@musicAbbr</span>
+                                }
                             </button>
                         </div>
                     </section>
@@ -817,7 +819,10 @@
                                     <span class="jsini-icon-video" aria-hidden="true"></span>
                                     <span>영상</span>
                                 </span>
-                                <span class="fn-device-media-btn__value">@(hasVideo ? videoAbbr : "미사용")</span>
+                                @if (hasVideo)
+                                {
+                                    <span class="fn-device-media-btn__value">@videoAbbr</span>
+                                }
                             </button>
 
                             <button type="button"
@@ -830,7 +835,10 @@
                                     <span class="jsini-icon-music" aria-hidden="true"></span>
                                     <span>음원</span>
                                 </span>
-                                <span class="fn-device-media-btn__value">@(hasMusic ? musicAbbr : "미사용")</span>
+                                @if (hasMusic)
+                                {
+                                    <span class="fn-device-media-btn__value">@musicAbbr</span>
+                                }
                             </button>
                         </div>
                     </footer>

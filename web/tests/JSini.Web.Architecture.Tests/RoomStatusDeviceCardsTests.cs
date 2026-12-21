@@ -171,6 +171,17 @@ public sealed class RoomStatusDeviceCardsTests
         // 기기 3: 영상·음원 모두 미사용
         Assert.Contains("fn-device-media-btn--video is-empty", dev3Chunk);
         Assert.Contains("fn-device-media-btn--audio is-empty", dev3Chunk);
+        // 미사용 단추에는 값 글자를 그리지 않는다 (낭독기용 aria-label 에만 남는다).
+        Assert.DoesNotContain("fn-device-media-btn__value", dev3Chunk);
+        Assert.DoesNotContain(">미사용<", html);
+
+        // 카드 하단 정보는 상주 · 입실 둘만 남는다.
+        Assert.Contains("<dt>상주</dt>", html);
+        Assert.Contains("<dt>입실</dt>", html);
+        Assert.DoesNotContain("<dt>입관</dt>", html);
+        Assert.DoesNotContain("<dt>발인</dt>", html);
+        Assert.DoesNotContain("<dt>장지</dt>", html);
+        Assert.DoesNotContain("<dt>사용</dt>", html);
     }
 
     [Fact]

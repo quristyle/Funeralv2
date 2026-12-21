@@ -8,9 +8,10 @@
 
 /* ── 빈소현황 카드판 ────────────────────────────────────── */
 
+/* 한 줄에 최대 5장 — 1920 화면(사이드바 펼침·접힘 모두)에서 5장이 선다. */
 .fn-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 4rem) / 5))), 1fr));
   gap: 1rem;
   align-items: stretch;
 }
@@ -144,7 +145,7 @@
 
 .fn-card__facts {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
   gap: 0.2rem 0.75rem;
   margin: 0.65rem 0 0;
   padding-top: 0.55rem;
@@ -153,7 +154,7 @@
 }
 
 .fn-card__facts dt { color: var(--jsini-text-muted); }
-.fn-card__facts dd { margin: 0; }
+.fn-card__facts dd { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fn-status-summary { margin-bottom: 1rem; }
 .fn-status-summary .jsini-stat__label { display: flex; align-items: center; gap: 0.35rem; }
