@@ -234,10 +234,10 @@
                                              aria-label="@($"{room.RoomName} · {(room.Occupied ? $"故 {room.DeceasedName}" : "비어 있음")}")">
                                         <header class="fn-card__head">
                                             <div class="fn-card__room-wrap">
-                                                <span class="fn-card__room">@room.RoomName</span>
+                                                <span class="fn-card__room" title="@room.RoomName">@room.RoomName</span>
                                                 <span class="fn-card__occupancy @(room.Occupied ? "fn-card__occupancy--in-use" : "fn-card__occupancy--empty")">
                                                     <span class="@(room.Occupied ? "jsini-icon-user" : "jsini-icon-subtract")" aria-hidden="true"></span>
-                                                    @(room.Occupied ? "사용 중" : "빈 호실")
+                                                    <span class="fn-card__occupancy-text">@(room.Occupied ? "사용 중" : "빈 호실")</span>
                                                 </span>
                                             </div>
                                             @if (deviceCount > 0)

@@ -397,6 +397,8 @@ public sealed class RoomStatusActionsTests
         var r1RoomIdx = r1Head.IndexOf("class=\"fn-card__room\"", StringComparison.Ordinal);
         var r1OccIdx = r1Head.IndexOf("fn-card__occupancy fn-card__occupancy--in-use", StringComparison.Ordinal);
         Assert.True(r1RoomIdx >= 0 && r1OccIdx > r1RoomIdx);
+        Assert.Contains("title=\"특1호실\"", r1Head);
+        Assert.Contains("fn-card__occupancy-text", r1Head);
         Assert.Contains("사용 중", r1Head);
         Assert.Contains("fn-card__badges", r1Head);
 
@@ -409,32 +411,61 @@ public sealed class RoomStatusActionsTests
         var r2RoomIdx = r2Head.IndexOf("class=\"fn-card__room\"", StringComparison.Ordinal);
         var r2OccIdx = r2Head.IndexOf("fn-card__occupancy fn-card__occupancy--empty", StringComparison.Ordinal);
         Assert.True(r2RoomIdx >= 0 && r2OccIdx > r2RoomIdx);
+        Assert.Contains("title=\"102호\"", r2Head);
         Assert.Contains("빈 호실", r2Head);
         Assert.DoesNotContain("fn-card__badges", r2Head);
 
-        // 3. CSS 규칙 검증: fn-card__room-wrap 이 한 줄 가로 flex 배치이고, fn-card__head 에 2줄 기준 min-height 가 없다.
+        // 3. CSS 규칙 검증: 카드 너비가 좁아도 호실명 옆에 사용중/빈호실 표현이 항상 한 줄 가로로 유지된다.
         var funeralCss = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
 
         var headRuleStart = funeralCss.IndexOf(".fn-card__head {", StringComparison.Ordinal);
         var headRuleEnd = funeralCss.IndexOf('}', headRuleStart);
         var headRule = funeralCss[headRuleStart..headRuleEnd];
+        Assert.Contains("flex-wrap: nowrap;", headRule, StringComparison.Ordinal);
         Assert.Contains("align-items: center;", headRule, StringComparison.Ordinal);
+        Assert.Contains("min-width: 0;", headRule, StringComparison.Ordinal);
         Assert.DoesNotContain("min-height: 2.5rem;", headRule, StringComparison.Ordinal);
 
         var wrapRuleStart = funeralCss.IndexOf(".fn-card__room-wrap {", StringComparison.Ordinal);
         var wrapRuleEnd = funeralCss.IndexOf('}', wrapRuleStart);
         var wrapRule = funeralCss[wrapRuleStart..wrapRuleEnd];
         Assert.Contains("display: flex;", wrapRule, StringComparison.Ordinal);
-        // 한 줄을 지킨다 — 긴 호실명은 줄바꿈 대신 말줄임으로 줄어 카드 키가 늘지 않는다.
+        Assert.Contains("flex-direction: row;", wrapRule, StringComparison.Ordinal);
+        // 한 줄을 지킨다 — 긴 호실명은 줄바꿈 대신 말줄임으로 줄어 사용 중 배지가 아래로 내려가지 않는다.
         Assert.Contains("flex-wrap: nowrap;", wrapRule, StringComparison.Ordinal);
         Assert.Contains("align-items: center;", wrapRule, StringComparison.Ordinal);
+        Assert.Contains("min-width: 0;", wrapRule, StringComparison.Ordinal);
         Assert.DoesNotContain("display: grid;", wrapRule, StringComparison.Ordinal);
+
+        var roomRuleStart = funeralCss.IndexOf(".fn-card__room {", StringComparison.Ordinal);
+        var roomRuleEnd = funeralCss.IndexOf('}', roomRuleStart);
+        var roomRule = funeralCss[roomRuleStart..roomRuleEnd];
+        Assert.Contains("flex: 0 1 auto;", roomRule, StringComparison.Ordinal);
+        Assert.Contains("min-width: 0;", roomRule, StringComparison.Ordinal);
+        Assert.Contains("overflow: hidden;", roomRule, StringComparison.Ordinal);
+        Assert.Contains("text-overflow: ellipsis;", roomRule, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", roomRule, StringComparison.Ordinal);
 
         var occRuleStart = funeralCss.IndexOf(".fn-card__occupancy {", StringComparison.Ordinal);
         var occRuleEnd = funeralCss.IndexOf('}', occRuleStart);
         var occRule = funeralCss[occRuleStart..occRuleEnd];
         Assert.Contains("white-space: nowrap;", occRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", occRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", occRule, StringComparison.Ordinal);
+        Assert.Contains("flex: 0 0 auto;", occRule, StringComparison.Ordinal);
         Assert.Contains("flex-shrink: 0;", occRule, StringComparison.Ordinal);
+
+        var occTextRuleStart = funeralCss.IndexOf(".fn-card__occupancy-text {", StringComparison.Ordinal);
+        var occTextRuleEnd = funeralCss.IndexOf('}', occTextRuleStart);
+        var occTextRule = funeralCss[occTextRuleStart..occTextRuleEnd];
+        Assert.Contains("white-space: nowrap;", occTextRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", occTextRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", occTextRule, StringComparison.Ordinal);
+
+        var badgeIconRuleStart = funeralCss.IndexOf(".fn-card__occupancy [class*='jsini-icon-'],", StringComparison.Ordinal);
+        var badgeIconRuleEnd = funeralCss.IndexOf('}', badgeIconRuleStart);
+        var badgeIconRule = funeralCss[badgeIconRuleStart..badgeIconRuleEnd];
+        Assert.Contains("flex: 0 0 auto;", badgeIconRule, StringComparison.Ordinal);
     }
 
     [Fact]
