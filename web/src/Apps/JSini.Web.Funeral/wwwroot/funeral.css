@@ -5880,3 +5880,110 @@ a.fn-device-card__name:focus-visible {
     justify-content: flex-start;
   }
 }
+
+/* ── 빈소현황 — 각진 모양 (.fn-rs · .fn-rs-pop) ──────────────────
+   카드 클래스를 다른 장례식장 화면과 나눠 쓰므로 이 화면의 겉싸개 안에서만 덮는다.
+   모서리는 DevExpress 부품(조회 칸·단추·체크)이 제 변수로 둥글게 그려서 !important 로 누른다. */
+.fn-rs,
+.fn-rs *,
+.fn-rs *::before,
+.fn-rs *::after,
+.fn-rs-pop,
+.fn-rs-pop *,
+.fn-rs-pop *::before,
+.fn-rs-pop *::after {
+  border-radius: 0 !important;
+}
+
+.fn-rs {
+  --fn-rs-line: color-mix(in srgb, var(--jsini-text) 22%, var(--jsini-border));
+}
+
+/* 조회 판 — 떠 있는 그림자 대신 선 하나로 세운다. */
+.fn-rs .commsch {
+  box-shadow: none;
+  border: 1px solid var(--fn-rs-line);
+  border-left: 3px solid var(--jsini-accent);
+}
+
+/* 집계 띠 — 알약을 각진 꼬리표로. */
+.fn-rs .fn-sum {
+  border-color: var(--fn-rs-line);
+  border-left-width: 4px;
+  padding: 0.15rem 0.5rem;
+}
+
+/* 건물 묶음 — 굵은 테두리와 단단한 머리띠. */
+.fn-rs .fn-building-sections { gap: 0.75rem; }
+.fn-rs .fn-building-section {
+  border: 1px solid var(--fn-rs-line);
+  border-left: 4px solid var(--jsini-accent);
+}
+.fn-rs .fn-building-section__head {
+  background: color-mix(in srgb, var(--jsini-text) 6%, var(--jsini-surface));
+}
+.fn-rs .fn-building-section.is-expanded .fn-building-section__head {
+  border-bottom: 1px solid var(--fn-rs-line);
+}
+.fn-rs .fn-building-section__toggle { transition: none; }
+.fn-rs .fn-building-section__toggle:hover {
+  background: color-mix(in srgb, var(--jsini-accent) 12%, var(--jsini-surface));
+}
+.fn-rs .fn-building-section__toggle:focus-visible {
+  outline: 2px solid var(--jsini-accent);
+  outline-offset: -2px;
+}
+.fn-rs .fn-building-section__name {
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.fn-rs .fn-building-section__actions { border-left-color: var(--fn-rs-line); }
+
+.fn-rs .fn-building-pill {
+  border-color: var(--fn-rs-line);
+  padding: 0.15rem 0.45rem;
+}
+
+/* 묶음 제목 — 점선 대신 실선 줄로 가른다. */
+.fn-rs .fn-building-group--other { border-top: 1px solid var(--fn-rs-line); }
+.fn-rs .fn-building-group__head {
+  padding-bottom: 0.3rem;
+  border-bottom: 2px solid var(--fn-rs-line);
+}
+
+/* 카드 — 그림자·움직임 없이 선만. 위의 3px 색띠는 상태를 말하므로 그대로 둔다. */
+.fn-rs .fn-card,
+.fn-rs .fn-other-device-card {
+  border-color: var(--fn-rs-line);
+  box-shadow: none;
+  transition: none;
+}
+.fn-rs .fn-card:hover,
+.fn-rs .fn-other-device-card:hover {
+  border-color: var(--jsini-accent);
+  box-shadow: inset 0 0 0 1px var(--jsini-accent);
+}
+.fn-rs .fn-card--device-alert,
+.fn-rs .fn-other-device-card--offline {
+  border-color: color-mix(in srgb, #c62828 55%, var(--fn-rs-line));
+}
+
+/* 카드 속 사진·장비 칸·단추·빈 칸 안내도 같은 선으로. */
+.fn-rs .fn-device-card,
+.fn-rs .fn-device-media-btn,
+.fn-rs .fn-board-empty,
+.fn-rs .fn-building-group__empty,
+.fn-rs .fn-device-empty {
+  border-color: var(--fn-rs-line);
+  box-shadow: none;
+}
+.fn-rs .fn-other-device-card__facts {
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--jsini-border);
+}
+
+/* 창 둘(호실 변경 · 영상/음원 고르기) — 목록 칸을 각지게. */
+.fn-rs-pop .fn-media-picker__item {
+  border-color: var(--jsini-border);
+  box-shadow: none;
+}

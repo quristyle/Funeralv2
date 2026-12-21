@@ -9,6 +9,8 @@
 
 <PageTitle>빈소현황 · 장례식장</PageTitle>
 
+@* fn-rs — 이 화면만 각진 모양으로 그린다. 카드 클래스는 다른 장례식장 화면과 나눠 쓰므로 생김새는 이 겉싸개로만 가둔다. *@
+<div class="fn-rs">
 <BuildingFilter @bind-BuildingId="_buildingId" @bind-FloorId="_floorId" ShowFloor="true" Search="@ReloadAsync" SummaryExtra="@ConditionSummary">
     <ChildContent>
         <CommSchItem Label="고인명">
@@ -451,6 +453,7 @@
         </div>
     }
 }
+</div>
 
 <DeceasedEditor Visible="@_deceasedEditorOpen"
                 VisibleChanged="@OnDeceasedEditorVisibleChanged"
@@ -465,7 +468,8 @@
            HeaderText="호실 변경"
            Width="440px"
            FullOnMobile="false"
-           AllowResize="false">
+           AllowResize="false"
+           CssClass="fn-rs-pop">
     <BodyContentTemplate Context="popup">
         @if (_moveRoom is { } target)
         {
@@ -518,7 +522,8 @@
            HeaderText="@MediaPickerTitle"
            Width="480px"
            FullOnMobile="false"
-           AllowResize="false">
+           AllowResize="false"
+           CssClass="fn-rs-pop">
     <BodyContentTemplate Context="popup">
         @if (_mediaPickerDevice is { } targetDevice)
         {
@@ -790,16 +795,6 @@
                         <dd>@(string.IsNullOrWhiteSpace(device.Code) ? "-" : device.Code)</dd>
                         <dt>위치</dt>
                         <dd>@(string.IsNullOrWhiteSpace(device.FloorName) ? "건물 전체" : device.FloorName)</dd>
-                        @if (!string.IsNullOrWhiteSpace(device.IpAddress))
-                        {
-                            <dt>IP</dt>
-                            <dd>@device.IpAddress</dd>
-                        }
-                        @if (device.LastSeenAt is not null)
-                        {
-                            <dt>최근 접속</dt>
-                            <dd>@device.LastSeenAt.Kst("yyyy-MM-dd HH:mm")</dd>
-                        }
                     </dl>
 
                     <footer class="fn-other-device-card__footer">
