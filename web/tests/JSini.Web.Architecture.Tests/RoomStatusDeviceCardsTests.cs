@@ -175,6 +175,17 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.DoesNotContain("fn-device-media-btn__value", dev3Chunk);
         Assert.DoesNotContain(">미사용<", html);
 
+        // 상주 · 입실은 카드 바닥이 아니라 사진 옆 성명·나이 아래(기기 줄 앞)에 선다 — 카드 키를 낮춰 1920 화면에 두 줄(10실)이 든다.
+        var factsIdx = html.IndexOf("fn-card__facts", personInfoIdx, StringComparison.Ordinal);
+        Assert.True(factsIdx > ageIdx && factsIdx < devicesIdx);
+
+        var css = File.ReadAllText(Path.Combine(WebRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css"));
+        Assert.Contains("calc((100% - 3rem) / 5)", css, StringComparison.Ordinal);
+        var deviceRowStart = css.IndexOf(".fn-card .fn-device-card {", StringComparison.Ordinal);
+        Assert.True(deviceRowStart >= 0);
+        var deviceRow = css[deviceRowStart..css.IndexOf('}', deviceRowStart)];
+        Assert.Contains("flex-direction: row", deviceRow, StringComparison.Ordinal);
+
         // 카드 하단 정보는 상주 · 입실 둘만 남는다.
         Assert.Contains("<dt>상주</dt>", html);
         Assert.Contains("<dt>입실</dt>", html);

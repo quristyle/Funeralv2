@@ -394,7 +394,7 @@ public sealed class RoomStatusActionsTests
         Assert.Contains("빈 호실", r2Head);
         Assert.DoesNotContain("fn-card__badges", r2Head);
 
-        // 3. CSS 규칙 검증: fn-card__room-wrap 이 가로 flex 배치이고, fn-card__head 에 2줄 기준 min-height 가 없다.
+        // 3. CSS 규칙 검증: fn-card__room-wrap 이 한 줄 가로 flex 배치이고, fn-card__head 에 2줄 기준 min-height 가 없다.
         var funeralCss = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
 
         var headRuleStart = funeralCss.IndexOf(".fn-card__head {", StringComparison.Ordinal);
@@ -407,7 +407,8 @@ public sealed class RoomStatusActionsTests
         var wrapRuleEnd = funeralCss.IndexOf('}', wrapRuleStart);
         var wrapRule = funeralCss[wrapRuleStart..wrapRuleEnd];
         Assert.Contains("display: flex;", wrapRule, StringComparison.Ordinal);
-        Assert.Contains("flex-wrap: wrap;", wrapRule, StringComparison.Ordinal);
+        // 한 줄을 지킨다 — 긴 호실명은 줄바꿈 대신 말줄임으로 줄어 카드 키가 늘지 않는다.
+        Assert.Contains("flex-wrap: nowrap;", wrapRule, StringComparison.Ordinal);
         Assert.Contains("align-items: center;", wrapRule, StringComparison.Ordinal);
         Assert.DoesNotContain("display: grid;", wrapRule, StringComparison.Ordinal);
 

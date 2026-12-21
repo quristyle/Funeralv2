@@ -322,16 +322,16 @@
                                                                     <span class="fn-card__sub">@room.Religion</span>
                                                                 }
                                                             </div>
+                                                            <dl class="fn-card__facts">
+                                                                <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
+                                                                <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
+                                                            </dl>
                                                         </div>
                                                     </div>
 
                                                     @RenderDeviceCards(room, roomDevices)
                                                 </div>
 
-                                                <dl class="fn-card__facts">
-                                                    <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
-                                                    <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
-                                                </dl>
 
                                                 <PermissionView Action="MenuAction.Update">
                                                     <footer class="fn-card__footer">
@@ -685,7 +685,7 @@
                                     @onclick="@(() => OpenMediaPickerAsync(room, device, MediaKind.Video))">
                                 <span class="fn-device-media-btn__label">
                                     <span class="jsini-icon-video" aria-hidden="true"></span>
-                                    <span>영상</span>
+                                    <span class="fn-device-media-btn__text">영상</span>
                                 </span>
                                 @if (hasVideo)
                                 {
@@ -701,7 +701,7 @@
                                     @onclick="@(() => OpenMediaPickerAsync(room, device, MediaKind.Audio))">
                                 <span class="fn-device-media-btn__label">
                                     <span class="jsini-icon-music" aria-hidden="true"></span>
-                                    <span>음원</span>
+                                    <span class="fn-device-media-btn__text">음원</span>
                                 </span>
                                 @if (hasMusic)
                                 {
@@ -817,7 +817,7 @@
                                     @onclick="@(() => OpenMediaPickerAsync(null, device, MediaKind.Video))">
                                 <span class="fn-device-media-btn__label">
                                     <span class="jsini-icon-video" aria-hidden="true"></span>
-                                    <span>영상</span>
+                                    <span class="fn-device-media-btn__text">영상</span>
                                 </span>
                                 @if (hasVideo)
                                 {
@@ -833,7 +833,7 @@
                                     @onclick="@(() => OpenMediaPickerAsync(null, device, MediaKind.Audio))">
                                 <span class="fn-device-media-btn__label">
                                     <span class="jsini-icon-music" aria-hidden="true"></span>
-                                    <span>음원</span>
+                                    <span class="fn-device-media-btn__text">음원</span>
                                 </span>
                                 @if (hasMusic)
                                 {
