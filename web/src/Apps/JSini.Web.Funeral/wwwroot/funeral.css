@@ -2962,15 +2962,12 @@ a.fn-device-card__name:focus-visible {
   .fn-card__head { gap: 0.35rem; }
   .fn-card__badges { max-width: 52%; }
   .fn-equipment-status { white-space: normal; text-align: right; }
-  .fn-building-section__head { flex-wrap: wrap; }
   .fn-building-section__toggle { padding: 0.7rem 0.85rem; }
+  /* 알약이 아래로 내려가도 링크는 제목 줄 오른쪽 끝에 남긴다. */
   .fn-building-section__actions {
-    width: 100%;
-    max-width: 100%;
-    justify-content: flex-end;
-    padding: 0.45rem 0.85rem;
-    border-left: 0;
-    border-top: 1px solid var(--jsini-border);
+    align-items: flex-start;
+    max-width: 45%;
+    padding: 0.6rem 0.65rem 0.6rem 0.5rem;
   }
   .fn-building-section__body { padding: 0.75rem; }
 }

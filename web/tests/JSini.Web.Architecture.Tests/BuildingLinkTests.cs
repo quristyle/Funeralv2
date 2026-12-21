@@ -92,6 +92,22 @@ public sealed class BuildingLinkTests
     }
 
     [Fact]
+    public void 좁은_화면에서도_건물_링크는_헤더_아래줄로_내려가지_않는다()
+    {
+        // 전 폭으로 펴면 접힌 건물에서 링크가 카드 맨 아래 오른쪽에 앉는다.
+        var css = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
+        var rules = System.Text.RegularExpressions.Regex.Matches(
+            css, @"\.fn-building-section__(?:head|actions)\s*\{[^}]*\}");
+
+        Assert.NotEmpty(rules);
+        foreach (System.Text.RegularExpressions.Match rule in rules)
+        {
+            Assert.DoesNotContain("width: 100%", rule.Value);
+            Assert.DoesNotContain("flex-wrap: wrap", rule.Value);
+        }
+    }
+
+    [Fact]
     public async Task 빈소현황은_건물_링크를_각_카드가_아니라_건물_아코디언_헤더_오른쪽에_표시한다()
     {
         var board = new RoomBoard
