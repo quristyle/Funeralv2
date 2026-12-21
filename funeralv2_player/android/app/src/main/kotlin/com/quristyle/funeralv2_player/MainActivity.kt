@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -33,6 +35,13 @@ class MainActivity : FlutterActivity() {
 
     /// 새 버전 설치용 채널. lib/services/update/update_service.dart 가 부른다.
     private val UPDATE_CHANNEL = "com.quristyle.funeralv2_player/update"
+
+    // 화면이 꺼지면 활동이 멈추고 OS 가 프로세스를 얼려 통신까지 끊는다 — 주기 조회와 허브가
+    // 함께 멎어 서버에는 OFFLINE 으로 보인다. 사이니지라 앱이 떠 있는 동안 화면을 켜 둔다.
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
