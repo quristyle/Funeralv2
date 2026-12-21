@@ -407,6 +407,21 @@ public partial class RoomStatus
         }
     }
 
+    /// <summary>조회영역의 펼치기·접기 단추가 볼 건물 섹션. 자료가 없으면 빈 목록이다.</summary>
+    private IReadOnlyList<BuildingRoomSection> CurrentSections
+    {
+        get
+        {
+            if (_board is null)
+            {
+                return [];
+            }
+
+            var shown = Shown;
+            return BuildBuildingSections(shown, ShownOtherDevices(shown));
+        }
+    }
+
     /// <summary>화면에 보일 그외 장비. 장비 이상만 조건을 적용하고, 사용 중만 조건이면 표시되는 건물 범위로 좁힌다.</summary>
     internal IReadOnlyList<Device> ShownOtherDevices(IReadOnlyList<FuneralStatus> shownRooms)
     {

@@ -67,6 +67,20 @@
         <DxButton Text="@(_showDates ? "기간 접기" : "기간 조건")"
                   RenderStyle="ButtonRenderStyle.Link" Click="@(() => _showDates = !_showDates)" />
 
+        @if (CurrentSections is { Count: > 0 } sections)
+        {
+            <DxButton IconCssClass="jsini-icon-unfold" Title="모두 펼치기" aria-label="모두 펼치기"
+                      RenderStyle="ButtonRenderStyle.Secondary"
+                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                      Enabled="@(!AllBuildingsExpanded(sections))"
+                      Click="@ExpandAllBuildings" />
+            <DxButton IconCssClass="jsini-icon-fold" Title="모두 접기" aria-label="모두 접기"
+                      RenderStyle="ButtonRenderStyle.Secondary"
+                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                      Enabled="@(!AllBuildingsCollapsed(sections))"
+                      Click="@(() => CollapseAllBuildings(sections))" />
+        }
+
         @if (_showDates)
         {
             <DxButton Text="기간 지우기" RenderStyle="ButtonRenderStyle.Secondary"
@@ -77,80 +91,42 @@
 
 @if (_board is not null)
 {
-    <section class="fn-status-summary" aria-label="빈소 현황 요약">
-        <div class="jsini-stats">
-            <div class="jsini-stat">
-                <div class="jsini-stat__label"><span class="jsini-icon-home" aria-hidden="true"></span>전체 호실</div>
-                <div class="jsini-stat__value">@_board.Summary.TotalRooms</div>
-            </div>
-            <div class="jsini-stat fn-stat--active">
-                <div class="jsini-stat__label"><span class="jsini-icon-user" aria-hidden="true"></span>사용 중</div>
-                <div class="jsini-stat__value">@_board.Summary.UsingRooms</div>
-            </div>
-            <div class="jsini-stat fn-stat--empty">
-                <div class="jsini-stat__label"><span class="jsini-icon-subtract" aria-hidden="true"></span>빈 호실</div>
-                <div class="jsini-stat__value">@_board.Summary.EmptyRooms</div>
-            </div>
-            <div class="jsini-stat @(HasAnyOfflineAlert ? "fn-stat--alert" : "fn-stat--online")">
-                <div class="jsini-stat__label"><span class="jsini-icon-image" aria-hidden="true"></span>장비 온라인</div>
-                <div class="jsini-stat__value">@_board.Summary.OnlineDevices / @_board.Summary.TotalDevices</div>
-            </div>
-        </div>
-    </section>
-
-    @if (HasAnyOfflineAlert)
-    {
-        @* 장비 상태. 이 화면을 띄워 두는 이유의 절반이라 맨 위에 둔다. *@
-        <PageNotice Tone="NoticeTone.Warning"
-                    Text="@OfflineAlertMessage" />
-    }
-
     var shown = Shown;
     var shownOtherDevices = ShownOtherDevices(shown);
     var buildingSections = BuildBuildingSections(shown, shownOtherDevices);
 
-    <div class="fn-board-toolbar">
-        <div class="fn-board-toolbar__result" role="status" aria-live="polite">
-            <strong>@shown.Count</strong>개 호실 표시
-            @if (shownOtherDevices.Count > 0)
-            {
-                <span>· <strong>@shownOtherDevices.Count</strong>대 그외 장비</span>
-            }
-            <span class="fn-board-toolbar__hint">
-                전체 @(_board.Summary.TotalRooms)개 중 조건에 맞는 호실
+    @* 전체 집계·표시 결과·갱신 시각을 한 줄에 둔다. 장비 이상은 띠 대신 그 칸의 색과 풍선 도움말로 알린다. *@
+    <div class="fn-board-bar" aria-label="빈소 현황 요약">
+        <div class="fn-board-bar__stats">
+            <span class="fn-sum"><span class="jsini-icon-home" aria-hidden="true"></span>전체 <b>@_board.Summary.TotalRooms</b></span>
+            <span class="fn-sum fn-sum--active"><span class="jsini-icon-user" aria-hidden="true"></span>사용 중 <b>@_board.Summary.UsingRooms</b></span>
+            <span class="fn-sum fn-sum--empty"><span class="jsini-icon-subtract" aria-hidden="true"></span>빈 호실 <b>@_board.Summary.EmptyRooms</b></span>
+            <span class="fn-sum @(HasAnyOfflineAlert ? "fn-sum--alert" : "fn-sum--online")"
+                  title="@(HasAnyOfflineAlert ? OfflineAlertMessage : "모든 장비 온라인")">
+                <span class="@(HasAnyOfflineAlert ? "jsini-icon-close-circle" : "jsini-icon-image")" aria-hidden="true"></span>장비 <b>@_board.Summary.OnlineDevices / @_board.Summary.TotalDevices</b>
+            </span>
+            <span class="fn-board-bar__result" role="status" aria-live="polite">
+                <strong>@shown.Count</strong>개 호실 표시
+                @if (shownOtherDevices.Count > 0)
+                {
+                    <span>· <strong>@shownOtherDevices.Count</strong>대 그외 장비</span>
+                }
                 @if (buildingSections.Count > 0)
                 {
                     <span>· @(buildingSections.Count)개 건물</span>
                 }
             </span>
         </div>
-        <div class="fn-board-toolbar__right">
-            @if (buildingSections.Count > 0)
+        <div class="jsini-refresh-status" aria-label="자료 갱신 상태" title="마지막 갱신 시각">
+            <span class="jsini-icon-refresh" aria-hidden="true"></span>
+            <span>@_lastRefreshAt.Kst("HH:mm:ss", "아직 없음")</span>
+            @if (_backgroundRefreshError)
             {
-                <div class="fn-board-toolbar__accordion" role="group" aria-label="건물 섹션 펼침 제어">
-                    <DxButton Text="모두 펼치기"
-                              RenderStyle="ButtonRenderStyle.Secondary"
-                              RenderStyleMode="ButtonRenderStyleMode.Outline"
-                              Enabled="@(!AllBuildingsExpanded(buildingSections))"
-                              Click="@ExpandAllBuildings" />
-                    <DxButton Text="모두 접기"
-                              RenderStyle="ButtonRenderStyle.Secondary"
-                              RenderStyleMode="ButtonRenderStyleMode.Outline"
-                              Enabled="@(!AllBuildingsCollapsed(buildingSections))"
-                              Click="@(() => CollapseAllBuildings(buildingSections))" />
-                </div>
+                <span class="jsini-refresh-status__error" title="자동 갱신 실패 · 마지막 자료 표시 중">
+                    <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                    자동 갱신 실패
+                </span>
             }
-            <div class="jsini-refresh-status" aria-label="자료 갱신 상태">
-                <span class="jsini-icon-refresh" aria-hidden="true"></span>
-                <span>마지막 갱신: @_lastRefreshAt.Kst("yyyy-MM-dd HH:mm:ss", "아직 없음")</span>
-                @if (_backgroundRefreshError)
-                {
-                    <span class="jsini-refresh-status__error">
-                        <span class="jsini-icon-close-circle" aria-hidden="true"></span>
-                        자동 갱신 실패 · 마지막 자료 표시 중
-                    </span>
-                }
-            </div>
         </div>
     </div>
 
