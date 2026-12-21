@@ -20,7 +20,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// 빈소현황(<c>/funeral/room-status</c>) 카드의 고인출상 · 고인변경 · 호실변경(같은 건물 빈 호실)
+/// 빈소현황(<c>/funeral/room-status</c>) 카드의 고인추가 · 고인출상 · 고인변경 · 호실변경(같은 건물 빈 호실)
 /// UI 렌더링, 고인 등록 화면 재사용, 그리고 백엔드 계약을 검증한다.
 /// </summary>
 public sealed class RoomStatusActionsTests
@@ -44,7 +44,7 @@ public sealed class RoomStatusActionsTests
     private static string ApiRoot => Path.Combine(RepoRoot(), "microservices", "funeralv2Api");
 
     [Fact]
-    public async Task 사용중_호실_카드에는_고인출상_고인변경_호실변경_버튼이_표시되고_빈호실에는_표시되지_않는다()
+    public async Task 사용중_호실_카드에는_고인출상_고인변경_호실변경_버튼이_표시되고_빈호실에는_고인추가_버튼이_표시된다()
     {
         var board = new RoomBoard
         {
@@ -97,8 +97,11 @@ public sealed class RoomStatusActionsTests
         Assert.Contains("고인출상", occupiedChunk);
         Assert.Contains("고인변경", occupiedChunk);
         Assert.Contains("호실변경", occupiedChunk);
+        Assert.DoesNotContain("고인추가", occupiedChunk);
 
         Assert.Contains("현재 비어 있습니다", emptyChunk);
+        Assert.Contains("<footer class=\"fn-card__footer\"", emptyChunk);
+        Assert.Contains("고인추가", emptyChunk);
         Assert.DoesNotContain("고인출상", emptyChunk);
         Assert.DoesNotContain("고인변경", emptyChunk);
         Assert.DoesNotContain("호실변경", emptyChunk);
@@ -254,7 +257,7 @@ public sealed class RoomStatusActionsTests
         Assert.Contains($"href=\"{RoomStatus.DeceasedLinkHref(board.Rooms[0])}\"", r1Chunk);
         Assert.Contains("href=\"/funeral/building/device/dev-1\"", r1Chunk);
 
-        // 2. 기기 있는 빈 호실(출상 취소 가능): 출상 취소 버튼이 하단 푸터(fn-card__footer)에 배치되고 하단 기기대수 링크는 없다.
+        // 2. 기기 있는 빈 호실(출상 취소 가능): 출상 취소와 고인추가 버튼이 하단 푸터(fn-card__footer)에 배치되고 하단 기기대수 링크는 없다.
         var r2Chunk = html[r2Start..r3Start];
         var r2FooterStart = r2Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
         var r2FooterEnd = r2Chunk.IndexOf("</footer>", r2FooterStart, StringComparison.Ordinal);
@@ -262,30 +265,45 @@ public sealed class RoomStatusActionsTests
         var r2BeforeFooter = r2Chunk[..r2FooterStart];
         var r2Footer = r2Chunk[r2FooterStart..r2FooterEnd];
         Assert.DoesNotContain("출상 취소", r2BeforeFooter);
+        Assert.DoesNotContain("고인추가", r2BeforeFooter);
         Assert.Contains("故 김철수 출상 취소", r2Footer);
+        Assert.Contains("고인추가", r2Footer);
         Assert.DoesNotContain("fn-card__links", r2Chunk);
         Assert.DoesNotContain("기기 1 대", r2Chunk);
         Assert.Contains("href=\"/funeral/building/device/dev-2\"", r2BeforeFooter);
 
-        // 3. 기기 없는 빈 호실(출상 취소 가능): 출상 취소 버튼이 하단 푸터(fn-card__footer)에 배치된다.
+        // 3. 기기 없는 빈 호실(출상 취소 가능): 출상 취소와 고인추가 버튼이 하단 푸터(fn-card__footer)에 배치된다.
         var r3Chunk = html[r3Start..r4Start];
         var r3FooterStart = r3Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
         var r3FooterEnd = r3Chunk.IndexOf("</footer>", r3FooterStart, StringComparison.Ordinal);
         Assert.True(r3FooterStart >= 0 && r3FooterEnd > r3FooterStart);
         var r3Footer = r3Chunk[r3FooterStart..r3FooterEnd];
         Assert.Contains("故 이영희 출상 취소", r3Footer);
+        Assert.Contains("고인추가", r3Footer);
         Assert.DoesNotContain("fn-card__links", r3Chunk);
 
-        // 4. 기기만 있고 출상 취소 없는 빈 호실: 하단 푸터와 기기대수 링크는 그리지 않고 기기 카드 제목만 링크로 제공한다.
+        // 4. 기기만 있고 출상 취소 없는 빈 호실: 하단 푸터에 고인추가 버튼을 제공하고, 기기대수 링크 없이 기기 카드 제목만 링크로 제공한다.
         var r4Chunk = html[r4Start..r5Start];
-        Assert.DoesNotContain("fn-card__footer", r4Chunk);
+        var r4FooterStart = r4Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
+        var r4FooterEnd = r4Chunk.IndexOf("</footer>", r4FooterStart, StringComparison.Ordinal);
+        Assert.True(r4FooterStart >= 0 && r4FooterEnd > r4FooterStart);
+        var r4BeforeFooter = r4Chunk[..r4FooterStart];
+        var r4Footer = r4Chunk[r4FooterStart..r4FooterEnd];
+        Assert.DoesNotContain("고인추가", r4BeforeFooter);
+        Assert.Contains("fn-card__actions", r4Footer);
+        Assert.Contains("고인추가", r4Footer);
         Assert.DoesNotContain("fn-card__links", r4Chunk);
         Assert.DoesNotContain("기기 1 대", r4Chunk);
-        Assert.Contains("href=\"/funeral/building/device/dev-4\"", r4Chunk);
+        Assert.Contains("href=\"/funeral/building/device/dev-4\"", r4BeforeFooter);
 
-        // 5. 버튼도 기기도 없는 빈 호실: 하단 푸터를 그리지 않는다.
+        // 5. 출상 취소도 기기도 없는 빈 호실: 하단 푸터에 고인추가 버튼을 제공한다.
         var r5Chunk = html[r5Start..otherStart];
-        Assert.DoesNotContain("fn-card__footer", r5Chunk);
+        var r5FooterStart = r5Chunk.IndexOf("<footer class=\"fn-card__footer\"", StringComparison.Ordinal);
+        var r5FooterEnd = r5Chunk.IndexOf("</footer>", r5FooterStart, StringComparison.Ordinal);
+        Assert.True(r5FooterStart >= 0 && r5FooterEnd > r5FooterStart);
+        var r5Footer = r5Chunk[r5FooterStart..r5FooterEnd];
+        Assert.Contains("fn-card__actions", r5Footer);
+        Assert.Contains("고인추가", r5Footer);
         Assert.DoesNotContain("fn-card__links", r5Chunk);
 
         // 6. 그외 장비 카드: 미디어 버튼은 하단 푸터(fn-other-device-card__footer)에 고정되고 장비 상세 하단 링크는 제거된다.
@@ -440,6 +458,93 @@ public sealed class RoomStatusActionsTests
     }
 
     [Fact]
+    public async Task 수정권한이_없으면_빈호실_카드에_고인추가_버튼과_빈_푸터를_표시하지_않는다()
+    {
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-empty-plain",
+                    RoomName = "특1호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-empty-cancel",
+                    RoomName = "특2호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "EMPTY",
+                    LastDepartedDeceasedId = "dec-2",
+                    LastDepartedDeceasedName = "김철수",
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 2,
+                UsingRooms = 0,
+                EmptyRooms = 2,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board, new ViewOnly());
+
+        var r1Start = html.IndexOf("특1호실", StringComparison.Ordinal);
+        var r2Start = html.IndexOf("특2호실", StringComparison.Ordinal);
+        Assert.True(r1Start >= 0 && r2Start > r1Start);
+
+        var r1Chunk = html[r1Start..r2Start];
+        var r2Chunk = html[r2Start..];
+
+        Assert.DoesNotContain("fn-card__footer", r1Chunk);
+        Assert.DoesNotContain("고인추가", r1Chunk);
+
+        Assert.Contains("출상 취소 가능", r2Chunk);
+        Assert.DoesNotContain("고인추가", r2Chunk);
+        Assert.DoesNotContain("故 김철수 출상 취소", r2Chunk);
+    }
+
+    [Fact]
+    public async Task 빈호실_고인추가_호출시_해당호실이_사전지정된_신규등록_모드로_DeceasedEditor를_연다()
+    {
+        var page = new RoomStatus();
+        var emptyRoom = new FuneralStatus
+        {
+            RoomId = "room-2",
+            RoomName = "특2호실",
+            Status = "EMPTY",
+        };
+        var occupiedRoom = new FuneralStatus
+        {
+            RoomId = "room-1",
+            RoomName = "특1호실",
+            Status = "USING",
+            DeceasedId = "dec-1",
+            DeceasedName = "홍길동",
+        };
+
+        // 사용 중 호실에 대해서는 고인추가 팝업을 열지 않는다.
+        page.OpenAddDeceased(occupiedRoom);
+        Assert.False((bool)typeof(RoomStatus).GetField("_deceasedEditorOpen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!);
+
+        // 빈 호실에 대해서는 해당 호실을 PresetRoomId 로 지정한 신규 등록 모드로 연다.
+        page.OpenAddDeceased(emptyRoom);
+        Assert.True((bool)typeof(RoomStatus).GetField("_deceasedEditorOpen", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page)!);
+        Assert.Equal("room-2", typeof(RoomStatus).GetField("_editorRoomId", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+        Assert.Null(typeof(RoomStatus).GetField("_replaceDeceasedId", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+        Assert.Null(typeof(RoomStatus).GetField("_replaceDeceasedName", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(page));
+
+        var addEditorHtml = await RenderDeceasedEditorAddAsync("room-2");
+        Assert.DoesNotContain("fn-decedit-replace-notice", addEditorHtml);
+        Assert.DoesNotContain("변경 저장", addEditorHtml);
+        Assert.Contains("저장", addEditorHtml);
+    }
+
+    [Fact]
     public async Task 고인변경_모드의_DeceasedEditor는_안내배너와_고정호실_및_변경저장_버튼을_표시한다()
     {
         var html = await RenderDeceasedEditorReplaceAsync();
@@ -464,8 +569,10 @@ public sealed class RoomStatusActionsTests
 
         // 빈소현황 화면은 고인추가 화면(DeceasedEditor)을 재사용하고 같은 건물 빈 호실만 조회·변경한다.
         Assert.Contains("<DeceasedEditor", roomStatusRazor, StringComparison.Ordinal);
+        Assert.Contains("OpenAddDeceased(", roomStatusRazor, StringComparison.Ordinal);
         Assert.Contains("ReplaceDeceasedId=", roomStatusRazor, StringComparison.Ordinal);
         Assert.Contains("PresetRoomId=", roomStatusRazor, StringComparison.Ordinal);
+        Assert.Contains("OpenAddDeceased(", roomStatusCs, StringComparison.Ordinal);
         Assert.Contains("Api.DepartDeceasedAsync(", roomStatusCs, StringComparison.Ordinal);
         Assert.Contains("Api.GetAvailableRoomsAsync(", roomStatusCs, StringComparison.Ordinal);
         Assert.Contains("buildingId: room.BuildingId", roomStatusCs, StringComparison.Ordinal);
@@ -486,14 +593,14 @@ public sealed class RoomStatusActionsTests
         Assert.Contains("같은 건물의 빈 호실로만 변경할 수 있습니다.", service, StringComparison.Ordinal);
     }
 
-    private static ServiceProvider CreateServices()
+    private static ServiceProvider CreateServices(IPermissionContext? permissions = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddDevExpressBlazor();
         services.AddSingleton<IJSRuntime, NoJs>();
         services.AddSingleton<NavigationManager, Nav>();
-        services.AddSingleton<IPermissionContext>(new AllowAll());
+        services.AddSingleton<IPermissionContext>(permissions ?? new AllowAll());
         services.AddSingleton<ThemeSize>();
         services.AddSingleton<ScreenState>();
         services.AddSingleton<PageTransition>();
@@ -507,9 +614,9 @@ public sealed class RoomStatusActionsTests
         return services.BuildServiceProvider();
     }
 
-    private static async Task<string> RenderRoomStatusAsync(RoomBoard board)
+    private static async Task<string> RenderRoomStatusAsync(RoomBoard board, IPermissionContext? permissions = null)
     {
-        await using var provider = CreateServices();
+        await using var provider = CreateServices(permissions);
         await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
 
         StubRoomStatus.NextBoard = board;
@@ -517,6 +624,24 @@ public sealed class RoomStatusActionsTests
         return await renderer.Dispatcher.InvokeAsync(async () =>
         {
             var root = await renderer.RenderComponentAsync<StubRoomStatus>();
+            await root.QuiescenceTask;
+            return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+    }
+
+    private static async Task<string> RenderDeceasedEditorAddAsync(string presetRoomId)
+    {
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        return await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<StubReplaceEditor>(ParameterView.FromDictionary(
+                new Dictionary<string, object?>
+                {
+                    [nameof(DeceasedEditor.Inline)] = true,
+                    [nameof(DeceasedEditor.PresetRoomId)] = presetRoomId,
+                }));
             await root.QuiescenceTask;
             return System.Net.WebUtility.HtmlDecode(root.ToHtmlString());
         });
@@ -576,6 +701,14 @@ public sealed class RoomStatusActionsTests
         public bool IsLoaded => true;
         public bool CanView(string path) => true;
         public bool Can(string path, MenuAction action) => true;
+        public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+
+    private sealed class ViewOnly : IPermissionContext
+    {
+        public bool IsLoaded => true;
+        public bool CanView(string path) => true;
+        public bool Can(string path, MenuAction action) => action == MenuAction.View;
         public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     }
 

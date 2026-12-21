@@ -2,7 +2,7 @@
 @attribute [RouteKey("funeral.room-status")]
 
 @* [빈소현황] — DB 메뉴 `/room_status`. 호실·고인·장비를 서버가 room-board 한 번에 준다. 화면이 따로 조인하면 짝이 어긋난다.
-상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 사용 중 호실에서는 고인출상·고인변경·호실변경을, 빈 호실에서는 출상 취소를 바로 처리한다. *@
+상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 사용 중 호실에서는 고인출상·고인변경·호실변경을, 빈 호실에서는 고인추가와 출상 취소를 바로 처리한다. *@
 
 @inherits DataPage
 @implements IDisposable
@@ -368,23 +368,36 @@
                                                     }
                                                 }
 
-                                                @if (hasCancelDeparture)
+                                                @if (hasCancelDeparture || CanUpdate)
                                                 {
                                                     <footer class="fn-card__footer">
-                                                        <div class="fn-card__cancel-box">
-                                                            <div class="fn-card__cancel-note">
-                                                                <span class="jsini-icon-undo" aria-hidden="true"></span>
-                                                                출상 취소 가능
-                                                            </div>
-                                                            <PermissionView Action="MenuAction.Update">
-                                                                <div class="fn-card__actions fn-card__actions--cancel" role="group" aria-label="출상 취소">
-                                                                    <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                                                              RenderStyle="ButtonRenderStyle.Secondary"
-                                                                              IconCssClass="jsini-icon-undo"
-                                                                              Click="@(() => CancelDepartureAsync(room))" />
+                                                        @if (hasCancelDeparture)
+                                                        {
+                                                            <div class="fn-card__cancel-box">
+                                                                <div class="fn-card__cancel-note">
+                                                                    <span class="jsini-icon-undo" aria-hidden="true"></span>
+                                                                    출상 취소 가능
                                                                 </div>
-                                                            </PermissionView>
-                                                        </div>
+                                                                <PermissionView Action="MenuAction.Update">
+                                                                    <div class="fn-card__actions fn-card__actions--cancel" role="group" aria-label="출상 취소">
+                                                                        <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                                  IconCssClass="jsini-icon-undo"
+                                                                                  Click="@(() => CancelDepartureAsync(room))" />
+                                                                    </div>
+                                                                </PermissionView>
+                                                            </div>
+                                                        }
+
+                                                        <PermissionView Action="MenuAction.Update">
+                                                            <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
+                                                                <DxButton Text="고인추가"
+                                                                          RenderStyle="ButtonRenderStyle.Primary"
+                                                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                          IconCssClass="jsini-icon-plus"
+                                                                          Click="@(() => OpenAddDeceased(room))" />
+                                                            </div>
+                                                        </PermissionView>
                                                     </footer>
                                                 }
                                             </div>
@@ -433,12 +446,12 @@
     }
 }
 
-<DeceasedEditor Visible="@_replaceOpen"
-                VisibleChanged="@OnReplaceVisibleChanged"
-                PresetRoomId="@_replaceRoomId"
+<DeceasedEditor Visible="@_deceasedEditorOpen"
+                VisibleChanged="@OnDeceasedEditorVisibleChanged"
+                PresetRoomId="@_editorRoomId"
                 ReplaceDeceasedId="@_replaceDeceasedId"
                 ReplaceDeceasedName="@_replaceDeceasedName"
-                ReplaceRoomName="@_replaceRoomName"
+                ReplaceRoomName="@_editorRoomName"
                 OnSaved="@ReloadAsync" />
 
 <CommPopup Visible="@_movePopupOpen"

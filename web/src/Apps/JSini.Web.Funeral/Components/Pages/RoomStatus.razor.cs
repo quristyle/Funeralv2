@@ -109,10 +109,10 @@ public partial class RoomStatus
     /// <summary>접어 둔 건물 열쇠. 기본은 모두 펼침이며, 자동 갱신이 와도 사용자가 접은 상태를 유지한다.</summary>
     private readonly HashSet<string> _collapsedBuildings = new(StringComparer.Ordinal);
 
-    // ── 고인 변경 (기존 고인 출상 + 새 고인 등록) ──
-    private bool _replaceOpen;
-    private string? _replaceRoomId;
-    private string? _replaceRoomName;
+    // ── 고인 추가 · 고인 변경 (DeceasedEditor 팝업 재사용) ──
+    private bool _deceasedEditorOpen;
+    private string? _editorRoomId;
+    private string? _editorRoomName;
     private string? _replaceDeceasedId;
     private string? _replaceDeceasedName;
 
@@ -762,29 +762,44 @@ public partial class RoomStatus
         }
     }
 
+    /// <summary>고인 추가 팝업을 연다. 빈 호실의 ID를 미리 지정해 고인 등록 화면을 재사용한다.</summary>
+    internal void OpenAddDeceased(FuneralStatus room)
+    {
+        if (room.Occupied || string.IsNullOrWhiteSpace(room.RoomId))
+        {
+            return;
+        }
+
+        _editorRoomId = room.RoomId;
+        _editorRoomName = null;
+        _replaceDeceasedId = null;
+        _replaceDeceasedName = null;
+        _deceasedEditorOpen = true;
+    }
+
     /// <summary>고인 변경 팝업을 연다. 고인 등록 화면을 재사용해 기존 고인 출상과 새 고인 등록을 한 번에 처리한다.</summary>
-    private void OpenReplaceDeceased(FuneralStatus room)
+    internal void OpenReplaceDeceased(FuneralStatus room)
     {
         if (string.IsNullOrWhiteSpace(room.DeceasedId))
         {
             return;
         }
 
-        _replaceRoomId = room.RoomId;
-        _replaceRoomName = room.RoomName;
+        _editorRoomId = room.RoomId;
+        _editorRoomName = room.RoomName;
         _replaceDeceasedId = room.DeceasedId;
         _replaceDeceasedName = room.DeceasedName;
-        _replaceOpen = true;
+        _deceasedEditorOpen = true;
     }
 
-    private void OnReplaceVisibleChanged(bool visible)
+    private void OnDeceasedEditorVisibleChanged(bool visible)
     {
-        _replaceOpen = visible;
+        _deceasedEditorOpen = visible;
 
         if (!visible)
         {
-            _replaceRoomId = null;
-            _replaceRoomName = null;
+            _editorRoomId = null;
+            _editorRoomName = null;
             _replaceDeceasedId = null;
             _replaceDeceasedName = null;
         }
