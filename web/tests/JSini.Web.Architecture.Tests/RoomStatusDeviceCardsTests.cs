@@ -407,8 +407,9 @@ public sealed class RoomStatusDeviceCardsTests
         var js202Card = html[js202Start..js203Start];
         var js203Card = html[js203Start..];
 
-        // 1. 사진이 있는 사용 중 호실(vip1호실): 사진과 이름 모두 고인 링크로 이동하고 하단 고인/기기 링크는 없다.
+        // 1. 사진이 있는 사용 중 호실(vip1호실): 사진과 이름 모두 고인 상세(/funeral/deceased/{id})로 이동하고 하단 고인/기기 링크는 없다.
         var vip1Href = RoomStatus.DeceasedLinkHref(board.Rooms[0]);
+        Assert.Equal("/funeral/deceased/dec-1", vip1Href);
         Assert.Matches($@"<a class=""fn-card__portrait fn-card__portrait-link""[^>]*href=""{Regex.Escape(vip1Href)}""", vip1Card);
         Assert.Matches($@"<a class=""fn-card__name fn-card__name-link""[^>]*href=""{Regex.Escape(vip1Href)}""[^>]*>\s*故 김철수\s*</a>", vip1Card);
         Assert.Matches(@"<a class=""fn-device-card__name fn-device-card__name-link""[^>]*href=""/funeral/building/device/dev-vip1-1""[^>]*>\s*vip1 영정\s*</a>", vip1Card);
@@ -417,8 +418,9 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.DoesNotContain("href=\"/funeral/building/device\"", vip1Card);
         Assert.DoesNotContain("기기 2 대", vip1Card);
 
-        // 2. 사진이 없는 사용 중 호실(vip2호실): 기본 사진 영역과 이름 모두 고인 링크로 이동한다.
+        // 2. 사진이 없는 사용 중 호실(vip2호실): 기본 사진 영역과 이름 모두 고인 상세(/funeral/deceased/{id})로 이동한다.
         var vip2Href = RoomStatus.DeceasedLinkHref(board.Rooms[1]);
+        Assert.Equal("/funeral/deceased/dec-2", vip2Href);
         Assert.Matches($@"<a class=""fn-card__portrait fn-card__portrait-link""[^>]*href=""{Regex.Escape(vip2Href)}""", vip2Card);
         Assert.Contains("fn-card__photo-placeholder", vip2Card);
         Assert.Matches($@"<a class=""fn-card__name fn-card__name-link""[^>]*href=""{Regex.Escape(vip2Href)}""[^>]*>\s*故 이영희\s*</a>", vip2Card);
@@ -441,6 +443,15 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.DoesNotContain("href=\"/funeral/building/device\"", js203Card);
 
         // 5. 헬퍼 URL 계약 검증
+        Assert.Equal(
+            "/funeral/deceased/5e827316-e6ae-49fb-b6bf-7c6e2cedd956",
+            RoomStatus.DeceasedLinkHref(new FuneralStatus { DeceasedId = "5e827316-e6ae-49fb-b6bf-7c6e2cedd956", DeceasedName = "김철수" }));
+        Assert.Equal(
+            "/funeral/deceased/dec%201",
+            RoomStatus.DeceasedLinkHref(new FuneralStatus { DeceasedId = " dec 1 ", DeceasedName = "김철수" }));
+        Assert.Equal(
+            $"/funeral/deceased?keyword={Uri.EscapeDataString("김철수")}",
+            RoomStatus.DeceasedLinkHref(new FuneralStatus { DeceasedId = "   ", DeceasedName = "김철수" }));
         Assert.Equal("/funeral/building/device/dev%201", RoomStatus.DeviceDetailHref(new Device { Id = " dev 1 " }));
         Assert.Null(RoomStatus.DeviceDetailHref(new Device { Id = "   " }));
         Assert.Equal("영정 1 장비 상세 (MAIN-01)", RoomStatus.DeviceDetailTitle(new Device { Code = "MAIN-01" }, "영정 1"));
@@ -674,7 +685,7 @@ public sealed class RoomStatusDeviceCardsTests
                     BuildingId = "bld-1",
                     BuildingName = "본관",
                     Status = "USING",
-                    DeceasedId = "dec-none",
+                    DeceasedId = "dec-2",
                     DeceasedName = "이무교",
                     DeceasedGender = "FEMALE",
                     DeceasedAge = 84,

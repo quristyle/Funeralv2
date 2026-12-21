@@ -272,7 +272,9 @@ public partial class RoomStatus
     }
 
     internal static string DeceasedLinkHref(FuneralStatus room)
-        => $"/funeral/deceased?keyword={Uri.EscapeDataString(room.DeceasedName ?? string.Empty)}";
+        => !string.IsNullOrWhiteSpace(room.DeceasedId)
+            ? $"/funeral/deceased/{Uri.EscapeDataString(room.DeceasedId.Trim())}"
+            : $"/funeral/deceased?keyword={Uri.EscapeDataString(room.DeceasedName ?? string.Empty)}";
 
     internal static string? DeviceDetailHref(Device device)
         => string.IsNullOrWhiteSpace(device.Id)

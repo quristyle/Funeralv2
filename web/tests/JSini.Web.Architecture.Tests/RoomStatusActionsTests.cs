@@ -254,6 +254,7 @@ public sealed class RoomStatusActionsTests
         Assert.DoesNotContain("fn-card__links", r1Chunk);
         Assert.DoesNotContain("기기 1 대", r1Chunk);
         Assert.DoesNotContain("href=\"/funeral/building/device\"", r1Chunk);
+        Assert.Contains("href=\"/funeral/deceased/dec-1\"", r1Chunk);
         Assert.Contains($"href=\"{RoomStatus.DeceasedLinkHref(board.Rooms[0])}\"", r1Chunk);
         Assert.Contains("href=\"/funeral/building/device/dev-1\"", r1Chunk);
 
