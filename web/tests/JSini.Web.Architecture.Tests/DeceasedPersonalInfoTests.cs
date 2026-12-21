@@ -113,6 +113,25 @@ public sealed class DeceasedPersonalInfoTests
         Assert.Equal("/funeral/building/device/dev%201", DeceasedEditor.DeviceDetailHref("dev 1"));
     }
 
+    [Fact]
+    public void 고인_화면을_열면_영정사진_탭이_가장_먼저_보인다()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        var razor = File.ReadAllText(Path.Combine(
+            dir!.FullName, "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeceasedEditor.razor"));
+
+        // 여는 탭은 _tab = 0 이므로 첫 DxTabPage 가 곧 처음 보이는 탭이다.
+        var firstPage = razor.IndexOf("<DxTabPage ", StringComparison.Ordinal);
+        Assert.True(firstPage >= 0);
+        Assert.Equal(firstPage, razor.IndexOf("<DxTabPage Text=\"영정사진\">", StringComparison.Ordinal));
+    }
+
     private static async Task<string> RenderAsync(DeceasedDetail detail, IReadOnlyList<Device> roomDevices)
     {
         var services = new ServiceCollection();
@@ -157,7 +176,7 @@ public sealed class DeceasedPersonalInfoTests
         protected override Task OnParametersSetAsync()
         {
             Set(this, "_form", NextForm);
-            Set(this, "_tab", 0);
+            Set(this, "_tab", 1); // 인적 사항 — 첫 탭은 영정사진이다
             Set(this, "_roomDevices", NextRoomDevices);
             Set(this, "_roomDevicesFor", NextForm?.RoomId);
             Set(this, "_roomDevicesLoading", false);

@@ -720,7 +720,7 @@ public sealed class RoomStatusActionsTests
             typeof(DeceasedEditor).GetField("_form", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(this, new DeceasedDetail { Age = 70, RoomId = PresetRoomId });
             typeof(DeceasedEditor).GetField("_tab", BindingFlags.Instance | BindingFlags.NonPublic)!
-                .SetValue(this, 0);
+                .SetValue(this, 1); // 인적 사항 — 첫 탭은 영정사진이다
             typeof(DeceasedEditor).GetField("_roomDevicesLoading", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(this, false);
             return Task.CompletedTask;

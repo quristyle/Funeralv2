@@ -192,7 +192,7 @@ public sealed class DeceasedStatusChangeTests
             SetField(this, "_form", NextForm);
             SetField(this, "_originalStatus", NextForm?.Status);
             SetField(this, "_originalRoomId", NextForm?.RoomId);
-            SetField(this, "_tab", 0);
+            SetField(this, "_tab", 1); // 인적 사항 — 첫 탭은 영정사진이다
             SetField(this, "_roomDevices", Array.Empty<Device>());
             SetField(this, "_roomDevicesFor", NextForm?.RoomId);
             SetField(this, "_roomDevicesLoading", false);
