@@ -1353,9 +1353,12 @@ a.fn-device-card__name:focus-visible {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: center;
   gap: 0.15rem;
+  box-sizing: border-box;
   width: 100%;
   min-width: 0;
+  min-height: max(2.75rem, calc(var(--jsini-fs-xs) * 1.25 + 1.9rem));
   padding: 0.38rem 0.5rem;
   border: 1px solid var(--jsini-border);
   border-radius: 0.38rem;
@@ -1363,10 +1366,12 @@ a.fn-device-card__name:focus-visible {
   color: var(--jsini-text);
   text-align: left;
   cursor: pointer;
+  touch-action: manipulation;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
 }
 
-.fn-device-media-btn:hover:not(:disabled) {
+.fn-device-media-btn:hover:not(:disabled),
+.fn-device-media-btn:active:not(:disabled) {
   border-color: var(--jsini-accent);
   background: color-mix(in srgb, var(--jsini-accent) 8%, var(--jsini-surface-raised, var(--jsini-surface)));
 }
@@ -1384,10 +1389,12 @@ a.fn-device-card__name:focus-visible {
 .fn-device-media-btn__label {
   display: inline-flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 0.22rem;
   color: var(--jsini-text-muted);
   font-size: 0.7rem;
   line-height: 1;
+  white-space: nowrap;
 }
 
 .fn-device-media-btn__label [class*='jsini-icon-'] {
@@ -1413,7 +1420,7 @@ a.fn-device-card__name:focus-visible {
 }
 
 /* 호실 카드 안의 기기는 한 대가 한 줄 — 이름 · 온도 · 영상 · 음원. 종류 딱지는 이름과 겹쳐 뺀다(그외 장비 카드에는 그대로 남는다).
-   미사용 단추는 그림만 남기고 「영상」·「음원」 글자는 낭독기(aria-label)에 맡긴다. */
+   영상·음원 단추는 상태(사용·미사용)나 약어 길이와 무관하게 항상 동일한 너비·높이로 고정한다. */
 .fn-card .fn-device-card {
   flex-direction: row;
   align-items: center;
@@ -1421,42 +1428,84 @@ a.fn-device-card__name:focus-visible {
   padding: 0.15rem 0.3rem 0.15rem 0.45rem;
 }
 
-/* 이름(온도 포함)이 먼저 자리를 잡고, 좁으면 영상·음원 글자가 말줄임으로 물러난다. */
 .fn-card .fn-device-card__head {
   flex: 1 1 auto;
-  min-width: 7.5rem;
+  min-width: 0;
   gap: 0.3rem;
 }
 
 .fn-card .fn-device-card__type { display: none; }
 
 .fn-card .fn-device-card__media {
-  display: flex;
-  flex: 0 1 auto;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, 4rem);
+  flex: 0 0 auto;
   gap: 0.25rem;
 }
 
 .fn-card .fn-device-media-btn {
-  flex: 0 1 auto;
   flex-direction: row;
   align-items: center;
+  justify-content: center;
   gap: 0.2rem;
-  width: auto;
-  min-width: 1.6rem;
-  max-width: 5rem;
-  min-height: 1.5rem;
-  padding: 0.1rem 0.35rem;
+  width: 100%;
+  height: max(1.75rem, calc(var(--jsini-fs-xs) * 1.25 + 0.4rem));
+  min-height: 0;
+  padding: 0.1rem 0.3rem;
+  text-align: center;
 }
 
 .fn-card .fn-device-media-btn__text { display: none; }
 
 .fn-card .fn-device-media-btn__value {
+  flex: 0 1 auto;
   width: auto;
   min-width: 0;
 }
 
 .fn-card .fn-device-media-btn.is-empty .fn-device-media-btn__label { opacity: 0.6; }
+
+/* 모바일·터치 화면에서는 장비카드를 2단(기기명 줄 + 영상·음원 단추 줄)으로 배치해
+   영상·음원 단추가 1:1 동일한 너비와 최소 44px(2.75rem) 높이를 유지해 누르기 쉽게 한다. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  .fn-card .fn-device-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    padding: 0.5rem 0.6rem;
+  }
+
+  .fn-card .fn-device-card__head {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .fn-card .fn-device-card__media {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 0.45rem;
+  }
+
+  .fn-card .fn-device-media-btn {
+    gap: 0.35rem;
+    height: max(2.75rem, calc(var(--jsini-fs-xs) * 1.25 + 1rem));
+    min-height: 2.75rem;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .fn-card .fn-device-media-btn__label {
+    font-size: var(--jsini-fs-xs);
+  }
+
+  .fn-card .fn-device-media-btn__label [class*='jsini-icon-'] {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .fn-card .fn-device-media-btn__text {
+    display: inline;
+  }
+}
 
 /* ── 기기 영상 · 음원 선택 팝업 ── */
 

@@ -547,6 +547,70 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.DoesNotContain("m.ShortName ?? m.Name", deviceService, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void 호실카드_장비의_영상과_음원_버튼은_상태와_무관하게_동일한_크기이며_모바일에서_터치하기_쉬운_크기로_배치된다()
+    {
+        var css = File.ReadAllText(Path.Combine(WebRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css"));
+
+        static string ExtractRule(string source, string selector, int startAt = 0)
+        {
+            var start = source.IndexOf(selector, startAt, StringComparison.Ordinal);
+            Assert.True(start >= 0, $"CSS selector not found: {selector}");
+            var open = source.IndexOf('{', start);
+            Assert.True(open >= 0);
+            var depth = 0;
+            for (var i = open; i < source.Length; i++)
+            {
+                if (source[i] == '{') depth++;
+                else if (source[i] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return source[start..(i + 1)];
+                    }
+                }
+            }
+
+            throw new Xunit.Sdk.XunitException($"Unclosed CSS block for: {selector}");
+        }
+
+        // 1. 공통 버튼(그외 장비 포함): 사용·미사용과 무관하게 최소 44px(2.75rem) 동일 높이 + 터치 반응 최적화
+        var baseBtnRule = ExtractRule(css, ".fn-device-media-btn {");
+        Assert.Contains("box-sizing: border-box;", baseBtnRule, StringComparison.Ordinal);
+        Assert.Contains("min-height: max(2.75rem,", baseBtnRule, StringComparison.Ordinal);
+        Assert.Contains("touch-action: manipulation;", baseBtnRule, StringComparison.Ordinal);
+
+        // 2. 데스크톱 호실 카드 안 장비 버튼: 2열 고정 동일 너비(grid) + 동일 높이(width: auto 금지)
+        var cardMediaRule = ExtractRule(css, ".fn-card .fn-device-card__media {");
+        Assert.Contains("display: grid;", cardMediaRule, StringComparison.Ordinal);
+        Assert.Contains("grid-template-columns: repeat(2, 4rem);", cardMediaRule, StringComparison.Ordinal);
+        Assert.Contains("flex: 0 0 auto;", cardMediaRule, StringComparison.Ordinal);
+
+        var cardBtnRule = ExtractRule(css, ".fn-card .fn-device-media-btn {");
+        Assert.Contains("width: 100%;", cardBtnRule, StringComparison.Ordinal);
+        Assert.Contains("height: max(1.75rem,", cardBtnRule, StringComparison.Ordinal);
+        Assert.Contains("justify-content: center;", cardBtnRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("width: auto;", cardBtnRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("min-width: 1.6rem;", cardBtnRule, StringComparison.Ordinal);
+
+        // 3. 모바일·터치 환경: 2단 배치 + 1:1 동일 너비 + 최소 44px(2.75rem) 높이 + '영상'/'음원' 라벨 표시
+        var mobileBlock = ExtractRule(css, "@media (max-width: 767px), (hover: none) and (pointer: coarse) {");
+        var mobileDeviceCard = ExtractRule(mobileBlock, ".fn-card .fn-device-card {");
+        Assert.Contains("flex-direction: column;", mobileDeviceCard, StringComparison.Ordinal);
+
+        var mobileMedia = ExtractRule(mobileBlock, ".fn-card .fn-device-card__media {");
+        Assert.Contains("grid-template-columns: repeat(2, minmax(0, 1fr));", mobileMedia, StringComparison.Ordinal);
+        Assert.Contains("width: 100%;", mobileMedia, StringComparison.Ordinal);
+
+        var mobileBtn = ExtractRule(mobileBlock, ".fn-card .fn-device-media-btn {");
+        Assert.Contains("min-height: 2.75rem;", mobileBtn, StringComparison.Ordinal);
+        Assert.Contains("height: max(2.75rem,", mobileBtn, StringComparison.Ordinal);
+
+        var mobileLabelText = ExtractRule(mobileBlock, ".fn-card .fn-device-media-btn__text {");
+        Assert.Contains("display: inline;", mobileLabelText, StringComparison.Ordinal);
+    }
+
     private static void InjectServices(RoomStatus page, IServiceProvider provider)
     {
         void SetProp(Type owner, string name, object value)
