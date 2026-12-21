@@ -575,26 +575,49 @@ public sealed class RoomStatusDeviceCardsTests
             throw new Xunit.Sdk.XunitException($"Unclosed CSS block for: {selector}");
         }
 
-        // 1. 공통 버튼(그외 장비 포함): 사용·미사용과 무관하게 최소 44px(2.75rem) 동일 높이 + 터치 반응 최적화
+        // 1. 공통 버튼(그외 장비 포함): 사용·미사용과 무관하게 최소 44px(2.75rem) 동일 높이 + 터치 반응 최적화 + 가로 텍스트 유지
         var baseBtnRule = ExtractRule(css, ".fn-device-media-btn {");
         Assert.Contains("box-sizing: border-box;", baseBtnRule, StringComparison.Ordinal);
         Assert.Contains("min-height: max(2.75rem,", baseBtnRule, StringComparison.Ordinal);
         Assert.Contains("touch-action: manipulation;", baseBtnRule, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", baseBtnRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", baseBtnRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", baseBtnRule, StringComparison.Ordinal);
 
-        // 2. 데스크톱 호실 카드 안 장비 버튼: 2열 고정 동일 너비(grid) + 동일 높이(width: auto 금지)
+        var labelRule = ExtractRule(css, ".fn-device-media-btn__label {");
+        Assert.Contains("flex-wrap: nowrap;", labelRule, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", labelRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", labelRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", labelRule, StringComparison.Ordinal);
+
+        var textRule = ExtractRule(css, ".fn-device-media-btn__text {");
+        Assert.Contains("white-space: nowrap;", textRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", textRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", textRule, StringComparison.Ordinal);
+
+        var valueRule = ExtractRule(css, ".fn-device-media-btn__value {");
+        Assert.Contains("white-space: nowrap;", valueRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", valueRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", valueRule, StringComparison.Ordinal);
+
+        // 2. 데스크톱 호실 카드 안 장비 버튼: 2열 고정 동일 너비(grid) + 동일 높이(width: auto 금지) + 가로 한 줄 유지
         var cardMediaRule = ExtractRule(css, ".fn-card .fn-device-card__media {");
         Assert.Contains("display: grid;", cardMediaRule, StringComparison.Ordinal);
         Assert.Contains("grid-template-columns: repeat(2, 4rem);", cardMediaRule, StringComparison.Ordinal);
         Assert.Contains("flex: 0 0 auto;", cardMediaRule, StringComparison.Ordinal);
 
         var cardBtnRule = ExtractRule(css, ".fn-card .fn-device-media-btn {");
+        Assert.Contains("flex-wrap: nowrap;", cardBtnRule, StringComparison.Ordinal);
         Assert.Contains("width: 100%;", cardBtnRule, StringComparison.Ordinal);
         Assert.Contains("height: max(1.75rem,", cardBtnRule, StringComparison.Ordinal);
         Assert.Contains("justify-content: center;", cardBtnRule, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", cardBtnRule, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", cardBtnRule, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", cardBtnRule, StringComparison.Ordinal);
         Assert.DoesNotContain("width: auto;", cardBtnRule, StringComparison.Ordinal);
         Assert.DoesNotContain("min-width: 1.6rem;", cardBtnRule, StringComparison.Ordinal);
 
-        // 3. 모바일·터치 환경: 2단 배치 + 1:1 동일 너비 + 최소 44px(2.75rem) 높이 + '영상'/'음원' 라벨 표시
+        // 3. 모바일·터치 환경: 2단 배치 + 1:1 동일 너비 + 최소 44px(2.75rem) 높이 + '영상'/'음원' 라벨 가로 표시
         var mobileBlock = ExtractRule(css, "@media (max-width: 767px), (hover: none) and (pointer: coarse) {");
         var mobileDeviceCard = ExtractRule(mobileBlock, ".fn-card .fn-device-card {");
         Assert.Contains("flex-direction: column;", mobileDeviceCard, StringComparison.Ordinal);
@@ -604,11 +627,114 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.Contains("width: 100%;", mobileMedia, StringComparison.Ordinal);
 
         var mobileBtn = ExtractRule(mobileBlock, ".fn-card .fn-device-media-btn {");
+        Assert.Contains("flex-wrap: nowrap;", mobileBtn, StringComparison.Ordinal);
         Assert.Contains("min-height: 2.75rem;", mobileBtn, StringComparison.Ordinal);
         Assert.Contains("height: max(2.75rem,", mobileBtn, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", mobileBtn, StringComparison.Ordinal);
+        Assert.Contains("word-break: keep-all;", mobileBtn, StringComparison.Ordinal);
+        Assert.Contains("writing-mode: horizontal-tb;", mobileBtn, StringComparison.Ordinal);
 
         var mobileLabelText = ExtractRule(mobileBlock, ".fn-card .fn-device-media-btn__text {");
         Assert.Contains("display: inline;", mobileLabelText, StringComparison.Ordinal);
+        Assert.Contains("white-space: nowrap;", mobileLabelText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task 종교는_나이_아래줄에_표시하고_종교가_없거나_NONE이면_표시하지_않는다()
+    {
+        Assert.Null(RoomStatus.ReligionLabel(null));
+        Assert.Null(RoomStatus.ReligionLabel(""));
+        Assert.Null(RoomStatus.ReligionLabel("   "));
+        Assert.Null(RoomStatus.ReligionLabel("NONE"));
+        Assert.Null(RoomStatus.ReligionLabel("none"));
+        Assert.Null(RoomStatus.ReligionLabel(" None "));
+        Assert.Equal("기독교", RoomStatus.ReligionLabel("  기독교  "));
+
+        var board = new RoomBoard
+        {
+            Rooms =
+            [
+                new FuneralStatus
+                {
+                    RoomId = "room-rel",
+                    RoomName = "특1호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-rel",
+                    DeceasedName = "김기독",
+                    DeceasedGender = "MALE",
+                    DeceasedAge = 78,
+                    Religion = "기독교",
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-none",
+                    RoomName = "특2호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-none",
+                    DeceasedName = "이무교",
+                    DeceasedGender = "FEMALE",
+                    DeceasedAge = 84,
+                    Religion = "NONE",
+                },
+                new FuneralStatus
+                {
+                    RoomId = "room-empty-rel",
+                    RoomName = "특3호실",
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    Status = "USING",
+                    DeceasedId = "dec-empty",
+                    DeceasedName = "박공백",
+                    DeceasedGender = "MALE",
+                    DeceasedAge = 70,
+                    Religion = "   ",
+                },
+            ],
+            Summary = new StatusSummary
+            {
+                TotalRooms = 3,
+                UsingRooms = 3,
+                EmptyRooms = 0,
+            },
+        };
+
+        var html = await RenderRoomStatusAsync(board);
+
+        var card1Start = html.IndexOf("특1호실", StringComparison.Ordinal);
+        var card2Start = html.IndexOf("특2호실", StringComparison.Ordinal);
+        var card3Start = html.IndexOf("특3호실", StringComparison.Ordinal);
+        Assert.True(card1Start >= 0 && card2Start > card1Start && card3Start > card2Start);
+
+        var card1 = html[card1Start..card2Start];
+        var card2 = html[card2Start..card3Start];
+        var card3 = html[card3Start..];
+
+        // 1. 종교가 있는 호실: 나이 줄(.fn-card__age-line)이 끝난 뒤 별도의 아래 줄(.fn-card__religion-line)에 표시된다.
+        var ageLineStart = card1.IndexOf("fn-card__age-line", StringComparison.Ordinal);
+        var ageLineEnd = card1.IndexOf("</div>", ageLineStart, StringComparison.Ordinal);
+        var religionLineStart = card1.IndexOf("fn-card__religion-line", StringComparison.Ordinal);
+        var religionTextIdx = card1.IndexOf("기독교", religionLineStart, StringComparison.Ordinal);
+        var factsIdx = card1.IndexOf("fn-card__facts", religionLineStart, StringComparison.Ordinal);
+
+        Assert.True(ageLineStart >= 0);
+        Assert.True(ageLineEnd > ageLineStart);
+        Assert.DoesNotContain("기독교", card1[ageLineStart..ageLineEnd]);
+        Assert.True(religionLineStart > ageLineEnd);
+        Assert.True(religionTextIdx > religionLineStart);
+        Assert.True(factsIdx > religionTextIdx);
+
+        // 2. 종교가 NONE 인 호실: NONE 글자와 종교 줄 모두 표시하지 않는다.
+        Assert.DoesNotContain("NONE", card2, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("fn-card__religion-line", card2, StringComparison.Ordinal);
+        Assert.Contains("84세", card2);
+
+        // 3. 종교가 공백인 호실: 종교 줄을 표시하지 않는다.
+        Assert.DoesNotContain("fn-card__religion-line", card3, StringComparison.Ordinal);
+        Assert.Contains("70세", card3);
     }
 
     private static void InjectServices(RoomStatus page, IServiceProvider provider)

@@ -281,23 +281,29 @@
                                                                title="@deceasedTitle">
                                                                 故 @room.DeceasedName
                                                             </a>
-                                                            <div class="fn-card__age-line">
-                                                                @if (room.DeceasedAge is not null)
-                                                                {
-                                                                    <span class="fn-card__age">@($"{room.DeceasedAge}세")</span>
-                                                                }
-                                                                @{
-                                                                    var gender = Gender(room.DeceasedGender);
-                                                                }
-                                                                @if (gender != "-")
-                                                                {
-                                                                    <span class="fn-card__sub">@gender</span>
-                                                                }
-                                                                @if (!string.IsNullOrWhiteSpace(room.Religion))
-                                                                {
-                                                                    <span class="fn-card__sub">@room.Religion</span>
-                                                                }
-                                                            </div>
+                                                            @{
+                                                                var gender = Gender(room.DeceasedGender);
+                                                                var religion = ReligionLabel(room.Religion);
+                                                            }
+                                                            @if (room.DeceasedAge is not null || gender != "-")
+                                                            {
+                                                                <div class="fn-card__age-line">
+                                                                    @if (room.DeceasedAge is not null)
+                                                                    {
+                                                                        <span class="fn-card__age">@($"{room.DeceasedAge}세")</span>
+                                                                    }
+                                                                    @if (gender != "-")
+                                                                    {
+                                                                        <span class="fn-card__sub">@gender</span>
+                                                                    }
+                                                                </div>
+                                                            }
+                                                            @if (religion is not null)
+                                                            {
+                                                                <div class="fn-card__religion-line">
+                                                                    <span class="fn-card__sub fn-card__religion">@religion</span>
+                                                                </div>
+                                                            }
                                                             <dl class="fn-card__facts">
                                                                 <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
                                                                 <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>

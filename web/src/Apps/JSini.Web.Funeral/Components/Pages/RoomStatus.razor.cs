@@ -1110,6 +1110,20 @@ public partial class RoomStatus
         _ => "-",
     };
 
+    /// <summary>종교가 없거나 <c>NONE</c> 이면 카드에 글자를 그리지 않는다.</summary>
+    internal static string? ReligionLabel(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        return string.Equals(trimmed, "NONE", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : trimmed;
+    }
+
     private static string Fmt(DateTime? value) => value?.ToString("yyyy-MM-dd HH:mm") ?? "-";
 
     /// <summary>시계와 방송 구독을 놓는다. 빠뜨리면 화면을 닫아도 60초 조회가 계속 나간다.</summary>
