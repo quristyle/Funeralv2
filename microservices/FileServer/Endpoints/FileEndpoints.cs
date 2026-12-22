@@ -117,7 +117,7 @@ public static class FileEndpoints
         .DisableAntiforgery();
 
         // 2. 파일 다운로드
-        group.MapGet("/download/{fileName}", async Task<IResult> (string fileName, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/download/{fileName}", async Task<IResult> (string fileName, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             try
             {
@@ -149,10 +149,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl) && Guid.TryParse(fileName.Replace(".jpg", ""), out var parseId))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null && Guid.TryParse(fileName.Replace(".jpg", ""), out _))
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/download/{fileName}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/download/{fileName}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -165,7 +165,7 @@ public static class FileEndpoints
         .AddEndpointFilter<PublicFileAccessFilter>();
 
         // 2-1. 파일 아이디로 다운로드
-        group.MapGet("/download/id/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/download/id/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             try
             {
@@ -174,10 +174,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null)
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/download/id/{id}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/download/id/{id}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -190,7 +190,7 @@ public static class FileEndpoints
         .AddEndpointFilter<PublicFileAccessFilter>();
 
         // 3. 이미지 썸네일 조회 (기본 150x150)
-        group.MapGet("/thumbnail/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/thumbnail/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             try
             {
@@ -199,10 +199,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null)
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/thumbnail/{id}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/thumbnail/{id}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -219,7 +219,7 @@ public static class FileEndpoints
         .AddEndpointFilter<PublicFileAccessFilter>();
 
         // 3-1. 이미지 중간 크기 조회 (기본 600x600)
-        group.MapGet("/medium/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/medium/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             try
             {
@@ -228,10 +228,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null)
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/medium/{id}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/medium/{id}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -248,7 +248,7 @@ public static class FileEndpoints
         .AddEndpointFilter<PublicFileAccessFilter>();
 
         // 3-2. 이미지 큰 크기 조회 (기본 1200x1200)
-        group.MapGet("/large/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/large/{id:guid}", async Task<IResult> (Guid id, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             try
             {
@@ -257,10 +257,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null)
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/large/{id}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/large/{id}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -277,7 +277,7 @@ public static class FileEndpoints
         .AddEndpointFilter<PublicFileAccessFilter>();
 
         // 4. 이미지 크기 조정 후 조회
-        group.MapGet("/resize/{id:guid}", async Task<IResult> (Guid id, [FromQuery] int width, [FromQuery] int height, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration) =>
+        group.MapGet("/resize/{id:guid}", async Task<IResult> (Guid id, [FromQuery] int width, [FromQuery] int height, [FromServices] IFileService fileService, [FromServices] Microsoft.Extensions.Configuration.IConfiguration configuration, [FromServices] IWebHostEnvironment environment) =>
         {
             if (width <= 0 || height <= 0)
             {
@@ -295,10 +295,10 @@ public static class FileEndpoints
             }
             catch (FileNotFoundException ex)
             {
-                var fallbackUrl = configuration["Storage:FallbackUrl"];
-                if (!string.IsNullOrEmpty(fallbackUrl))
+                var fallbackUrl = FallbackBase(configuration, environment);
+                if (fallbackUrl is not null)
                 {
-                    return Results.Redirect($"{fallbackUrl.TrimEnd('/')}/api/file/resize/{id}?width={width}&height={height}");
+                    return Results.Redirect($"{fallbackUrl}/api/file/resize/{id}?width={width}&height={height}");
                 }
                 return Results.NotFound(ApiResponse<object>.Fail("ERR_FILE_NOT_FOUND", ex.Message));
             }
@@ -641,6 +641,27 @@ public static class FileEndpoints
     // 브라우저가 문서로 열어 우리 도메인에서 스크립트를 돌릴 수 있는 종류.
     private static readonly string[] ActiveContentTypes =
         ["text/html", "image/svg+xml", "application/xhtml+xml", "text/xml", "application/xml", "text/javascript", "application/javascript", "application/ecmascript", "text/ecmascript"];
+
+    /// <summary>로컬에 바이트가 없을 때 넘겨 줄 곳. 운영에서는 쓰지 않는다.</summary>
+    ///
+    /// <remarks>
+    /// 개발 장비는 운영 DB 를 그대로 보는데 바이트는 로컬 디스크에만 있다. 그래서
+    /// 운영에서 올라간 파일은 개발 쪽에서 늘 비어 있고, 영정사진이 그대로 안 뜬다.
+    /// 그때 운영으로 넘겨 주면 개발 화면에서도 보인다.
+    ///
+    /// **운영에서는 끈다.** 운영에서 바이트가 없을 때 자기 자신으로 넘기면
+    /// 무한 redirect 가 된다 — 그때는 404 가 맞다.
+    /// </remarks>
+    private static string? FallbackBase(IConfiguration configuration, IWebHostEnvironment environment)
+    {
+        if (environment.IsProduction())
+        {
+            return null;
+        }
+
+        var url = configuration["Storage:FallbackUrl"];
+        return string.IsNullOrWhiteSpace(url) ? null : url.TrimEnd('/');
+    }
 
     private static string SafeContentType(string? contentType)
     {
