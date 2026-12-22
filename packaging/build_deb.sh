@@ -19,9 +19,20 @@
 # 실행되지 않는다 — 그 반대는 된다. 그래서 배포판마다 따로 빌드해야 하고,
 # 산출물이 섞이지 않게 이름으로 구분한다.
 #
-# 의존 패키지 이름도 배포판마다 다르다(jammy 는 libmpv1·libgtk-3-0,
-# noble/trixie 는 libmpv2·libgtk-3-0t64). 그래서 `/etc/os-release` 를 보고 고른다.
+# 의존 패키지 이름도 배포판마다 다르다(jammy 는 libgtk-3-0, noble/trixie 는
+# libgtk-3-0t64). 그래서 `/etc/os-release` 를 보고 고른다.
 # 빌드하는 컨테이너·러너가 곧 대상 환경이므로 이 판단이 맞다.
+#
+# **xwayland 는 우리가 걸어야 한다.** 데비안의 cage 는 Xwayland 지원으로 빌드되어
+# 있어서 `/usr/bin/Xwayland` 가 없으면 세션 생성 단계에서 죽는다 — 그런데 cage
+# 패키지는 xwayland 를 Depends 에도 Recommends 에도 걸지 않는다. 그 상태에서는
+# cage 만 뜬 채 플레이어가 아예 실행되지 않고, 화면은 까만 채로 남는다.
+#
+# **libmpv 만은 배포판 표로 고르지 않는다.** 꾸러미 이름은 t64 전환이 아니라
+# mpv 의 SONAME 을 따라가는데 둘이 같이 가지 않는다 — bookworm 은 gtk 가 t64
+# 이전(libgtk-3-0)인데 mpv 는 이미 libmpv2(0.35.1-4)다. 표로 적었다가 bookworm
+# 에서 `libmpv1 하지만 설치할 수 없습니다` 로 설치가 통째로 막혔다. 그래서
+# **산출물이 실제로 요구하는 SONAME 을 읽어** 이름을 끌어낸다. 추측이 아니다.
 #
 # 환경변수로 덮어쓸 수 있다.
 #   PLAYER_DISTRO_TAG    파일 이름에 넣을 배포판 태그 (debian13 · ubuntu24 …)
@@ -86,6 +97,35 @@ MAINTAINER="${DEB_MAINTAINER:-quristyle <quristyle@users.noreply.github.com>}"
 #   DISTRO_TAG   파일 이름에 넣을 짧은 이름
 #   DEPENDS      .deb 의 Depends 줄
 #
+# 산출물이 링크한 libmpv 의 SONAME 에서 꾸러미 이름을 끌어낸다.
+# 영상 없는 빌드에서는 아무것도 안 나오고 MPV_DEP 가 빈 문자열로 남는다.
+MPV_DEP=''
+detect_mpv_dep() {
+  local soname=''
+  if command -v readelf >/dev/null 2>&1; then
+    soname="$(find "$BUNDLE" -name '*.so*' -exec readelf -d {} + 2>/dev/null       | grep -o 'libmpv\.so\.[0-9][0-9]*' | sort -u | head -1 || true)"
+  fi
+  # readelf 가 없는 곳을 대비해 바이트에서 직접 찾는다(SONAME 은 문자열로 박혀 있다).
+  if [ -z "$soname" ]; then
+    soname="$(grep -rhao 'libmpv\.so\.[0-9][0-9]*' "$BUNDLE" 2>/dev/null | sort -u | head -1 || true)"
+  fi
+
+  case "$soname" in
+    '') MPV_DEP='' ;;
+    *)  MPV_DEP="libmpv${soname##*.}" ;;
+  esac
+
+  # 갈래와 산출물이 어긋나면 여기서 멈춘다. 경량판에 libmpv 가 남은 채로 나가면
+  # 이 갈래를 만든 뜻이 없고, 영상판에 없으면 영상이 안 나오는 것을 모른 채 나간다.
+  if [ "$NO_VIDEO" = 1 ] && [ -n "$MPV_DEP" ]; then
+    echo "오류: 경량 빌드인데 산출물이 $soname 를 요구한다." >&2
+    exit 1
+  fi
+  if [ "$NO_VIDEO" != 1 ] && [ -z "$MPV_DEP" ]; then
+    echo "경고: 영상판인데 산출물에서 libmpv 를 찾지 못했다. 영상이 안 나올 수 있다." >&2
+  fi
+}
+
 # 모르는 배포판이면 noble/trixie 기준(t64 이후)을 쓴다. 요즘 배포판은 대부분
 # 그쪽이고, 틀리면 설치할 때 apt 가 없는 패키지를 알려 주므로 조용히 깨지지 않는다.
 detect_target() {
@@ -107,16 +147,18 @@ detect_target() {
     ver="${VERSION_ID:-}"
   fi
 
-  # t64(64비트 time_t) 전환 이후 이름. Debian 13+ · Ubuntu 24.04+ 가 여기에 든다.
-  local deps_t64='libmpv2, libgtk-3-0t64, libepoxy0, libsqlite3-0, cage, wlr-randr'
+  # libmpv 를 뺀 바탕. t64(64비트 time_t) 전환 이후 이름 — Debian 13+ · Ubuntu 24.04+.
+  local deps_t64='libgtk-3-0t64, libepoxy0, libsqlite3-0, cage, wlr-randr, xwayland'
   # 전환 이전 이름. Ubuntu 22.04 · Debian 12 가 여기에 든다.
-  local deps_pre='libmpv1, libgtk-3-0, libepoxy0, libsqlite3-0, cage, wlr-randr'
+  local deps_pre='libgtk-3-0, libepoxy0, libsqlite3-0, cage, wlr-randr, xwayland'
 
-  # 영상이 없는 빌드는 libmpv 를 링크하지 않으므로 의존에서도 뺀다.
-  # 이것이 이 갈래의 목표다 — 들어 있으면 apt 가 ffmpeg 꾸러미를 통째로 끌고 온다.
-  if [ "$NO_VIDEO" = 1 ]; then
-    deps_t64='libgtk-3-0t64, libepoxy0, libsqlite3-0, cage, wlr-randr'
-    deps_pre='libgtk-3-0, libepoxy0, libsqlite3-0, cage, wlr-randr'
+  # 영상 엔진이 실려 있으면 그 SONAME 에서 꾸러미 이름을 끌어내 앞에 붙인다.
+  # 경량 빌드는 아무것도 안 나와 자연히 빠진다 — 그것이 이 갈래의 목표다
+  # (들어 있으면 apt 가 ffmpeg 꾸러미를 통째로 끌고 온다).
+  detect_mpv_dep
+  if [ -n "$MPV_DEP" ]; then
+    deps_t64="$MPV_DEP, $deps_t64"
+    deps_pre="$MPV_DEP, $deps_pre"
   fi
 
   case "$id:$ver" in
@@ -143,6 +185,12 @@ detect_target() {
   fi
 }
 
+if [ ! -x "$BUNDLE/funeralv2_player" ]; then
+  echo "오류: 빌드 산출물이 없다 → $BUNDLE" >&2
+  echo "      먼저 'flutter build linux --release' 를 실행할 것." >&2
+  exit 1
+fi
+
 detect_target
 echo "대상: $DISTRO_TAG / $ARCH"
 echo "의존: $DEPENDS"
@@ -152,12 +200,6 @@ fi
 
 # tar.gz 의 README 에 넣을 apt 설치 줄 (Depends 를 그대로 쓴다)
 APT_LINE="sudo apt install -y $(echo "$DEPENDS" | sed 's/,//g')"
-
-if [ ! -x "$BUNDLE/funeralv2_player" ]; then
-  echo "오류: 빌드 산출물이 없다 → $BUNDLE" >&2
-  echo "      먼저 'flutter build linux --release' 를 실행할 것." >&2
-  exit 1
-fi
 
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
