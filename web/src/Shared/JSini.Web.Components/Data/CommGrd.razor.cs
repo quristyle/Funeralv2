@@ -209,6 +209,9 @@ public partial class CommGrd<TItem>
     /// <summary>표의 모습을 화면을 떠났다 돌아와도 맡길 이름(관례는 화면 경로). 겹치면 칸 구성이 다른 표끼리 모습을 덮어쓴다. 구른 자리는 ScrollSlot 이 따로 잰다.</summary>
     [Parameter] public string? StateKey { get; set; }
 
+    /// <summary>조회 중이면 표를 덮고 「불러오는 중」을 띄운다. DxGrid 에는 이 파라미터가 없어 splat 으로 넘기면 HTML 속성으로만 붙고 아무것도 안 보인다 — 그래서 여기서 받는다. DataPage 의 Loading 을 가린다(이 부품은 그것을 쓰지 않는다).</summary>
+    [Parameter] public new bool Loading { get; set; }
+
     /// <summary>선언하지 않은 모든 DxGrid 파라미터.</summary>
     [Parameter(CaptureUnmatchedValues = true)]
     public IReadOnlyDictionary<string, object>? Extra { get; set; }

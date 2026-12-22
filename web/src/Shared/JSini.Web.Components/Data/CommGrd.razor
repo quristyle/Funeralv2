@@ -372,4 +372,13 @@
         </div>
     }
 
+    @* 표를 감싸지 않고 위에 덮는다 — `.commgrd > .dxbl-grid` 를 기대는 규칙이 많아 한 겹 끼우면 높이 가둠이 깨진다. *@
+    @if (Loading)
+    {
+        <div class="commgrd__busy" role="status" aria-live="polite">
+            <DxWaitIndicator Visible="true" />
+            <span class="commgrd__busy-text">불러오는 중…</span>
+        </div>
+    }
+
 </div>

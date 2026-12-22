@@ -2376,6 +2376,22 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   --commgrd-max-height: 58vh;
 }
 
+/* 조회 중 덮개. 덮는 동안만 기준 상자가 되게 한다 — 늘 relative 로 두면 바깥을 기준 삼던 자식이 옮겨 붙는다. */
+.commgrd:has(> .commgrd__busy) { position: relative; }
+
+.commgrd__busy {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: color-mix(in srgb, var(--jsini-surface, #fff) 65%, transparent);
+  color: var(--jsini-text-muted);
+  cursor: progress;
+}
+
 /* 표의 머리줄(제목 · 건수). 표에 붙은 띠이지 표 위에 뜬 글자가 아니다. 바탕과 선은 두지 않는다(아래 칸 머리가 이미 경계를 낸다). 단추를 두지 않는다(표의 동작은 오른쪽 클릭 창에 있다). 제목은 h3 다. */
 .commgrd__head {
   display: flex;
