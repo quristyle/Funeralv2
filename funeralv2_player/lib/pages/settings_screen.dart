@@ -11,6 +11,7 @@ import '../services/display/player_font_service.dart';
 import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
+import '../services/platform/browser_host.dart';
 import '../services/update/update_service.dart';
 import '../widgets/signage_viewport.dart';
 import '../widgets/update_dialog.dart';
@@ -221,6 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   /// [업데이트 팝업 열기]
   /// 팝업 안에서 다시 확인한 결과를 설정 화면 상태에도 즉시 동기화한다.
   Future<void> _openUpdateDialog() async {
+    if (kIsWeb) return _openWebUpdateDialog();
     final latest = await UpdateDialog.show(
       context,
       initial: _updateCheck,
@@ -232,6 +234,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (mounted && latest != null) {
       setState(() => _updateCheck = latest);
     }
+  }
+
+  /// 브라우저판은 받을 설치 파일이 없다 — 포털이 내주는 판을 새로고침으로 받는다.
+  Future<void> _openWebUpdateDialog() async {
+    final result = await UpdateService.check();
+    if (!mounted) return;
+    setState(() => _updateCheck = result);
+    final String message;
+    if (result.failed) {
+      message = result.error!;
+    } else if (result.hasUpdate) {
+      message = '새 판 ${result.latestVersion} 이 올라와 있습니다.\n'
+          '지금 띄운 판: ${result.currentVersion}\n\n새로고침하면 바로 바뀝니다.';
+    } else {
+      message = '최신 판입니다 (${result.currentVersion}).';
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('브라우저판 버전'),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('닫기')),
+          TextButton(onPressed: BrowserHost.reloadPage, child: const Text('새로고침')),
+        ],
+      ),
+    );
   }
 
   Future<void> _setWindowFreeMove(bool value) async {
@@ -281,20 +310,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String mac = '알 수 없음';
     String publicIp = '알 수 없음';
 
-    // 1. 로컬 IP 주소 조회 (IPv4 기준)
-    try {
-      final interfaces = await NetworkInterface.list();
-      for (var interface in interfaces) {
-        for (var addr in interface.addresses) {
-          if (addr.type == InternetAddressType.IPv4 && !addr.isLoopback) {
-            localIp = addr.address;
-            break;
+    // 1. 로컬 IP 주소 조회 (IPv4 기준). 브라우저는 내 주소를 알려 주지 않는다.
+    if (!kIsWeb) {
+      try {
+        final interfaces = await NetworkInterface.list();
+        for (var interface in interfaces) {
+          for (var addr in interface.addresses) {
+            if (addr.type == InternetAddressType.IPv4 && !addr.isLoopback) {
+              localIp = addr.address;
+              break;
+            }
           }
+          if (localIp != '알 수 없음') break;
         }
-        if (localIp != '알 수 없음') break;
+      } catch (e) {
+        debugPrint('[Network] 로컬 IP 획득 실패: $e');
       }
-    } catch (e) {
-      debugPrint('[Network] 로컬 IP 획득 실패: $e');
     }
 
     // 2. MAC 주소 조회 (Windows/Linux: NIC MAC, Android: NIC MAC → ANDROID_ID 파생 가상 MAC)
@@ -371,6 +402,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   static String _platformName() {
+    if (kIsWeb) return 'Web(${BrowserHost.browserName()})';
     if (Platform.isWindows) return 'Windows';
     if (Platform.isAndroid) return 'Android';
     if (Platform.isLinux) return 'Linux';

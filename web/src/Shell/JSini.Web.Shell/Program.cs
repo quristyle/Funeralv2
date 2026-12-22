@@ -118,6 +118,28 @@ app.MapGet("/.well-known/assetlinks.json", (HttpContext context, IWebHostEnviron
     return Results.File(file.CreateReadStream(), "application/json");
 }).AllowAnonymous();
 
+// 빈소 디스플레이 플레이어의 브라우저판(Flutter web). 파일은 배포가 wwwroot/player/ 에 넣고 MapStaticAssets 가 내준다 —
+// 여기서는 폴더 주소(/player/)를 index.html 로 잇기만 한다. 포털과 같은 출처라야 /api/ 와 허브가 CORS 없이 닿는다.
+// 장비 화면이라 로그인이 없다(장비 인증은 X-Device-Token 이 따로 한다). index.html 은 새 판을 바로 받게 캐시하지 않는다.
+// 라우팅은 끝의 / 를 가리지 않아 /player 와 /player/ 가 한 엔드포인트다. 앱이 자기 주소를 기준으로 version.json 을
+// 찾으므로 / 없이 열리면 엉뚱한 곳을 본다 — 그래서 여기서 갈라 / 를 붙여 보낸다(질의 문자열은 그대로).
+app.MapGet("/player", (HttpContext context, IWebHostEnvironment environment) =>
+{
+    if (!context.Request.Path.Value!.EndsWith('/'))
+    {
+        return Results.Redirect("/player/" + context.Request.QueryString);
+    }
+
+    var file = environment.WebRootFileProvider.GetFileInfo("player/index.html");
+    if (!file.Exists)
+    {
+        return Results.Text("브라우저판 플레이어가 이 배포에 실려 있지 않습니다.", "text/plain; charset=utf-8", statusCode: 404);
+    }
+
+    context.Response.Headers.CacheControl = "no-cache";
+    return Results.File(file.CreateReadStream(), "text/html; charset=utf-8");
+}).AllowAnonymous();
+
 // AddAdditionalAssemblies 가 없으면 업무 화면이 전부 404 다. Routes.razor 의 Router 만으로는 부족하다(그건 회로 안 라우팅).
 // 첫 요청의 404 여부는 엔드포인트 라우팅이 정하므로 둘 다 적는다. 여기만 빠지면 주소 직접 입력이, Router 만 빠지면 메뉴 이동이 깨진다.
 app.MapMicrofrontends<App>()

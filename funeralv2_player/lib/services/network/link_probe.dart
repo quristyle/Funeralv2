@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import '../platform/browser_host.dart';
 
 /// 한 번 재 본 결과.
 class ProbeResult {
@@ -30,6 +33,13 @@ class LinkProbe {
   static const String serverHealthPath = '/api/funeral/building/device/code/HEALTH_CHECK';
 
   static Future<ProbeResult> internet({http.Client? client}) async {
+    if (kIsWeb && client == null) {
+      // 브라우저판은 응답 코드를 못 읽는다(204 판정 불가) — 닿는지까지만 본다.
+      for (final target in internetTargets) {
+        if (await BrowserHost.reachableNoCors(target, _timeout)) return ProbeResult(true, '연결됨');
+      }
+      return ProbeResult(false, '끊김');
+    }
     final c = client ?? http.Client();
     try {
       for (final target in internetTargets) {

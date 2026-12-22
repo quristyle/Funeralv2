@@ -10,6 +10,7 @@ import 'services/auth/device_auth.dart';
 import 'services/update/update_service.dart';
 import 'services/cache/cache_manager.dart';
 import 'widgets/auto_hide_cursor.dart';
+import 'widgets/web_fullscreen_hint.dart';
 import 'services/display/window_mode_service.dart';
 import 'services/display/debug_overlay_service.dart';
 import 'services/display/player_font_service.dart';
@@ -19,8 +20,12 @@ import 'package:http/http.dart' as http;
 /// 저장된 서버 주소가 없을 때 설정 화면에 미리 채우는 값.
 /// 디버그 빌드는 로컬 게이트웨이를 둬서 개발 중 운영 서버에 붙는 일을 막는다.
 /// 창 모드 판정은 저장된 값만 보므로 이 값은 첫 기동의 창 모양을 바꾸지 않는다.
-const String defaultServerBaseUrl =
-    kDebugMode ? 'http://localhost:5265' : 'https://portal.jsini.co.kr';
+///
+/// 브라우저판은 자기를 내준 곳(포털 /player/)이 곧 서버다 — 다른 곳을 적으면
+/// 브라우저의 교차 출처(CORS) 규칙에 막힌다.
+final String defaultServerBaseUrl = kDebugMode
+    ? 'http://localhost:5265'
+    : (kIsWeb ? Uri.base.origin : 'https://portal.jsini.co.kr');
 
 /// [앱의 시작점] main 함수
 /// Flutter 앱이 구동될 때 가장 먼저 호출되는 함수입니다.
@@ -50,6 +55,9 @@ void main() async {
     }
   }
 
+  // 브라우저판은 이 탭이 띄운 판을 지금 기억해 둔다(배포 뒤에 읽으면 새 판이 나온다).
+  if (kIsWeb) await UpdateService.webBootStamp();
+
   // [미디어 캐시 정리 기동]
   // 장례 행사가 바뀔 때마다 새 영정/영상이 쌓이므로, TTL 과 용량 상한으로 주기 정리한다.
   CacheManager().startPeriodicGarbageCollection();
@@ -59,13 +67,16 @@ void main() async {
   // 장례가 진행 중인 화면을 마음대로 재시작할 수 없다. 실제 설치는
   // ① 현장의 환경 설정(버전 확인 팝업) ② 포털의 원격 지시(UpdateNow) 로만 한다.
   // 사이니지 화면에는 아무것도 띄우지 않는다.
-  Timer.periodic(const Duration(hours: 6), (_) async {
-    final r = await UpdateService.check();
-    if (!r.failed && r.hasUpdate) {
-      debugPrint('[Update] 새 버전 있음: ${r.currentVersion} → ${r.latestVersion} '
-          '(설치는 환경 설정 또는 포털 원격 지시로)');
-    }
-  });
+  // 브라우저판은 GitHub 릴리스가 아니라 포털의 판을 따르므로 여기서 묻지 않는다.
+  if (!kIsWeb) {
+    Timer.periodic(const Duration(hours: 6), (_) async {
+      final r = await UpdateService.check();
+      if (!r.failed && r.hasUpdate) {
+        debugPrint('[Update] 새 버전 있음: ${r.currentVersion} → ${r.latestVersion} '
+            '(설치는 환경 설정 또는 포털 원격 지시로)');
+      }
+    });
+  }
 
   // 실제 앱 위젯 트리를 실행합니다.
   runApp(const FuneralPlayerApp());
@@ -88,7 +99,10 @@ class FuneralPlayerApp extends StatelessWidget {
         primaryColor: const Color(0xFFC0A060), // 금색 포인트 컬러
       ),
       // 마우스 포인터는 움직일 때만 보이고 멈추면 사라집니다. (사이니지 요건)
-      builder: (context, child) => AutoHideCursor(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) {
+        final content = AutoHideCursor(child: child ?? const SizedBox.shrink());
+        return kIsWeb ? WebFullscreenHint(child: content) : content;
+      },
       // 앱의 실제 관문 역할을 하는 MainRouter를 홈 화면으로 설정합니다.
       home: const MainRouter(),
     );
@@ -132,6 +146,23 @@ class _MainRouterState extends State<MainRouter> {
       if (resolved.isValid) {
         savedMac = resolved.value;
         await prefs.setString('macAddress', savedMac);
+      }
+    }
+    // 브라우저판은 주소로 장비를 정할 수 있다 — 키오스크 바로가기에 `?device=코드` 를 박아 두면
+    // 현장에서 설정 화면을 거치지 않는다. `&rotate=0~3` 은 화면 회전(90° 단위).
+    if (kIsWeb) {
+      final q = Uri.base.queryParameters;
+      final code = (q['device'] ?? '').trim();
+      if (code.isNotEmpty) {
+        await prefs.setString('deviceCode', code);
+        if ((prefs.getString('serverBaseUrl') ?? '').isEmpty) {
+          await prefs.setString('serverBaseUrl', defaultServerBaseUrl);
+        }
+      }
+      final rotate = int.tryParse(q['rotate'] ?? '');
+      if (rotate != null && rotate >= 0 && rotate <= 3) {
+        await prefs.setInt('displayRotationTurns', rotate);
+        await prefs.setString('displayOrientation', rotate.isOdd ? 'PORTRAIT' : 'LANDSCAPE');
       }
     }
     if (!mounted) return;

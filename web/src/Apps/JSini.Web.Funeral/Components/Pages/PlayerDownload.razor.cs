@@ -138,6 +138,102 @@ public partial class PlayerDownload : IDisposable
             ]),
     ];
 
+    /// <summary>브라우저판 카드 한 장. 내려받을 파일이 없고, 명령은 플레이어 주소를 키오스크로 띄우는 줄이다.</summary>
+    internal sealed record BrowserTarget(
+        string Key,
+        string Title,
+        string Subtitle,
+        string ShellLabel,
+        Func<string, string> BuildLaunchCommand,
+        string[] Requirements,
+        string[] Steps);
+
+    /// <summary>브라우저판 주소에서 사람이 갈아 끼울 자리. 장비 코드는 화면이 모른다.</summary>
+    internal const string DeviceCodePlaceholder = "장비코드";
+
+    /// <summary>
+    /// 브라우저판(Flutter web)은 **한 벌**이고 포털이 /player/ 에서 내준다 — 브라우저마다 다른 것은
+    /// 띄우는 방법(키오스크 · 자동 재생 허용)뿐이다. 그래서 카드는 브라우저별로, 파일은 하나다.
+    /// 전용 프로필(--user-data-dir)을 주는 까닭: 이미 떠 있는 브라우저에 붙으면 키오스크 인자가 버려지고,
+    /// 장비 코드가 그 프로필의 저장소에 남아 평소 브라우징과 섞이지 않는다.
+    /// </summary>
+    internal static readonly BrowserTarget[] BrowserTargets =
+    [
+        new("chrome",
+            "Chrome",
+            "Windows · 키오스크 전체화면",
+            "PowerShell",
+            url => "Start-Process chrome.exe -ArgumentList " +
+                   "'--kiosk','--autoplay-policy=no-user-gesture-required','--no-first-run'," +
+                   "'--disable-session-crashed-bubble','--disable-features=Translate'," +
+                   "\"--user-data-dir=`\"$env:LOCALAPPDATA\\jsini-player-chrome`\"\"," +
+                   $"'{EscapePowerShellSingle(url)}'",
+            ["Chrome 119 이상", "장비 코드(빈소현황 · 기기 관리에서 확인)"],
+            ["명령의 장비코드를 실제 코드로 바꿔 PowerShell 에서 실행합니다. 전체화면으로 뜨고 영상 소리도 자동 재생됩니다.",
+             "닫기: Alt+F4 · 자동 실행: 같은 명령을 바로가기로 만들어 시작프로그램(shell:startup)에 둡니다."]),
+
+        new("edge",
+            "Microsoft Edge",
+            "Windows 10 / 11 기본 브라우저 · 키오스크",
+            "PowerShell",
+            url => "Start-Process msedge.exe -ArgumentList " +
+                   $"'--kiosk','{EscapePowerShellSingle(url)}','--edge-kiosk-type=fullscreen'," +
+                   "'--autoplay-policy=no-user-gesture-required','--no-first-run'," +
+                   "\"--user-data-dir=`\"$env:LOCALAPPDATA\\jsini-player-edge`\"\"",
+            ["Edge 119 이상 (Windows 10 / 11 에 기본 설치)", "장비 코드"],
+            ["따로 설치할 것이 없어 Windows 장비에서 가장 손이 덜 갑니다.",
+             "닫기: Alt+F4 · 자동 실행: 시작프로그램(shell:startup)에 바로가기를 둡니다."]),
+
+        new("chromium-linux",
+            "Chrome · Chromium (Linux)",
+            "Ubuntu · 라즈베리파이 OS 데스크톱",
+            "터미널",
+            url => "chromium --kiosk --autoplay-policy=no-user-gesture-required --no-first-run " +
+                   "--disable-session-crashed-bubble --user-data-dir=\"$HOME/.jsini-player-chromium\" " +
+                   $"'{EscapePosixSingle(url)}'",
+            ["Chromium 또는 Chrome (Chrome 이면 chromium 을 google-chrome 으로 바꿉니다)",
+             "데스크톱 세션이 있는 장비 — 콘솔 부팅 장비는 .deb 플레이어를 씁니다"],
+            ["옛 라즈베리파이 OS 는 명령 이름이 chromium-browser 입니다.",
+             "자동 실행: ~/.config/autostart 에 이 명령을 넣은 .desktop 파일을 둡니다."]),
+
+        new("firefox",
+            "Firefox",
+            "Windows · 키오스크 전체화면",
+            "PowerShell",
+            url => "$p = Join-Path $env:LOCALAPPDATA 'jsini-player-firefox'; " +
+                   "New-Item -ItemType Directory -Force $p | Out-Null; " +
+                   "Set-Content (Join-Path $p 'user.js') 'user_pref(\"media.autoplay.default\", 0);'; " +
+                   "Start-Process firefox.exe -ArgumentList '--kiosk','--new-instance','-profile',\"`\"$p`\"\"," +
+                   $"'{EscapePowerShellSingle(url)}'",
+            ["Firefox 119 이상", "장비 코드"],
+            ["전용 프로필을 만들고 그 프로필에만 「소리 있는 자동 재생 허용」을 넣은 뒤 키오스크로 띄웁니다.",
+             "Firefox 는 화면 켜 두기(Wake Lock)가 126 부터라, 그 아래 판은 Windows 전원 설정에서 화면 끄기를 「안 함」으로 둡니다."]),
+
+        new("safari",
+            "Safari",
+            "macOS · iPad",
+            "터미널 (macOS)",
+            url => $"open -a Safari '{EscapePosixSingle(url)}'",
+            ["macOS 14 / iPadOS 17 이상", "자동 재생 허용을 손으로 켜야 합니다"],
+            ["Safari 설정 → 웹사이트 → 자동 재생 → 이 사이트를 「모두 허용」으로 바꿉니다. 안 바꾸면 영상이 멈춰 있습니다.",
+             "macOS 전체화면: ⌃⌘F · iPad: 공유 → 「홈 화면에 추가」로 앱처럼 띄우고 손쉬운 사용 → 사용법 유도로 화면을 묶습니다."]),
+
+        new("other",
+            "웨일 · 삼성 인터넷 · 기타",
+            "스마트 TV · 태블릿의 내장 브라우저",
+            "주소",
+            url => url,
+            ["최근 2년 안의 판 (WebAssembly 를 지원해야 합니다)"],
+            ["주소창에 이 주소를 넣고 엽니다. 처음 한 번 화면을 누르면 전체화면으로 바뀝니다.",
+             "웨일은 Chromium 계열이라 Chrome 명령의 chrome.exe 를 whale.exe 로 바꾸면 같게 뜹니다(설치 경로 확인 필요)."]),
+    ];
+
+    /// <summary>브라우저 카드가 보여 줄 플레이어 주소. 포털이 곧 서버라 지금 주소의 뿌리를 쓴다.</summary>
+    internal static string BrowserPlayerUrl(string baseUri) =>
+        $"{baseUri.TrimEnd('/')}/player/?device={DeviceCodePlaceholder}";
+
+    private string PlayerUrl => BrowserPlayerUrl(Navigation.BaseUri);
+
     private PlayerLatest _latest = new();
     private int _tabIndex;
     private string? _copiedKey;
@@ -184,7 +280,10 @@ public partial class PlayerDownload : IDisposable
 
     private bool IsCopied(string key) => string.Equals(_copiedKey, key, StringComparison.Ordinal);
 
-    private async Task CopyCommandAsync(Platform platform, string command)
+    private Task CopyCommandAsync(Platform platform, string command) =>
+        CopyTextAsync(platform.Key, platform.Title, command);
+
+    private async Task CopyTextAsync(string key, string title, string command)
     {
         bool copied;
 
@@ -211,10 +310,13 @@ public partial class PlayerDownload : IDisposable
             return;
         }
 
-        _copiedKey = platform.Key;
-        Say($"{platform.Title} 설치 명령을 클립보드에 복사했습니다.");
+        _copiedKey = key;
+        Say($"{title} 명령을 클립보드에 복사했습니다.");
         ScheduleCopyReset();
     }
+
+    private Task CopyBrowserCommandAsync(BrowserTarget target, string command) =>
+        CopyTextAsync(target.Key, target.Title, command);
 
     private void ScheduleCopyReset()
     {

@@ -34,6 +34,7 @@ class DeviceTemperatureService {
 
   /// 현재 플랫폼에 맞는 방식으로 CPU 온도(°C, 소수 첫째 자리)를 읽는다.
   static Future<double?> readCelsius({MethodChannel? androidChannel}) async {
+    if (kIsWeb) return null; // 브라우저는 센서를 열어 주지 않는다.
     try {
       if (Platform.isAndroid) {
         return await readAndroid(channel: androidChannel);

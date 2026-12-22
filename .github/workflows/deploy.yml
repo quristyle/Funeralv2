@@ -51,6 +51,8 @@ on:
       - "src/**"
       - "web/**"
       - "android-app/**"
+      # 플레이어 브라우저판은 포털 이미지에 실린다(build-player-web). OS 별 설치본은 release.yml 이 따로 만든다.
+      - "funeralv2_player/**"
       - "deploy/docker/**"
       - "Directory.Build.props"
       - "Directory.Packages.props"
@@ -372,11 +374,57 @@ jobs:
           name: android-site-assets
           path: dist/
 
+  # ── 빈소 디스플레이 플레이어 브라우저판 (포털 /player/) ──────────
+  #
+  # OS 별 설치본(release.yml)과 달리 **태그가 아니라 main 을 따른다** — 브라우저판의 「설치」는
+  # 포털이 내주는 파일을 새로고침으로 받는 것이라, 포털과 같이 나가야 앱이 부르는 API 와 어긋나지 않는다.
+  # 빌드 번호(run_number)가 version.json 에 실리고, 열려 있는 장비는 그것으로 새 판을 안다.
+  #
+  # wasm 과 js 를 함께 만든다(--wasm). WasmGC 가 있는 브라우저(Chrome·Edge 119+ · Firefox 120+ ·
+  # Safari 18.2+)는 wasm 을, 나머지는 같은 앱의 js 판을 부트스트랩이 골라 받는다.
+  #
+  # **이 잡이 깨져도 포털 배포는 막지 않는다**(continue-on-error) — 그때 포털 이미지에는
+  # 브라우저판이 빠지고 /player/ 는 「실려 있지 않다」 404 를 준다.
+  build-player-web:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      FLUTTER_VERSION: "3.44.4"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: 빌드
+        working-directory: funeralv2_player
+        run: |
+          flutter pub get
+          flutter build web --release --wasm \
+            --base-href /player/ \
+            --build-number=${{ github.run_number }}
+          # 디버그용 심볼·소스맵은 싣지 않는다(8MB 남짓).
+          find build/web \( -name '*.symbols' -o -name '*.map' \) -delete
+          test -f build/web/index.html
+          test -f build/web/main.dart.js
+          test -f build/web/main.dart.wasm
+          test -f build/web/sqflite_sw.js
+          cat build/web/version.json
+          du -sh build/web
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: player-web
+          path: funeralv2_player/build/web/
+
   # ── 프론트 이미지 ──────────────────────────────────────────────
   #
   # 컨텍스트가 `web` 이다. 저장소 루트가 아닌 이유는 Dockerfile.web 머리말 참조.
   build-web:
-    needs: [build-android, fetch-capture, fetch-player]
+    needs: [build-android, fetch-capture, fetch-player, build-player-web]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -408,6 +456,23 @@ jobs:
         with:
           name: player-site-assets
           path: /tmp/player-site-assets
+
+      - uses: actions/download-artifact@v4
+        # build-player-web 이 깨졌으면 이 artifact 가 없다. 포털은 그래도 나간다.
+        if: matrix.name == 'portal'
+        continue-on-error: true
+        with:
+          name: player-web
+          path: web/src/Shell/JSini.Web.Shell/wwwroot/player
+
+      - name: 플레이어 브라우저판이 실렸나
+        if: matrix.name == 'portal'
+        run: |
+          if [ -f web/src/Shell/JSini.Web.Shell/wwwroot/player/index.html ]; then
+            echo "브라우저판을 포털 /player/ 에 싣는다: $(cat web/src/Shell/JSini.Web.Shell/wwwroot/player/version.json)"
+          else
+            echo "::warning::플레이어 브라우저판 빌드가 없다. 이번 포털 이미지의 /player/ 는 404 다."
+          fi
 
       - name: Android 산출물을 해당 웹 이미지에 넣기
         env:
@@ -679,6 +744,20 @@ jobs:
             echo "pwa $path: HTTP $code"
             test "$code" = "200"
           done
+
+      - name: 관통 검증 — 플레이어 브라우저판
+        # 빌드가 깨져 안 실린 판도 포털은 나가므로(build-player-web) 여기서도 경고로만 둔다.
+        run: |
+          code=$(curl -s -o /tmp/player-version.json -w "%{http_code}" --max-time 15 "http://127.0.0.1:5557/player/version.json" || true)
+          echo "player web version.json: HTTP $code"
+          if [ "$code" = "200" ]; then
+            cat /tmp/player-version.json; echo
+            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 15 "http://127.0.0.1:5557/player/" || true)
+            echo "player web index: HTTP $code"
+            [ "$code" = "200" ] || echo "::warning::/player/ 가 HTTP $code 다."
+          else
+            echo "::warning::포털에 플레이어 브라우저판이 없다."
+          fi
 
       - name: 관통 검증 — TWA 검증과 최신 APK
         run: |

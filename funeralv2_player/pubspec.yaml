@@ -47,6 +47,8 @@ dependencies:
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.4
   package_info_plus: ^10.2.1
+  # 브라우저판(web)에서만 쓴다 — 브라우저 이름·화면 켜 두기·새로고침. 다른 OS 빌드에는 안 실린다.
+  web: ^1.1.0
 
 dev_dependencies:
   flutter_test:

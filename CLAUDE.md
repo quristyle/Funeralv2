@@ -103,7 +103,9 @@
   - 화면은 옮기는 중이다. 아직 안 옮긴 메뉴는 404 가 아니라 "준비 중" 안내가 뜬다.
   세부 규칙은 [web/CLAUDE.md](web/CLAUDE.md) 참고 — 특히 **`@page` 가 DB 메뉴 경로와
   같아야 한다**는 것과 **라우팅 소유권이 DB 에서 `@page` 로 뒤집힌 것**.
-- `funeralv2_player/` — Flutter 빈소 디스플레이 플레이어
+- `funeralv2_player/` — Flutter 빈소 디스플레이 플레이어. OS 설치본(태그 → release.yml)과 별도로
+  **브라우저판**이 포털 `/player/?device=장비코드` 에 실린다(deploy.yml 의 `build-player-web` →
+  포털 이미지 `wwwroot/player`, main 을 따른다). 브라우저별 띄우는 명령은 「플레이어 다운로드」 화면의 브라우저 탭
 - `admin/` — **운영 제어판** (:5558, `admin.jsini.co.kr`). 운영 MSA 컨테이너를
   켜고 · 끄고 · 다시 시작하고 · 로그를 본다. 도커 소켓을 직접 읽는다.
   **이 저장소의 무엇도 참조하지 않는다** — 쓸 일이 생기는 순간이 곧 다른 것이

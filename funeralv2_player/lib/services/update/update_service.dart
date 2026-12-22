@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../platform/browser_host.dart';
 import 'sha256.dart';
 
 /// [플레이어 새 버전 확인 · 내려받기 · 업데이트 적용 서비스]
@@ -23,6 +24,8 @@ import 'sha256.dart';
 ///   sudoers 에 허용된 `systemd-run ... /usr/lib/funeralv2-player/apply-update` 로
 ///   패키지 검증·`apt-get install`·서비스 재시작을 수행한다.
 /// - Android / Android TV: FileProvider(`content://`) 로 시스템 APK 설치 화면을 띄운다.
+/// - 브라우저판(web): 릴리스를 보지 않는다. 포털이 지금 내주는 판(`version.json`)과
+///   이 탭이 띄운 판을 견주고, 적용은 새로고침이다.
 class UpdateService {
   /// 릴리스가 올라가는 저장소. 포털 다운로드 화면과 같은 값이다.
   static const String repo = 'quristyle/Funeralv2';
@@ -88,6 +91,9 @@ class UpdateService {
   }
 
   static Future<PlayerTarget> _detectTarget() async {
+    if (kIsWeb) {
+      return PlayerTarget(key: 'web', label: '브라우저 (${BrowserHost.browserName()})');
+    }
     if (Platform.isWindows) {
       return const PlayerTarget(key: 'windows-x64', label: 'Windows x64');
     }
@@ -157,6 +163,7 @@ class UpdateService {
   /// 실패해도 예외를 던지지 않는다 — 설정 화면이 상태 문구만 바꿔 보여 주면 되고,
   /// 확인이 안 되는 것 때문에 화면이 깨지면 안 된다.
   static Future<UpdateCheck> check() async {
+    if (kIsWeb) return _checkWeb();
     final current = await currentVersion();
     final myTarget = await target();
 
@@ -245,6 +252,54 @@ class UpdateService {
   /// 현재 버전을 읽지 못했을 때 쓰는 값
   static const String unknownVersion = '알 수 없음';
 
+  static String? _webBootStamp;
+
+  /// 이 탭이 띄운 판(`버전+빌드`). 처음 부른 때의 값을 기억한다 —
+  /// package_info 는 부를 때마다 서버의 version.json 을 새로 읽어서,
+  /// 배포 뒤에 부르면 **지금 돌고 있지 않은** 새 판을 돌려준다. 그래서 기동 때 한 번 부른다.
+  static Future<String> webBootStamp() async {
+    if (_webBootStamp != null) return _webBootStamp!;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final v = info.version.trim();
+      _webBootStamp = v.isEmpty
+          ? unknownVersion
+          : (info.buildNumber.trim().isEmpty ? v : '$v+${info.buildNumber.trim()}');
+    } catch (_) {
+      _webBootStamp = unknownVersion;
+    }
+    return _webBootStamp!;
+  }
+
+  /// 포털이 지금 내주는 판을 읽어 이 탭의 판과 견준다. 다르면 「새 판」 — 새로고침하면 받는다.
+  static Future<UpdateCheck> _checkWeb() async {
+    final current = await webBootStamp();
+    final myTarget = await target();
+    try {
+      final url = Uri.base.resolve('version.json').replace(
+          queryParameters: {'t': DateTime.now().millisecondsSinceEpoch.toString()});
+      final res = await http.get(url).timeout(const Duration(seconds: 8));
+      if (res.statusCode != 200) {
+        return UpdateCheck.failed(current, myTarget, '판 정보를 읽지 못했습니다. (HTTP ${res.statusCode})');
+      }
+      final body = jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>;
+      final v = (body['version'] ?? '').toString().trim();
+      final b = (body['build_number'] ?? '').toString().trim();
+      final served = b.isEmpty ? v : '$v+$b';
+      return UpdateCheck(
+        currentVersion: current,
+        latestVersion: served,
+        target: myTarget,
+        asset: null,
+        releaseUrl: Uri.base.toString(),
+        publishedAt: '',
+        hasUpdate: served.isNotEmpty && current != unknownVersion && served != current,
+      );
+    } catch (e) {
+      return UpdateCheck.failed(current, myTarget, '판 정보를 읽지 못했습니다. ($e)');
+    }
+  }
+
   /// 지금 돌고 있는 앱의 버전. `pubspec.yaml` 의 `version` 이 그대로 온다.
   ///
   /// 읽는 곳이 플랫폼마다 다르다 — 윈도우는 exe 의 버전 정보(`ProductVersion`),
@@ -254,6 +309,7 @@ class UpdateService {
   /// **빈 값을 그대로 돌려주지 않는다.** 빈 값은 버전 0 으로 읽혀서
   /// "항상 새 버전이 있음" 이 되기 때문이다(리눅스에서 version.json 을 못 읽는 경우).
   static Future<String> currentVersion() async {
+    if (kIsWeb) return (await webBootStamp()).split('+').first;
     try {
       final info = await PackageInfo.fromPlatform();
       final version = info.version.trim();
@@ -707,6 +763,12 @@ try {
       return;
     }
     _remoteUpdateRunning = true;
+    if (kIsWeb) {
+      // 브라우저판의 설치는 새로고침이다. 새 판이 없어도 다시 읽는다 — 포털에서 굳이 누른 것이다.
+      debugPrint('[Update] 원격 지시: 브라우저판 새로고침');
+      BrowserHost.reloadPage();
+      return;
+    }
     try {
       final r = await check();
       if (r.failed) {

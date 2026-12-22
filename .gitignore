@@ -67,3 +67,6 @@ web/src/Site/JSini.PublicSite/wwwroot/downloads/
 
 # 서브에이전트 작업 트리
 .claude/worktrees/
+
+# 배포할 때 CI 가 플레이어 브라우저판(Flutter web 산출물)을 셸 wwwroot/player 에 넣는다.
+web/src/Shell/JSini.Web.Shell/wwwroot/player/

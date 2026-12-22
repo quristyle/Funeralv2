@@ -129,5 +129,68 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
                 </div>
             </DxTabPage>
         }
+
+        @* 브라우저판 — 내려받을 파일이 없다. 포털이 /player/ 에서 내주는 한 벌을 브라우저마다 다른 방법으로 띄운다. *@
+        <DxTabPage @key="@("browser")" Text="브라우저">
+            <div class="fn-pd__pane">
+                <p class="fn-pd__intro">설치 없이 브라우저로 띄웁니다. 주소의 장비코드만 바꾸면 설정 화면을 거치지 않고 바로 표출합니다. 새 판은 새로고침하면 받습니다.</p>
+
+                <div class="fn-pd">
+                    @foreach (var target in BrowserTargets)
+                    {
+                        var command = target.BuildLaunchCommand(PlayerUrl);
+                        var copied = IsCopied(target.Key);
+
+                        <div @key="target.Key" class="fn-pd__card">
+                            <div class="fn-pd__head">
+                                <div class="fn-pd__title">@target.Title</div>
+                                <div class="fn-pd__sub">@target.Subtitle</div>
+                            </div>
+
+                            <ul class="fn-pd__reqs">
+                                @foreach (var requirement in target.Requirements)
+                                {
+                                    <li>@requirement</li>
+                                }
+                            </ul>
+
+                            <div class="fn-pd__cmd">
+                                <div class="fn-pd__cmd-head">
+                                    <div class="fn-pd__cmd-meta">
+                                        <span class="fn-pd__cmd-title">실행 명령</span>
+                                        <span class="fn-pd__cmd-shell">@target.ShellLabel</span>
+                                    </div>
+
+                                    <DxButton Text="@(copied ? "복사됨" : "복사")"
+                                              IconCssClass="@(copied ? "jsini-icon-check" : "jsini-icon-copy")"
+                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                              SizeMode="SizeMode.Small"
+                                              CssClass="fn-pd__copy"
+                                              Click="@(() => CopyBrowserCommandAsync(target, command))" />
+                                </div>
+
+                                <div class="fn-pd__cmd-code" role="region" aria-label="@($"{target.Title} 실행 명령")">@command</div>
+                            </div>
+
+                            <div class="fn-pd__steps">
+                                <div class="fn-pd__steps-title">실행 안내</div>
+                                @foreach (var step in target.Steps)
+                                {
+                                    <div class="fn-pd__step">@step</div>
+                                }
+                            </div>
+
+                            <div class="fn-pd__foot">
+                                <a class="dxbl-btn dxbl-btn-primary fn-pd__download"
+                                   href="/player/" target="_blank" rel="noopener">
+                                    브라우저판 열기
+                                </a>
+                                <div class="fn-pd__asset">/player/ · 설정 화면에서 장비 코드를 넣어도 됩니다</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </DxTabPage>
     </DxTabs>
 </CommCont>

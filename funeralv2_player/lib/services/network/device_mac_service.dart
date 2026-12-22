@@ -89,6 +89,9 @@ class DeviceMacService {
 
   /// 현재 플랫폼에 맞는 방식으로 MAC 주소를 조회한다.
   static Future<DeviceMacResult> resolve({MethodChannel? androidChannel}) async {
+    // 브라우저는 랜카드를 보여 주지 않는다. 안드로이드의 마지막 대안과 같은 영구 가상 MAC 을
+    // 이 브라우저 저장소(localStorage)에 만들어 둔다 — 저장소를 지우면 새 값이 된다.
+    if (kIsWeb) return _getOrCreateFlutterFallbackMac();
     try {
       if (Platform.isAndroid) {
         return await resolveAndroid(channel: androidChannel);

@@ -134,4 +134,37 @@ public sealed class PlayerDownloadTests
         Assert.Contains(".fn-pd__cmd", css);
         Assert.Contains(".fn-pd__cmd-code", css);
     }
+
+    [Fact]
+    public void 브라우저판_카드는_브라우저별로_한_장씩이고_명령에_플레이어_주소를_싣는다()
+    {
+        Assert.Equal(["chrome", "edge", "chromium-linux", "firefox", "safari", "other"],
+            PlayerDownload.BrowserTargets.Select(t => t.Key));
+
+        var url = PlayerDownload.BrowserPlayerUrl("https://portal.jsini.co.kr/");
+        Assert.Equal("https://portal.jsini.co.kr/player/?device=장비코드", url);
+
+        foreach (var target in PlayerDownload.BrowserTargets)
+        {
+            var cmd = target.BuildLaunchCommand(url);
+            Assert.Contains(url, cmd, StringComparison.Ordinal);
+        }
+
+        // 키오스크로 띄우는 셋은 소리 있는 자동 재생을 함께 연다 — 빠지면 영상이 멈춰 있다.
+        foreach (var key in new[] { "chrome", "edge", "chromium-linux" })
+        {
+            var cmd = PlayerDownload.BrowserTargets.Single(t => t.Key == key).BuildLaunchCommand(url);
+            Assert.Contains("--kiosk", cmd);
+            Assert.Contains("--autoplay-policy=no-user-gesture-required", cmd);
+            Assert.Contains("--user-data-dir=", cmd);
+        }
+
+        var firefox = PlayerDownload.BrowserTargets.Single(t => t.Key == "firefox").BuildLaunchCommand(url);
+        Assert.Contains("media.autoplay.default", firefox);
+        Assert.Contains("--kiosk", firefox);
+
+        var razor = File.ReadAllText(RazorPath);
+        Assert.Contains("BrowserTargets", razor);
+        Assert.Contains("href=\"/player/\"", razor);
+    }
 }
