@@ -214,14 +214,14 @@ else if (_notFound)
                 {
                     case "layout":
                         <DeviceField Label="화면 방향">
-                            <DxComboBox Data="@Orientations" TextFieldName="Name" ValueFieldName="Code"
-                                        Value="@attr.DisplayOrientation"
-                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.DisplayOrientation = v ?? "LANDSCAPE"))" />
+                            <DxCheckBox CheckType="CheckType.Switch"
+                                        Checked="@IsPortrait(attr.DisplayOrientation)"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.DisplayOrientation = ToDisplayOrientation(v)))">@DisplayOrientationText(attr.DisplayOrientation)</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="세로 배치">
-                            <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        Value="@attr.PortraitOrientation"
-                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.PortraitOrientation = v ?? "HORIZONTAL"))" />
+                            <DxCheckBox CheckType="CheckType.Switch"
+                                        Checked="@IsVertical(attr.PortraitOrientation)"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitOrientation = ToAlignment(v)))">@OrientationText(attr.PortraitOrientation)</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="전환 간격(초)">
                             <DxSpinEdit Value="@attr.ContentIntervalSec"

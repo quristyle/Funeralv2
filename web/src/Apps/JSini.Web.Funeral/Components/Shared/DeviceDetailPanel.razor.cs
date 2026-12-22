@@ -54,19 +54,14 @@ public partial class DeviceDetailPanel : IDisposable
     // 여백은 화면에 대한 % 라 위아래(좌우)를 합쳐 100 을 넘으면 그릴 자리가 없다. 한쪽 50 이 바닥까지다.
     private const int PaddingMax = 50;
 
-    private static readonly Option[] Orientations =
-    [
-        new("LANDSCAPE", "가로"),
-        new("PORTRAIT", "세로"),
-    ];
+    // 화면 방향 스위치: 켜짐이 세로(PORTRAIT)다. 값이 비었거나 낯설면 가로로 본다.
+    private static bool IsPortrait(string? orientation) => string.Equals(orientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
 
-    private static readonly Option[] Alignments =
-    [
-        new("HORIZONTAL", "가로"),
-        new("VERTICAL", "세로"),
-    ];
+    private static string ToDisplayOrientation(bool portrait) => portrait ? "PORTRAIT" : "LANDSCAPE";
 
-    // 영상·배경 방향 스위치: 켜짐이 세로(VERTICAL)다. 값이 비었거나 낯설면 가로로 본다.
+    private static string DisplayOrientationText(string? orientation) => IsPortrait(orientation) ? "세로" : "가로";
+
+    // 세로 배치·영상·배경 방향 스위치: 켜짐이 세로(VERTICAL)다. 값이 비었거나 낯설면 가로로 본다.
     private static bool IsVertical(string? alignment) => string.Equals(alignment, "VERTICAL", StringComparison.OrdinalIgnoreCase);
 
     private static string ToAlignment(bool vertical) => vertical ? "VERTICAL" : "HORIZONTAL";
