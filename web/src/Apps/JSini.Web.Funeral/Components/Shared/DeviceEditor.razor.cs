@@ -14,6 +14,9 @@ public partial class DeviceEditor
 
     [Parameter] public EventCallback OnSaved { get; set; }
 
+    /// <summary>새 기기의 처음 값을 채운다. 호실 화면처럼 자리가 이미 정해진 곳에서 건물·층·호실을 넣는다.</summary>
+    [Parameter] public Action<Device>? OnNew { get; set; }
+
     private Device? _form;
 
     protected override void OnParametersSet()
@@ -24,7 +27,12 @@ public partial class DeviceEditor
             return;
         }
 
-        _form ??= new Device { DeviceType = "FUNERAL_PORTRAIT" };
+        if (_form is null)
+        {
+            var form = new Device { DeviceType = "FUNERAL_PORTRAIT" };
+            OnNew?.Invoke(form);
+            _form = form;
+        }
     }
 
     private async Task SaveAsync()

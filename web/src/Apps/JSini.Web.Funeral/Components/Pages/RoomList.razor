@@ -143,6 +143,8 @@
                              PageSize="20"
                              AutoSelectFirstRow="false"
                              EmptyText="이 호실에 연결된 장비가 없습니다."
+                             CreateTitle="기기 추가"
+                             OnCreate="@OpenNewDevice"
                              Reload="@ReloadDevicesAsync">
                         <Columns>
                             <DxGridDataColumn FieldName="@nameof(Device.Code)" Caption="코드" Width="125">
@@ -175,3 +177,5 @@
 
     </Panes>
 </DxSplitter>
+
+<DeviceEditor @bind-Visible="_creatingDevice" OnNew="@FillNewDevice" OnSaved="@ReloadDevicesAsync" />

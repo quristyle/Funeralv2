@@ -31,6 +31,7 @@ public partial class RoomList
     private Room? _selected;
     private IReadOnlyList<Device> _devices = [];
     private IDisposable? _statusWatch;
+    private bool _creatingDevice;
 
     /// <summary>코드값 → 이름. 표가 쓴다.</summary>
     private Func<string?, string> _roomTypeLabel = v => v ?? string.Empty;
@@ -181,6 +182,27 @@ public partial class RoomList
         }
 
         _ = InvokeAsync(StateHasChanged);
+    }
+
+    private void OpenNewDevice()
+    {
+        if (_selected is not null)
+        {
+            _creatingDevice = true;
+        }
+    }
+
+    /// <summary>고른 호실 자리를 새 기기에 넣는다. 등록 창에서 바꿀 수도 있다.</summary>
+    private void FillNewDevice(Device d)
+    {
+        if (_selected is not { } room)
+        {
+            return;
+        }
+
+        d.BuildingId = room.BuildingId;
+        d.FloorId = room.FloorId;
+        d.RoomId = room.Id;
     }
 
     private static bool IsOnline(Device d) =>
