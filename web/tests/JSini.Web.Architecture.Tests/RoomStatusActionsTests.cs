@@ -366,8 +366,8 @@ public sealed class RoomStatusActionsTests
                     Status = "USING",
                     DeceasedId = "dec-1",
                     DeceasedName = "홍길동",
-                    DeviceCount = 1,
-                    OnlineDeviceCount = 1,
+                    DeviceCount = 2,
+                    OnlineDeviceCount = 2,
                     Devices =
                     [
                         new Device
@@ -377,6 +377,14 @@ public sealed class RoomStatusActionsTests
                             DeviceType = "FUNERAL_PORTRAIT",
                             Status = "ONLINE",
                             SortOrder = 1,
+                        },
+                        new Device
+                        {
+                            Id = "dev-1b",
+                            Name = "입구 모니터",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "ONLINE",
+                            SortOrder = 2,
                         },
                     ],
                 },
@@ -390,6 +398,27 @@ public sealed class RoomStatusActionsTests
                     DeviceCount = 0,
                     OnlineDeviceCount = 0,
                     Devices = [],
+                },
+                new FuneralStatus
+                {
+                    BuildingId = "bld-1",
+                    BuildingName = "본관",
+                    RoomId = "room-3",
+                    RoomName = "103호",
+                    Status = "EMPTY",
+                    DeviceCount = 1,
+                    OnlineDeviceCount = 0,
+                    Devices =
+                    [
+                        new Device
+                        {
+                            Id = "dev-3",
+                            Name = "103 모니터",
+                            DeviceType = "FUNERAL_PORTRAIT",
+                            Status = "OFFLINE",
+                            SortOrder = 1,
+                        },
+                    ],
                 },
             ],
         };
@@ -426,6 +455,17 @@ public sealed class RoomStatusActionsTests
         Assert.Contains("title=\"102호\"", r2Head);
         Assert.Contains("빈 호실", r2Head);
         Assert.DoesNotContain("fn-card__badges", r2Head);
+
+        // 3. 장비가 하나뿐인 호실: 꺼져 있어도 머리의 장비 이상 표시와 n/1 을 세우지 않는다.
+        var r3Start = html.IndexOf("aria-label=\"103호", StringComparison.Ordinal);
+        Assert.True(r3Start > r2Start);
+        var r3HeadStart = html.IndexOf("<header class=\"fn-card__head\"", r3Start, StringComparison.Ordinal);
+        var r3HeadEnd = html.IndexOf("</header>", r3HeadStart, StringComparison.Ordinal);
+        Assert.True(r3HeadStart >= 0 && r3HeadEnd > r3HeadStart);
+        var r3Head = html[r3HeadStart..r3HeadEnd];
+        Assert.DoesNotContain("fn-card__badges", r3Head);
+        Assert.DoesNotContain("장비 이상", r3Head);
+        Assert.DoesNotContain("fn-equipment-status__count", r3Head);
 
         // 3. CSS 규칙 검증: 카드 너비가 좁아도 호실명 옆에 사용중/빈호실 표현이 항상 한 줄 가로로 유지된다.
         var funeralCss = File.ReadAllText(Path.Combine(FuneralRoot, "wwwroot", "funeral.css"));
