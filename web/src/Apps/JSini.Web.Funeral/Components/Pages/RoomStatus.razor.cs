@@ -125,6 +125,41 @@ public partial class RoomStatus
     private IReadOnlyList<MoveRoomOption> _moveRoomChoices = [];
     private string? _moveTargetRoomId;
 
+    // ── 기존 고인 연결 (빈 호실에 같은 건물의 진행 중 고인을 함께 모시거나 옮겨 온다) ──
+    internal const string LinkModeShare = "share";
+    internal const string LinkModeMove = "move";
+
+    /// <summary>「옮겨 올 호실」 고르개에서 모신 호실 전부를 뜻하는 값. 콤보는 null 을 「안 고름」으로 그려 따로 둔다.</summary>
+    internal const string LinkFromAll = "__all__";
+
+    internal sealed record LinkRoomRef(string RoomId, string Label);
+
+    internal sealed record LinkCandidate(
+        string DeceasedId,
+        string Name,
+        string? Detail,
+        IReadOnlyList<LinkRoomRef> Rooms);
+
+    private static readonly SchOption[] LinkModeOptions =
+    [
+        new(LinkModeShare, "함께 서비스"),
+        new(LinkModeMove, "이 호실로 이동"),
+    ];
+
+    private bool _linkPopupOpen;
+    private FuneralStatus? _linkRoom;
+    private bool _linkLoading;
+    private bool _linkSaving;
+    private IReadOnlyList<LinkCandidate> _linkCandidates = [];
+    private string? _linkDeceasedId;
+    private string? _linkMode = LinkModeShare;
+    private string? _linkFromRoomId = LinkFromAll;
+
+    private bool IsLinkMove => string.Equals(_linkMode, LinkModeMove, StringComparison.Ordinal);
+
+    private LinkCandidate? SelectedLinkCandidate => _linkCandidates
+        .FirstOrDefault(c => string.Equals(c.DeceasedId, _linkDeceasedId, StringComparison.Ordinal));
+
     // ── 기기별 영상 · 음원 선택 팝업 ──
     internal enum MediaKind
     {
@@ -757,8 +792,12 @@ public partial class RoomStatus
             return;
         }
 
+        var departMessage = room.SharedRoomNames is { Count: > 0 } shared
+            ? $"{room.RoomName}의 故 {room.DeceasedName} 님을 출상 처리하시겠습니까? 함께 모신 {string.Join(", ", shared)}도 함께 비워집니다. 이 호실만 비우려면 「연결해제」를 쓰십시오."
+            : $"{room.RoomName}의 故 {room.DeceasedName} 님을 출상 처리하시겠습니까?";
+
         if (_confirm is not null && !await _confirm.AskAsync(
-                $"{room.RoomName}의 故 {room.DeceasedName} 님을 출상 처리하시겠습니까?",
+                departMessage,
                 title: "고인 출상 확인",
                 confirmText: "고인출상",
                 confirmStyle: ButtonRenderStyle.Danger))
@@ -885,7 +924,10 @@ public partial class RoomStatus
         var deceasedName = _moveRoom.DeceasedName;
         var targetRoomId = _moveTargetRoomId;
 
-        if (await RunAsync(() => Api.MoveDeceasedRoomAsync(deceasedId, targetRoomId, sameBuildingOnly: true),
+        // 함께 모신 고인이면 이 카드의 호실만 옮긴다 — 나머지 호실은 그대로 모신다.
+        var fromRoomId = _moveRoom.SharedRoomNames is { Count: > 0 } ? _moveRoom.RoomId : null;
+
+        if (await RunAsync(() => Api.MoveDeceasedRoomAsync(deceasedId, targetRoomId, sameBuildingOnly: true, fromRoomId: fromRoomId),
                            $"故 {deceasedName} 님을 {targetName}(으)로 이동했습니다.",
                            "호실을 변경하지 못했습니다"))
         {
@@ -909,6 +951,195 @@ public partial class RoomStatus
         _moveRoomsLoading = false;
         _moveRoomChoices = [];
         _moveTargetRoomId = null;
+    }
+
+    /// <summary>빈 호실의 「기존고인연결」. 같은 건물의 진행 중 고인을 조회 조건과 무관하게 새로 읽는다 — 화면의 고인명·층 조건이 후보를 가리면 안 된다.</summary>
+    internal async Task OpenLinkDeceasedAsync(FuneralStatus room)
+    {
+        if (room.Occupied || string.IsNullOrWhiteSpace(room.RoomId))
+        {
+            return;
+        }
+
+        _linkRoom = room;
+        _linkCandidates = [];
+        _linkDeceasedId = null;
+        _linkMode = LinkModeShare;
+        _linkFromRoomId = LinkFromAll;
+        _linkSaving = false;
+        _linkLoading = true;
+        _linkPopupOpen = true;
+
+        if (string.IsNullOrWhiteSpace(room.BuildingId))
+        {
+            _linkLoading = false;
+            return;
+        }
+
+        try
+        {
+            var board = await Api.GetRoomBoardAsync(buildingId: room.BuildingId, detail: "summary");
+            _linkCandidates = BuildLinkCandidates(board?.Rooms ?? [], room.BuildingId, room.RoomId);
+            if (_linkCandidates.Count == 1)
+            {
+                _linkDeceasedId = _linkCandidates[0].DeceasedId;
+            }
+        }
+        catch (ApiException ex)
+        {
+            Say($"사용 중인 고인 목록을 읽지 못했습니다: {ex.Message}", NoticeTone.Error);
+        }
+        finally
+        {
+            _linkLoading = false;
+        }
+    }
+
+    /// <summary>같은 건물의 사용 중 호실을 고인 단위로 묶는다. 한 고인이 여러 호실에 모셔져 있으면 한 줄에 호실을 모두 적는다.</summary>
+    internal static IReadOnlyList<LinkCandidate> BuildLinkCandidates(
+        IEnumerable<FuneralStatus> rooms, string? buildingId, string? targetRoomId)
+    {
+        if (string.IsNullOrWhiteSpace(buildingId))
+        {
+            return [];
+        }
+
+        return [.. rooms
+            .Where(r => r.Occupied
+                        && string.Equals(r.BuildingId, buildingId, StringComparison.Ordinal)
+                        && !string.Equals(r.RoomId, targetRoomId, StringComparison.Ordinal))
+            .GroupBy(r => r.DeceasedId!, StringComparer.Ordinal)
+            .Select(g =>
+            {
+                var first = g.OrderBy(r => r.StartTime ?? DateTime.MaxValue).First();
+                var age = first.DeceasedAge is { } a ? $"{a}세" : null;
+                var gender = Gender(first.DeceasedGender) is var gd && gd != "-" ? gd : null;
+                var detail = string.Join(" · ", new[] { age, gender }.Where(x => x is not null));
+                return new LinkCandidate(
+                    g.Key,
+                    first.DeceasedName ?? "-",
+                    detail.Length > 0 ? detail : null,
+                    [.. g.OrderBy(r => r.FloorName, StringComparer.Ordinal)
+                         .ThenBy(r => r.SortOrder)
+                         .ThenBy(r => r.RoomName, StringComparer.Ordinal)
+                         .Select(r => new LinkRoomRef(r.RoomId, RoomLabel(r.FloorName, r.RoomName)))]);
+            })
+            .OrderBy(c => c.Rooms[0].Label, StringComparer.Ordinal)
+            .ThenBy(c => c.Name, StringComparer.Ordinal)];
+    }
+
+    internal static string RoomLabel(string? floorName, string roomName)
+        => string.IsNullOrWhiteSpace(floorName) ? roomName : $"{floorName.Trim()} · {roomName}";
+
+    private void PickLinkCandidate(LinkCandidate candidate)
+    {
+        _linkDeceasedId = candidate.DeceasedId;
+        _linkFromRoomId = LinkFromAll;
+    }
+
+    private static IReadOnlyList<SchOption> LinkFromOptions(LinkCandidate candidate)
+        => [new(LinkFromAll, "모신 호실 모두"), .. candidate.Rooms.Select(r => new SchOption(r.RoomId, r.Label))];
+
+    /// <summary>누르기 전에 무엇이 일어나는지 한 줄로 적는다 — 「이동」은 다른 호실을 비운다.</summary>
+    internal static string LinkSummary(LinkCandidate candidate, FuneralStatus target, string? mode, string? fromRoomId)
+    {
+        var targetLabel = RoomLabel(target.FloorName, target.RoomName);
+        if (!string.Equals(mode, LinkModeMove, StringComparison.Ordinal))
+        {
+            return $"故 {candidate.Name} 님을 {string.Join(", ", candidate.Rooms.Select(r => r.Label))}에 그대로 모신 채 {targetLabel}에서도 함께 모십니다.";
+        }
+
+        var leaving = string.IsNullOrWhiteSpace(fromRoomId) || fromRoomId == LinkFromAll
+            ? candidate.Rooms
+            : candidate.Rooms.Where(r => r.RoomId == fromRoomId).ToList();
+
+        return $"故 {candidate.Name} 님을 {targetLabel}(으)로 옮깁니다. {string.Join(", ", leaving.Select(r => r.Label))}은(는) 비워집니다.";
+    }
+
+    private string LinkSummary(LinkCandidate candidate, FuneralStatus target)
+        => LinkSummary(candidate, target, _linkMode, _linkFromRoomId);
+
+    private async Task ConfirmLinkAsync()
+    {
+        if (_linkRoom is not { } target || SelectedLinkCandidate is not { } candidate || _linkSaving)
+        {
+            Say("연결할 고인을 고르십시오.", NoticeTone.Warning);
+            return;
+        }
+
+        var targetRoomId = target.RoomId;
+        var targetLabel = RoomLabel(target.FloorName, target.RoomName);
+        var move = IsLinkMove;
+        // 모신 호실이 하나뿐이면 「모두」와 같다. 여럿 중 하나를 고른 때만 그 호실의 배정만 옮긴다.
+        var fromRoomId = move && candidate.Rooms.Count > 1 && _linkFromRoomId is { Length: > 0 } from && from != LinkFromAll
+            ? from
+            : null;
+
+        _linkSaving = true;
+        try
+        {
+            var ok = move
+                ? await RunAsync(() => Api.MoveDeceasedRoomAsync(candidate.DeceasedId, targetRoomId, sameBuildingOnly: true, fromRoomId: fromRoomId),
+                                 $"故 {candidate.Name} 님을 {targetLabel}(으)로 옮겼습니다.",
+                                 "호실로 옮기지 못했습니다")
+                : await RunAsync(() => Api.LinkDeceasedRoomAsync(candidate.DeceasedId, targetRoomId),
+                                 $"故 {candidate.Name} 님을 {targetLabel}에서도 함께 모십니다.",
+                                 "고인을 연결하지 못했습니다");
+
+            if (ok)
+            {
+                CloseLinkPopup();
+                await ReloadAsync();
+            }
+        }
+        finally
+        {
+            _linkSaving = false;
+        }
+    }
+
+    private void OnLinkPopupVisibleChanged(bool visible)
+    {
+        if (!visible)
+        {
+            CloseLinkPopup();
+        }
+    }
+
+    private void CloseLinkPopup()
+    {
+        _linkPopupOpen = false;
+        _linkRoom = null;
+        _linkLoading = false;
+        _linkSaving = false;
+        _linkCandidates = [];
+        _linkDeceasedId = null;
+        _linkMode = LinkModeShare;
+        _linkFromRoomId = LinkFromAll;
+    }
+
+    /// <summary>함께 모신 호실 중 이 카드의 호실에서만 고인을 뗀다. 나머지 호실은 그대로다.</summary>
+    private async Task UnlinkRoomAsync(FuneralStatus room)
+    {
+        if (room.DeceasedId is not { Length: > 0 } id || room.SharedRoomNames is not { Count: > 0 } shared)
+        {
+            return;
+        }
+
+        if (_confirm is not null && !await _confirm.AskAsync(
+                $"{room.RoomName}에서 故 {room.DeceasedName} 님의 연결을 해제하시겠습니까? {string.Join(", ", shared)}에서는 그대로 모십니다.",
+                title: "연결 해제 확인",
+                confirmText: "연결해제"))
+        {
+            return;
+        }
+
+        if (await RunAsync(() => Api.UnlinkDeceasedRoomAsync(id, room.RoomId),
+                           $"{room.RoomName}에서 故 {room.DeceasedName} 님의 연결을 해제했습니다.",
+                           "연결을 해제하지 못했습니다"))
+        {
+            await ReloadAsync();
+        }
     }
 
     /// <summary>기기 카드의 영상 또는 음원 버튼을 눌러 다른 미디어를 선택하는 팝업을 연다.</summary>

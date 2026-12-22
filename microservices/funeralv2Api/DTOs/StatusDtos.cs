@@ -65,6 +65,12 @@ public class FuneralStatusDto
     public string? LastDepartedDeceasedId { get; set; }
     public string? LastDepartedDeceasedName { get; set; }
 
+    /// <summary>
+    /// 같은 고인을 함께 모시는 다른 호실의 이름. 한 고인이 여러 호실에 배정되면 호실마다 카드가 서므로,
+    /// 이것이 없으면 두 카드가 같은 고인인지 화면이 알 수 없다. 혼자면 비어 있다.
+    /// </summary>
+    public List<string>? SharedRoomNames { get; set; }
+
     /// <summary>사용 일수</summary>
     public int UseDays { get; set; }
 

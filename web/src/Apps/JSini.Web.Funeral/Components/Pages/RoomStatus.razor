@@ -2,7 +2,8 @@
 @attribute [RouteKey("funeral.room-status")]
 
 @* [빈소현황] — DB 메뉴 `/room_status`. 호실·고인·장비를 서버가 room-board 한 번에 준다. 화면이 따로 조인하면 짝이 어긋난다.
-상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 사용 중 호실에서는 고인출상·고인변경·호실변경을, 빈 호실에서는 고인추가와 출상 취소를 바로 처리한다. *@
+상황판으로 띄워 두므로 방송과 폴링으로 스스로 갱신하고, 갱신은 안내 줄을 건드리지 않고 조용히 읽는다. 사용 중 호실에서는 고인출상·고인변경·호실변경을, 빈 호실에서는 고인추가·기존고인연결과 출상 취소를 바로 처리한다.
+한 고인을 여러 호실에 함께 모시면 호실마다 카드가 서고, 카드가 서로를 이름으로 가리킨다(SharedRoomNames). *@
 
 @inherits DataPage
 @implements IDisposable
@@ -308,6 +309,19 @@
                                                                 <dt>상주</dt><dd>@(room.ChiefMourner ?? "-")</dd>
                                                                 <dt>입실</dt><dd>@Fmt(room.StartTime)</dd>
                                                             </dl>
+                                                            @if (room.SharedRoomNames is { Count: > 0 } sharedRooms)
+                                                            {
+                                                                <div class="fn-card__shared" title="@($"같은 고인을 {string.Join(", ", sharedRooms)}에서도 함께 모시고 있습니다")">
+                                                                    <span class="jsini-icon-link" aria-hidden="true"></span>
+                                                                    <span class="fn-card__shared-text">함께 · @string.Join(", ", sharedRooms)</span>
+                                                                    @if (CanUpdate)
+                                                                    {
+                                                                        <button type="button" class="fn-card__shared-unlink"
+                                                                                title="@($"{room.RoomName}에서만 연결을 해제합니다")"
+                                                                                @onclick="@(() => UnlinkRoomAsync(room))">연결해제</button>
+                                                                    }
+                                                                </div>
+                                                            }
                                                         </div>
                                                     </div>
 
@@ -397,6 +411,11 @@
                                                                           RenderStyleMode="ButtonRenderStyleMode.Outline"
                                                                           IconCssClass="jsini-icon-plus"
                                                                           Click="@(() => OpenAddDeceased(room))" />
+                                                                <DxButton Text="기존고인연결"
+                                                                          RenderStyle="ButtonRenderStyle.Secondary"
+                                                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                          IconCssClass="jsini-icon-link"
+                                                                          Click="@(() => OpenLinkDeceasedAsync(room))" />
                                                             </div>
                                                         </PermissionView>
                                                     </footer>
@@ -499,6 +518,100 @@
         <DxButton Text="닫기"
                   RenderStyle="ButtonRenderStyle.Secondary"
                   Click="@CloseMoveRoomPopup" />
+    </FooterContentTemplate>
+</CommPopup>
+
+<CommPopup Visible="@_linkPopupOpen"
+           VisibleChanged="@OnLinkPopupVisibleChanged"
+           HeaderText="기존 고인 연결"
+           Width="520px"
+           FullOnMobile="false"
+           AllowResize="false"
+           CssClass="fn-rs-pop">
+    <BodyContentTemplate Context="popup">
+        @if (_linkRoom is { } linkTarget)
+        {
+            var picked = SelectedLinkCandidate;
+
+            <div class="fn-room-move">
+                <dl class="fn-room-move__info">
+                    <dt>건물</dt>
+                    <dd>@(linkTarget.BuildingName ?? "-")</dd>
+                    <dt>연결할 호실</dt>
+                    <dd>@RoomLabel(linkTarget.FloorName, linkTarget.RoomName)</dd>
+                </dl>
+
+                @if (_linkLoading)
+                {
+                    <p class="fn-note">같은 건물의 사용 중인 고인을 읽는 중입니다 …</p>
+                }
+                else if (_linkCandidates.Count == 0)
+                {
+                    <PageNotice Tone="NoticeTone.Warning" Text="같은 건물에 장례 진행 중인 고인이 없습니다." />
+                }
+                else
+                {
+                    <div class="fn-field">
+                        <span class="fn-field__label">고인</span>
+                        <div class="fn-media-picker__list fn-link-list" role="listbox" aria-label="같은 건물의 사용 중인 고인">
+                            @foreach (var c in _linkCandidates)
+                            {
+                                var selected = string.Equals(c.DeceasedId, _linkDeceasedId, StringComparison.Ordinal);
+                                <button type="button"
+                                        role="option"
+                                        aria-selected="@(selected ? "true" : "false")"
+                                        class="fn-media-picker__item @(selected ? "is-selected" : string.Empty)"
+                                        disabled="@_linkSaving"
+                                        @onclick="@(() => PickLinkCandidate(c))">
+                                    <span class="fn-media-picker__item-main">
+                                        <span class="fn-link-list__name">故 @c.Name</span>
+                                        @if (c.Detail is { Length: > 0 } detail)
+                                        {
+                                            <span class="fn-media-picker__name">@detail</span>
+                                        }
+                                    </span>
+                                    <span class="fn-link-list__rooms">@string.Join(", ", c.Rooms.Select(r => r.Label))</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+
+                    @if (picked is not null)
+                    {
+                        <div class="fn-field">
+                            <span class="fn-field__label">방법</span>
+                            <DxRadioGroup Items="@LinkModeOptions" @bind-Value="_linkMode"
+                                          TextFieldName="@nameof(SchOption.Text)" ValueFieldName="@nameof(SchOption.Value)"
+                                          Layout="RadioGroupLayout.Horizontal" />
+                        </div>
+
+                        @if (IsLinkMove && picked.Rooms.Count > 1)
+                        {
+                            <div class="fn-field">
+                                <span class="fn-field__label">옮겨 올 호실</span>
+                                <DxComboBox Data="@LinkFromOptions(picked)"
+                                            TextFieldName="@nameof(SchOption.Text)"
+                                            ValueFieldName="@nameof(SchOption.Value)"
+                                            @bind-Value="_linkFromRoomId" />
+                            </div>
+                        }
+
+                        <p class="fn-link-summary">@LinkSummary(picked, linkTarget)</p>
+                    }
+                }
+            </div>
+        }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="popup">
+        <DxButton Text="@(IsLinkMove ? "이 호실로 이동" : "함께 서비스")"
+                  RenderStyle="ButtonRenderStyle.Primary"
+                  IconCssClass="@(IsLinkMove ? "jsini-icon-home" : "jsini-icon-link")"
+                  Enabled="@(!_linkLoading && !_linkSaving && SelectedLinkCandidate is not null)"
+                  Click="@ConfirmLinkAsync" />
+        <DxButton Text="닫기"
+                  RenderStyle="ButtonRenderStyle.Secondary"
+                  Enabled="@(!_linkSaving)"
+                  Click="@CloseLinkPopup" />
     </FooterContentTemplate>
 </CommPopup>
 

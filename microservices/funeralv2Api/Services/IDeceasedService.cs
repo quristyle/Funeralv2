@@ -77,8 +77,20 @@ public interface IDeceasedService
     /// <summary>
     /// 고인의 호실 이동 — 배정만 바꾸고 인적 사항은 건드리지 않는다. 대상 호실이 배정 불가하면 InvalidOperationException 을 던진다.
     /// <paramref name="sameBuildingOnly"/> 가 참이면 현재 배정된 호실과 같은 건물의 빈 호실로만 이동한다.
+    /// <paramref name="fromRoomId"/> 를 주면 그 호실의 배정만 옮긴다 — 여러 호실에 함께 모신 고인의 나머지 호실은 그대로다.
     /// </summary>
-    Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null, bool sameBuildingOnly = false);
+    Task<bool> MoveRoomAsync(string deceasedId, string newRoomId, string? actor = null, bool sameBuildingOnly = false, string? fromRoomId = null);
+
+    /// <summary>
+    /// 진행 중인 고인을 같은 건물의 빈 호실에 <b>함께</b> 모신다 — 지금 호실의 배정은 그대로 두고 배정을 하나 더 연다.
+    /// 대상 호실이 배정 불가하거나 다른 건물이면 InvalidOperationException.
+    /// </summary>
+    Task<bool> LinkRoomAsync(string deceasedId, string roomId, string? actor = null);
+
+    /// <summary>
+    /// 함께 모신 호실 하나에서 고인을 뗀다. 모셔진 호실이 하나뿐이면 InvalidOperationException — 그것은 출상이다.
+    /// </summary>
+    Task<bool> UnlinkRoomAsync(string deceasedId, string roomId, string? actor = null);
 
     /// <summary>
     /// 고인의 출상 처리 — 상태를 출상 완료로 바꾸고 활성 배정을 끝낸다. 인적 사항은 건드리지 않는다(전체 PUT 이면 목록 DTO 에 없는 칸이 지워진다).

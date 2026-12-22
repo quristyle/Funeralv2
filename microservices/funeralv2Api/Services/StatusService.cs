@@ -393,6 +393,29 @@ public class StatusService : IStatusService
             .AsNoTracking()
             .ToListAsync();
 
+        // 같은 고인이 다른 호실에도 모셔져 있으면 그 호실 이름을 카드에 함께 적는다.
+        // 조회 범위 밖(다른 층) 호실도 세야 하므로 roomIds 로 좁히지 않는다.
+        var sharedRoomNames = new Dictionary<string, List<(string RoomId, string Name)>>();
+        if (deceasedIds.Count > 0)
+        {
+            var sharedRows = await (from a in _dbContext.DeceasedRooms
+                                    join r in _dbContext.Rooms on a.RoomId equals r.Id
+                                    where !a.IsDeleted && !r.IsDeleted
+                                          && deceasedIds.Contains(a.DeceasedId)
+                                          && (a.EndTime == null || a.EndTime > nowUtc)
+                                    select new { a.DeceasedId, a.RoomId, r.Name, r.SortOrder })
+                .AsNoTracking()
+                .ToListAsync();
+
+            sharedRoomNames = sharedRows
+                .GroupBy(x => x.DeceasedId)
+                .Where(g => g.Select(x => x.RoomId).Distinct().Count() > 1)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.OrderBy(x => x.SortOrder).ThenBy(x => x.Name)
+                          .Select(x => (x.RoomId, x.Name)).Distinct().ToList());
+        }
+
         var deviceByRoom = devices
             .GroupBy(d => d.RoomId!)
             .ToDictionary(
@@ -441,6 +464,14 @@ public class StatusService : IStatusService
                 dto.DischargeTime = deceased.BurialDate;
                 dto.StartTime = assign.StartTime;
                 dto.UseDays = CountDays(assign.StartTime, null, now);
+
+                if (sharedRoomNames.TryGetValue(deceased.Id, out var shared))
+                {
+                    dto.SharedRoomNames = shared
+                        .Where(x => !string.Equals(x.RoomId, room.Id, StringComparison.Ordinal))
+                        .Select(x => x.Name)
+                        .ToList();
+                }
 
                 // 컬럼 카드에서만 쓰는 것 — 요약 응답에서는 뺀다.
                 if (!summaryOnly)

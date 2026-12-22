@@ -6109,3 +6109,68 @@ a.fn-device-card__name:focus-visible {
   border-color: var(--jsini-border);
   box-shadow: none;
 }
+
+/* ── 빈소현황: 한 고인을 여러 호실에 함께 모실 때 ── */
+.fn-card__shared {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-width: 0;
+  margin-top: 0.3rem;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--jsini-accent) 10%, transparent);
+  color: var(--jsini-accent);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+}
+
+.fn-card__shared-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-card__shared-unlink {
+  flex: 0 0 auto;
+  padding: 0 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--jsini-text-muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.fn-card__shared-unlink:hover {
+  color: var(--jsini-danger, #d63939);
+}
+
+.fn-link-list {
+  max-height: 280px;
+}
+
+.fn-link-list__name {
+  flex: 0 0 auto;
+  font-weight: 700;
+}
+
+.fn-link-list__rooms {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-link-summary {
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-left: 3px solid var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-surface));
+  font-size: var(--jsini-fs-sm);
+}

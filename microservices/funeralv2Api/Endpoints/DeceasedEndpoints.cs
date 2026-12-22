@@ -207,7 +207,8 @@ public static class DeceasedEndpoints
         .WithName("SetDeceasedPortrait");
 
         // 고인 호실 이동 — 배정만 바꾼다. 대상 호실 검증에 걸리면 400.
-        group.MapPut("/{id}/room", async (string id, [FromQuery] string roomId, [FromQuery] bool? sameBuildingOnly, [FromServices] IDeceasedService service, UserContext? user) =>
+        // fromRoomId 를 주면 그 호실의 배정만 옮긴다(여러 호실에 함께 모신 고인).
+        group.MapPut("/{id}/room", async (string id, [FromQuery] string roomId, [FromQuery] bool? sameBuildingOnly, [FromQuery] string? fromRoomId, [FromServices] IDeceasedService service, UserContext? user) =>
         {
             if (string.IsNullOrWhiteSpace(roomId))
             {
@@ -216,7 +217,7 @@ public static class DeceasedEndpoints
 
             try
             {
-                var success = await service.MoveRoomAsync(id, roomId, user?.UserId, sameBuildingOnly ?? false);
+                var success = await service.MoveRoomAsync(id, roomId, user?.UserId, sameBuildingOnly ?? false, fromRoomId);
                 if (!success)
                 {
                     return Results.NotFound(ApiResponse<bool>.Fail("호실을 옮길 고인 정보를 찾을 수 없습니다."));
@@ -229,6 +230,50 @@ public static class DeceasedEndpoints
             }
         })
         .WithName("MoveDeceasedRoom");
+
+        // 같은 건물의 빈 호실에 함께 모신다 — 지금 호실은 그대로 두고 배정을 하나 더 연다.
+        group.MapPut("/{id}/room/link", async (string id, [FromQuery] string roomId, [FromServices] IDeceasedService service, UserContext? user) =>
+        {
+            if (string.IsNullOrWhiteSpace(roomId))
+            {
+                return Results.BadRequest(ApiResponse<bool>.Fail("함께 모실 호실을 지정해야 합니다."));
+            }
+
+            try
+            {
+                var success = await service.LinkRoomAsync(id, roomId, user?.UserId);
+                return success
+                    ? Results.Ok(true)
+                    : Results.NotFound(ApiResponse<bool>.Fail("고인 정보를 찾을 수 없습니다."));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ApiResponse<bool>.Fail(ex.Message));
+            }
+        })
+        .WithName("LinkDeceasedRoom");
+
+        // 함께 모신 호실 하나에서만 고인을 뗀다. 하나뿐이면 400 — 그것은 출상이다.
+        group.MapPut("/{id}/room/unlink", async (string id, [FromQuery] string roomId, [FromServices] IDeceasedService service, UserContext? user) =>
+        {
+            if (string.IsNullOrWhiteSpace(roomId))
+            {
+                return Results.BadRequest(ApiResponse<bool>.Fail("연결을 끊을 호실을 지정해야 합니다."));
+            }
+
+            try
+            {
+                var success = await service.UnlinkRoomAsync(id, roomId, user?.UserId);
+                return success
+                    ? Results.Ok(true)
+                    : Results.NotFound(ApiResponse<bool>.Fail("고인 정보를 찾을 수 없습니다."));
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ApiResponse<bool>.Fail(ex.Message));
+            }
+        })
+        .WithName("UnlinkDeceasedRoom");
 
         // 고인 출상 처리 — 상태 전환과 배정 해제만 한다. 전체 PUT 을 쓰지 않는 까닭: 목록 DTO 에 없는 칸이 지워진다.
         group.MapPut("/{id}/depart", async (string id, [FromServices] IDeceasedService service, UserContext? user) =>

@@ -224,10 +224,24 @@ public sealed class FuneralApi(GatewayClient gateway)
         }, ct);
 
     /// <summary>호실 이동 — 배정만 바꾸고 인적 사항은 건드리지 않는다.</summary>
-    public Task MoveDeceasedRoomAsync(string id, string roomId, bool sameBuildingOnly = false, CancellationToken ct = default)
+    /// <paramref name="fromRoomId"/> 를 주면 그 호실의 배정만 옮긴다(여러 호실에 함께 모신 고인).
+    public Task MoveDeceasedRoomAsync(
+        string id, string roomId, bool sameBuildingOnly = false, string? fromRoomId = null, CancellationToken ct = default)
         => gateway.PutAsync(
             $"funeral/building/deceased/{Uri.EscapeDataString(id)}/room"
-            + Query(("roomId", roomId), ("sameBuildingOnly", sameBuildingOnly ? true : null)),
+            + Query(("roomId", roomId), ("sameBuildingOnly", sameBuildingOnly ? true : null), ("fromRoomId", fromRoomId)),
+            null, ct);
+
+    /// <summary>진행 중인 고인을 같은 건물의 빈 호실에 함께 모신다 — 지금 호실은 그대로다.</summary>
+    public Task LinkDeceasedRoomAsync(string id, string roomId, CancellationToken ct = default)
+        => gateway.PutAsync(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/room/link" + Query(("roomId", roomId)),
+            null, ct);
+
+    /// <summary>함께 모신 호실 하나에서만 고인을 뗀다.</summary>
+    public Task UnlinkDeceasedRoomAsync(string id, string roomId, CancellationToken ct = default)
+        => gateway.PutAsync(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/room/unlink" + Query(("roomId", roomId)),
             null, ct);
 
     /// <summary>출상 처리 — 상태 전환과 배정 해제만 한다.</summary>
