@@ -224,9 +224,11 @@ else if (_notFound)
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitOrientation = ToAlignment(v)))">@OrientationText(attr.PortraitOrientation)</DxCheckBox>
                         </DeviceField>
                         <DeviceField Label="전환 간격(초)">
-                            <DxSpinEdit Value="@attr.ContentIntervalSec"
-                                        ValueChanged="@((int v) => SetAttributeAsync(a => a.ContentIntervalSec = v))"
-                                        MinValue="1" MaxValue="3600" />
+                            <NumberTrackBar Value="@attr.ContentIntervalSec"
+                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.ContentIntervalSec = v))"
+                                            Min="1" Max="@ContentIntervalMax"
+                                            IconCss="jsini-icon-hourglass" Unit="초"
+                                            AriaLabel="전환 간격(초)" />
                         </DeviceField>
                         <DeviceField Label="화면 보호기">
                             <DxCheckBox Checked="@attr.IsScreensaverEnabled"

@@ -54,6 +54,9 @@ public partial class DeviceDetailPanel : IDisposable
     // 여백은 화면에 대한 % 라 위아래(좌우)를 합쳐 100 을 넘으면 그릴 자리가 없다. 한쪽 50 이 바닥까지다.
     private const int PaddingMax = 50;
 
+    // 막대 폭에 3600 초를 담으면 한 칸이 수십 초라 못 맞춘다. 넘는 값은 손대기 전까지 DB 에 그대로 남는다.
+    private const int ContentIntervalMax = 120;
+
     // 화면 방향 스위치: 켜짐이 세로(PORTRAIT)다. 값이 비었거나 낯설면 가로로 본다.
     private static bool IsPortrait(string? orientation) => string.Equals(orientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
 
