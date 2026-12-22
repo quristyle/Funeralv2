@@ -269,6 +269,13 @@ public sealed class RoomStatusActionsTests
         Assert.DoesNotContain("고인추가", r2BeforeFooter);
         Assert.Contains("故 김철수 출상 취소", r2Footer);
         Assert.Contains("고인추가", r2Footer);
+        // 출상 취소 가능 표시는 단추가 대신 말하므로 없고, 출상 취소는 고인추가와 같은 단추 줄에 선다.
+        Assert.DoesNotContain("출상 취소 가능", r2Chunk);
+        var r2ActionsStart = r2Footer.IndexOf("fn-card__actions", StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(r2Footer, "fn-card__actions"));
+        var r2Actions = r2Footer[r2ActionsStart..];
+        Assert.Contains("출상 취소", r2Actions);
+        Assert.Contains("고인추가", r2Actions);
         Assert.DoesNotContain("fn-card__links", r2Chunk);
         Assert.DoesNotContain("기기 1 대", r2Chunk);
         Assert.Contains("href=\"/funeral/building/device/dev-2\"", r2BeforeFooter);
@@ -535,7 +542,8 @@ public sealed class RoomStatusActionsTests
         Assert.DoesNotContain("fn-card__footer", r1Chunk);
         Assert.DoesNotContain("고인추가", r1Chunk);
 
-        Assert.Contains("출상 취소 가능", r2Chunk);
+        Assert.DoesNotContain("fn-card__footer", r2Chunk);
+        Assert.DoesNotContain("출상 취소 가능", r2Chunk);
         Assert.DoesNotContain("고인추가", r2Chunk);
         Assert.DoesNotContain("故 김철수 출상 취소", r2Chunk);
     }

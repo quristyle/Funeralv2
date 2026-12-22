@@ -2912,14 +2912,6 @@ a.fn-device-card__name:focus-visible {
   padding-top: 0.2rem;
 }
 
-.fn-card__cancel-box {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding-top: 0.45rem;
-  border-top: 1px dashed var(--jsini-border);
-}
-
 .fn-card__actions {
   display: flex;
   flex-wrap: nowrap;
@@ -2927,11 +2919,6 @@ a.fn-device-card__name:focus-visible {
   margin-top: 0;
   padding-top: 0.45rem;
   border-top: 1px dashed var(--jsini-border);
-}
-
-.fn-card__actions--cancel {
-  padding-top: 0;
-  border-top: 0;
 }
 
 /* 단추 셋이 한 줄에 서도록 테마의 40px 단추를 낮춘다. 테마(tabler.css)가 뒤에 실려 자릿수로 이긴다. */
@@ -2945,7 +2932,8 @@ a.fn-device-card__name:focus-visible {
   white-space: nowrap;
 }
 
-.fn-card .fn-card__actions--cancel .dxbl-btn {
+/* 고인 이름이 붙어 길어지는 출상 취소만 줄을 넘긴다 — 나머지 둘과 한 줄에 선다. */
+.fn-card .fn-card__actions .dxbl-btn.fn-card__cancel-btn {
   white-space: normal;
 }
 
@@ -3054,7 +3042,6 @@ a.fn-device-card__name:focus-visible {
   outline-offset: 2px;
 }
 .fn-empty-state { display: flex; align-items: center; gap: 0.4rem; color: var(--jsini-text); }
-.fn-card__cancel-note { display: flex; align-items: center; gap: 0.3rem; color: #b26a00; font-size: var(--jsini-fs-xs); font-weight: 600; }
 
 @media (max-width: 900px) {
   .fn-board { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0.75rem; }

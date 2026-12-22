@@ -383,29 +383,19 @@
                                                     }
                                                 </div>
 
-                                                @if (hasCancelDeparture || CanUpdate)
+                                                @if (CanUpdate)
                                                 {
                                                     <footer class="fn-card__footer">
-                                                        @if (hasCancelDeparture)
-                                                        {
-                                                            <div class="fn-card__cancel-box">
-                                                                <div class="fn-card__cancel-note">
-                                                                    <span class="jsini-icon-undo" aria-hidden="true"></span>
-                                                                    출상 취소 가능
-                                                                </div>
-                                                                <PermissionView Action="MenuAction.Update">
-                                                                    <div class="fn-card__actions fn-card__actions--cancel" role="group" aria-label="출상 취소">
-                                                                        <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                                                                  RenderStyle="ButtonRenderStyle.Secondary"
-                                                                                  IconCssClass="jsini-icon-undo"
-                                                                                  Click="@(() => CancelDepartureAsync(room))" />
-                                                                    </div>
-                                                                </PermissionView>
-                                                            </div>
-                                                        }
-
                                                         <PermissionView Action="MenuAction.Update">
                                                             <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
+                                                                @if (hasCancelDeparture)
+                                                                {
+                                                                    <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                              CssClass="fn-card__cancel-btn"
+                                                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                                                              IconCssClass="jsini-icon-undo"
+                                                                              Click="@(() => CancelDepartureAsync(room))" />
+                                                                }
                                                                 <DxButton Text="고인추가"
                                                                           RenderStyle="ButtonRenderStyle.Primary"
                                                                           RenderStyleMode="ButtonRenderStyleMode.Outline"
