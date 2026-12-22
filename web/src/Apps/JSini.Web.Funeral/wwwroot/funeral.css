@@ -6040,7 +6040,6 @@ a.fn-device-card__name:focus-visible {
 .fn-rs .fn-building-sections { gap: 0.75rem; }
 .fn-rs .fn-building-section {
   border: 1px solid var(--fn-rs-line);
-  border-left: 4px solid var(--jsini-accent);
 }
 .fn-rs .fn-building-section__head {
   background: color-mix(in srgb, var(--jsini-text) 6%, var(--jsini-surface));
