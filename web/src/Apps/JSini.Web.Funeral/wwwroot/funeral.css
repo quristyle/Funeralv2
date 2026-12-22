@@ -2770,6 +2770,23 @@ a.fn-device-card__name:focus-visible {
   gap: 0.5rem 0.9rem;
 }
 
+/* 미디어 묶음의 영상·음악·배경 카드. 묶음 격자의 한 칸씩이라 넓으면 나란히, 좁으면 위아래로 선다. */
+.fn-devcard {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.3rem;
+}
+
+.fn-devcard__head {
+  margin: 0;
+  font-size: var(--jsini-fs-sm, 0.875rem);
+  font-weight: 700;
+}
+
 .fn-field {
   display: grid;
   gap: 0.2rem;

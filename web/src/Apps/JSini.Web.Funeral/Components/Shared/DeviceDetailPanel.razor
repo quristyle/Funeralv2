@@ -297,59 +297,72 @@ else if (_notFound)
                         break;
 
                     case "media":
-                        <DeviceField Label="영상">
-                            @* 칸이 둘이면 DevExpress 가 두 칸 모두에서 찾는다. 닫힌 칸은 EditFormat 의 {0}(약칭)만 보인다. *@
-                            <DxComboBox Data="@_videos" ValueFieldName="@nameof(MediaPick.Id)"
-                                        EditFormat="{0}"
-                                        Value="@attr.VideoId"
-                                        ValueChanged="@((string? v) => PickVideoAsync(v))"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
-                                <Columns>
-                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
-                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
-                                </Columns>
-                            </DxComboBox>
-                        </DeviceField>
-                        <DeviceField Label="영상 방향">
-                            <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        Value="@attr.VideoOrientation"
-                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.VideoOrientation = v ?? "HORIZONTAL"))" />
-                        </DeviceField>
-                        <DeviceField Label="음악">
-                            <DxComboBox Data="@_audios" ValueFieldName="@nameof(MediaPick.Id)"
-                                        EditFormat="{0}"
-                                        Value="@attr.MusicId"
-                                        ValueChanged="@((string? v) => PickMusicAsync(v))"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
-                                <Columns>
-                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
-                                    <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
-                                </Columns>
-                            </DxComboBox>
-                        </DeviceField>
-                        <DeviceField Label="음량">
-                            <NumberTrackBar Value="@(attr.MusicVolume ?? 50)"
-                                            ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
-                                            Muted="@attr.IsMuted"
-                                            MutedChanged="@((bool v) => SetAttributeAsync(a => a.IsMuted = v))"
-                                            AriaLabel="음악 음량" />
-                        </DeviceField>
-                        <DeviceField Label="배경 이미지">
-                            <DxComboBox Data="@_backgrounds" TextFieldName="@nameof(MediaSource.Name)"
-                                        ValueFieldName="@nameof(MediaSource.Id)"
-                                        Value="@attr.BackgroundImageId"
-                                        ValueChanged="@((string? v) => PickBackgroundAsync(v))"
-                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-                        </DeviceField>
-                        <DeviceField Label="배경 방향">
-                            <DxComboBox Data="@Alignments" TextFieldName="Name" ValueFieldName="Code"
-                                        Value="@attr.BackgroundOrientation"
-                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.BackgroundOrientation = v ?? "HORIZONTAL"))" />
-                        </DeviceField>
-                        <DeviceField Label="반복">
-                            <DxCheckBox Checked="@attr.IsMediaLoop"
-                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMediaLoop = v))">반복</DxCheckBox>
-                        </DeviceField>
+                        @* 영상·음악·배경을 카드 셋으로 가른다. 반복은 영상과 음악 모두에 걸리지만 칸이 하나라 영상 카드에 둔다. *@
+                        <div class="fn-devcard">
+                            <h4 class="fn-devcard__head">영상</h4>
+                            <DeviceField Label="영상">
+                                @* 칸이 둘이면 DevExpress 가 두 칸 모두에서 찾는다. 닫힌 칸은 EditFormat 의 {0}(약칭)만 보인다. *@
+                                <DxComboBox Data="@_videos" ValueFieldName="@nameof(MediaPick.Id)"
+                                            EditFormat="{0}"
+                                            Value="@attr.VideoId"
+                                            ValueChanged="@((string? v) => PickVideoAsync(v))"
+                                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
+                                    <Columns>
+                                        <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
+                                        <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
+                                    </Columns>
+                                </DxComboBox>
+                            </DeviceField>
+                            <DeviceField Label="영상 방향">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@IsVertical(attr.VideoOrientation)"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.VideoOrientation = ToAlignment(v)))">@OrientationText(attr.VideoOrientation)</DxCheckBox>
+                            </DeviceField>
+                            <DeviceField Label="반복">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@attr.IsMediaLoop"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMediaLoop = v))">반복</DxCheckBox>
+                            </DeviceField>
+                        </div>
+
+                        <div class="fn-devcard">
+                            <h4 class="fn-devcard__head">음악</h4>
+                            <DeviceField Label="음악">
+                                <DxComboBox Data="@_audios" ValueFieldName="@nameof(MediaPick.Id)"
+                                            EditFormat="{0}"
+                                            Value="@attr.MusicId"
+                                            ValueChanged="@((string? v) => PickMusicAsync(v))"
+                                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto">
+                                    <Columns>
+                                        <DxListEditorColumn FieldName="@nameof(MediaPick.Label)" Caption="약칭" />
+                                        <DxListEditorColumn FieldName="@nameof(MediaPick.Name)" Caption="이름" />
+                                    </Columns>
+                                </DxComboBox>
+                            </DeviceField>
+                            <DeviceField Label="음량">
+                                <NumberTrackBar Value="@(attr.MusicVolume ?? 50)"
+                                                ValueChanged="@((int v) => SetAttributeAsync(a => a.MusicVolume = v))"
+                                                Muted="@attr.IsMuted"
+                                                MutedChanged="@((bool v) => SetAttributeAsync(a => a.IsMuted = v))"
+                                                AriaLabel="음악 음량" />
+                            </DeviceField>
+                        </div>
+
+                        <div class="fn-devcard">
+                            <h4 class="fn-devcard__head">배경</h4>
+                            <DeviceField Label="배경 이미지">
+                                <DxComboBox Data="@_backgrounds" TextFieldName="@nameof(MediaSource.Name)"
+                                            ValueFieldName="@nameof(MediaSource.Id)"
+                                            Value="@attr.BackgroundImageId"
+                                            ValueChanged="@((string? v) => PickBackgroundAsync(v))"
+                                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                            </DeviceField>
+                            <DeviceField Label="배경 방향">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@IsVertical(attr.BackgroundOrientation)"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.BackgroundOrientation = ToAlignment(v)))">@OrientationText(attr.BackgroundOrientation)</DxCheckBox>
+                            </DeviceField>
+                        </div>
                         break;
 
                     case "floorGuide":

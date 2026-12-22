@@ -66,6 +66,13 @@ public partial class DeviceDetailPanel : IDisposable
         new("VERTICAL", "세로"),
     ];
 
+    // 영상·배경 방향 스위치: 켜짐이 세로(VERTICAL)다. 값이 비었거나 낯설면 가로로 본다.
+    private static bool IsVertical(string? alignment) => string.Equals(alignment, "VERTICAL", StringComparison.OrdinalIgnoreCase);
+
+    private static string ToAlignment(bool vertical) => vertical ? "VERTICAL" : "HORIZONTAL";
+
+    private static string OrientationText(string? alignment) => IsVertical(alignment) ? "세로" : "가로";
+
     private static readonly Option[] PhotoEffects =
     [
         new("FADE", "페이드"),
