@@ -1,9 +1,9 @@
 import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import 'portrait_controller.dart';
 import '../../models/device_models.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [영정 페이지 단독 위젯]
 /// 사이니지에 얹어지는 개별 영정 정보 출력 페이지 컴포넌트입니다.
@@ -93,14 +93,11 @@ class _PortraitPageState extends State<PortraitPage> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        // [레이어 1] 배경 동영상
+                        // [레이어 1] 배경 동영상 (영상 없는 경량 빌드에서는 빈 위젯)
                         RotatedBox(
                           quarterTurns: _getVideoTurns(dev),
-                          child: Video(
-                            controller: _controller.playerService.videoController,
-                            fit: BoxFit.cover,
-                            controls: NoVideoControls,
-                          ),
+                          child: _controller.playerService
+                              .buildVideoSurface(fit: BoxFit.cover),
                         ),
                         
                         // [레이어 2] 회전 보정 영정사진 레이아웃
@@ -256,8 +253,8 @@ class _PortraitPageState extends State<PortraitPage> {
     final BoxFit fitMode = (dev?.isMemorialPhotoKeepAspectRatio ?? true) ? BoxFit.contain : BoxFit.fill;
 
     if (path == null) return const Icon(Icons.person, color: Colors.white24, size: 120);
-    if (kIsWeb) return Image.network(path, fit: fitMode, errorBuilder: (c, e, s) => const Icon(Icons.person, color: Colors.white24, size: 120));
-    return Image.file(io.File(path), fit: fitMode, errorBuilder: (c, e, s) => const Icon(Icons.person, color: Colors.white24, size: 120));
+    if (kIsWeb) return Image.network(path, cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: fitMode, errorBuilder: (c, e, s) => const Icon(Icons.person, color: Colors.white24, size: 120));
+    return Image.file(io.File(path), cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: fitMode, errorBuilder: (c, e, s) => const Icon(Icons.person, color: Colors.white24, size: 120));
   }
 
   /// [배경 비디오 90도 회전 비율 매핑 연산기]

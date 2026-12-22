@@ -9,6 +9,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../platform/browser_host.dart';
+import '../player/player_build.dart';
 import 'sha256.dart';
 
 /// [플레이어 새 버전 확인 · 내려받기 · 업데이트 적용 서비스]
@@ -103,11 +104,13 @@ class UpdateService {
     if (Platform.isLinux) {
       final distro = await _linuxDistroTag();
       final arch = await _linuxArch();
+      final variant = PlayerBuild.assetVariant;
       return PlayerTarget(
-        key: '$distro-$arch',
-        label: 'Linux $distro $arch',
+        key: variant.isEmpty ? '$distro-$arch' : '$distro-$variant-$arch',
+        label: 'Linux $distro $arch${variant.isEmpty ? '' : ' (경량)'}',
         distro: distro,
         arch: arch,
+        variant: variant,
       );
     }
     return PlayerTarget(key: 'unsupported', label: Platform.operatingSystem);
@@ -826,6 +829,7 @@ class PlayerTarget {
     required this.label,
     this.distro,
     this.arch,
+    this.variant = '',
   });
 
   /// `windows-x64` · `android` · `ubuntu24-amd64` 같은 식별자
@@ -839,6 +843,10 @@ class PlayerTarget {
 
   /// 리눅스에서만 채워진다 (`amd64` · `arm64`)
   final String? arch;
+
+  /// 빌드 갈래 표식. 영상 없는 경량 빌드는 `novideo`, 정식 빌드는 빈 문자열.
+  /// 이것이 없으면 같은 배포판·아키텍처의 자산 둘이 **함께 걸려** 아무거나 받는다.
+  final String variant;
 
   /// 이 기기에서 설치 파일을 앱이 직접 다룰 수 있는지
   bool get isAndroid => key == 'android';
@@ -869,9 +877,13 @@ class PlayerTarget {
       default:
         // 리눅스. 배포판과 아키텍처가 모두 맞는 `.deb` 만 고른다.
         // `.tar.gz`(수동 설치용) 는 고르지 않는다 — 같은 조건에 둘이 걸린다.
+        // 갈래도 맞아야 한다: 경량 빌드는 이름에 `novideo` 가 **있는** 것만,
+        // 정식 빌드는 **없는** 것만 받는다(docs/player-novideo-build.md 4절).
+        final isNoVideoAsset = name.contains('novideo');
         return name.contains(distro ?? '') &&
             name.contains(arch ?? '') &&
-            name.endsWith('.deb');
+            name.endsWith('.deb') &&
+            isNoVideoAsset == (variant == 'novideo');
     }
   }
 }

@@ -86,7 +86,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
 
       // 로컬 미디어 재생 가동
       // 비디오
-      if (device!.isVideoEnabled && device!.videoId != null) {
+      if (device!.playsVideo && device!.videoId != null) {
         final cachedVideoPath = await _dbService.getSourcePath(device!.videoId!);
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getLocalFile(cachedVideoPath);
@@ -98,7 +98,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
       }
 
       // 오디오(BGM)
-      if (device!.isMusicEnabled && device!.musicId != null) {
+      if (device!.playsMusic && device!.musicId != null) {
         final cachedMusicPath = await _dbService.getSourcePath(device!.musicId!);
         if (cachedMusicPath != null) {
           final cachedLocalMusic = await _cacheManager.getLocalFile(cachedMusicPath);
@@ -146,11 +146,11 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
           deceased = fetchedDeceased;
 
           // 설정 기반 미디어 드라이버 즉각 갱신
-          if (!device!.isMusicEnabled) { await playerService.stopMusic(); localMusicPath = null; }
-          if (!device!.isVideoEnabled) { await playerService.stopVideo(); localVideoPath = null; }
+          if (!device!.playsMusic) { await playerService.stopMusic(); localMusicPath = null; }
+          if (!device!.playsVideo) { await playerService.stopVideo(); localVideoPath = null; }
 
           // 비디오 캐싱 및 갱신
-          if (device!.isVideoEnabled && device!.videoId != null) {
+          if (device!.playsVideo && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final nextVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             if (nextVideoPath != null && !_isDisposed && localVideoPath != nextVideoPath) {
@@ -160,7 +160,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
           }
 
           // 음악 캐싱 및 갱신
-          if (device!.isMusicEnabled && device!.musicId != null) {
+          if (device!.playsMusic && device!.musicId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.musicId!);
             final nextMusicPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             if (nextMusicPath != null && !_isDisposed && localMusicPath != nextMusicPath) {
@@ -198,7 +198,7 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
         } else {
           debugPrint('[PortraitController] [Background Sync] 변동 사항 없음 -> 기존 뷰 유지');
           // 볼륨 및 음소거 설정 최종 갱신 대응
-          if (device!.isMusicEnabled && localMusicPath != null) {
+          if (device!.playsMusic && localMusicPath != null) {
             await playerService.updateMusicVolume(device!.musicVolume, isMuted: device!.isMuted);
           }
         }
@@ -218,8 +218,8 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
   bool _hasMissingMedia() {
     final d = device;
     if (d == null) return false;
-    if (d.isVideoEnabled && d.videoId != null && localVideoPath == null) return true;
-    if (d.isMusicEnabled && d.musicId != null && localMusicPath == null) return true;
+    if (d.playsVideo && d.videoId != null && localVideoPath == null) return true;
+    if (d.playsMusic && d.musicId != null && localMusicPath == null) return true;
     if (d.isBackgroundImageEnabled && (d.backgroundImageUrl?.isNotEmpty ?? false) && localBackgroundPath == null) return true;
     final dec = deceased;
     if (dec == null) return false;

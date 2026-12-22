@@ -28,7 +28,22 @@
 #   PLAYER_DEB_DEPENDS   Depends 줄 전체
 #   PLAYER_DEB_ARCH      dpkg 아키텍처 (기본: dpkg --print-architecture)
 #   PLAYER_OS_RELEASE    배포판을 읽을 파일 (기본: /etc/os-release)
+#   PLAYER_NO_VIDEO      1 이면 영상 없는 경량 빌드로 본다 (아래 참고)
 #   DEB_MAINTAINER       패키지 관리자 주소
+#
+#
+# ── 영상 없는 경량 빌드 (PLAYER_NO_VIDEO=1) ──────────────────
+#
+# libmpv 를 Depends 에서 빼고 파일 이름에 `-novideo` 를 붙인다.
+#   funeralv2-player_<버전>_debian12-novideo_arm64.deb
+#
+# **dpkg 패키지 이름은 그대로 `funeralv2-player` 다.** 바꾸면 앱이 스스로 받은
+# 새 판을 apply-update 가 거부하고(패키지 이름을 검증한다) 갈아끼우기도 안 된다.
+# 갈래를 가리는 일은 받는 쪽이 한다 — update_service.dart 의 PlayerTarget.variant.
+# 까닭은 docs/player-novideo-build.md 4절.
+#
+# 이 스크립트는 **빌드 산출물이 정말 영상 없는 것인지 확인하지 않는다.**
+# 만드는 길은 packaging/build_novideo.sh 하나로 두는 편이 안전하다.
 #
 # 뒤의 둘은 판별 결과를 확인해 볼 수 있게 열어 둔 것이다.
 #   PLAYER_DEB_ARCH=arm64 PLAYER_OS_RELEASE=/tmp/os bash packaging/build_deb.sh 1.0.0
@@ -43,6 +58,12 @@ DIST="$ROOT/dist"
 
 PKG_NAME="funeralv2-player"
 ARCH="${PLAYER_DEB_ARCH:-$(dpkg --print-architecture)}"
+
+# 영상 없는 경량 빌드인가. `1` 과 `true` 를 모두 받는다.
+case "${PLAYER_NO_VIDEO:-}" in
+  1|true|TRUE|yes) NO_VIDEO=1 ;;
+  *)               NO_VIDEO=0 ;;
+esac
 
 # Flutter 의 리눅스 출력 폴더는 **dpkg 아키텍처 이름과 다르다.**
 #   dpkg   : amd64 / arm64
@@ -91,6 +112,13 @@ detect_target() {
   # 전환 이전 이름. Ubuntu 22.04 · Debian 12 가 여기에 든다.
   local deps_pre='libmpv1, libgtk-3-0, libepoxy0, libsqlite3-0, cage, wlr-randr'
 
+  # 영상이 없는 빌드는 libmpv 를 링크하지 않으므로 의존에서도 뺀다.
+  # 이것이 이 갈래의 목표다 — 들어 있으면 apt 가 ffmpeg 꾸러미를 통째로 끌고 온다.
+  if [ "$NO_VIDEO" = 1 ]; then
+    deps_t64='libgtk-3-0t64, libepoxy0, libsqlite3-0, cage, wlr-randr'
+    deps_pre='libgtk-3-0, libepoxy0, libsqlite3-0, cage, wlr-randr'
+  fi
+
   case "$id:$ver" in
     debian:12*)  DISTRO_TAG='debian12'; DEPENDS="$deps_pre" ;;
     debian:13*)  DISTRO_TAG='debian13'; DEPENDS="$deps_t64" ;;
@@ -104,11 +132,23 @@ detect_target() {
   # 명시로 준 값이 있으면 그것을 쓴다.
   DISTRO_TAG="${PLAYER_DISTRO_TAG:-$DISTRO_TAG}"
   DEPENDS="${PLAYER_DEB_DEPENDS:-$DEPENDS}"
+
+  # 갈래 표식은 배포판 태그 뒤에 붙인다 — 파일 이름의 자리를 늘리지 않으려는 것이고,
+  # 받는 쪽은 `novideo` 라는 낱말만 본다.
+  if [ "$NO_VIDEO" = 1 ]; then
+    case "$DISTRO_TAG" in
+      *novideo*) ;;
+      *) DISTRO_TAG="${DISTRO_TAG}-novideo" ;;
+    esac
+  fi
 }
 
 detect_target
 echo "대상: $DISTRO_TAG / $ARCH"
 echo "의존: $DEPENDS"
+if [ "$NO_VIDEO" = 1 ]; then
+  echo "갈래: 영상·추모곡 없는 경량 빌드 (libmpv 의존 없음)"
+fi
 
 # tar.gz 의 README 에 넣을 apt 설치 줄 (Depends 를 그대로 쓴다)
 APT_LINE="sudo apt install -y $(echo "$DEPENDS" | sed 's/,//g')"
@@ -297,6 +337,15 @@ write_apply_update "$DEB_ROOT/usr/lib/$PKG_NAME/apply-update"
 
 INSTALLED_SIZE="$(du -sk "$DEB_ROOT" | cut -f1)"
 
+DESC_VARIANT=''
+if [ "$NO_VIDEO" = 1 ]; then
+  DESC_VARIANT='
+ .
+ 영상 없는 경량 빌드다. 배경 영상과 추모곡(BGM)을 재생하지 않는다 -
+ 리눅스에서는 둘이 같은 libmpv 를 쓰기 때문이다. 이미지와 글자만 쓰는
+ 영정(FUNERAL_PORTRAIT) 호실안내(ROOM_GUIDE) 역할을 1GB 급 장비에 올릴 때 쓴다.'
+fi
+
 cat > "$DEB_ROOT/DEBIAN/control" <<CONTROL
 Package: $PKG_NAME
 Version: $VERSION
@@ -312,7 +361,7 @@ Description: 장례식장 사이니지 플레이어 ($DISTRO_TAG)
  한글 폰트는 앱에 번들되어 있어 별도 설치가 필요 없다.
  .
  이 패키지는 $DISTRO_TAG 에서 빌드했다. Flutter 리눅스 빌드는 빌드한 곳의
- glibc 를 요구하므로 더 낮은 버전의 배포판에서는 실행되지 않는다.
+ glibc 를 요구하므로 더 낮은 버전의 배포판에서는 실행되지 않는다.$DESC_VARIANT
 CONTROL
 
 echo "/etc/default/$PKG_NAME" > "$DEB_ROOT/DEBIAN/conffiles"

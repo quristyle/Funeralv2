@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 import '../models/device_models.dart';
 import '../services/display/debug_overlay_service.dart';
 import '../services/player/media_player_service.dart';
@@ -56,13 +55,11 @@ class PlayerShell extends StatelessWidget {
                     fit: StackFit.expand, // 자식 위젯들이 부모 가로세로를 가득 채우도록 스택 레이아웃 확장
                     children: [
                       // [레이어 1] 백그라운드 루프 비디오
-                      if (device.isVideoEnabled)
+                      if (device.playsVideo)
                         RotatedBox(
                           quarterTurns: _getVideoTurns(device), // 영상 원본 방향에 맞추어 보정 회전
-                          child: Video(
-                            controller: playerService.videoController,
+                          child: playerService.buildVideoSurface(
                             fit: BoxFit.fill, // 빈틈없이 늘려 채우기
-                            controls: NoVideoControls, // MPV 비디오 기본 컨트롤 컨트롤 바 숨김
                           ),
                         ),
 

@@ -105,7 +105,10 @@
   같아야 한다**는 것과 **라우팅 소유권이 DB 에서 `@page` 로 뒤집힌 것**.
 - `funeralv2_player/` — Flutter 빈소 디스플레이 플레이어. OS 설치본(태그 → release.yml)과 별도로
   **브라우저판**이 포털 `/player/?device=장비코드` 에 실린다(deploy.yml 의 `build-player-web` →
-  포털 이미지 `wwwroot/player`, main 을 따른다). 브라우저별 띄우는 명령은 「플레이어 다운로드」 화면의 브라우저 탭
+  포털 이미지 `wwwroot/player`, main 을 따른다). 브라우저별 띄우는 명령은 「플레이어 다운로드」 화면의 브라우저 탭.
+  **영상을 들어낸 경량 갈래**도 있다(X96 Mini 같은 1GB arm64 보드) — 리눅스는 영상이
+  S/W 디코딩 고정이라 그런 장비에서 못 돌고, 영상을 끄는 설정만으로는 libmpv 가 그대로
+  링크된다: [docs/player-novideo-build.md](docs/player-novideo-build.md)
 - `admin/` — **운영 제어판** (:5558, `admin.jsini.co.kr`). 운영 MSA 컨테이너를
   켜고 · 끄고 · 다시 시작하고 · 로그를 본다. 도커 소켓을 직접 읽는다.
   **이 저장소의 무엇도 참조하지 않는다** — 쓸 일이 생기는 순간이 곧 다른 것이
@@ -261,6 +264,10 @@ nginx 설정 정본은 [deploy/nginx/](deploy/nginx/) 에 있다 — Blazor 회�
   폐쇄망 DB(HHIP_MM Oracle)에 못 붙어도 열리는 길
 - [docs/projmng-scheduler-schema.md](docs/projmng-scheduler-schema.md) — 프로젝트 일정표가
   쓰는 표(`projmng.dev_wbs` — **WBS 와 같은 표**)와 곁 표·공통코드의 운영 스키마
+- [docs/player-novideo-build.md](docs/player-novideo-build.md) — 영상 없는 경량 플레이어:
+  런타임 if 가 아니라 **엔트리포인트·pubspec·Depends 세 겹**을 끊는 까닭 ·
+  추모곡도 함께 빠지는 사정(리눅스는 둘이 같은 libmpv) · 자산 이름과 갈래 고르기 ·
+  글꼴·이미지 디코드 상한으로 1GB 장비를 버티는 길
 - [docs/spa-migration-analysis.md](docs/spa-migration-analysis.md) — 현재 시스템의
   SPA 전환 시 기술적 문제 요소 및 영향도 분석
 - [docs/k-exaone-translation-research.md](docs/k-exaone-translation-research.md) — K-EXAONE API

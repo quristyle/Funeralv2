@@ -12,6 +12,8 @@ name: release
 #   funeralv2_player-<ver>-ubuntu24-amd64.tar.gz
 #   funeralv2-player_<ver>_ubuntu24_arm64.deb           Ubuntu 24.04 arm64 (Jetson 등)
 #   funeralv2_player-<ver>-ubuntu24-arm64.tar.gz
+#   funeralv2-player_<ver>_debian12-novideo_arm64.deb  X96 Mini 등 1GB 저사양 (영상 없음)
+#   funeralv2_player-<ver>-debian12-novideo-arm64.tar.gz
 #   funeralv2_player-<ver>-android-<서명>signed.apk     Android TV 박스 · 태블릿
 #
 #
@@ -247,6 +249,61 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/*
 
+  # ------------------------------- 저사양 arm64 경량 빌드 (Debian 12 · 영상 없음)
+  #
+  # X96 Mini(Amlogic S905W · A53 1.2GHz x4 · 1GB RAM · Armbian bookworm) 처럼
+  # 영상을 돌릴 수 없는 장비용. 리눅스는 media_kit 의 H/W 렌더링 경로가 깨져
+  # S/W 디코딩 고정인데(Pi 4 에서 CPU 약 310%), S905W 는 그 절반 성능이라
+  # 아예 영상 엔진을 들어낸다. libmpv 가 바이너리와 .deb 의존에서 모두 사라진다.
+  #
+  # 그래서 **libmpv-dev 를 설치하지 않는다** — 넣으면 실수로 링크되어도 빌드가
+  # 통과해 버리고, 이 갈래의 존재 이유가 조용히 무너진다.
+  # bookworm 은 GCC 12 라 libstdc++-12-dev 다(trixie 는 14, noble 은 13).
+  #
+  # 자세한 근거는 docs/player-novideo-build.md.
+  linux-debian12-novideo-arm64:
+    runs-on: ubuntu-24.04-arm
+    container: debian:bookworm
+    steps:
+      - name: 빌드 의존성 설치
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends             git curl ca-certificates unzip xz-utils zip file dpkg-dev             clang cmake ninja-build pkg-config             libgtk-3-dev liblzma-dev libstdc++-12-dev libepoxy-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Flutter SDK 설치
+        # arm64 는 공식 아카이브가 없어 git clone 으로 설치한다 (debian13 job 과 같다).
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION"             https://github.com/flutter/flutter.git /opt/flutter
+          git config --global --add safe.directory /opt/flutter
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo /opt/flutter/bin >> "$GITHUB_PATH"
+
+      - name: 버전 결정
+        id: ver
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v*) echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT" ;;
+            *)  echo "v=0.0.0-dev"            >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: 빌드 · 패키징 (영상 없는 경량)
+        # 이 스크립트가 pubspec 에서 media_kit·조선 글꼴을 걷어내고 빌드한 뒤,
+        # 산출물에 libmpv 가 남아 있지 않은지 확인하고 .deb 까지 만든다.
+        # /etc/os-release 가 debian:12 라 이름은 debian12-novideo 가 된다.
+        env:
+          PLAYER_BUILD_NUMBER: ${{ github.run_number }}
+        run: bash packaging/build_novideo.sh "${{ steps.ver.outputs.v }}"
+
+      - name: 만들어진 것 확인
+        run: ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian12-novideo-arm64
+          path: dist/*
+
   # ------------------------------------------------------------- Android TV
   #
   # TV 박스·태블릿용 APK. 하나로 모든 ABI(arm64·armv7·x86_64)를 담는다 —
@@ -362,7 +419,7 @@ jobs:
 
   # ---------------------------------------------------------------- Release
   release:
-    needs: [windows, linux-debian13-arm64, linux-ubuntu24, android]
+    needs: [windows, linux-debian13-arm64, linux-ubuntu24, linux-debian12-novideo-arm64, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -426,6 +483,17 @@ jobs:
             sudo systemctl disable --now gdm3
             sudo systemctl set-default multi-user.target
             ```
+
+            **저사양 arm64 보드 (X96 Mini 등 · Debian 12 bookworm · 영상 없음)**
+
+            ```
+            sudo apt install ./funeralv2-player_<버전>_debian12-novideo_arm64.deb
+            sudo reboot
+            ```
+
+            > 영상과 추모곡(BGM)을 재생하지 않는 경량 빌드다 — 리눅스에서는 둘이 같은
+            > libmpv 를 쓴다. 이미지와 글자만 쓰는 영정·호실안내 역할에만 쓸 것.
+            > libmpv 를 의존하지 않아 설치 용량도 작다.
 
             **Windows 10/11 x64**
 

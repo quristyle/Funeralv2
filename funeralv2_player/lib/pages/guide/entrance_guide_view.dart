@@ -5,6 +5,7 @@ import '../player_shell.dart';
 import 'entrance_guide_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [입구 종합 안내 뷰 위젯 (ENTRANCE_GUIDE)]
 /// 장례식장 로비나 층별 입구에 배치되는 대형 사이니지 화면입니다.
@@ -420,17 +421,19 @@ class EntranceGuideContent extends StatelessWidget {
         child: (localPath != null && localPath.isNotEmpty && !kIsWeb)
             ? Image.file(
                 io.File(localPath),
+                cacheWidth: PlayerImageBudget.maxDecodeWidth,
                 fit: BoxFit.cover,
                 errorBuilder: (c, e, s) => hasNetworkUrl
                     ? Image.network(
                         "$serverBaseUrl$photoUrl",
+                        cacheWidth: PlayerImageBudget.maxDecodeWidth,
                         fit: BoxFit.cover,
                         errorBuilder: (c, e, s) => _buildPlaceholderPhoto(),
                       )
                     : _buildPlaceholderPhoto(),
               )
             : hasNetworkUrl
-                ? Image.network("$serverBaseUrl$photoUrl", fit: BoxFit.cover, errorBuilder: (c, e, s) => _buildPlaceholderPhoto())
+                ? Image.network("$serverBaseUrl$photoUrl", cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.cover, errorBuilder: (c, e, s) => _buildPlaceholderPhoto())
                 : _buildPlaceholderPhoto(),
       ),
     );

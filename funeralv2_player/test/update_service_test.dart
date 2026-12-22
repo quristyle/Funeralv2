@@ -123,6 +123,40 @@ void main() {
           'funeralv2-player_1.0.0_ubuntu24_amd64.deb');
     });
 
+    test('경량(novideo) 빌드는 같은 배포판의 영상판 자산을 집지 않는다', () {
+      // 이름만 보면 debian12 · arm64 · .deb 가 둘 다 맞아 아무거나 집어 간다.
+      // 영상판을 받은 경량 장비는 libmpv 가 없어 **뜨지도 않는다.**
+      final both = [
+        _asset('funeralv2-player_1.0.0_debian12_arm64.deb'),
+        _asset('funeralv2-player_1.0.0_debian12-novideo_arm64.deb'),
+      ];
+      const lite = PlayerTarget(
+          key: 'debian12-novideo-arm64',
+          label: 'Linux',
+          distro: 'debian12',
+          arch: 'arm64',
+          variant: 'novideo');
+      expect(lite.pick(both)!.name,
+          'funeralv2-player_1.0.0_debian12-novideo_arm64.deb');
+
+      const full = PlayerTarget(
+          key: 'debian12-arm64',
+          label: 'Linux',
+          distro: 'debian12',
+          arch: 'arm64');
+      expect(full.pick(both)!.name, 'funeralv2-player_1.0.0_debian12_arm64.deb');
+    });
+
+    test('경량 빌드는 제 갈래 자산이 없으면 아무것도 고르지 않는다', () {
+      const lite = PlayerTarget(
+          key: 'debian13-novideo-arm64',
+          label: 'Linux',
+          distro: 'debian13',
+          arch: 'arm64',
+          variant: 'novideo');
+      expect(lite.pick(assets), isNull);
+    });
+
     test('리눅스는 tar.gz 를 고르지 않는다 (수동 설치용이다)', () {
       const target = PlayerTarget(
           key: 'debian13-arm64',

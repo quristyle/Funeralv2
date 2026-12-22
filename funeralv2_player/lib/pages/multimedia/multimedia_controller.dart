@@ -68,7 +68,7 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
       deceased = await _dbService.getDeceasedByDeviceCode(deviceCode);
 
       // 로컬 비디오 캐시 구동
-      if (device!.isVideoEnabled && device!.videoId != null) {
+      if (device!.playsVideo && device!.videoId != null) {
         final cachedVideoPath = await _dbService.getSourcePath(device!.videoId!);
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getCachedFileByPath(serverBaseUrl, cachedVideoPath);
@@ -79,7 +79,7 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
       }
 
       // 로컬 오디오(BGM) 캐시 구동
-      if (device!.isMusicEnabled && device!.musicId != null) {
+      if (device!.playsMusic && device!.musicId != null) {
         final cachedMusicPath = await _dbService.getSourcePath(device!.musicId!);
         if (cachedMusicPath != null) {
           final cachedLocalMusic = await _cacheManager.getCachedFileByPath(serverBaseUrl, cachedMusicPath);
@@ -154,7 +154,7 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
           deceased = fetchedDeceased;
 
           // 비디오 재생 갱신
-          if (device!.isVideoEnabled && device!.videoId != null) {
+          if (device!.playsVideo && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final localVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             if (localVideoPath != null && !_isDisposed) {
@@ -165,7 +165,7 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
           }
 
           // 오디오 BGM 갱신
-          if (device!.isMusicEnabled && device!.musicId != null) {
+          if (device!.playsMusic && device!.musicId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.musicId!);
             final localMusicPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             if (localMusicPath != null && !_isDisposed) {
@@ -195,7 +195,7 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
         } else {
           debugPrint('[MultimediaController] [Background Sync] 변동 사항 없음 -> 기존 뷰 유지');
           // 볼륨 및 음소거 설정 최종 갱신 대응
-          if (device!.isMusicEnabled) {
+          if (device!.playsMusic) {
             await playerService.updateMusicVolume(device!.musicVolume, isMuted: device!.isMuted);
           }
         }

@@ -5,6 +5,7 @@ import 'portrait_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
 import '../player_shell.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [영정 메인 뷰 위젯 (FUNERAL_PORTRAIT)]
 /// 사이니지에 얹어지는 영정 전용 화면 뷰입니다.
@@ -305,6 +306,7 @@ class PortraitContent extends StatelessWidget {
     if (localPath != null && !kIsWeb) {
       return Image.file(
         io.File(localPath),
+        cacheWidth: PlayerImageBudget.maxDecodeWidth,
         fit: BoxFit.fill,
         errorBuilder: (c, e, s) => _buildNetworkImage(networkUrl),
       );
@@ -317,6 +319,7 @@ class PortraitContent extends StatelessWidget {
     final fullUrl = url.startsWith('http') ? url : '$serverBaseUrl$url';
     return Image.network(
       fullUrl,
+      cacheWidth: PlayerImageBudget.maxDecodeWidth,
       fit: BoxFit.fill,
       errorBuilder: (c, e, s) => const SizedBox(),
     );
@@ -357,12 +360,14 @@ class PortraitContent extends StatelessWidget {
     if (kIsWeb) {
       return Image.network(
         path,
+        cacheWidth: PlayerImageBudget.maxDecodeWidth,
         fit: BoxFit.fill,
         errorBuilder: (c, e, s) => const SizedBox(),
       );
     }
     return Image.file(
       io.File(path),
+      cacheWidth: PlayerImageBudget.maxDecodeWidth,
       fit: BoxFit.fill,
       errorBuilder: (c, e, s) => const SizedBox(),
     );
@@ -523,6 +528,7 @@ class PortraitContent extends StatelessWidget {
     if (kIsWeb) {
       return Image.network(
         path,
+        cacheWidth: PlayerImageBudget.maxDecodeWidth,
         fit: fitMode,
         alignment: alignment,
         errorBuilder: (c, e, s) => placeholder,
@@ -530,6 +536,7 @@ class PortraitContent extends StatelessWidget {
     }
     return Image.file(
       io.File(path),
+      cacheWidth: PlayerImageBudget.maxDecodeWidth,
       fit: fitMode,
       alignment: alignment,
       errorBuilder: (c, e, s) => placeholder,

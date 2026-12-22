@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../player/player_build.dart';
+
 /// 설정 화면 「글꼴」의 선택지.
 ///
 /// 「시스템」은 OS 글꼴이 아니라 지금까지 쓰던 앱 기본 글꼴(번들 NanumGothic)이다 —
@@ -20,8 +22,18 @@ enum PlayerFont {
   /// pubspec 의 family 이름. null 이면 테마 기본 글꼴을 그대로 쓴다.
   final String? family;
 
-  static PlayerFont fromKey(String? key) =>
-      PlayerFont.values.firstWhere((f) => f.key == key, orElse: () => PlayerFont.system);
+  /// 이 빌드에 글꼴 파일이 실려 있는가. 경량 빌드는 조선 글꼴 3종(36MB)을 빼므로
+  /// 「시스템」만 남는다 — 없는 글꼴을 고르면 글자가 두부(□)가 된다.
+  bool get available => family == null || !PlayerBuild.liteFonts;
+
+  /// 이 빌드에서 고를 수 있는 것만.
+  static List<PlayerFont> get availableValues =>
+      PlayerFont.values.where((f) => f.available).toList();
+
+  /// 저장된 값이 이 빌드에 없는 글꼴이면 「시스템」으로 돌린다 —
+  /// 정식 빌드에서 명조를 골라 둔 기기를 경량 빌드로 갈아끼운 경우가 여기다.
+  static PlayerFont fromKey(String? key) => PlayerFont.values
+      .firstWhere((f) => f.key == key && f.available, orElse: () => PlayerFont.system);
 }
 
 /// 표출 화면 글꼴 선택. 저장하는 즉시 [current] 를 듣는 화면이 다시 그려진다.

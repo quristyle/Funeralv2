@@ -61,7 +61,7 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
       deceased = cachedDeceased;
 
       // 로컬 비디오 캐시 즉시 재생
-      if (device!.isVideoEnabled && device!.videoId != null) {
+      if (device!.playsVideo && device!.videoId != null) {
         final cachedVideoPath = await _dbService.getSourcePath(device!.videoId!);
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getLocalFile(cachedVideoPath);
@@ -114,7 +114,7 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
           deceased = fetchedDeceased;
 
           // 백그라운드 비디오 갱신
-          if (device!.isVideoEnabled && device!.videoId != null) {
+          if (device!.playsVideo && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final nextVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             if (nextVideoPath != null && !_isDisposed && localVideoPath != nextVideoPath) {
@@ -152,7 +152,7 @@ class RoomGuideController extends ChangeNotifier with DeviceAutoSync {
   bool _hasMissingMedia() {
     final d = device;
     if (d == null) return false;
-    if (d.isVideoEnabled && d.videoId != null && localVideoPath == null) return true;
+    if (d.playsVideo && d.videoId != null && localVideoPath == null) return true;
     final photoUrl = deceased?.displayPhotoUrl;
     return photoUrl != null && photoUrl.isNotEmpty && deceasedPhotoPath == null;
   }

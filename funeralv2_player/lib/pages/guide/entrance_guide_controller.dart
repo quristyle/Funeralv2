@@ -90,7 +90,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
       }
 
       // 로컬 비디오 캐시 재생 가동
-      if (device!.isVideoEnabled && device!.videoId != null) {
+      if (device!.playsVideo && device!.videoId != null) {
         final cachedVideoPath = await _dbService.getSourcePath(device!.videoId!);
         if (cachedVideoPath != null) {
           final cachedLocalVideo = await _cacheManager.getLocalFile(cachedVideoPath);
@@ -150,7 +150,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
           }
 
           // 비디오 재생 갱신
-          if (device!.isVideoEnabled && device!.videoId != null) {
+          if (device!.playsVideo && device!.videoId != null) {
             final sourcePath = await _apiService.fetchSourcePath(serverBaseUrl, device!.videoId!);
             final localVideoPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, sourcePath);
             // 같은 영상이면 다시 틀지 않는다. 고인 정보만 바뀌어도 이 길을 타므로 매번 틀면 영상이 처음으로 돌아간다.
@@ -182,7 +182,7 @@ class EntranceGuideController extends ChangeNotifier with DeviceAutoSync {
   bool _hasMissingMedia() {
     final d = device;
     if (d == null) return false;
-    if (d.isVideoEnabled && d.videoId != null && _localVideoPath == null) return true;
+    if (d.playsVideo && d.videoId != null && _localVideoPath == null) return true;
     return guideRooms.any((room) {
       final dec = room.deceasedDetail;
       final photoUrl = dec?.displayPhotoUrl;

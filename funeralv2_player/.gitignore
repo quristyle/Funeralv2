@@ -50,3 +50,6 @@ app.*.map.json
 /macos/
 
 .metadata
+# packaging/build_novideo.sh 가 빌드 동안만 두는 원본 사본. 중간에 죽으면 남는다.
+/pubspec.yaml.novideo-backup
+/pubspec.lock.novideo-backup

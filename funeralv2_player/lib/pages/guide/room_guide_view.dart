@@ -5,6 +5,7 @@ import '../player_shell.dart';
 import 'room_guide_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [층별/호실 안내 뷰 위젯 (ROOM_GUIDE)]
 /// 장비 데이터 및 미디어를 로드하여 공통 셸(`PlayerShell`) 위에 비율 고정 콘텐츠를 렌더링합니다.
@@ -240,8 +241,8 @@ class RoomGuideContent extends StatelessWidget {
       child: path == null
           ? placeholder
           : kIsWeb
-              ? Image.network(path, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => placeholder)
-              : Image.file(io.File(path), fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => placeholder),
+              ? Image.network(path, cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => placeholder)
+              : Image.file(io.File(path), cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.contain, errorBuilder: (context, error, stackTrace) => placeholder),
     );
   }
 

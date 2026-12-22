@@ -12,6 +12,7 @@ import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
 import '../services/platform/browser_host.dart';
+import '../services/player/player_build.dart';
 import '../services/update/update_service.dart';
 import '../widgets/signage_viewport.dart';
 import '../widgets/update_dialog.dart';
@@ -398,7 +399,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final build = info.buildNumber.trim();
       version = build.isEmpty ? info.version : '${info.version} (빌드 $build)';
     }
-    return '$version · ${_platformName()} ${_buildMode()}';
+    final variant = PlayerBuild.label;
+    return '$version · ${_platformName()} ${_buildMode()}'
+        '${variant == null ? '' : ' · $variant'}';
   }
 
   static String _platformName() {
@@ -782,8 +785,8 @@ class SettingsContent extends StatelessWidget {
           const SizedBox(height: 12),
           Row(
             children: [
-              for (final font in PlayerFont.values) ...[
-                if (font != PlayerFont.values.first) const SizedBox(width: 12),
+              for (final font in PlayerFont.availableValues) ...[
+                if (font != PlayerFont.availableValues.first) const SizedBox(width: 12),
                 _buildFontButton(font, current, isPortrait: isPortrait),
               ],
             ],

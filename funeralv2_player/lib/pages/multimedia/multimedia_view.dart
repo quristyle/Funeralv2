@@ -5,6 +5,7 @@ import '../player_shell.dart';
 import 'multimedia_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [멀티미디어 추모 롤링 뷰 위젯 (MULTIMEDIA)]
 /// 빈소 안쪽에 조문객들이 고인의 생전 추억을 돌아볼 수 있도록 설치하는 추모 액자 사이니지 화면입니다.
@@ -147,8 +148,8 @@ class MultimediaContent extends StatelessWidget {
     }
 
     final Widget image = kIsWeb
-        ? Image.network(path, fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox())
-        : Image.file(io.File(path), fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox());
+        ? Image.network(path, cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox())
+        : Image.file(io.File(path), cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox());
 
     return SizedBox.expand(
       child: RotatedBox(quarterTurns: turns, child: image),
@@ -218,9 +219,11 @@ class MultimediaContent extends StatelessWidget {
         key: key,
         child: Image.file(
           io.File(localPath),
+          cacheWidth: PlayerImageBudget.maxDecodeWidth,
           fit: fit,
           errorBuilder: (c, e, s) => Image.network(
             networkUrl,
+            cacheWidth: PlayerImageBudget.maxDecodeWidth,
             fit: fit,
             errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 100, color: Colors.white10),
           ),
@@ -232,6 +235,7 @@ class MultimediaContent extends StatelessWidget {
       key: key,
       child: Image.network(
         networkUrl,
+        cacheWidth: PlayerImageBudget.maxDecodeWidth,
         fit: fit,
         errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 100, color: Colors.white10),
       ),

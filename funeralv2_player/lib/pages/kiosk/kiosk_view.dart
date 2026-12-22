@@ -5,6 +5,7 @@ import '../player_shell.dart';
 import 'kiosk_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
+import '../../widgets/player_image_budget.dart';
 
 /// [종합 안내 키오스크 뷰 위젯 (KIOSK)]
 /// 방문 조문객들을 위한 터치 스크린 방식의 종합 안내판 화면입니다.
@@ -853,10 +854,12 @@ class _KioskContentState extends State<KioskContent> {
         child: (localPath != null && localPath.isNotEmpty && !kIsWeb)
             ? Image.file(
                 io.File(localPath),
+                cacheWidth: PlayerImageBudget.maxDecodeWidth,
                 fit: BoxFit.cover,
                 errorBuilder: (c, e, s) => hasNetworkUrl
                     ? Image.network(
                         "${widget.serverBaseUrl}$photoUrl",
+                        cacheWidth: PlayerImageBudget.maxDecodeWidth,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
                       )
@@ -865,6 +868,7 @@ class _KioskContentState extends State<KioskContent> {
             : hasNetworkUrl
                 ? Image.network(
                     "${widget.serverBaseUrl}$photoUrl",
+                    cacheWidth: PlayerImageBudget.maxDecodeWidth,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
                   )
@@ -1030,9 +1034,11 @@ class _KioskContentState extends State<KioskContent> {
                     child: (localPath != null && localPath.isNotEmpty && !kIsWeb)
                         ? Image.file(
                             io.File(localPath),
+                            cacheWidth: PlayerImageBudget.maxDecodeWidth,
                             fit: BoxFit.contain,
                             errorBuilder: (c, e, s) => Image.network(
                               "${widget.serverBaseUrl}$photoUrl",
+                              cacheWidth: PlayerImageBudget.maxDecodeWidth,
                               fit: BoxFit.contain,
                               errorBuilder: (context, error, stackTrace) => const Center(
                                 child: Icon(Icons.broken_image, size: 80, color: Colors.white24),
@@ -1041,6 +1047,7 @@ class _KioskContentState extends State<KioskContent> {
                           )
                         : Image.network(
                             "${widget.serverBaseUrl}$photoUrl",
+                            cacheWidth: PlayerImageBudget.maxDecodeWidth,
                             fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) => const Center(
                               child: Icon(Icons.broken_image, size: 80, color: Colors.white24),

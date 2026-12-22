@@ -43,9 +43,14 @@ dependencies:
   path: ^1.9.0
   sqflite_common_ffi: ^2.3.3
   sqflite_common_ffi_web: ^0.4.3+1
+  # >>> media-engine
+  # 영상·추모곡 엔진. `packaging/build_novideo.sh` 가 **이 표식 사이를 지운 채** 빌드해
+  # libmpv 의존을 바이너리와 .deb 에서 통째로 걷어낸다 — 플러그인 등록 코드는
+  # 엔트리포인트가 아니라 이 pubspec 에서 생성되기 때문이다(docs/player-novideo-build.md).
   media_kit: ^1.1.10
   media_kit_video: ^1.2.4
   media_kit_libs_video: ^1.0.4
+  # <<< media-engine
   package_info_plus: ^10.2.1
   # 브라우저판(web)에서만 쓴다 — 브라우저 이름·화면 켜 두기·새로고침. 다른 OS 빌드에는 안 실린다.
   web: ^1.1.0
@@ -82,8 +87,10 @@ flutter:
         - asset: assets/fonts/NanumGothic.ttf
         - asset: assets/fonts/NanumGothicBold.ttf
           weight: 700
+    # >>> chosun-fonts
     # 설정 화면 「글꼴」의 명조1·명조2·명조3. 조선일보사 무료 배포 글꼴이라
     # 원본 그대로 실어야 한다(수정 금지 조건) — 서브셋으로 줄이지 않는다.
+    # 셋이 36MB 라 경량 빌드는 표식 사이를 지워 통째로 뺀다(PLAYER_LITE_FONTS=1).
     - family: ChosunMyeongjo
       fonts:
         - asset: assets/fonts/chosun_nm.ttf
@@ -93,6 +100,7 @@ flutter:
     - family: ChosunGulgeunMyeongjo
       fonts:
         - asset: assets/fonts/chosun_km.ttf
+    # <<< chosun-fonts
 
   # To add assets to your application, add an assets section, like this:
   # assets:
