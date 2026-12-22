@@ -142,16 +142,14 @@
 .fn-card__name-link {
   display: inline-block;
   color: var(--jsini-accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--jsini-accent) 42%, transparent);
-  text-underline-offset: 0.18em;
+  text-decoration: none;
   cursor: pointer;
-  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .fn-card__name-link:hover {
   color: var(--jsini-accent);
-  text-decoration-color: currentColor;
+  text-decoration: none;
 }
 
 .fn-card__name-link:focus-visible {
@@ -544,17 +542,15 @@
 .fn-other-device-card__name-link,
 a.fn-other-device-card__name {
   color: var(--jsini-accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--jsini-accent) 42%, transparent);
-  text-underline-offset: 0.18em;
+  text-decoration: none;
   cursor: pointer;
-  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .fn-other-device-card__name-link:hover,
 a.fn-other-device-card__name:hover {
   color: var(--jsini-accent);
-  text-decoration-color: currentColor;
+  text-decoration: none;
 }
 
 .fn-other-device-card__name-link:focus-visible,
@@ -1320,17 +1316,15 @@ a.fn-other-device-card__name:focus-visible {
 .fn-device-card__name-link,
 a.fn-device-card__name {
   color: var(--jsini-accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--jsini-accent) 42%, transparent);
-  text-underline-offset: 0.18em;
+  text-decoration: none;
   cursor: pointer;
-  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  transition: color 0.15s ease;
 }
 
 .fn-device-card__name-link:hover,
 a.fn-device-card__name:hover {
   color: var(--jsini-accent);
-  text-decoration-color: currentColor;
+  text-decoration: none;
 }
 
 .fn-device-card__name-link:focus-visible,
