@@ -53,3 +53,11 @@ app.*.map.json
 # packaging/build_novideo.sh 가 빌드 동안만 두는 원본 사본. 중간에 죽으면 남는다.
 /pubspec.yaml.novideo-backup
 /pubspec.lock.novideo-backup
+
+# 플러그인 등록 코드. `flutter pub get`·`flutter build` 가 pubspec 을 보고 **매번 다시
+# 만든다** — 지우고 빌드해도 되살아난다. 추적하면 Flutter SDK 판이 조금만 달라도
+# 줄 순서가 바뀌어 늘 변경으로 뜨고, 진짜 변경이 그 잡음에 묻힌다.
+# pubspec.lock 은 여기 넣지 않는다. 그것은 생성물이 아니라 **잠금**이라 저장소가 들어야 한다.
+**/flutter/generated_plugin_registrant.cc
+**/flutter/generated_plugin_registrant.h
+**/flutter/generated_plugins.cmake
