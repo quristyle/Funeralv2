@@ -2932,9 +2932,51 @@ a.fn-device-card__name:focus-visible {
   white-space: nowrap;
 }
 
-/* 고인 이름이 붙어 길어지는 출상 취소만 줄을 넘긴다 — 나머지 둘과 한 줄에 선다. */
-.fn-card .fn-card__actions .dxbl-btn.fn-card__cancel-btn {
+/* 출상 취소 확인 창 — 무엇을 되돌리는지 영정으로 알아보게 한다. */
+.fn-cancel-departure {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
   white-space: normal;
+}
+
+.fn-cancel-departure__portrait {
+  display: flex;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 128px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--jsini-border, #d9d9d9);
+  border-radius: 6px;
+  background: var(--jsini-bg-muted, #f4f4f5);
+  color: var(--jsini-text-muted);
+  font-size: 2.5rem;
+}
+
+.fn-cancel-departure__portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fn-cancel-departure__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.fn-cancel-departure__text strong {
+  font-size: 1.1rem;
+}
+
+.fn-cancel-departure__hint {
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-xs);
 }
 
 .fn-room-move {

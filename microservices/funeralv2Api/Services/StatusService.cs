@@ -359,15 +359,15 @@ public class StatusService : IStatusService
             .GroupBy(a => a.RoomId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(a => a.EndTime).First());
 
-        var lastDepartedNames = new Dictionary<string, string>();
+        var lastDeparted = new Dictionary<string, Deceased>();
         if (board is not null && lastEnded.Count > 0)
         {
             var lastDeceasedIds = lastEnded.Values.Select(a => a.DeceasedId).Distinct().ToList();
-            lastDepartedNames = await _dbContext.Deceaseds
+            lastDeparted = await _dbContext.Deceaseds
                 .Where(d => lastDeceasedIds.Contains(d.Id) && !d.IsDeleted
                             && d.Status == DeceasedStatus.Departed)
                 .AsNoTracking()
-                .ToDictionaryAsync(d => d.Id, d => d.Name);
+                .ToDictionaryAsync(d => d.Id);
         }
 
         // 상주는 타일에 안 그린다 — 요약 응답에서는 조회 자체를 건너뛴다.
@@ -482,22 +482,7 @@ public class StatusService : IStatusService
                     dto.Religion = deceased.Religion;
                     dto.BurialPlace = deceased.BurialPlot;
 
-                    // 보정본이 있으면 보정본의 파일 ID·URL 을 우선 쓰고, 없을 때만 원본으로 물러선다.
-                    var editedFileId = string.IsNullOrWhiteSpace(deceased.MemorialEditedPhotoFileId) ? null : deceased.MemorialEditedPhotoFileId.Trim();
-                    var editedUrl = string.IsNullOrWhiteSpace(deceased.MemorialEditedPhotoUrl) ? null : deceased.MemorialEditedPhotoUrl.Trim();
-                    var origFileId = string.IsNullOrWhiteSpace(deceased.MemorialPhotoFileId) ? null : deceased.MemorialPhotoFileId.Trim();
-                    var origUrl = string.IsNullOrWhiteSpace(deceased.MemorialPhotoUrl) ? null : deceased.MemorialPhotoUrl.Trim();
-
-                    if (editedFileId is not null || editedUrl is not null)
-                    {
-                        dto.PhotoFileId = editedFileId;
-                        dto.PhotoUrl = editedUrl ?? (editedFileId is not null ? $"/api/file/download/{editedFileId}" : null);
-                    }
-                    else
-                    {
-                        dto.PhotoFileId = origFileId;
-                        dto.PhotoUrl = origUrl ?? (origFileId is not null ? $"/api/file/download/{origFileId}" : null);
-                    }
+                    (dto.PhotoFileId, dto.PhotoUrl) = MemorialPhoto(deceased);
 
                     if (chiefByDeceased.TryGetValue(deceased.Id, out var chief))
                     {
@@ -514,10 +499,11 @@ public class StatusService : IStatusService
             if (dto.Status == "EMPTY" && lastEnded.TryGetValue(room.Id, out var ended))
             {
                 dto.LastVacatedAt = ended.EndTime;
-                if (lastDepartedNames.TryGetValue(ended.DeceasedId, out var departedName))
+                if (lastDeparted.TryGetValue(ended.DeceasedId, out var departed))
                 {
                     dto.LastDepartedDeceasedId = ended.DeceasedId;
-                    dto.LastDepartedDeceasedName = departedName;
+                    dto.LastDepartedDeceasedName = departed.Name;
+                    dto.LastDepartedPhotoUrl = MemorialPhoto(departed).Url;
                 }
             }
 
@@ -564,5 +550,22 @@ public class StatusService : IStatusService
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .ToList();
+    }
+
+    /// <summary>영정 사진. 보정본이 있으면 보정본의 파일 ID·URL 을 우선 쓰고, 없을 때만 원본으로 물러선다.</summary>
+    private static (string? FileId, string? Url) MemorialPhoto(Deceased deceased)
+    {
+        static string? Clean(string? v) => string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+
+        var editedFileId = Clean(deceased.MemorialEditedPhotoFileId);
+        var editedUrl = Clean(deceased.MemorialEditedPhotoUrl);
+        if (editedFileId is not null || editedUrl is not null)
+        {
+            return (editedFileId, editedUrl ?? (editedFileId is not null ? $"/api/file/download/{editedFileId}" : null));
+        }
+
+        var origFileId = Clean(deceased.MemorialPhotoFileId);
+        var origUrl = Clean(deceased.MemorialPhotoUrl);
+        return (origFileId, origUrl ?? (origFileId is not null ? $"/api/file/download/{origFileId}" : null));
     }
 }

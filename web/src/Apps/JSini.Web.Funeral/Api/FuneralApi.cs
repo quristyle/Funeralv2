@@ -248,8 +248,11 @@ public sealed class FuneralApi(GatewayClient gateway)
     public Task DepartDeceasedAsync(string id, CancellationToken ct = default)
         => gateway.PutAsync($"funeral/building/deceased/{id}/depart", null, ct);
 
-    public Task CancelDeceasedDepartureAsync(string id, CancellationToken ct = default)
-        => gateway.PutAsync($"funeral/building/deceased/{id}/cancel-departure", null, ct);
+    /// <summary>출상 취소. <paramref name="roomId"/> 를 주면 그 호실의 배정을 되살린다 — 없으면 서버가 가장 늦게 끝난 배정을 고른다.</summary>
+    public Task CancelDeceasedDepartureAsync(string id, string? roomId = null, CancellationToken ct = default)
+        => gateway.PutAsync(
+            $"funeral/building/deceased/{Uri.EscapeDataString(id)}/cancel-departure" + Query(("roomId", roomId)),
+            null, ct);
 
     /// <summary>고인의 대상(또는 마지막) 호실에 현재 입실 중인 다른 고인이 있는지 확인한다.</summary>
     public Task<DeceasedStatusConflict?> CheckDeceasedRoomConflictAsync(

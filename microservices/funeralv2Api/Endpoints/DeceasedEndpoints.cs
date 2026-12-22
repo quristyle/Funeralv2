@@ -289,7 +289,7 @@ public static class DeceasedEndpoints
 
         // 고인 출상 취소 처리 — 되돌아갈 호실에 다른 고인이 있으면 400.
         // 출상 취소는 관리자 역할만.
-        group.MapPut("/{id}/cancel-departure", async (string id, [FromServices] IDeceasedService service, UserContext? user) =>
+        group.MapPut("/{id}/cancel-departure", async (string id, [FromQuery] string? roomId, [FromServices] IDeceasedService service, UserContext? user) =>
         {
             if (user is null || !user.CanControlDevices)
             {
@@ -300,7 +300,7 @@ public static class DeceasedEndpoints
 
             try
             {
-                var success = await service.CancelDepartureAsync(id, user?.UserId);
+                var success = await service.CancelDepartureAsync(id, user?.UserId, roomId);
                 if (!success)
                 {
                     return Results.NotFound(ApiResponse<bool>.Fail("출상 취소할 고인 정보를 찾을 수 없습니다."));

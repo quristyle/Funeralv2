@@ -390,8 +390,10 @@
                                                             <div class="fn-card__actions" role="group" aria-label="호실 고인 관리">
                                                                 @if (hasCancelDeparture)
                                                                 {
-                                                                    <DxButton Text="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
-                                                                              CssClass="fn-card__cancel-btn"
+                                                                    @* 이름을 단추에 넣으면 단추가 커져 한 줄의 셋이 무너진다 — 누구인지는 툴팁과 확인 창이 말한다. *@
+                                                                    <DxButton Text="출상취소"
+                                                                              title="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
+                                                                              aria-label="@($"故 {room.LastDepartedDeceasedName} 출상 취소")"
                                                                               RenderStyle="ButtonRenderStyle.Secondary"
                                                                               IconCssClass="jsini-icon-undo"
                                                                               Click="@(() => CancelDepartureAsync(room))" />
@@ -706,6 +708,27 @@
 <ConfirmDialog @ref="_confirm" />
 
 @code {
+
+    private RenderFragment RenderCancelDepartureBody(FuneralStatus room) => __builder =>
+    {
+        <div class="fn-cancel-departure">
+            <div class="fn-cancel-departure__portrait">
+                @if (room.LastDepartedPhotoUrl is { Length: > 0 } photo)
+                {
+                    <img src="@FileDownload.RelayUrl(photo)" alt="@($"故 {room.LastDepartedDeceasedName} 영정사진")" />
+                }
+                else
+                {
+                    <span class="jsini-icon-user" aria-hidden="true"></span>
+                }
+            </div>
+            <div class="fn-cancel-departure__text">
+                <strong>故 @room.LastDepartedDeceasedName</strong>
+                <span>@room.RoomName 에서 출상한 이 고인의 출상을 취소하시겠습니까?</span>
+                <span class="fn-cancel-departure__hint">취소하면 고인이 이 호실로 다시 입실합니다.</span>
+            </div>
+        </div>
+    };
     /// <summary>호실 카드 오른쪽에 배치할 기기 카드 목록. 기기가 여러 대면 기기 수만큼 카드를 나열한다.</summary>
     private RenderFragment RenderDeviceCards(FuneralStatus room, IReadOnlyList<Device> devices) => __builder =>
     {

@@ -1338,7 +1338,17 @@ public partial class RoomStatus
             return;
         }
 
-        if (await RunAsync(() => Api.CancelDeceasedDepartureAsync(id),
+        if (_confirm is not null && !await _confirm.AskAsync(
+                RenderCancelDepartureBody(room),
+                title: "출상 취소 확인",
+                confirmText: "출상취소",
+                confirmStyle: ButtonRenderStyle.Primary))
+        {
+            return;
+        }
+
+        // 호실을 함께 보낸다 — 고인 이력에는 예전에 옮겨 나온 호실도 남아 있어 서버가 고르면 엉뚱한 방을 되살린다.
+        if (await RunAsync(() => Api.CancelDeceasedDepartureAsync(id, room.RoomId),
                            $"故 {room.LastDepartedDeceasedName} 님의 출상을 되돌렸습니다.",
                            "출상을 되돌리지 못했습니다"))
         {

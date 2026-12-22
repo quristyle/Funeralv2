@@ -16,7 +16,16 @@
            AllowResize="false"
            CssClass="jsini-confirm">
     <BodyContentTemplate>
-        <div class="jsini-confirm__body">@_message</div>
+        <div class="jsini-confirm__body">
+            @if (_body is not null)
+            {
+                @_body
+            }
+            else
+            {
+                @_message
+            }
+        </div>
     </BodyContentTemplate>
 
     <FooterContentTemplate Context="popupContext">

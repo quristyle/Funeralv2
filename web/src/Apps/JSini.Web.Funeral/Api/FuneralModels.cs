@@ -544,6 +544,8 @@ public sealed class FuneralStatus
     /// <summary>빈 호실에서 마지막으로 출상한 고인 — 출상 취소 진입점</summary>
     public string? LastDepartedDeceasedId { get; set; }
     public string? LastDepartedDeceasedName { get; set; }
+    /// <summary>출상 취소를 묻는 창에 띄울 그 고인의 영정</summary>
+    public string? LastDepartedPhotoUrl { get; set; }
     /// <summary>같은 고인을 함께 모시는 다른 호실 이름. 혼자면 비어 있다.</summary>
     public List<string>? SharedRoomNames { get; set; }
     public int UseDays { get; set; }

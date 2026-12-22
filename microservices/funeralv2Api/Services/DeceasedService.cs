@@ -2145,7 +2145,7 @@ public class DeceasedService : IDeceasedService
     }
 
     /// <inheritdoc />
-    public async Task<bool> CancelDepartureAsync(string deceasedId, string? actor = null)
+    public async Task<bool> CancelDepartureAsync(string deceasedId, string? actor = null, string? roomId = null)
     {
         _logger.LogInformation("Cancelling departure for deceased: {DeceasedId}", deceasedId);
 
@@ -2157,10 +2157,20 @@ public class DeceasedService : IDeceasedService
         }
 
         // 1. 출상이 끝낸 배정을 되살린다. 여러 호실에 함께 모셨으면 출상이 같은 시각으로 모두 끝냈으므로 그 묶음을 함께 되살린다.
+        // 시작 시각이 아니라 끝난 시각으로 고른다 — 예전에 옮겨 나온 호실은 이력에 남은 채 시작이 더 늦을 수 있어,
+        // 그 호실을 되살리려다 지금 그 방을 쓰는 다른 고인 때문에 거절되었다.
         var lastRoomAssignment = await _context.DeceasedRooms
-            .Where(dr => dr.DeceasedId == deceasedId && dr.IsDeleted)
-            .OrderByDescending(dr => dr.StartTime)
+            .Where(dr => dr.DeceasedId == deceasedId && dr.IsDeleted
+                         && (roomId == null || dr.RoomId == roomId))
+            .OrderByDescending(dr => dr.EndTime != null)
+            .ThenByDescending(dr => dr.EndTime)
+            .ThenByDescending(dr => dr.StartTime)
             .FirstOrDefaultAsync();
+
+        if (lastRoomAssignment == null && roomId != null)
+        {
+            throw new InvalidOperationException("이 호실에서 출상한 기록을 찾을 수 없습니다.");
+        }
 
         var restoring = new List<DeceasedRoom>();
         if (lastRoomAssignment != null)

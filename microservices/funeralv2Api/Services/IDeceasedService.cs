@@ -99,6 +99,7 @@ public interface IDeceasedService
 
     /// <summary>
     /// 고인의 출상 취소. 되돌아갈 호실에 다른 고인이 입실 중이면 InvalidOperationException 을 던진다.
+    /// <paramref name="roomId"/> 를 주면 그 호실의 배정을 되살린다(빈소현황의 호실 카드). 없으면 가장 늦게 끝난 배정이다.
     /// </summary>
-    Task<bool> CancelDepartureAsync(string deceasedId, string? actor = null);
+    Task<bool> CancelDepartureAsync(string deceasedId, string? actor = null, string? roomId = null);
 }

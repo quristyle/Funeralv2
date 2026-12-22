@@ -1,4 +1,5 @@
 using DevExpress.Blazor;
+using Microsoft.AspNetCore.Components;
 
 namespace JSini.Web.Components.Layout;
 
@@ -8,6 +9,7 @@ public partial class ConfirmDialog
 
     private bool _visible;
     private string _message = string.Empty;
+    private RenderFragment? _body;
     private string _title = "확인";
     private string _confirmText = "삭제";
     private ButtonRenderStyle _confirmStyle = ButtonRenderStyle.Danger;
@@ -32,6 +34,7 @@ public partial class ConfirmDialog
         _pending?.TrySetResult(false);
 
         _message = message;
+        _body = null;
         _title = title;
         _confirmText = confirmText;
         _confirmStyle = confirmStyle;
@@ -41,6 +44,18 @@ public partial class ConfirmDialog
 
         StateHasChanged();
         return _pending.Task;
+    }
+
+    /// <summary>글만으로 모자랄 때(무엇을 되돌리는지 사진으로 보여야 할 때) 본문을 통째로 그린다.</summary>
+    public Task<bool> AskAsync(
+        RenderFragment body,
+        string title = "확인",
+        string confirmText = "삭제",
+        ButtonRenderStyle confirmStyle = ButtonRenderStyle.Danger)
+    {
+        var task = AskAsync(string.Empty, title, confirmText, confirmStyle);
+        _body = body;
+        return task;
     }
 
     /// <summary>바깥에서 닫힌 것(Esc · X)도 「아니오」다.</summary>

@@ -267,7 +267,10 @@ public sealed class RoomStatusActionsTests
         var r2Footer = r2Chunk[r2FooterStart..r2FooterEnd];
         Assert.DoesNotContain("출상 취소", r2BeforeFooter);
         Assert.DoesNotContain("고인추가", r2BeforeFooter);
-        Assert.Contains("故 김철수 출상 취소", r2Footer);
+        // 단추에는 이름 없이 「출상취소」만 적고, 누구인지는 툴팁(title)이 말한다.
+        Assert.Contains(">출상취소<", r2Footer);
+        Assert.Contains("title=\"故 김철수 출상 취소\"", r2Footer);
+        Assert.DoesNotContain(">故 김철수 출상 취소<", r2Footer);
         Assert.Contains("고인추가", r2Footer);
         // 출상 취소 가능 표시는 단추가 대신 말하므로 없고, 출상 취소는 고인추가와 같은 단추 줄에 선다.
         Assert.DoesNotContain("출상 취소 가능", r2Chunk);
@@ -286,7 +289,8 @@ public sealed class RoomStatusActionsTests
         var r3FooterEnd = r3Chunk.IndexOf("</footer>", r3FooterStart, StringComparison.Ordinal);
         Assert.True(r3FooterStart >= 0 && r3FooterEnd > r3FooterStart);
         var r3Footer = r3Chunk[r3FooterStart..r3FooterEnd];
-        Assert.Contains("故 이영희 출상 취소", r3Footer);
+        Assert.Contains(">출상취소<", r3Footer);
+        Assert.Contains("title=\"故 이영희 출상 취소\"", r3Footer);
         Assert.Contains("고인추가", r3Footer);
         Assert.DoesNotContain("fn-card__links", r3Chunk);
 
