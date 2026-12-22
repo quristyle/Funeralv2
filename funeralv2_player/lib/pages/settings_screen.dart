@@ -8,6 +8,7 @@ import '../services/auth/device_auth.dart';
 import '../services/device_temperature_service.dart';
 import '../services/display/debug_overlay_service.dart';
 import '../services/display/player_font_service.dart';
+import '../services/display/screen_scale_service.dart';
 import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
@@ -456,6 +457,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onOpenUpdateDialog: _openUpdateDialog,
       onSelectFont: PlayerFontService.save,
       onToggleDebugOverlay: DebugOverlayService.save,
+      showScreenScaleSection: ScreenScaleService.isSupported,
       onToggleWindowFreeMove: _setWindowFreeMove,
       onToggleAlwaysOnTop: _setAlwaysOnTop,
       onCancel: widget.onCancel,
@@ -513,6 +515,7 @@ class SettingsContent extends StatelessWidget {
   final VoidCallback onOpenUpdateDialog;
   final ValueChanged<PlayerFont> onSelectFont;
   final ValueChanged<bool> onToggleDebugOverlay;
+  final bool showScreenScaleSection;
   final ValueChanged<bool> onToggleWindowFreeMove;
   final ValueChanged<bool>? onToggleAlwaysOnTop;
   final VoidCallback? onCancel;
@@ -549,6 +552,7 @@ class SettingsContent extends StatelessWidget {
     required this.onOpenUpdateDialog,
     required this.onSelectFont,
     required this.onToggleDebugOverlay,
+    this.showScreenScaleSection = false,
     required this.onToggleWindowFreeMove,
     this.onToggleAlwaysOnTop,
     this.onCancel,
@@ -857,6 +861,95 @@ class SettingsContent extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// [화면 비율 조절 영역] 안드로이드에서만 그린다. 켜고 끄는 것·값 모두 즉시 저장되고 즉시 먹는다.
+  Widget _buildScreenScaleSection({required bool isPortrait}) {
+    return ListenableBuilder(
+      listenable: ScreenScaleService.changes,
+      builder: (context, _) {
+        final on = ScreenScaleService.enabled.value;
+        final pct = ScreenScaleService.percent.value;
+        return Column(
+          key: const ValueKey('screen_scale_section'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildCheckRow(
+              isPortrait: isPortrait,
+              value: on,
+              busy: false,
+              onChanged: ScreenScaleService.setEnabled,
+              title: '화면 비율 조절',
+              description: on
+                  ? 'TV 가 가장자리를 잘라 먹으면 줄이고, 화면이 작게 뜨면 키웁니다. 지금 $pct%.'
+                  : '사용 안 함 — 자동 비율(100%)로 표시합니다. 체크하면 비율을 직접 맞춥니다.',
+            ),
+            if (on) ...[
+              const SizedBox(height: 6),
+              _buildScreenScaleSlider(context, pct, isPortrait: isPortrait),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildScreenScaleSlider(BuildContext context, int pct, {required bool isPortrait}) {
+    final double fontSize = isPortrait ? 19 : 18;
+    Widget stepButton(IconData icon, String tooltip, int delta) => IconButton(
+          tooltip: tooltip,
+          iconSize: isPortrait ? 30 : 28,
+          color: _gold,
+          icon: Icon(icon),
+          onPressed: () =>
+              ScreenScaleService.setPercent(ScreenScaleService.percent.value + delta),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(left: 44),
+      child: Row(
+        children: [
+          stepButton(Icons.remove_circle_outline, '작게', -1),
+          Expanded(
+            // 리모컨 위·아래 키가 막대 값을 바꾸지 않고 다음 칸으로 넘어가게 한다(좌·우만 값).
+            child: MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(navigationMode: NavigationMode.directional),
+              child: Slider(
+                key: const ValueKey('screen_scale_slider'),
+                value: pct.toDouble(),
+                min: ScreenScaleService.minPercent.toDouble(),
+                max: ScreenScaleService.maxPercent.toDouble(),
+                divisions: ScreenScaleService.maxPercent - ScreenScaleService.minPercent,
+                label: '$pct%',
+                activeColor: _gold,
+                inactiveColor: Colors.white24,
+                onChanged: (v) => ScreenScaleService.setPercent(v.round()),
+              ),
+            ),
+          ),
+          stepButton(Icons.add_circle_outline, '크게', 1),
+          SizedBox(
+            width: 72,
+            child: Text(
+              '$pct%',
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: pct == ScreenScaleService.defaultPercent
+                ? null
+                : () => ScreenScaleService.setPercent(ScreenScaleService.defaultPercent),
+            child: Text('100%', style: TextStyle(fontSize: fontSize - 2)),
+          ),
+        ],
       ),
     );
   }
@@ -1281,6 +1374,12 @@ class SettingsContent extends StatelessWidget {
               const Divider(color: Colors.white12, height: 1),
               const SizedBox(height: 14),
               _buildDebugSection(isPortrait: false),
+              if (showScreenScaleSection) ...[
+                const SizedBox(height: 20),
+                const Divider(color: Colors.white12, height: 1),
+                const SizedBox(height: 14),
+                _buildScreenScaleSection(isPortrait: false),
+              ],
               if (showWindowModeSection) ...[
                 const SizedBox(height: 20),
                 const Divider(color: Colors.white12, height: 1),
@@ -1319,6 +1418,10 @@ class SettingsContent extends StatelessWidget {
         _buildFontSection(isPortrait: true),
         const SizedBox(height: 18),
         _buildDebugSection(isPortrait: true),
+        if (showScreenScaleSection) ...[
+          const SizedBox(height: 18),
+          _buildScreenScaleSection(isPortrait: true),
+        ],
         if (showWindowModeSection) ...[
           const SizedBox(height: 18),
           _buildWindowModeSection(isPortrait: true),
