@@ -84,6 +84,11 @@ SERVICES=(
   "blazor|Blazor 업무 포털|web/src/Shell/JSini.Web.Shell|5557|PORTAL_SHELL"
   # 회사 소개 사이트 :5556 — 정적 SSR 전용. 포털과 무관하고 인증도 없다.
   "web|회사 소개 사이트|web/src/Site/JSini.PublicSite|5556|PUBLIC_SITE"
+  # 빈소 플레이어의 브라우저판(Flutter web 개발 서버). .NET 서비스가 아니다.
+  # 포트 5555 는 고를 수 있는 값이 아니다 — 디버그 웹 빌드는 게이트웨이(:5265)를
+  # 직접 부르고, 게이트웨이 CORS 가 그 출처 하나만 허용한다. 바꾸면 API 가 다 막힌다.
+  #   http://localhost:5555/?device=<장비코드>
+  "playerweb|빈소 플레이어 (브라우저판)|funeralv2_player|5555|PLAYER_WEB"
 )
 
 #############################################
@@ -123,6 +128,20 @@ svc_name()  { svc_field "$1" 5; }
 svc_keys() {
     local row
     for row in "${SERVICES[@]}"; do echo "${row%%|*}"; done
+}
+
+# 「전체 기동」에서 빼는 것. dev.bat 의 SVC_KEYS_DEFAULT 와 같은 뜻이다 —
+# 목록에도 있고 이름을 적으면 뜨지만, 인자 없이 전부 띄울 때는 끼지 않는다.
+# 브라우저판은 flutter 첫 빌드가 몇 분이라 백엔드 작업마다 돌 이유가 없다.
+# 중지(allstop)는 그대로 전부를 훑는다 — 떠 있는 것을 남기면 포트가 물린다.
+SERVICES_OPTIONAL="playerweb"
+
+svc_default_keys() {
+    local key
+    for key in $(svc_keys); do
+        case " $SERVICES_OPTIONAL " in *" $key "*) continue ;; esac
+        echo "$key"
+    done
 }
 
 # 옛 이름을 지금 이름으로 바꾼다. dev.bat 의 :svc_exists 가 가진 표와 같은 것이다.
@@ -323,6 +342,17 @@ stop_service() {   # stop_service <이름>
 build_service() {   # build_service <이름>
     local key="$1"
 
+    # 브라우저판은 Flutter 앱이라 dotnet build 가 할 일이 없다.
+    # 꾸러미 받기가 그 자리를 대신한다.
+    if [ "$key" = "playerweb" ]; then
+        if ! command -v flutter >/dev/null 2>&1; then
+            echo "   ❌ flutter 를 찾지 못했습니다. PATH 에 넣어 주세요."
+            return 1
+        fi
+        echo "   · $(svc_label "$key") 꾸러미 받기 (flutter pub get)..."
+        (cd "$(svc_dir "$key")" && flutter pub get) || return 1
+        return 0
+    fi
 
     echo "   · $(svc_label "$key") 빌드..."
 
@@ -373,6 +403,11 @@ start_service() {   # start_service <이름>
     #    누군가 그 창을 볼 때까지 서비스가 멈춰 있다.
     local cmd
     cmd="cd \"$(svc_dir "$key")\" || { echo '❌ 서비스 디렉터리를 찾을 수 없습니다.'; exit 1; }; { [ -f \"$SECRETS_FILE\" ] && set -a && . \"$SECRETS_FILE\"; set +a; }; SERVER_NAME=$(svc_name "$key") DOTNET_WATCH_HOT_RELOAD=1 DOTNET_WATCH_RESTART_ON_RUDE_EDIT=1 dotnet watch run"
+
+    # 브라우저판만 .NET 이 아니다. 핫 리로드는 flutter 쪽이 들고 있다.
+    if [ "$key" = "playerweb" ]; then
+        cmd="cd \"$(svc_dir "$key")\" || { echo '❌ 서비스 디렉터리를 찾을 수 없습니다.'; exit 1; }; flutter run -d web-server --web-port 5555 --web-hostname 127.0.0.1"
+    fi
 
     if [ -n "$DEV_BACKGROUND" ]; then
         # 창을 열지 않고 띄운다. 출력은 logs/<이름>.log 로 간다.
@@ -769,7 +804,7 @@ case "$COMMAND" in
         echo "   JSini 관리 포털 — 전체 빌드 및 시작"
         echo "===================================================="
         # shellcheck disable=SC2046
-        restart_services $(svc_keys)
+        restart_services $(svc_default_keys)
         exit 0
         ;;
 

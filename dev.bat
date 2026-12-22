@@ -79,6 +79,12 @@ set "BUILD_LOCK=%LOG_DIR%\.build.lock"
 :: launch path (no watching).
 set "START_CMD=dotnet watch run"
 
+:: funeralv2_player browser build (Flutter web dev server, hot reload).
+:: Port 5555 is not a free choice - the debug web build calls the gateway at
+:: :5265 directly, and the gateway CORS policy allows that one origin only.
+:: Change the port and every API call is blocked.
+set "PLAYER_WEB_CMD=flutter run -d web-server --web-port 5555 --web-hostname 127.0.0.1"
+
 :: ------------------------------------------------------------
 :: Load scripts\secrets.env into this script's environment when present.
 :: The windows opened by `start` inherit it, so no service reads it itself.
@@ -111,7 +117,7 @@ if exist "%SECRETS_FILE%" (
 ::
 ::   blazor  work portal shell (:5557). Eight work MFEs live in this one process.
 ::   web     public site (:5556). Separate site, unrelated to the portal.
-set "SVC_KEYS=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp console blazor web"
+set "SVC_KEYS=gateway auth funeral ai file helpdesk projmng site notify life cargo mcp console blazor web playerweb"
 
 :: What `dev.bat all` starts = everything.
 ::
@@ -158,6 +164,13 @@ set "SVC_blazor=Blazor Work Portal|web\src\Shell\JSini.Web.Shell|5557|PORTAL_SHE
 :: Public site :5556 - static SSR only, no auth, unrelated to the portal.
 :: Replaces the old Vue build (fronts/apps/jsini-site).
 set "SVC_web=Public Site|web\src\Site\JSini.PublicSite|5556|PUBLIC_SITE|%START_CMD%"
+
+:: Browser build of the memorial player. Not a .NET service - flutter serves it.
+:: Deliberately left out of SVC_KEYS_DEFAULT: the first flutter web build takes
+:: minutes and backend work never needs it. Start it from the panel or
+:: `dev.bat playerweb` when you want to look at the player in Chrome.
+::   http://localhost:5555/?device=<device code>
+set "SVC_playerweb=Player (browser)|funeralv2_player|5555|PLAYER_WEB|%PLAYER_WEB_CMD%"
 
 :: ------------------------------------------------------------
 :: Desktop apps (Windows only) - not services, so not in SVC_KEYS.
@@ -437,6 +450,24 @@ exit /b 1
 :build_service
 call :svc_get %~1
 
+:: The browser player is a Flutter app, so `dotnet build` has nothing to do
+:: here. Resolving packages is the equivalent step, and it also puts flutter
+:: on PATH for the start that follows.
+if /i "%~1"=="playerweb" (
+    call :find_flutter
+    if errorlevel 1 (
+        echo [ERROR] flutter was not found. Put it on PATH or set FLUTTER_ROOT.
+        exit /b 1
+    )
+    echo    - resolving packages for !SVC_LABEL! ^(flutter pub get^) ...
+    pushd "!SVC_DIR!"
+    call flutter pub get
+    set "BUILD_RC=!errorlevel!"
+    popd
+    if not "!BUILD_RC!"=="0" exit /b 1
+    exit /b 0
+)
+
 echo    - building !SVC_LABEL! ...
 if defined DEV_BACKGROUND call :build_lock
 pushd "!SVC_DIR!"
@@ -467,6 +498,17 @@ goto build_lock_try
 
 :start_service
 call :svc_get %~1
+
+:: `dev.bat playerweb` goes through build first, but a plain start (panel
+:: "start", or a retry after a failed build) can land here with flutter
+:: still off PATH.
+if /i "%~1"=="playerweb" (
+    call :find_flutter
+    if errorlevel 1 (
+        echo [ERROR] flutter was not found. Put it on PATH or set FLUTTER_ROOT.
+        exit /b 1
+    )
+)
 
 set "SERVER_NAME=!SVC_NAME!"
 
