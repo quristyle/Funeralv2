@@ -594,6 +594,7 @@ class SettingsContent extends StatelessWidget {
               color: Colors.white38,
               fontSize: isPortrait ? 17 : 16,
               fontFamily: 'Consolas',
+              fontFamilyFallback: const [PlayerFontService.fallbackFamily],
             ),
           ),
         ],
@@ -1085,6 +1086,9 @@ class SettingsContent extends StatelessWidget {
                       fontSize: fontSize,
                       fontWeight: FontWeight.bold,
                       fontFamily: 'Consolas', // 고정폭 글꼴로 정밀 출력
+                      // Consolas 는 윈도우에만 있다. 떨어질 곳을 적지 않으면
+                      // 리눅스·안드로이드에서 **한글만 두부(□)가 된다**(「빌드」 등).
+                      fontFamilyFallback: const [PlayerFontService.fallbackFamily],
                     ),
                   ),
                 ),

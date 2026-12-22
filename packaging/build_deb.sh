@@ -223,6 +223,27 @@ set -eu
 
 PLAYER_OUTPUT="${PLAYER_OUTPUT:-HDMI-A-1}"
 PLAYER_OUTPUT_MODE="${PLAYER_OUTPUT_MODE:-1920x1080}"
+PLAYER_GL="${PLAYER_GL:-auto}"
+
+# Mali-400/450(lima 드라이버)은 OpenGL ES 2.0 까지라 Flutter 가 GL 컨텍스트를
+# 만들지 못한다("Failed to create OpenGL context"). 그러면 프로세스는 살아 있는데
+# 창을 한 번도 안 그려서 **화면이 까만 채로 남고 마우스 커서만 보인다** —
+# 서비스는 active 라 로그를 보기 전에는 멀쩡해 보인다.
+# 그런 장비에서는 메사의 소프트웨어 GL 로 돌린다. CPU 를 쓰지만 그리기는 한다.
+if [ "$PLAYER_GL" = "software" ]; then
+  LIBGL_ALWAYS_SOFTWARE=1
+elif [ "$PLAYER_GL" = "auto" ]; then
+  for d in /sys/class/drm/renderD*/device/driver; do
+    [ -e "$d" ] || continue
+    case "$(basename "$(readlink -f "$d")")" in
+      lima) LIBGL_ALWAYS_SOFTWARE=1 ;;
+    esac
+  done
+fi
+if [ -n "${LIBGL_ALWAYS_SOFTWARE:-}" ]; then
+  export LIBGL_ALWAYS_SOFTWARE
+  echo "소프트웨어 GL 로 실행한다 (PLAYER_GL=$PLAYER_GL)." >&2
+fi
 
 if [ "$PLAYER_OUTPUT_MODE" != "none" ] && command -v wlr-randr >/dev/null 2>&1; then
   wlr-randr --output "$PLAYER_OUTPUT" --mode "$PLAYER_OUTPUT_MODE" >/dev/null 2>&1 || \
@@ -284,9 +305,17 @@ write_defaults() {
 # PLAYER_OUTPUT       출력 커넥터 이름. `wlr-randr` 로 확인한다. (예: HDMI-A-1, HDMI-A-2)
 # PLAYER_OUTPUT_MODE  고정할 해상도(예: 1920x1080). "none" 이면 모드를 건드리지 않는다.
 #                     주사율은 붙이지 않는다 - 패널마다 59.9 등으로 달라 정확히 맞지 않으면 거부된다.
+# PLAYER_GL           그리기 경로. auto(기본) | software | hardware
+#                     auto 는 lima(Mali-400/450) 장비만 소프트웨어 GL 로 돌린다.
+#                     그 GPU 는 GLES2 까지라 Flutter 가 GL 컨텍스트를 못 만들고,
+#                     그러면 화면이 까만 채로 남는다(커서만 보인다).
+#                     화면이 까맣게 남는 다른 장비에서는 software 로 바꿔 본다.
+#                     소프트웨어 GL 은 CPU 와 메모리를 더 쓴다 - 1080p 보다
+#                     1280x720 이 편한 장비가 있다.
 #
 PLAYER_OUTPUT=HDMI-A-1
 PLAYER_OUTPUT_MODE=1920x1080
+PLAYER_GL=auto
 DEFAULTS
   chmod 644 "$1"
 }
