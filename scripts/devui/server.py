@@ -40,14 +40,26 @@ STALL_TAIL_BYTES = 8 * 1024   # 주차 표시를 찾느라 읽는 로그 끝
 # 포트가 안 열린 채 이만큼 지나면 화면이 빨갛게 바꿔 말한다. 포털 셸은 빌드에만
 # 1~2분이 걸려서, 정상 기동을 넘어짐으로 부르지 않으려면 그보다 넉넉해야 한다.
 BOOT_SLOW_SEC = 180
+# 프로세스 목록을 볼 수 없는 Windows 에서, 기동 작업이 끝난 뒤 이만큼까지는
+# 포트가 닫혀 있어도 「기동 중」으로 본다. 넘기면 그때는 넘어진 것으로 가른다.
+WIN_BOOT_GRACE_SEC = 300
 
 
 # ---------------------------------------------------------------- 서비스 표
 
+def is_front(path):
+    """화면이 있는 것인가. 프론트만 카드에 「열기」 단추가 붙는다.
+
+    web/ 아래가 프론트이고, 플레이어 브라우저판도 눈으로 보는 화면이라 그쪽이다
+    (그것만 저장소 뿌리에 있어 경로 규칙 하나로는 안 걸린다).
+    """
+    return path.startswith("web/") or path.startswith("funeralv2_player")
+
+
 def load_services():
     """backend_run_ubuntu.sh 의 SERVICES 배열을 읽는다. 형식: 이름|표시이름|경로|포트|SERVER_NAME
 
-    그룹은 표에 없으므로 경로로 판정한다 — web/ 아래면 프론트, 나머지는 백엔드.
+    그룹은 표에 없으므로 경로로 판정한다 — 화면이 있는 것이면 프론트, 나머지는 백엔드.
     스크립트 안의 `# ── 프론트 ──` 주석 대신 경로를 쓰는 것은, 주석 문구는
     누가 고쳐도 조용히 어긋나지만 디렉터리 구조는 그렇지 않기 때문이다.
     """
@@ -63,7 +75,7 @@ def load_services():
     ):
         out.append({"key": key, "label": label, "path": path,
                     "port": int(port), "name": name,
-                    "group": "front" if path.startswith("web/") else "back"})
+                    "group": "front" if is_front(path) else "back"})
     if not out:
         sys.exit("SERVICES 표가 비어 있습니다.")
     return out
@@ -84,7 +96,7 @@ def load_services_bat():
         label, path, port, name = parts[0], parts[1].replace("\\", "/"), parts[2], parts[3]
         out.append({"key": key, "label": label, "path": path,
                     "port": int(port), "name": name,
-                    "group": "front" if path.startswith("web/") else "back"})
+                    "group": "front" if is_front(path) else "back"})
     if not out:
         sys.exit("dev.bat 의 서비스 표가 비어 있습니다.")
     return out
@@ -515,7 +527,17 @@ def service_state(svc, open_ports, procs, job):
     if svc["port"] in open_ports:
         return "up", None, None
     if procs is None:
-        return "down", None, None         # Windows — 포트 말고는 볼 것이 없다
+        # Windows — /proc 가 없어 프로세스로는 가를 수 없고 포트만 보인다.
+        # 재기동은 서비스를 띄우기만 하고 바로 끝나므로, 작업이 끝난 순간부터
+        # 포트가 열리기까지 몇십 초가 빈다. 그 사이를 「꺼짐」이라 부르면
+        # 재기동할 때마다 카드가 잠깐 꺼졌다 켜지는 것처럼 깜빡인다.
+        # 기동 작업이 막 끝났다는 것만으로도 「기동 중」이라 말할 근거는 된다.
+        sec = boot_seconds(job)
+        if sec is not None and sec <= WIN_BOOT_GRACE_SEC:
+            return "boot", sec, None
+        failed = bool(job) and not job["running"] and (
+            job["action"] in START_ACTIONS or job["exit"] not in (0, None))
+        return ("fail" if failed else "down"), None, None
     if svc["key"] in procs:
         reason = boot_stall_reason(svc["key"])
         if reason:
