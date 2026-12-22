@@ -72,6 +72,8 @@ public static class SiteMessages
                 UbuntuX64Desc = "Ubuntu 24.04 LTS 64비트(미니PC). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 UbuntuArm64 = "Ubuntu arm64",
                 UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64(Jetson 등). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
+                LowEndArm64Video = "저사양 보드 (영상 있음)",
+                LowEndArm64VideoDesc = "Armbian / Debian 12 arm64 보드. 배경 영상과 추모곡을 재생합니다. RAM 1GB 급 보드(X96 Mini 등)에서는 영상이 끊길 수 있습니다 — 그때는 아래 「영상 없음」을 받습니다. sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 LowEndArm64 = "저사양 보드 (영상 없음)",
                 LowEndArm64Desc = "Armbian / Debian 12 arm64, RAM 1GB 급 TV 박스(X96 Mini · Amlogic S905W 등). 배경 영상과 추모곡을 재생하지 않는 경량 빌드입니다 — 영정 · 호실안내처럼 이미지와 글자만 쓰는 자리에 씁니다. sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 Android = "Android TV",
@@ -165,6 +167,8 @@ public static class SiteMessages
                 UbuntuX64Desc = "Ubuntu 24.04 LTS 64-bit (mini PC). Run sudo apt install ./the-downloaded.deb and reboot.",
                 UbuntuArm64 = "Ubuntu arm64",
                 UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64 (Jetson, etc.). Run sudo apt install ./the-downloaded.deb and reboot.",
+                LowEndArm64Video = "Low-end board (with video)",
+                LowEndArm64VideoDesc = "Armbian / Debian 12 arm64 boards. Plays background video and memorial music. On 1GB-class boards (X96 Mini, etc.) the video may stutter — use the no-video build below instead. Run sudo apt install ./the-downloaded.deb and reboot.",
                 LowEndArm64 = "Low-end board (no video)",
                 LowEndArm64Desc = "Armbian / Debian 12 arm64, 1GB-class TV boxes (X96 Mini, Amlogic S905W, etc.). A lightweight build that plays no background video or memorial music — use it only for image-and-text screens such as portraits and room guides. Run sudo apt install ./the-downloaded.deb and reboot.",
                 Android = "Android TV",
@@ -291,6 +295,10 @@ public sealed class PlayerMessages
     public required string UbuntuX64Desc { get; init; }
     public required string UbuntuArm64 { get; init; }
     public required string UbuntuArm64Desc { get; init; }
+
+    /// <summary>bookworm arm64 정식 빌드. 위의 debian13(라즈베리파이)과 glibc 가 달라 따로 있다.</summary>
+    public required string LowEndArm64Video { get; init; }
+    public required string LowEndArm64VideoDesc { get; init; }
 
     /// <summary>영상 없는 경량 빌드(X96 Mini 등 1GB arm64). 추모곡도 안 난다는 것을 설명에 적는다.</summary>
     public required string LowEndArm64 { get; init; }

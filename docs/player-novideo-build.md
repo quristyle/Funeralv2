@@ -57,8 +57,13 @@ libmpv 를 떼면 BGM 재생도 함께 사라진다 — 이 갈래에서는 `isM
 
 ## 4. 이름 규칙과 자동 업데이트
 
+bookworm arm64 에는 **짝이 둘** 올라간다. 영상을 돌릴 수 있는 보드와 못 돌리는
+보드가 같은 배포판이라, 갈래를 이름으로만 가른다.
+
 ```
-funeralv2-player_<버전>_debian12-novideo_arm64.deb
+funeralv2-player_<버전>_debian12_arm64.deb              영상 있음 (libmpv1 의존)
+funeralv2_player-<버전>-debian12-arm64.tar.gz
+funeralv2-player_<버전>_debian12-novideo_arm64.deb      영상 없음
 funeralv2_player-<버전>-debian12-novideo-arm64.tar.gz
 ```
 
@@ -100,6 +105,7 @@ bash packaging/build_novideo.sh 1.0.7
 ```
 
 릴리스는 `.github/workflows/release.yml` 의 `linux-debian12-novideo-arm64` job 이
-`container: debian:bookworm` 으로 같은 일을 한다. bookworm 은 GCC 12 라
+`container: debian:bookworm` 으로 같은 일을 한다. 그 옆의 `linux-debian12-arm64` 는
+**같은 bookworm 에서 영상까지 들어간 정식 빌드**를 만든다 — 둘은 짝이다. bookworm 은 GCC 12 라
 `libstdc++-12-dev` 를 쓰고, **`libmpv-dev` 는 설치하지 않는다**(쓰지 않으니 넣을 이유가 없고,
 실수로 링크되면 바로 드러난다).

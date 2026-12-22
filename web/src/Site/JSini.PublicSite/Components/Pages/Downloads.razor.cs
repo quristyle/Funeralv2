@@ -376,6 +376,7 @@ public partial class Downloads
         "raspberrypi" => T.Player.RaspberryPi,
         "ubuntu-x64" => T.Player.UbuntuX64,
         "ubuntu-arm64" => T.Player.UbuntuArm64,
+        "lowend-arm64-video" => T.Player.LowEndArm64Video,
         "lowend-arm64" => T.Player.LowEndArm64,
         "android" => T.Player.Android,
         // 조각에 새 갈래가 늘었는데 여기 이름이 아직 없으면 파일 이름으로라도 보인다.
@@ -388,6 +389,7 @@ public partial class Downloads
         "raspberrypi" => T.Player.RaspberryPiDesc,
         "ubuntu-x64" => T.Player.UbuntuX64Desc,
         "ubuntu-arm64" => T.Player.UbuntuArm64Desc,
+        "lowend-arm64-video" => T.Player.LowEndArm64VideoDesc,
         "lowend-arm64" => T.Player.LowEndArm64Desc,
         "android" => T.Player.AndroidDesc,
         _ => null,

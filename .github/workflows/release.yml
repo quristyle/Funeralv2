@@ -12,6 +12,8 @@ name: release
 #   funeralv2_player-<ver>-ubuntu24-amd64.tar.gz
 #   funeralv2-player_<ver>_ubuntu24_arm64.deb           Ubuntu 24.04 arm64 (Jetson 등)
 #   funeralv2_player-<ver>-ubuntu24-arm64.tar.gz
+#   funeralv2-player_<ver>_debian12_arm64.deb          Debian 12 bookworm arm64 (영상 있음)
+#   funeralv2_player-<ver>-debian12-arm64.tar.gz
 #   funeralv2-player_<ver>_debian12-novideo_arm64.deb  X96 Mini 등 1GB 저사양 (영상 없음)
 #   funeralv2_player-<ver>-debian12-novideo-arm64.tar.gz
 #   funeralv2_player-<ver>-android-<서명>signed.apk     Android TV 박스 · 태블릿
@@ -249,6 +251,61 @@ jobs:
           name: ${{ matrix.name }}
           path: dist/*
 
+  # --------------------------------------- Debian 12 bookworm arm64 (영상 있음)
+  #
+  # 아래 경량 빌드와 **같은 보드에 올라가는 짝**이다. 영상을 돌릴 수 있는
+  # bookworm arm64 보드(또는 영상을 꼭 써야 하는 자리)가 받는 정식 빌드다.
+  # trixie(debian13) 빌드는 glibc 가 높아 bookworm 에서 실행되지 않는다 — 그래서 따로 만든다.
+  #
+  # bookworm 은 GCC 12 라 libstdc++-12-dev 이고, libmpv 는 아직 t64 이전 이름(libmpv1)이다.
+  # Depends 는 build_deb.sh 가 /etc/os-release 를 보고 deps_pre 로 고른다.
+  linux-debian12-arm64:
+    runs-on: ubuntu-24.04-arm
+    container: debian:bookworm
+    steps:
+      - name: 빌드 의존성 설치
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends             git curl ca-certificates unzip xz-utils zip file dpkg-dev             clang cmake ninja-build pkg-config             libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev libepoxy-dev
+
+      - uses: actions/checkout@v4
+
+      - name: Flutter SDK 설치
+        # arm64 는 공식 아카이브가 없어 git clone 으로 설치한다 (debian13 job 과 같다).
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION"             https://github.com/flutter/flutter.git /opt/flutter
+          git config --global --add safe.directory /opt/flutter
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo /opt/flutter/bin >> "$GITHUB_PATH"
+
+      - name: 버전 결정
+        id: ver
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v*) echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT" ;;
+            *)  echo "v=0.0.0-dev"            >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: 빌드
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          flutter config --enable-linux-desktop
+          flutter pub get
+          flutter build linux --release             --build-name=${{ steps.ver.outputs.v }}             --build-number=${{ github.run_number }}
+
+      - name: 패키징 (.deb / .tar.gz)
+        # /etc/os-release 를 보고 debian12 로 이름을 붙인다. PLAYER_NO_VIDEO 를 주지
+        # 않으므로 `-novideo` 가 붙지 않고 Depends 에 libmpv1 이 들어간다.
+        run: bash packaging/build_deb.sh "${{ steps.ver.outputs.v }}"
+
+      - name: 만들어진 것 확인
+        run: ls -lh dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: debian12-arm64
+          path: dist/*
+
   # ------------------------------- 저사양 arm64 경량 빌드 (Debian 12 · 영상 없음)
   #
   # X96 Mini(Amlogic S905W · A53 1.2GHz x4 · 1GB RAM · Armbian bookworm) 처럼
@@ -419,7 +476,7 @@ jobs:
 
   # ---------------------------------------------------------------- Release
   release:
-    needs: [windows, linux-debian13-arm64, linux-ubuntu24, linux-debian12-novideo-arm64, android]
+    needs: [windows, linux-debian13-arm64, linux-ubuntu24, linux-debian12-arm64, linux-debian12-novideo-arm64, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -483,6 +540,15 @@ jobs:
             sudo systemctl disable --now gdm3
             sudo systemctl set-default multi-user.target
             ```
+
+            **Debian 12 bookworm arm64 보드 (영상 있음)**
+
+            ```
+            sudo apt install ./funeralv2-player_<버전>_debian12_arm64.deb
+            sudo reboot
+            ```
+
+            > trixie(`debian13`) 파일은 glibc 가 높아 bookworm 에서 실행되지 않는다 — 이 파일을 쓸 것.
 
             **저사양 arm64 보드 (X96 Mini 등 · Debian 12 bookworm · 영상 없음)**
 

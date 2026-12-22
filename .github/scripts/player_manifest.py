@@ -27,8 +27,10 @@ SPECS = [
     ("raspberrypi", r"^funeralv2-player_{v}_debian13_arm64\.deb$"),
     ("ubuntu-x64", r"^funeralv2-player_{v}_ubuntu24_amd64\.deb$"),
     ("ubuntu-arm64", r"^funeralv2-player_{v}_ubuntu24_arm64\.deb$"),
-    # 영상 없는 경량 빌드(X96 Mini 등 1GB arm64). 라즈베리파이 규칙이 debian13 으로
-    # 못박혀 있어 섞이지 않는다 — 섞이면 1GB 보드가 영상판을 받는다.
+    # bookworm arm64 보드용 짝. 규칙이 앵커로 묶여 있어 둘이 섞이지 않는다 —
+    # 섞이면 1GB 보드가 영상판을 받아 영상이 끊기거나, 그 반대가 된다.
+    # 라즈베리파이 규칙은 debian13 이라 여기에도 안 걸린다.
+    ("lowend-arm64-video", r"^funeralv2-player_{v}_debian12_arm64\.deb$"),
     ("lowend-arm64", r"^funeralv2-player_{v}_debian12-novideo_arm64\.deb$"),
     ("android", r"^funeralv2_player-{v}-android-[a-z]+signed\.apk$"),
 ]
