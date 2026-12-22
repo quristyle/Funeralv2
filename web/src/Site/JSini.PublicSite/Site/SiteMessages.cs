@@ -72,6 +72,8 @@ public static class SiteMessages
                 UbuntuX64Desc = "Ubuntu 24.04 LTS 64비트(미니PC). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 UbuntuArm64 = "Ubuntu arm64",
                 UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64(Jetson 등). sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
+                LowEndArm64 = "저사양 보드 (영상 없음)",
+                LowEndArm64Desc = "Armbian / Debian 12 arm64, RAM 1GB 급 TV 박스(X96 Mini · Amlogic S905W 등). 배경 영상과 추모곡을 재생하지 않는 경량 빌드입니다 — 영정 · 호실안내처럼 이미지와 글자만 쓰는 자리에 씁니다. sudo apt install ./내려받은파일.deb 후 재부팅합니다.",
                 Android = "Android TV",
                 AndroidDesc = "Android 5.0 이상(TV 박스 · 태블릿). 알 수 없는 출처 설치를 허용한 뒤 APK 로 설치합니다.",
             },
@@ -163,6 +165,8 @@ public static class SiteMessages
                 UbuntuX64Desc = "Ubuntu 24.04 LTS 64-bit (mini PC). Run sudo apt install ./the-downloaded.deb and reboot.",
                 UbuntuArm64 = "Ubuntu arm64",
                 UbuntuArm64Desc = "Ubuntu 24.04 LTS arm64 (Jetson, etc.). Run sudo apt install ./the-downloaded.deb and reboot.",
+                LowEndArm64 = "Low-end board (no video)",
+                LowEndArm64Desc = "Armbian / Debian 12 arm64, 1GB-class TV boxes (X96 Mini, Amlogic S905W, etc.). A lightweight build that plays no background video or memorial music — use it only for image-and-text screens such as portraits and room guides. Run sudo apt install ./the-downloaded.deb and reboot.",
                 Android = "Android TV",
                 AndroidDesc = "Android 5.0+ (TV box / tablet). Allow installs from unknown sources and install the APK.",
             },
@@ -287,6 +291,10 @@ public sealed class PlayerMessages
     public required string UbuntuX64Desc { get; init; }
     public required string UbuntuArm64 { get; init; }
     public required string UbuntuArm64Desc { get; init; }
+
+    /// <summary>영상 없는 경량 빌드(X96 Mini 등 1GB arm64). 추모곡도 안 난다는 것을 설명에 적는다.</summary>
+    public required string LowEndArm64 { get; init; }
+    public required string LowEndArm64Desc { get; init; }
     public required string Android { get; init; }
     public required string AndroidDesc { get; init; }
 }
