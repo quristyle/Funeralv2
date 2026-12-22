@@ -155,6 +155,7 @@ public class RoomService : IRoomService
             ShortName = dto.ShortName,
             RoomType = dto.RoomType,
             Status = dto.Status,
+            SortOrder = dto.SortOrder,
             Remark = dto.Remark
         };
 
@@ -171,6 +172,7 @@ public class RoomService : IRoomService
             ShortName = r.ShortName,
             RoomType = r.RoomType,
             Status = r.Status,
+            SortOrder = r.SortOrder,
             Remark = r.Remark
         };
     }
