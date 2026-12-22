@@ -31,9 +31,9 @@ public sealed class PlayerDownloadTests
         SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css");
 
     [Fact]
-    public void OsTabs_는_OS_별_네_탭으로_모든_릴리스_자산을_중복없이_짝짓는다()
+    public void OsTabs_는_OS_별_다섯_탭으로_모든_릴리스_자산을_중복없이_짝짓는다()
     {
-        Assert.Equal(["windows", "raspberrypi", "ubuntu", "android"], PlayerDownload.OsTabs.Select(t => t.Key));
+        Assert.Equal(["windows", "raspberrypi", "ubuntu", "lowend", "android"], PlayerDownload.OsTabs.Select(t => t.Key));
 
         var assets = new List<PlayerAsset>
         {
@@ -44,6 +44,10 @@ public sealed class PlayerDownloadTests
             new() { Name = "funeralv2-player_1.0.4_ubuntu24_arm64.deb", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_ubuntu24_arm64.deb", Size = 19_000_000 },
             new() { Name = "funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-ubuntu24-amd64.tar.gz", Size = 19_000_000 },
             new() { Name = "funeralv2_player-1.0.4-ubuntu24-arm64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-ubuntu24-arm64.tar.gz", Size = 19_000_000 },
+            // 저사양 경량 빌드. 이름에 debian12 와 arm64 가 함께 들어 있어, 갈래 표식(novideo)을
+            // 보지 않으면 라즈베리파이·Ubuntu 카드와 엉킨다.
+            new() { Name = "funeralv2-player_1.0.4_debian12-novideo_arm64.deb", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2-player_1.0.4_debian12-novideo_arm64.deb", Size = 12_000_000 },
+            new() { Name = "funeralv2_player-1.0.4-debian12-novideo-arm64.tar.gz", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-debian12-novideo-arm64.tar.gz", Size = 12_000_000 },
             new() { Name = "funeralv2_player-1.0.4-android-releasesigned.apk", DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.4/funeralv2_player-1.0.4-android-releasesigned.apk", Size = 25_000_000 },
         };
 
