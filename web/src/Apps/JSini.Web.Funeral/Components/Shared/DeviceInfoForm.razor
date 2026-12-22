@@ -46,30 +46,36 @@ else
             </DeviceField>
         }
 
-        <DeviceField Label="건물">
-            <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
-                        ValueFieldName="@nameof(Building.Id)"
-                        Value="@Form.BuildingId"
-                        ValueChanged="@((string? v) => PickBuildingAsync(v))"
-                        NullText="@(_buildingsLoaded && _buildings.Count == 0 ? "할당된 건물 없음" : null)"
-                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-        </DeviceField>
+        @* 설치 위치는 차례로 좁히는 한 묶음이라 카드 하나로 떼어 한 줄을 다 쓴다. *@
+        <div class="fn-devcard fn-devcard--wide" role="group" aria-label="설치 위치">
+            <h4 class="fn-devcard__head">설치 위치</h4>
+            <div class="fn-devcard__grid">
+                <DeviceField Label="건물">
+                    <DxComboBox Data="@_buildings" TextFieldName="@nameof(Building.Name)"
+                                ValueFieldName="@nameof(Building.Id)"
+                                Value="@Form.BuildingId"
+                                ValueChanged="@((string? v) => PickBuildingAsync(v))"
+                                NullText="@(_buildingsLoaded && _buildings.Count == 0 ? "할당된 건물 없음" : null)"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DeviceField>
 
-        <DeviceField Label="층">
-            <DxComboBox Data="@_floors" TextFieldName="@nameof(Floor.Name)"
-                        ValueFieldName="@nameof(Floor.Id)"
-                        Value="@Form.FloorId"
-                        ValueChanged="@((string? v) => PickFloorAsync(v))"
-                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-        </DeviceField>
+                <DeviceField Label="층">
+                    <DxComboBox Data="@_floors" TextFieldName="@nameof(Floor.Name)"
+                                ValueFieldName="@nameof(Floor.Id)"
+                                Value="@Form.FloorId"
+                                ValueChanged="@((string? v) => PickFloorAsync(v))"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DeviceField>
 
-        <DeviceField Label="호실">
-            <DxComboBox Data="@_rooms" TextFieldName="@nameof(Room.Name)"
-                        ValueFieldName="@nameof(Room.Id)"
-                        Value="@Form.RoomId"
-                        ValueChanged="@((string? v) => PickRoomAsync(v))"
-                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-        </DeviceField>
+                <DeviceField Label="호실">
+                    <DxComboBox Data="@_rooms" TextFieldName="@nameof(Room.Name)"
+                                ValueFieldName="@nameof(Room.Id)"
+                                Value="@Form.RoomId"
+                                ValueChanged="@((string? v) => PickRoomAsync(v))"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DeviceField>
+            </div>
+        </div>
 
         <DeviceField Label="IP">
             <DxTextBox Text="@Form.IpAddress"

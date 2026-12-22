@@ -2787,6 +2787,17 @@ a.fn-device-card__name:focus-visible {
   font-weight: 700;
 }
 
+/* 기기 정보의 설치 위치(건물·층·호실) 카드. 한 줄을 다 쓰고 안에서 다시 넓으면 나란히, 좁으면 위아래로 선다. */
+.fn-devcard--wide {
+  grid-column: 1 / -1;
+}
+
+.fn-devcard__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.5rem 0.9rem;
+}
+
 .fn-field {
   display: grid;
   gap: 0.2rem;
