@@ -403,11 +403,14 @@
                                                                           RenderStyleMode="ButtonRenderStyleMode.Outline"
                                                                           IconCssClass="jsini-icon-plus"
                                                                           Click="@(() => OpenAddDeceased(room))" />
-                                                                <DxButton Text="기존고인연결"
-                                                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                                          IconCssClass="jsini-icon-link"
-                                                                          Click="@(() => OpenLinkDeceasedAsync(room))" />
+                                                                @if (CanLinkDeceased(room))
+                                                                {
+                                                                    <DxButton Text="기존고인연결"
+                                                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                                                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                              IconCssClass="jsini-icon-link"
+                                                                              Click="@(() => OpenLinkDeceasedAsync(room))" />
+                                                                }
                                                             </div>
                                                         </PermissionView>
                                                     </footer>

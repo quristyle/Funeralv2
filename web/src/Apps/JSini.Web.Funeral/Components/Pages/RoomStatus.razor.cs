@@ -739,6 +739,7 @@ public partial class RoomStatus
 
             _board = board;
             _rooms = board?.Rooms ?? [];
+            await RefreshLinkableBuildingsAsync();
             _lastRefreshAt = AppTime.UtcNow;
             _backgroundRefreshError = false;
             StateHasChanged();
@@ -768,6 +769,7 @@ public partial class RoomStatus
             burialStartDate: _burialFrom,
             burialEndDate: _burialTo);
         _rooms = _board?.Rooms ?? [];
+        await RefreshLinkableBuildingsAsync();
         _lastRefreshAt = AppTime.UtcNow;
         _backgroundRefreshError = false;
 
@@ -994,6 +996,48 @@ public partial class RoomStatus
             _linkLoading = false;
         }
     }
+
+    /// <summary>진행 중 고인이 있는 건물. 빈 호실의 「기존고인연결」은 이 건물에서만 선다.</summary>
+    private IReadOnlySet<string> _linkableBuildings = new HashSet<string>(StringComparer.Ordinal);
+
+    private bool CanLinkDeceased(FuneralStatus room)
+        => !room.Occupied
+           && !string.IsNullOrWhiteSpace(room.BuildingId)
+           && _linkableBuildings.Contains(room.BuildingId);
+
+    /// <summary>층·고인명·날짜 조건은 사용 중 호실을 가리므로, 그때는 건물 조건만으로 한 번 더 읽어 후보 유무를 센다.</summary>
+    private async Task RefreshLinkableBuildingsAsync()
+    {
+        var narrowed = !string.IsNullOrWhiteSpace(_floorId) || !string.IsNullOrWhiteSpace(_name)
+                       || _coffinFrom is not null || _coffinTo is not null
+                       || _burialFrom is not null || _burialTo is not null;
+        if (!narrowed)
+        {
+            _linkableBuildings = LinkableBuildings(_rooms);
+            return;
+        }
+
+        try
+        {
+            var board = await Api.GetRoomBoardAsync(buildingId: _buildingId, detail: "summary");
+            _linkableBuildings = LinkableBuildings(board?.Rooms ?? []);
+        }
+        catch (ApiException)
+        {
+            // 못 셌으면 단추를 숨기지 않는다 — 창이 열린 뒤 「없음」으로 알린다.
+            _linkableBuildings = new HashSet<string>(
+                _rooms.Where(r => !string.IsNullOrWhiteSpace(r.BuildingId)).Select(r => r.BuildingId!),
+                StringComparer.Ordinal);
+        }
+    }
+
+    internal static IReadOnlySet<string> LinkableBuildings(IEnumerable<FuneralStatus> rooms)
+        => new HashSet<string>(
+            rooms.Where(r => r.Occupied
+                             && !string.IsNullOrWhiteSpace(r.DeceasedId)
+                             && !string.IsNullOrWhiteSpace(r.BuildingId))
+                 .Select(r => r.BuildingId!),
+            StringComparer.Ordinal);
 
     /// <summary>같은 건물의 사용 중 호실을 고인 단위로 묶는다. 한 고인이 여러 호실에 모셔져 있으면 한 줄에 호실을 모두 적는다.</summary>
     internal static IReadOnlyList<LinkCandidate> BuildLinkCandidates(
