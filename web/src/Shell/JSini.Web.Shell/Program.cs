@@ -123,7 +123,7 @@ app.MapGet("/.well-known/assetlinks.json", (HttpContext context, IWebHostEnviron
 // 장비 화면이라 로그인이 없다(장비 인증은 X-Device-Token 이 따로 한다). index.html 은 새 판을 바로 받게 캐시하지 않는다.
 // 라우팅은 끝의 / 를 가리지 않아 /player 와 /player/ 가 한 엔드포인트다. 앱이 자기 주소를 기준으로 version.json 을
 // 찾으므로 / 없이 열리면 엉뚱한 곳을 본다 — 그래서 여기서 갈라 / 를 붙여 보낸다(질의 문자열은 그대로).
-app.MapGet("/player", (HttpContext context, IWebHostEnvironment environment) =>
+app.MapGet("/player", async (HttpContext context, IWebHostEnvironment environment, IConfiguration configuration) =>
 {
     if (!context.Request.Path.Value!.EndsWith('/'))
     {
@@ -131,14 +131,71 @@ app.MapGet("/player", (HttpContext context, IWebHostEnvironment environment) =>
     }
 
     var file = environment.WebRootFileProvider.GetFileInfo("player/index.html");
-    if (!file.Exists)
+    if (file.Exists)
     {
-        return Results.Text("브라우저판 플레이어가 이 배포에 실려 있지 않습니다.", "text/plain; charset=utf-8", statusCode: 404);
+        context.Response.Headers.CacheControl = "no-cache";
+        return Results.File(file.CreateReadStream(), "text/html; charset=utf-8");
     }
 
-    context.Response.Headers.CacheControl = "no-cache";
-    return Results.File(file.CreateReadStream(), "text/html; charset=utf-8");
+    // 개발 장비에는 이 폴더가 없다 — 산출물은 CI 가 넣고 저장소에서는 걷어 둔다.
+    // 그래서 여기서 멈추면 포털의 「브라우저판」 단추가 개발 중에는 늘 막다른 길이다.
+    // 대신 Flutter 개발 서버로 넘긴다. 핫 리로드가 살아 있는 쪽이라 고치며 보기 좋다.
+    // 거기는 디버그 빌드라 게이트웨이(:5265)를 직접 부르고, 그 출처(:5555)는
+    // 게이트웨이 CORS 가 이미 허용하고 있다 — 포트를 바꾸면 API 가 전부 막힌다.
+    if (environment.IsDevelopment())
+    {
+        var devServer = configuration["Player:DevServerUrl"] ?? "http://localhost:5555";
+        if (await DevPlayerServerIsUpAsync(devServer))
+        {
+            return Results.Redirect(devServer.TrimEnd('/') + "/" + context.Request.QueryString);
+        }
+
+        return Results.Text(
+            $"""
+            브라우저판 플레이어가 이 개발 장비에 없습니다.
+
+            산출물(wwwroot/player/)은 배포가 넣는 것이라 저장소에는 없습니다.
+            개발 중에는 Flutter 개발 서버를 띄우면 이 주소가 그쪽으로 넘겨 줍니다.
+
+                cd funeralv2_player
+                flutter run -d web-server --web-port 5555 --web-hostname 127.0.0.1
+
+            포트는 5555 여야 합니다 — 게이트웨이 CORS 가 그 출처만 허용합니다.
+            운영과 같은 모양(같은 출처 · 릴리스 빌드)으로 보려면 이렇게 넣습니다.
+
+                cd funeralv2_player
+                flutter build web --release --wasm --base-href /player/
+                cp -r build/web ../web/src/Shell/JSini.Web.Shell/wwwroot/player
+
+            지금 본 곳: {devServer}
+            """,
+            "text/plain; charset=utf-8", statusCode: 404);
+    }
+
+    return Results.Text("브라우저판 플레이어가 이 배포에 실려 있지 않습니다.", "text/plain; charset=utf-8", statusCode: 404);
 }).AllowAnonymous();
+
+// Flutter 개발 서버가 떠 있는지 짧게 두드려 본다. 떠 있지 않은데 넘기면
+// 브라우저가 연결 실패 화면을 띄워 까닭이 안 보인다 — 그때는 할 일을 적어 준다.
+static async Task<bool> DevPlayerServerIsUpAsync(string baseUrl)
+{
+    if (!Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri))
+    {
+        return false;
+    }
+
+    try
+    {
+        using var probe = new System.Net.Sockets.TcpClient();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(400));
+        await probe.ConnectAsync(uri.Host, uri.Port, deadline.Token);
+        return true;
+    }
+    catch
+    {
+        return false;
+    }
+}
 
 // AddAdditionalAssemblies 가 없으면 업무 화면이 전부 404 다. Routes.razor 의 Router 만으로는 부족하다(그건 회로 안 라우팅).
 // 첫 요청의 404 여부는 엔드포인트 라우팅이 정하므로 둘 다 적는다. 여기만 빠지면 주소 직접 입력이, Router 만 빠지면 메뉴 이동이 깨진다.
