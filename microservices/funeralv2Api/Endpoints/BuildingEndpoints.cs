@@ -56,14 +56,29 @@ public static class BuildingEndpoints
         // 건물 생성
         group.MapPost("/", async ([FromBody] BuildingCreateDto dto, [FromServices] IBuildingService buildingService) =>
         {
-            return await buildingService.CreateBuildingAsync(dto);
+            try
+            {
+                return Results.Ok(await buildingService.CreateBuildingAsync(dto));
+            }
+            catch (BuildingValidationException ex)
+            {
+                return Invalid(ex);
+            }
         })
         .WithName("CreateBuilding");
 
         // 건물 수정
         group.MapPut("/{id}", async (string id, [FromBody] BuildingUpdateDto dto, [FromServices] IBuildingService buildingService) =>
         {
-            var result = await buildingService.UpdateBuildingAsync(id, dto);
+            BuildingDto? result;
+            try
+            {
+                result = await buildingService.UpdateBuildingAsync(id, dto);
+            }
+            catch (BuildingValidationException ex)
+            {
+                return Invalid(ex);
+            }
             if (result == null)
             {
                 return Results.NotFound(ApiResponse<BuildingDto>.Fail("수정할 건물을 찾을 수 없습니다."));
@@ -84,4 +99,11 @@ public static class BuildingEndpoints
         })
         .WithName("DeleteBuilding");
     }
+
+    private static IResult Invalid(BuildingValidationException ex)
+        => Results.Json(
+            ApiResponse<BuildingDto>.Fail(ex.Message, ex.Code),
+            statusCode: ex.Code == BuildingValidationException.Duplicate
+                ? StatusCodes.Status409Conflict
+                : StatusCodes.Status400BadRequest);
 }

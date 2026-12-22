@@ -2,7 +2,7 @@
 @attribute [RouteKey("funeral.building.info")]
 
 @* [건물 관리] — DB 메뉴 `/building/info`. 건물을 지우면 아래 층·호실이 미아가 되므로 지우기 전에 층 수를 보여 준다.
-사진 두 묶음(전경·주차 안내)과 약어(서버가 필수로 받는다)도 이 화면에서 채운다. *@
+사진 두 묶음(전경·주차 안내)과 약어(영문 3자 · 건물마다 하나, 필수)도 이 화면에서 채운다. *@
 
 @inherits DataPage
 
@@ -129,9 +129,9 @@
                     <DxTextBox @bind-Text="b.ShortName" />
                 </DxFormLayoutItem>
 
-                <DxFormLayoutItem Caption="약어" ColSpanMd="4">
-                    @* 서버가 필수로 받는다(BuildingCreateDto). 영문 세 자리다. *@
-                    <DxTextBox @bind-Text="b.Abbreviation" MaxLength="3" />
+                <DxFormLayoutItem Caption="약어 *" ColSpanMd="4">
+                    @* 기기 코드의 머리라 영문 세 자리 · 건물마다 하나다. 저장할 때 대문자로 맞춘다. *@
+                    <DxTextBox @bind-Text="b.Abbreviation" MaxLength="3" NullText="영문 3자 (예: ABC)" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="우편번호" ColSpanMd="4">

@@ -225,8 +225,39 @@ public partial class BuildingList
         b.CompanyId = string.Empty;
     }
 
+    /// <summary>약어는 기기 코드의 머리라 영문 세 자리로, 다른 건물과 겹치지 않아야 한다. 서버도 같은 것을 막는다(이 목록에 없는 건물까지).</summary>
+    private string CheckAbbreviation(Building b)
+    {
+        var raw = b.Abbreviation;
+        if (string.IsNullOrEmpty(raw))
+        {
+            throw new ApiException("건물약어는 필수입니다. 영문자 3자로 입력해 주십시오.");
+        }
+
+        if (raw.Any(char.IsWhiteSpace))
+        {
+            throw new ApiException("건물약어에는 공백을 넣을 수 없습니다.");
+        }
+
+        if (raw.Length != 3 || !raw.All(char.IsAsciiLetter))
+        {
+            throw new ApiException("건물약어는 영문자 3자로 입력해 주십시오.");
+        }
+
+        var abbreviation = raw.ToUpperInvariant();
+        var owner = _all.FirstOrDefault(x => x.Id != b.Id
+            && string.Equals(x.Abbreviation, abbreviation, StringComparison.OrdinalIgnoreCase));
+        if (owner is not null)
+        {
+            throw new ApiException($"건물약어 {abbreviation} 은(는) 다른 건물({owner.Name})이 쓰고 있습니다.");
+        }
+
+        return abbreviation;
+    }
+
     private Task SaveAsync((Building Item, bool IsNew) e)
     {
+        e.Item.Abbreviation = CheckAbbreviation(e.Item);
         e.Item.LinkTitle = string.IsNullOrWhiteSpace(e.Item.LinkTitle) ? null : e.Item.LinkTitle.Trim();
         e.Item.LinkUrl = string.IsNullOrWhiteSpace(e.Item.LinkUrl) ? null : e.Item.LinkUrl.Trim();
 

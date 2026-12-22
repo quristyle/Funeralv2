@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Configuration;
@@ -165,6 +166,7 @@ public class BuildingService : IBuildingService
     public async Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto)
     {
         _logger.LogInformation("Creating new building. Name: {Name}, ShortName: {ShortName}, CompanyId: {CompanyId}", dto.Name, dto.ShortName, dto.CompanyId);
+        var abbreviation = await NormalizeAndValidateAbbreviationAsync(dto.Abbreviation, null);
         var linkTitle = NormalizeAndValidateLinkTitle(dto.LinkTitle);
         var linkUrl = NormalizeAndValidateLinkUrl(dto.LinkUrl);
         var b = new Building
@@ -172,7 +174,7 @@ public class BuildingService : IBuildingService
             CompanyId = dto.CompanyId,
             Name = dto.Name,
             ShortName = dto.ShortName,
-            Abbreviation = dto.Abbreviation,
+            Abbreviation = abbreviation,
             Address = dto.Address,
             ZipCode = dto.ZipCode,
             AddressDetail = dto.AddressDetail,
@@ -184,7 +186,7 @@ public class BuildingService : IBuildingService
         };
 
         _context.Buildings.Add(b);
-        await _context.SaveChangesAsync();
+        await SaveCatchingDuplicateAbbreviationAsync();
 
         var retDto = new BuildingDto
         {
@@ -221,12 +223,13 @@ public class BuildingService : IBuildingService
 
         if (b == null) return null;
 
+        var abbreviation = await NormalizeAndValidateAbbreviationAsync(dto.Abbreviation, b.Id);
         var linkTitle = NormalizeAndValidateLinkTitle(dto.LinkTitle);
         var linkUrl = NormalizeAndValidateLinkUrl(dto.LinkUrl);
 
         b.Name = dto.Name;
         b.ShortName = dto.ShortName;
-        b.Abbreviation = dto.Abbreviation;
+        b.Abbreviation = abbreviation;
         b.Address = dto.Address;
         b.ZipCode = dto.ZipCode;
         b.AddressDetail = dto.AddressDetail;
@@ -237,7 +240,7 @@ public class BuildingService : IBuildingService
         b.LinkUrl = linkUrl;
         b.UpdatedAt = DateTime.UtcNow;
 
-        await _context.SaveChangesAsync();
+        await SaveCatchingDuplicateAbbreviationAsync();
 
         var retDto = new BuildingDto
         {
@@ -281,6 +284,53 @@ public class BuildingService : IBuildingService
         return true;
     }
 
+    private static readonly Regex AbbreviationPattern = new("^[A-Za-z]{3}$", RegexOptions.CultureInvariant);
+
+    /// <summary>약어는 기기 코드의 머리(「ABC-12-…」)라 영문 세 자리로, 모든 건물에서 하나뿐이어야 한다. 대문자로 맞춰 둔다.</summary>
+    private async Task<string> NormalizeAndValidateAbbreviationAsync(string? raw, string? selfId)
+    {
+        if (string.IsNullOrEmpty(raw))
+        {
+            throw new BuildingValidationException("건물약어는 필수입니다.");
+        }
+
+        if (raw.Any(char.IsWhiteSpace))
+        {
+            throw new BuildingValidationException("건물약어에는 공백을 넣을 수 없습니다.");
+        }
+
+        if (!AbbreviationPattern.IsMatch(raw))
+        {
+            throw new BuildingValidationException("건물약어는 영문자 3자로 입력해 주십시오.");
+        }
+
+        var abbreviation = raw.ToUpperInvariant();
+        var owner = await _context.Buildings
+            .Where(x => !x.IsDeleted && x.Id != selfId && x.Abbreviation != null && x.Abbreviation.ToUpper() == abbreviation)
+            .Select(x => x.Name)
+            .FirstOrDefaultAsync();
+        if (owner is not null)
+        {
+            throw new BuildingValidationException(
+                $"건물약어 {abbreviation} 은(는) 다른 건물({owner})이 쓰고 있습니다.", BuildingValidationException.Duplicate);
+        }
+
+        return abbreviation;
+    }
+
+    /// <summary>앞선 검사와 저장 사이에 같은 약어가 먼저 들어가면 DB 유일 색인(ux_buildings_abbreviation)이 막는다.</summary>
+    private async Task SaveCatchingDuplicateAbbreviationAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: "23505", ConstraintName: "ux_buildings_abbreviation" })
+        {
+            throw new BuildingValidationException("다른 건물이 같은 건물약어를 쓰고 있습니다.", BuildingValidationException.Duplicate);
+        }
+    }
+
     private static string? NormalizeAndValidateLinkTitle(string? rawTitle)
     {
         if (string.IsNullOrWhiteSpace(rawTitle))
@@ -291,7 +341,7 @@ public class BuildingService : IBuildingService
         var trimmed = rawTitle.Trim();
         if (trimmed.Length > 200)
         {
-            throw new ArgumentException("링크 제목은 200자 이하로 입력해 주십시오.");
+            throw new BuildingValidationException("링크 제목은 200자 이하로 입력해 주십시오.");
         }
 
         return trimmed;
@@ -307,7 +357,7 @@ public class BuildingService : IBuildingService
         var trimmed = rawUrl.Trim();
         if (trimmed.Length > 2000)
         {
-            throw new ArgumentException("링크 URL은 2000자 이하로 입력해 주십시오.");
+            throw new BuildingValidationException("링크 URL은 2000자 이하로 입력해 주십시오.");
         }
 
         if (trimmed.StartsWith('/') && !trimmed.StartsWith("//", StringComparison.Ordinal))
@@ -322,7 +372,7 @@ public class BuildingService : IBuildingService
             return trimmed;
         }
 
-        throw new ArgumentException("링크 URL은 http://, https:// 또는 / 로 시작하는 주소여야 합니다.");
+        throw new BuildingValidationException("링크 URL은 http://, https:// 또는 / 로 시작하는 주소여야 합니다.");
     }
 
     private string ResolveFileServerUrl()
