@@ -94,8 +94,19 @@ public static class DeviceEndpoints
                 }
             }
 
-            var newDevice = await service.CreateAsync(dto);
-            return Results.Ok(newDevice);
+            try
+            {
+                var newDevice = await service.CreateAsync(dto);
+                return Results.Ok(newDevice);
+            }
+            catch (DeviceRegistrationException ex)
+            {
+                return Results.Json(
+                    ApiResponse<DeviceDto>.Fail(ex.Message, ex.Code),
+                    statusCode: ex.Code == DeviceRegistrationException.Duplicate
+                        ? StatusCodes.Status409Conflict
+                        : StatusCodes.Status400BadRequest);
+            }
         }).WithName("CreateDevice");
 
         // 장비 수정

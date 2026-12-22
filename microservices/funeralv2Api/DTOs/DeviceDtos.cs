@@ -89,13 +89,17 @@ public class DeviceCreateDto
     public string Name { get; set; } = string.Empty;
     public string? ShortName { get; set; }
 
+    /// <summary>원격 명령의 열쇠. 비우면 서버가 [건물약어]-[월]-[번호] 로 짓는다.</summary>
+    [MaxLength(50)]
+    public string? Code { get; set; }
+
     public string DeviceType { get; set; } = "FUNERAL_PORTRAIT";
     public string? IpAddress { get; set; }
     public string? MacAddress { get; set; }
     public string Status { get; set; } = "UNKNOWN";
     public int SortOrder { get; set; }
-    
-    [Required]
+
+    /// <summary>비우면 건물의 회사를 따른다.</summary>
     public string? CompanyId { get; set; }
 
     // A device can be associated with a building, a floor, or a room.

@@ -37,6 +37,11 @@ public partial class DeviceInfoForm
             return "코드를 넣으십시오. 원격 명령이 이 값을 씁니다.";
         }
 
+        if (isNew && string.IsNullOrWhiteSpace(form.BuildingId))
+        {
+            return "건물을 고르십시오.";
+        }
+
         return null;
     }
 

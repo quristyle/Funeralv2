@@ -344,34 +344,35 @@ public class DeviceService : IDeviceService
     {
         _logger.LogInformation("새 장비를 생성합니다. Name: {Name}", item.Name);
 
-        if (string.IsNullOrEmpty(item.BuildingId) || string.IsNullOrEmpty(item.CompanyId))
+        if (string.IsNullOrWhiteSpace(item.BuildingId))
         {
-            throw new ArgumentException("장비 코드를 생성하려면 회사와 건물이 지정되어야 합니다.");
+            throw new DeviceRegistrationException("건물을 고르십시오.");
         }
 
-        // 1. 건물 약어 조회
         var building = await _context.Buildings.FindAsync(item.BuildingId);
-        if (building == null || string.IsNullOrEmpty(building.Abbreviation))
+        if (building is null || building.IsDeleted)
         {
-            throw new InvalidOperationException("건물을 찾을 수 없거나 건물 약어가 설정되지 않았습니다.");
+            throw new DeviceRegistrationException("고른 건물을 찾을 수 없습니다.");
         }
-        var buildingAbbr = building.Abbreviation;
 
-        // 2. 생성 월(MM)
-        var creationMonth = DateTime.UtcNow.ToString("MM");
+        // 등록 창은 회사를 묻지 않는다 — 회사는 건물이 정한다.
+        var companyId = string.IsNullOrWhiteSpace(item.CompanyId) ? building.CompanyId : item.CompanyId;
 
-        // 3. 회사별 장비 인덱스 계산
-        var deviceCountInCompany = await _context.Devices.CountAsync(d => d.CompanyId == item.CompanyId);
-        var nextIndex = (deviceCountInCompany + 1).ToString("D4");
+        var code = item.Code?.Trim();
+        if (string.IsNullOrEmpty(code))
+        {
+            code = await GenerateCodeAsync(building, companyId);
+        }
+        else if (await _context.Devices.AnyAsync(d => d.Code == code && !d.IsDeleted))
+        {
+            throw new DeviceRegistrationException($"이미 쓰고 있는 코드입니다: {code}", DeviceRegistrationException.Duplicate);
+        }
 
-        // 4. 코드 조합: [건물약어]-[생성월]-[4자리인덱스]
-        var generatedCode = $"{buildingAbbr}-{creationMonth}-{nextIndex}";
-        
         var entity = new Device
         {
             Name = item.Name,
             ShortName = item.ShortName,
-            Code = generatedCode,
+            Code = code,
             DeviceType = item.DeviceType,
             IpAddress = item.IpAddress,
             MacAddress = item.MacAddress,
@@ -381,7 +382,7 @@ public class DeviceService : IDeviceService
             BuildingId = item.BuildingId,
             FloorId = item.FloorId,
             RoomId = item.RoomId,
-            CompanyId = item.CompanyId,
+            CompanyId = companyId,
         };
 
         _context.Devices.Add(entity);
@@ -399,6 +400,30 @@ public class DeviceService : IDeviceService
 
         _logger.LogInformation("장비 생성 완료. Id: {Id}, Code: {Code}", entity.Id, entity.Code);
         return MapToDto(entity);
+    }
+
+    /// <summary>코드를 비워 보냈을 때 짓는다 — [건물약어]-[생성월]-[회사 안 4자리 번호]. 지운 기기가 있으면 개수로 센 번호가 겹치므로 빈 번호까지 올린다.</summary>
+    private async Task<string> GenerateCodeAsync(Building building, string? companyId)
+    {
+        if (string.IsNullOrWhiteSpace(building.Abbreviation))
+        {
+            throw new DeviceRegistrationException(
+                $"건물 「{building.Name}」에 약어가 없어 코드를 지을 수 없습니다. 코드를 직접 넣거나 건물 약어를 먼저 설정하십시오.");
+        }
+
+        var prefix = $"{building.Abbreviation}-{AppTime.UtcNow:MM}-";
+        var next = await _context.Devices.CountAsync(d => d.CompanyId == companyId) + 1;
+        var taken = await _context.Devices
+            .Where(d => d.Code.StartsWith(prefix) && !d.IsDeleted)
+            .Select(d => d.Code)
+            .ToListAsync();
+
+        while (taken.Contains($"{prefix}{next:D4}"))
+        {
+            next++;
+        }
+
+        return $"{prefix}{next:D4}";
     }
 
     /// <summary>
