@@ -430,6 +430,7 @@ public class InfoService : IInfoService
     {
         Id = o.Id,
         DeviceId = o.DeviceId,
+        SourceKind = o.SourceKind,
         TextContent = o.TextContent,
         FontSize = o.FontSize,
         FontColor = o.FontColor,
@@ -440,6 +441,8 @@ public class InfoService : IInfoService
         PositionTop = o.PositionTop,
         Width = o.Width,
         Height = o.Height,
+        FlipHorizontal = o.FlipHorizontal,
+        FlipVertical = o.FlipVertical,
         SortOrder = o.SortOrder,
         Remark = o.Remark,
     };
@@ -460,6 +463,8 @@ public class InfoService : IInfoService
             PositionTop = r.PositionTop,
             Width = r.Width,
             Height = r.Height,
+            FlipHorizontal = r.FlipHorizontal,
+            FlipVertical = r.FlipVertical,
             SortOrder = r.SortOrder,
             Remark = r.Remark,
         };

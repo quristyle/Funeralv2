@@ -262,7 +262,7 @@ else if (_notFound)
                         <DeviceField Label="세로 정렬">
                             <DxComboBox Data="@VerticalAligns" TextFieldName="Name" ValueFieldName="Code"
                                         Value="@attr.PhotoVerticalAlignment"
-                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.PhotoVerticalAlignment = v ?? "TOP"))" />
+                                        ValueChanged="@((string? v) => SetAttributeAsync(a => a.PhotoVerticalAlignment = v ?? "CENTER"))" />
                         </DeviceField>
                         <DeviceField Label="가로 정렬">
                             <DxComboBox Data="@HorizontalAligns" TextFieldName="Name" ValueFieldName="Code"

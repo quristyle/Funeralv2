@@ -215,6 +215,7 @@ public partial class DeviceOverlayEditor
                 Id = o.Id,
                 DeviceId = deviceId,
                 TextContent = o.TextContent,
+                SourceKind = string.IsNullOrWhiteSpace(o.SourceKind) ? "TEXT" : o.SourceKind,
                 FontSize = o.FontSize,
                 FontColor = o.FontColor,
                 BackgroundColor = o.BackgroundColor,
@@ -225,6 +226,8 @@ public partial class DeviceOverlayEditor
                 Width = o.Width,
                 Height = o.Height,
                 SortOrder = o.SortOrder,
+                FlipHorizontal = o.FlipHorizontal,
+                FlipVertical = o.FlipVertical,
                 Remark = o.Remark,
             })
             .ToList();
@@ -233,6 +236,7 @@ public partial class DeviceOverlayEditor
         overlays.Select(o => new
         {
             TextContent = o.TextContent ?? string.Empty,
+            SourceKind = o.SourceKind ?? string.Empty,
             o.FontSize,
             FontColor = o.FontColor ?? string.Empty,
             BackgroundColor = o.BackgroundColor ?? string.Empty,
@@ -243,6 +247,8 @@ public partial class DeviceOverlayEditor
             o.Width,
             o.Height,
             o.SortOrder,
+            o.FlipHorizontal,
+            o.FlipVertical,
             Remark = o.Remark ?? string.Empty,
         }));
 }

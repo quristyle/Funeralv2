@@ -53,7 +53,7 @@ class LocalDbService {
 
     return await openDatabase(
       fullPath,
-      version: 16, // 데이터베이스 버전 관리 (최신 마이그레이션 반영)
+      version: 17, // 데이터베이스 버전 관리 (최신 마이그레이션 반영)
       onCreate: _onCreate,
       onUpgrade: (db, oldVersion, newVersion) async {
         // 기존 테이블에 순차적으로 신규 스키마 컬럼을 주입하는 마이그레이션 과정
@@ -112,6 +112,12 @@ class LocalDbService {
             try { await db.execute('ALTER TABLE devices ADD COLUMN $col INTEGER DEFAULT 0'); } catch (_) {}
           }
         }
+        if (oldVersion < 17) {
+          // 기기에 직접 매인 오버레이·리본(JSON 문자열) 보관 칸 추가
+          for (final col in const ['deviceTextOverlays', 'deviceRibbons']) {
+            try { await db.execute('ALTER TABLE devices ADD COLUMN $col TEXT'); } catch (_) {}
+          }
+        }
       },
     );
   }
@@ -144,7 +150,9 @@ class LocalDbService {
         portraitFlipHorizontal INTEGER DEFAULT 0,
         portraitFlipVertical INTEGER DEFAULT 0,
         videoFlipHorizontal INTEGER DEFAULT 0,
-        videoFlipVertical INTEGER DEFAULT 0
+        videoFlipVertical INTEGER DEFAULT 0,
+        deviceTextOverlays TEXT,
+        deviceRibbons TEXT
       )
     ''');
 

@@ -1,6 +1,21 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
+/// JSON 이 문자열(로컬 캐시의 TEXT 칸)로 들어와도 리스트로 풀어 주는 헬퍼.
+List<dynamic> _flexibleList(dynamic input) {
+  if (input == null) return [];
+  if (input is String) {
+    try {
+      final decoded = jsonDecode(input);
+      return (decoded is List) ? decoded : [];
+    } catch (_) {
+      return [];
+    }
+  }
+  if (input is List) return input;
+  return [];
+}
+
 /// [장비 정보 DTO]
 /// 서버로부터 수신한 디스플레이 장비(사이니지)의 상세 설정 정보를 저장하는 데이터 모델입니다.
 class DeviceDto {
@@ -59,6 +74,11 @@ class DeviceDto {
   final double memorialPaddingRight;
   final double memorialPaddingBottom;
 
+  // 기기에 매인 오버레이·리본. 구판 서버는 이 칸을 안 보내므로 빈 목록이 되고,
+  // 그때는 고인 쪽([DeceasedDto])에 실려 온 것을 쓴다([effectiveTextOverlays]).
+  final List<DeviceTextOverlayDto> deviceTextOverlays;
+  final List<DeviceRibbonDto> deviceRibbons;
+
   DeviceDto({
     required this.id, required this.code, required this.name,
     this.roomId, this.roomName, this.floorId, this.floorName,
@@ -81,6 +101,8 @@ class DeviceDto {
     required this.memorialPhotoEffect, required this.contentIntervalSec,
     required this.displayPaddingTop, required this.displayPaddingLeft, required this.displayPaddingRight, required this.displayPaddingBottom,
     required this.memorialPaddingTop, required this.memorialPaddingLeft, required this.memorialPaddingRight, required this.memorialPaddingBottom,
+    this.deviceTextOverlays = const [],
+    this.deviceRibbons = const [],
   });
 
   /// [JSON 역직렬화 팩토리 메서드]
@@ -148,6 +170,8 @@ class DeviceDto {
       memorialPaddingLeft: (data['memorialPaddingLeft'] ?? 0).toDouble(),
       memorialPaddingRight: (data['memorialPaddingRight'] ?? 0).toDouble(),
       memorialPaddingBottom: (data['memorialPaddingBottom'] ?? 0).toDouble(),
+      deviceTextOverlays: _flexibleList(data['deviceTextOverlays']).map((i) => DeviceTextOverlayDto.fromJson(i)).toList(),
+      deviceRibbons: _flexibleList(data['deviceRibbons']).map((i) => DeviceRibbonDto.fromJson(i)).toList(),
     );
   }
 
@@ -182,6 +206,8 @@ class DeviceDto {
       'displayPaddingRight': displayPaddingRight, 'displayPaddingBottom': displayPaddingBottom,
       'memorialPaddingTop': memorialPaddingTop, 'memorialPaddingLeft': memorialPaddingLeft,
       'memorialPaddingRight': memorialPaddingRight, 'memorialPaddingBottom': memorialPaddingBottom,
+      'deviceTextOverlays': jsonEncode(deviceTextOverlays.map((e) => e.toJson()).toList()),
+      'deviceRibbons': jsonEncode(deviceRibbons.map((e) => e.toJson()).toList()),
     };
   }
 
@@ -223,8 +249,11 @@ class DeviceRibbonDto {
   final double width; // 너비
   final double height; // 높이
   final String? remark; // 비고 (각도 등 커스텀 속성 파싱용)
+  // 회전시킨 결과에 덧입히는 반전. 좌우는 세로축 거울, 위아래는 가로축 거울이다.
+  final bool flipHorizontal; // 좌우 반전
+  final bool flipVertical; // 위아래 반전
 
-  DeviceRibbonDto({required this.id, required this.deviceId, required this.mediaSourceId, this.mediaSourceUrl, required this.positionLeft, required this.positionTop, required this.width, required this.height, this.remark});
+  DeviceRibbonDto({required this.id, required this.deviceId, required this.mediaSourceId, this.mediaSourceUrl, required this.positionLeft, required this.positionTop, required this.width, required this.height, this.remark, this.flipHorizontal = false, this.flipVertical = false});
 
   /// [JSON 역직렬화 팩토리 메서드]
   factory DeviceRibbonDto.fromJson(Map<String, dynamic> json) => DeviceRibbonDto(
@@ -232,10 +261,12 @@ class DeviceRibbonDto {
     positionLeft: (json['positionLeft'] ?? 0).toDouble(), positionTop: (json['positionTop'] ?? 0).toDouble(),
     width: (json['width'] ?? 0).toDouble(), height: (json['height'] ?? 0).toDouble(),
     remark: json['remark'],
+    flipHorizontal: (json['flipHorizontal'] == 1 || json['flipHorizontal'] == true),
+    flipVertical: (json['flipVertical'] == 1 || json['flipVertical'] == true),
   );
 
   /// [JSON 직렬화 메서드]
-  Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'mediaSourceId': mediaSourceId, 'mediaSourceUrl': mediaSourceUrl, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark};
+  Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'mediaSourceId': mediaSourceId, 'mediaSourceUrl': mediaSourceUrl, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark, 'flipHorizontal': flipHorizontal, 'flipVertical': flipVertical};
 
   /// [회전 각도 Getter]
   /// remark 필드에 들어있는 'rotation:90' 포맷의 정보를 정규식으로 파싱해 각도 값을 리턴합니다.
@@ -254,7 +285,9 @@ class DeviceRibbonDto {
 class DeviceTextOverlayDto {
   final String id;
   final String deviceId; // 해당 장비 ID
-  final String textContent; // 표시할 내용
+  final String textContent; // 표시할 내용 (sourceKind 가 'TEXT' 일 때만 쓴다)
+  /// 무슨 글자를 그릴지 — 'TEXT'(적어 둔 문구) · 'DECEASED_NAME'(고인 성함) · 'CHIEF_MOURNER'(상주).
+  final String sourceKind;
   final double fontSize; // 폰트 크기
   final String fontColor; // 폰트 색상 (HEX)
   final String backgroundColor; // 배경 색상
@@ -265,21 +298,27 @@ class DeviceTextOverlayDto {
   final double width; // 너비
   final double height; // 높이
   final String? remark; // 비고 (각도 등 커스텀 속성 파싱용)
+  // 회전시킨 결과에 덧입히는 반전. 좌우는 세로축 거울, 위아래는 가로축 거울이다.
+  final bool flipHorizontal; // 좌우 반전
+  final bool flipVertical; // 위아래 반전
 
-  DeviceTextOverlayDto({required this.id, required this.deviceId, required this.textContent, required this.fontSize, required this.fontColor, required this.backgroundColor, required this.textAlign, required this.fontWeight, required this.positionLeft, required this.positionTop, required this.width, required this.height, this.remark});
+  DeviceTextOverlayDto({required this.id, required this.deviceId, required this.textContent, this.sourceKind = 'TEXT', required this.fontSize, required this.fontColor, required this.backgroundColor, required this.textAlign, required this.fontWeight, required this.positionLeft, required this.positionTop, required this.width, required this.height, this.remark, this.flipHorizontal = false, this.flipVertical = false});
 
   /// [JSON 역직렬화 팩토리 메서드]
   factory DeviceTextOverlayDto.fromJson(Map<String, dynamic> json) => DeviceTextOverlayDto(
     id: json['id'] ?? '', deviceId: json['deviceId'] ?? '', textContent: json['textContent'] ?? '',
+    sourceKind: (json['sourceKind'] == null || json['sourceKind'].toString().isEmpty) ? 'TEXT' : json['sourceKind'].toString(),
     fontSize: (json['fontSize'] ?? 0).toDouble(), fontColor: json['fontColor'] ?? '#FFFFFF', backgroundColor: json['backgroundColor'] ?? 'transparent',
     textAlign: json['textAlign'] ?? 'center', fontWeight: json['fontWeight'] ?? 'normal',
     positionLeft: (json['positionLeft'] ?? 0).toDouble(), positionTop: (json['positionTop'] ?? 0).toDouble(),
     width: (json['width'] ?? 0).toDouble(), height: (json['height'] ?? 0).toDouble(),
     remark: json['remark'],
+    flipHorizontal: (json['flipHorizontal'] == 1 || json['flipHorizontal'] == true),
+    flipVertical: (json['flipVertical'] == 1 || json['flipVertical'] == true),
   );
 
   /// [JSON 직렬화 메서드]
-  Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'textContent': textContent, 'fontSize': fontSize, 'fontColor': fontColor, 'backgroundColor': backgroundColor, 'textAlign': textAlign, 'fontWeight': fontWeight, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark};
+  Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'textContent': textContent, 'sourceKind': sourceKind, 'fontSize': fontSize, 'fontColor': fontColor, 'backgroundColor': backgroundColor, 'textAlign': textAlign, 'fontWeight': fontWeight, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark, 'flipHorizontal': flipHorizontal, 'flipVertical': flipVertical};
 
   /// [회전 각도 Getter]
   /// remark 필드에 들어있는 'rotation:90' 포맷의 정보를 정규식으로 파싱해 각도 값을 리턴합니다.
@@ -333,21 +372,6 @@ class DeceasedDto {
       data = json;
     }
 
-    /// JSON이 문자열 형식으로 들어올 수 있는 유연한 리스트 변환 헬퍼 함수
-    List<dynamic> flexibleList(dynamic input) {
-      if (input == null) return [];
-      if (input is String) {
-        try {
-          final decoded = jsonDecode(input);
-          return (decoded is List) ? decoded : [];
-        } catch (_) {
-          return [];
-        }
-      }
-      if (input is List) return input;
-      return [];
-    }
-
     return DeceasedDto(
       id: data['id'] ?? '',
       name: data['name'] ?? '',
@@ -360,14 +384,14 @@ class DeceasedDto {
       roomId: data['roomId'],
       roomName: data['roomName'],
       chiefMourner: data['chiefMourner'],
-      mourners: flexibleList(data['mourners']).map((i) => MournerDto.fromJson(i)).toList(),
-      familyPhotos: flexibleList(data['familyPhotos']).map((i) => i.toString()).toList(),
+      mourners: _flexibleList(data['mourners']).map((i) => MournerDto.fromJson(i)).toList(),
+      familyPhotos: _flexibleList(data['familyPhotos']).map((i) => i.toString()).toList(),
       memorialPhotoUrl: data['memorialPhotoUrl'],
       memorialPhotoFileId: data['memorialPhotoFileId'],
       memorialEditedPhotoUrl: data['memorialEditedPhotoUrl'],
       memorialEditedPhotoFileId: data['memorialEditedPhotoFileId'],
-      deviceRibbons: flexibleList(data['deviceRibbons']).map((i) => DeviceRibbonDto.fromJson(i)).toList(),
-      deviceTextOverlays: flexibleList(data['deviceTextOverlays']).map((i) => DeviceTextOverlayDto.fromJson(i)).toList(),
+      deviceRibbons: _flexibleList(data['deviceRibbons']).map((i) => DeviceRibbonDto.fromJson(i)).toList(),
+      deviceTextOverlays: _flexibleList(data['deviceTextOverlays']).map((i) => DeviceTextOverlayDto.fromJson(i)).toList(),
     );
   }
 
@@ -396,6 +420,22 @@ class DeceasedDto {
   /// 한쪽만 없으면 다르다고 본다.
   static bool sameForSignage(DeceasedDto? a, DeceasedDto? b) =>
       (a == null || b == null) ? (a == null && b == null) : a.signageEquals(b);
+}
+
+/// 화면에 그릴 문구 오버레이 목록.
+/// 기기 응답에 실려 오면 그것이 정본이고, 비어 있으면 고인 쪽에 실려 온 것을 쓴다 —
+/// 구판 서버는 기기 응답에 이 칸이 아예 없어 늘 고인 쪽으로 떨어진다.
+List<DeviceTextOverlayDto> effectiveTextOverlays(DeviceDto? device, DeceasedDto? deceased) {
+  final fromDevice = device?.deviceTextOverlays ?? const <DeviceTextOverlayDto>[];
+  if (fromDevice.isNotEmpty) return fromDevice;
+  return deceased?.deviceTextOverlays ?? const <DeviceTextOverlayDto>[];
+}
+
+/// 화면에 그릴 근조 리본 목록. 고르는 규칙은 [effectiveTextOverlays] 와 같다.
+List<DeviceRibbonDto> effectiveRibbons(DeviceDto? device, DeceasedDto? deceased) {
+  final fromDevice = device?.deviceRibbons ?? const <DeviceRibbonDto>[];
+  if (fromDevice.isNotEmpty) return fromDevice;
+  return deceased?.deviceRibbons ?? const <DeviceRibbonDto>[];
 }
 
 /// [입구 안내용 호실 정보 DTO]

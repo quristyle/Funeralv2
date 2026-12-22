@@ -22,6 +22,12 @@ public class DeviceRibbonDto
     public decimal Width { get; set; } = 10;
     public decimal Height { get; set; } = 10;
 
+    /// <summary>좌우 반전 — 세로축 기준 거울상</summary>
+    public bool FlipHorizontal { get; set; }
+
+    /// <summary>위아래 반전 — 가로축 기준 거울상</summary>
+    public bool FlipVertical { get; set; }
+
     public int SortOrder { get; set; } = 0;
     public string? Remark { get; set; }
 }
@@ -52,6 +58,12 @@ public class DeviceRibbonUpsertDto
     /// <summary>높이 (%, 소수점 3자리, 1~100)</summary>
     [Range(1, 100)]
     public decimal Height { get; set; } = 10;
+
+    /// <summary>좌우 반전 — 세로축 기준 거울상</summary>
+    public bool FlipHorizontal { get; set; }
+
+    /// <summary>위아래 반전 — 가로축 기준 거울상</summary>
+    public bool FlipVertical { get; set; }
 
     public int SortOrder { get; set; } = 0;
     public string? Remark { get; set; }

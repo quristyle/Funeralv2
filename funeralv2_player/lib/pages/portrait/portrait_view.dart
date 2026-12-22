@@ -158,7 +158,9 @@ class PortraitContent extends StatelessWidget {
           // [레이어 2] 화면 장식 레이어 (서버 연동 근조 리본 장식 등)
           _buildDecorationsLayer(device),
           // [레이어 3] 정보 레이아웃 레이어 (故 고인 성함 한자명 및 상주 명단 박스)
-          _buildUILayoutLayer(device),
+          // 성함·상주 자리를 오버레이로 잡은 기기는 이 고정 레이어를 그리지 않는다.
+          if (usesFixedInfoLayer(effectiveTextOverlays(device, deceased)))
+            _buildUILayoutLayer(device),
           // [레이어 4] 텍스트 오버레이 레이어 (원격 커스텀 텍스트 렌더러)
           _buildTextOverlaysLayer(device),
         ],
@@ -166,14 +168,41 @@ class PortraitContent extends StatelessWidget {
     );
   }
 
+  // --- 문구 고르기 ---
+
+  /// 고정 레이어와 오버레이가 같은 글자를 내도록 한 자리에 모아 둔다.
+  static String deceasedNameText(String name) => '故 $name 魂靈';
+  static String chiefMournerText(String name) => '상주 : $name';
+
+  /// 오버레이에 그릴 글자. 고인 성함·상주를 고른 오버레이는 값이 없으면(고인 미배정·상주 없음)
+  /// null 을 돌려주고, 그 오버레이는 아예 그리지 않는다.
+  static String? overlayText(DeviceTextOverlayDto overlay, DeceasedDto? deceased) {
+    switch (overlay.sourceKind) {
+      case 'DECEASED_NAME':
+        final name = deceased?.name;
+        return (name == null || name.isEmpty) ? null : deceasedNameText(name);
+      case 'CHIEF_MOURNER':
+        final mourner = deceased?.chiefMourner;
+        return (mourner == null || mourner.isEmpty) ? null : chiefMournerText(mourner);
+      default:
+        return overlay.textContent;
+    }
+  }
+
+  /// 성함·상주를 그리는 고정 레이어([_buildUILayoutLayer])를 그릴지 여부.
+  /// `TEXT` 가 아닌 오버레이가 하나라도 있으면 그 기기는 자리를 직접 잡은 것이라 고정 레이어를 접는다 —
+  /// 자리를 잡지 않은 기기는 오버레이가 있든 없든 예전과 같은 화면이 나온다.
+  static bool usesFixedInfoLayer(List<DeviceTextOverlayDto> overlays) =>
+      !overlays.any((o) => o.sourceKind != 'TEXT');
+
   // --- 레이어별 세부 빌더 구현부 ---
 
   /// [레이어 4: 커스텀 텍스트 오버레이 렌더러]
   /// 서버 디렉토리 설정에서 내려온 텍스트 오버레이 객체들을 화면 가로세로 비율 좌표(%)에 맞추어 절대 좌표로 위치시킵니다.
   /// 폰트 크기 비율, 글자 두께, 정렬, 배경색 및 가시성 개선을 위한 텍스트 음영(Shadow) 처리를 수행합니다.
   Widget _buildTextOverlaysLayer(DeviceDto dev) {
-    final overlays = deceased?.deviceTextOverlays;
-    if (overlays == null || overlays.isEmpty) return const SizedBox();
+    final overlays = effectiveTextOverlays(dev, deceased);
+    if (overlays.isEmpty) return const SizedBox();
 
     // 장비 물리 방향에 따른 베이스 회전 각도값 계산 (영정사진과 같은 기준이어야 겹친다)
     int deviceTurns = 0;
@@ -191,6 +220,9 @@ class PortraitContent extends StatelessWidget {
 
       return Stack(
         children: overlays.map((text) {
+          final content = overlayText(text, deceased);
+          if (content == null) return const SizedBox();
+
           final itemTurns = (text.rotation / 90).round();
           final finalTurns = (itemTurns + deviceTurns) % 4; // 아이템 고유 회전과 장비 기본 방향을 합산
 
@@ -199,13 +231,15 @@ class PortraitContent extends StatelessWidget {
             top: height * text.positionTop / 100,
             width: width * text.width / 100,
             height: height * text.height / 100,
-            child: RotatedBox(
+            child: rotatedWithFlip(
               quarterTurns: finalTurns,
+              flipHorizontal: text.flipHorizontal,
+              flipVertical: text.flipVertical,
               child: Container(
                 alignment: _getTextAlignment(text.textAlign),
                 color: _parseColor(text.backgroundColor),
                 child: Text(
-                  text.textContent,
+                  content,
                   style: TextStyle(
                     fontSize: width * (text.fontSize / 100), // 기준 캔버스 스케일에 맞춘 폰트 크기 계산
                     color: _parseColor(text.fontColor),
@@ -261,8 +295,8 @@ class PortraitContent extends StatelessWidget {
   /// [레이어 2: 근조 리본 장식 레이어]
   /// 제단용 모바일 사이니지 화면의 모서리나 특정 영역에 절대 비율(%)로 근조 리본 이미지를 얹어 렌더링합니다.
   Widget _buildDecorationsLayer(DeviceDto dev) {
-    final ribbons = deceased?.deviceRibbons;
-    if (ribbons == null || ribbons.isEmpty) {
+    final ribbons = effectiveRibbons(dev, deceased);
+    if (ribbons.isEmpty) {
       return const SizedBox();
     }
 
@@ -292,8 +326,10 @@ class PortraitContent extends StatelessWidget {
             top: height * ribbon.positionTop / 100,
             width: width * ribbon.width / 100,
             height: height * ribbon.height / 100,
-            child: RotatedBox(
+            child: rotatedWithFlip(
               quarterTurns: finalTurns,
+              flipHorizontal: ribbon.flipHorizontal,
+              flipVertical: ribbon.flipVertical,
               child: _buildDynamicImage(localPath, ribbon.mediaSourceUrl!),
             ),
           );
@@ -491,7 +527,7 @@ class PortraitContent extends StatelessWidget {
             fit: BoxFit.scaleDown,
             alignment: isHorizontal ? Alignment.centerLeft : Alignment.center,
             child: Text(
-              '故 ${dec.name} 魂靈',
+              deceasedNameText(dec.name),
               style: TextStyle(
                 color: Colors.white,
                 fontSize: isHorizontal ? 80 : 60,
@@ -519,7 +555,7 @@ class PortraitContent extends StatelessWidget {
         border: Border.all(color: Colors.white12, width: 1),
       ),
       child: Text(
-        '상주 : $name',
+        chiefMournerText(name),
         maxLines: 4,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(color: Colors.white70, fontSize: fontS, fontWeight: FontWeight.w500),

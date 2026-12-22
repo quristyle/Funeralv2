@@ -50,7 +50,7 @@
     {
         var imgUrl = RibbonImageUrl(ribbon, Decorations);
         <div class="fn-scred__item fn-scred__item--ribbon" style="@RibbonItemStyle(ribbon, Attribute)">
-            <div class="fn-scred__item-inner">
+            <div class="fn-scred__item-inner" style="@RibbonInnerStyle(ribbon, Attribute)">
                 @if (!string.IsNullOrEmpty(imgUrl))
                 {
                     <img src="@imgUrl" alt="" draggable="false" />
@@ -62,8 +62,8 @@
     @foreach (var overlay in Overlays)
     {
         <div class="fn-scred__item fn-scred__item--overlay" style="@OverlayItemStyle(overlay, Attribute)">
-            <div class="fn-scred__item-inner fn-scred__overlay-inner">
-                <span>@overlay.TextContent</span>
+            <div class="fn-scred__item-inner fn-scred__overlay-inner" style="@OverlayInnerStyle(overlay, Attribute)">
+                <span>@OverlayText(overlay, Deceased)</span>
             </div>
         </div>
     }
@@ -77,8 +77,11 @@
         var dec = Deceased;
         var photoUrl = DeceasedPhotoUrl(dec);
         var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
-        var showName = Attribute?.IsDeceasedNameVisible ?? true;
-        var showFamily = Attribute?.IsFamilyContactVisible ?? false;
+
+        // 성함·상주를 문구로 얹은 화면은 그 문구가 정본이다 — 고정 층을 함께 그리면 두 벌이 겹친다.
+        var pinnedByOverlay = Overlays.Any(o => !IsPlainText(o));
+        var showName = (Attribute?.IsDeceasedNameVisible ?? true) && !pinnedByOverlay;
+        var showFamily = (Attribute?.IsFamilyContactVisible ?? false) && !pinnedByOverlay;
 
         @* [레이어 0] 배경 스킨 이미지 *@
         @if (!string.IsNullOrEmpty(bgUrl))
@@ -88,8 +91,8 @@
             </div>
         }
 
-        @* [레이어 1] 영정사진 *@
-        @if (showPhoto)
+        @* [레이어 1] 영정사진 — 사진이 없으면 플레이어는 층 자체를 안 그린다. 자리표는 편집기 몫이다. *@
+        @if (showPhoto && (!string.IsNullOrEmpty(photoUrl) || ShowPlaceholder))
         {
             <div class="fn-scred__layer-fill fn-scred__portrait-photo" style="@MemorialPaddingStyle(Attribute)">
                 @if (!string.IsNullOrEmpty(photoUrl))
@@ -98,7 +101,7 @@
                 }
                 else
                 {
-                    <div class="fn-scred__photo-placeholder" style="@MemorialImageStyle(Attribute)">
+                    <div class="fn-scred__photo-placeholder" style="@MemorialPlaceholderStyle(Attribute)">
                         <span class="jsini-icon-user" aria-hidden="true"></span>
                         <span>영정사진 영역</span>
                     </div>

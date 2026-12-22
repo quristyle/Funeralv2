@@ -23,6 +23,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         @"(?:^|\s)rotation:(\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private const string SourceDeceasedName = "DECEASED_NAME";
+    private const string SourceChiefMourner = "CHIEF_MOURNER";
+
     private sealed record Option(string Code, string Name);
     private sealed record RotationOption(int Degrees, string Name);
     private sealed record AlignPreset(string Key, string Label, string Symbol);
@@ -423,7 +426,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             return;
         }
 
-        if (_overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+        // 고인 자료에서 글자가 오는 문구는 적는 칸이 없어 빈 내용 검사에서 뺀다.
+        if (_overlays.Any(o => IsPlainText(o) && string.IsNullOrWhiteSpace(o.TextContent)))
         {
             Say("내용이 비어 있는 문구가 있습니다.", NoticeTone.Warning);
             return;
@@ -484,6 +488,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Width = Round3(Math.Clamp(r.Width, 1, 100)),
                 Height = Round3(Math.Clamp(r.Height, 1, 100)),
                 SortOrder = idx,
+                FlipHorizontal = r.FlipHorizontal,
+                FlipVertical = r.FlipVertical,
                 Remark = r.Remark,
             })
             .ToList();
@@ -495,6 +501,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Id = o.Id,
                 DeviceId = deviceId,
                 TextContent = o.TextContent,
+                SourceKind = string.IsNullOrWhiteSpace(o.SourceKind) ? "TEXT" : o.SourceKind,
                 FontSize = Round3(Math.Clamp(o.FontSize, 0.5, 50)),
                 FontColor = string.IsNullOrWhiteSpace(o.FontColor) ? "#FFFFFF" : o.FontColor,
                 BackgroundColor = string.IsNullOrWhiteSpace(o.BackgroundColor) ? "transparent" : o.BackgroundColor,
@@ -505,6 +512,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Width = Round3(Math.Clamp(o.Width, 1, 100)),
                 Height = Round3(Math.Clamp(o.Height, 1, 100)),
                 SortOrder = idx,
+                FlipHorizontal = o.FlipHorizontal,
+                FlipVertical = o.FlipVertical,
                 Remark = o.Remark,
             })
             .ToList();
@@ -623,7 +632,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                     ribbonsDirty = false;
                 }
 
-                if (overlaysDirty && _overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+                if (overlaysDirty && _overlays.Any(o => IsPlainText(o) && string.IsNullOrWhiteSpace(o.TextContent)))
                 {
                     overlaysDirty = false;
                 }
@@ -889,6 +898,42 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         await CommitChangeAsync();
     }
 
+    /// <summary>고인 자료에서 글자가 오는 문구를 꽂는다. 적는 칸이 없을 뿐 나머지는 보통 문구와 같다.</summary>
+    private async Task AddSourceOverlayAsync(string sourceKind)
+    {
+        if (!CanEdit)
+        {
+            return;
+        }
+
+        // 자리·크기는 플레이어 고정 층이 서던 자리(아래쪽 가운데)를 그대로 집는다 — 꽂자마자 쓸 수 있게.
+        var isName = string.Equals(sourceKind, SourceDeceasedName, StringComparison.Ordinal);
+        var overlay = new DeviceTextOverlay
+        {
+            Id = $"tmp-o-{Guid.NewGuid():N}",
+            DeviceId = Device.Id,
+            SourceKind = sourceKind,
+            TextContent = isName ? "고인 성함" : "상주",
+            FontSize = isName ? 5 : 3,
+            FontColor = "#FFFFFF",
+            BackgroundColor = "transparent",
+            TextAlign = "center",
+            FontWeight = isName ? "bold" : "normal",
+            PositionLeft = isName ? 10 : 20,
+            PositionTop = isName ? 72 : 84,
+            Width = isName ? 80 : 60,
+            Height = isName ? 10 : 7,
+            SortOrder = _overlays.Count,
+            Remark = string.Empty,
+        };
+
+        _overlays.Add(overlay);
+        ReindexOrders();
+        _paletteTab = "text";
+        SelectItem("overlay", overlay.Id);
+        await CommitChangeAsync();
+    }
+
     private async Task RemoveRibbonAsync(DeviceRibbon ribbon)
     {
         if (!CanEdit)
@@ -948,6 +993,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Width = g.Width,
                 Height = g.Height,
                 SortOrder = _ribbons.Count,
+                FlipHorizontal = r.FlipHorizontal,
+                FlipVertical = r.FlipVertical,
                 Remark = r.Remark,
             };
             _ribbons.Add(copy);
@@ -963,6 +1010,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Id = $"tmp-o-{Guid.NewGuid():N}",
                 DeviceId = Device.Id,
                 TextContent = o.TextContent,
+                SourceKind = o.SourceKind,
                 FontSize = o.FontSize,
                 FontColor = o.FontColor,
                 BackgroundColor = o.BackgroundColor,
@@ -973,6 +1021,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
                 Width = g.Width,
                 Height = g.Height,
                 SortOrder = _overlays.Count,
+                FlipHorizontal = o.FlipHorizontal,
+                FlipVertical = o.FlipVertical,
                 Remark = o.Remark,
             };
             _overlays.Add(copy);
@@ -1080,6 +1130,34 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         await CommitChangeAsync();
     }
 
+    private async Task SetRibbonFlipAsync(DeviceRibbon ribbon, bool horizontal, bool value)
+    {
+        if (horizontal)
+        {
+            ribbon.FlipHorizontal = value;
+        }
+        else
+        {
+            ribbon.FlipVertical = value;
+        }
+
+        await CommitChangeAsync();
+    }
+
+    private async Task SetOverlayFlipAsync(DeviceTextOverlay overlay, bool horizontal, bool value)
+    {
+        if (horizontal)
+        {
+            overlay.FlipHorizontal = value;
+        }
+        else
+        {
+            overlay.FlipVertical = value;
+        }
+
+        await CommitChangeAsync();
+    }
+
     private async Task SetOverlayNumberAsync(DeviceTextOverlay overlay, string field, double value)
     {
         var rounded = Round3(value);
@@ -1184,6 +1262,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             r.Width,
             r.Height,
             r.SortOrder,
+            r.FlipHorizontal,
+            r.FlipVertical,
             Remark = r.Remark ?? string.Empty,
         }));
 
@@ -1191,6 +1271,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         _overlays.Select(o => new
         {
             o.TextContent,
+            SourceKind = o.SourceKind ?? string.Empty,
             o.FontSize,
             o.FontColor,
             o.BackgroundColor,
@@ -1201,6 +1282,8 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             o.Width,
             o.Height,
             o.SortOrder,
+            o.FlipHorizontal,
+            o.FlipVertical,
             Remark = o.Remark ?? string.Empty,
         }));
 
@@ -1225,8 +1308,39 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     private string RibbonItemStyle(DeviceRibbon r) => DeviceScreenView.RibbonItemStyle(r, Attribute);
 
+    private string RibbonInnerStyle(DeviceRibbon r) => DeviceScreenView.RibbonInnerStyle(r, Attribute);
+
     private string OverlayItemStyle(DeviceTextOverlay o) =>
         DeviceScreenView.OverlayItemStyle(o, Attribute);
+
+    private string OverlayInnerStyle(DeviceTextOverlay o) =>
+        DeviceScreenView.OverlayInnerStyle(o, Attribute);
+
+    /// <summary>캔버스에 찍히는 글자. 고인 자료에서 오는 종류는 미리보기 자료로 채운다.</summary>
+    private string OverlayText(DeviceTextOverlay o) =>
+        DeviceScreenView.OverlayText(o, EffectiveDeceased);
+
+    private static bool IsPlainText(DeviceTextOverlay o) => DeviceScreenView.IsPlainText(o);
+
+    private static string OverlayKindName(DeviceTextOverlay o) =>
+        (o.SourceKind ?? "TEXT").ToUpperInvariant() switch
+        {
+            SourceDeceasedName => "고인 성함",
+            SourceChiefMourner => "상주",
+            _ => "문구",
+        };
+
+    private static string OverlayKindHint(DeviceTextOverlay o) =>
+        (o.SourceKind ?? "TEXT").ToUpperInvariant() switch
+        {
+            SourceDeceasedName => "배정된 고인의 성함이 자동으로 찍힙니다. 글자는 고칠 수 없고 자리·크기·모양만 정합니다.",
+            SourceChiefMourner => "배정된 고인의 상주 이름이 자동으로 찍힙니다. 글자는 고칠 수 없고 자리·크기·모양만 정합니다.",
+            _ => string.Empty,
+        };
+
+    /// <summary>왼쪽 목록에 보일 이름. 고인 자료에서 오는 종류는 종류 이름으로 보인다.</summary>
+    private static string OverlayLabel(DeviceTextOverlay o) =>
+        IsPlainText(o) ? o.TextContent : OverlayKindName(o);
 
     private string? RibbonImageUrl(DeviceRibbon ribbon) =>
         DeviceScreenView.RibbonImageUrl(ribbon, _decorations);

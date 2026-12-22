@@ -1360,7 +1360,7 @@ public partial class RoomStatus
         ContentIntervalSec = 10,
         ScreensaverTimeoutSec = 300,
         MemorialPhotoEffect = "FADE",
-        PhotoVerticalAlignment = "TOP",
+        PhotoVerticalAlignment = "CENTER",
         PhotoHorizontalAlignment = "CENTER",
         IsDeceasedNameVisible = true,
         IsMemorialPhotoKeepAspectRatio = true,

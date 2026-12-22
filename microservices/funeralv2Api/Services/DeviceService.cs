@@ -270,6 +270,8 @@ public class DeviceService : IDeviceService
             }
         }
 
+        await LoadOverlaysAndRibbonsAsync(dto);
+
         return dto;
     }
 
@@ -353,6 +355,8 @@ public class DeviceService : IDeviceService
                 dto.BackgroundImageUrl = bgImage?.Url;
             }
         }
+
+        await LoadOverlaysAndRibbonsAsync(dto);
 
         return dto;
     }
@@ -758,6 +762,64 @@ public class DeviceService : IDeviceService
         System.Net.IPAddress.TryParse(ip, out var addr)
         && !System.Net.IPAddress.IsLoopback(addr)
         && !addr.Equals(System.Net.IPAddress.Any);
+
+    /// <summary>
+    /// 장비 상세에 문구·리본을 싣는다. 고인 경로로만 주면 고인이 배정되지 않은 장비에서는
+    /// 자리 설정이 통째로 안 내려가 「설정이 사라졌다」로 보인다.
+    /// </summary>
+    private async Task LoadOverlaysAndRibbonsAsync(DeviceDto dto)
+    {
+        dto.DeviceTextOverlays = await _context.DeviceTextOverlays
+            .AsNoTracking()
+            .Where(o => o.DeviceId == dto.Id && !o.IsDeleted)
+            .OrderBy(o => o.SortOrder)
+            .ThenBy(o => o.CreatedAt)
+            .Select(o => new DeviceTextOverlayDto
+            {
+                Id = o.Id,
+                DeviceId = o.DeviceId,
+                SourceKind = o.SourceKind,
+                TextContent = o.TextContent,
+                FontSize = o.FontSize,
+                FontColor = o.FontColor,
+                BackgroundColor = o.BackgroundColor,
+                TextAlign = o.TextAlign,
+                FontWeight = o.FontWeight,
+                PositionLeft = o.PositionLeft,
+                PositionTop = o.PositionTop,
+                Width = o.Width,
+                Height = o.Height,
+                FlipHorizontal = o.FlipHorizontal,
+                FlipVertical = o.FlipVertical,
+                SortOrder = o.SortOrder,
+                Remark = o.Remark,
+            })
+            .ToListAsync();
+
+        // 장식 그림이 지워져도 리본 자체는 내려보낸다(왼쪽 결합) — 안 그러면 자리 설정만 조용히 빈다.
+        dto.DeviceRibbons = await (
+            from r in _context.DeviceRibbons.AsNoTracking().Where(r => r.DeviceId == dto.Id && !r.IsDeleted)
+            join m in _context.MediaSources on r.MediaSourceId equals m.Id into mj
+            from m in mj.DefaultIfEmpty()
+            orderby r.SortOrder, r.CreatedAt
+            select new DeviceRibbonDto
+            {
+                Id = r.Id,
+                DeviceId = r.DeviceId,
+                MediaSourceId = r.MediaSourceId,
+                MediaSourceName = m != null ? m.Name : null,
+                MediaSourceUrl = m != null ? m.Url : null,
+                MediaSourceThumbnailUrl = m != null ? m.ThumbnailUrl : null,
+                PositionLeft = r.PositionLeft,
+                PositionTop = r.PositionTop,
+                Width = r.Width,
+                Height = r.Height,
+                FlipHorizontal = r.FlipHorizontal,
+                FlipVertical = r.FlipVertical,
+                SortOrder = r.SortOrder,
+                Remark = r.Remark,
+            }).ToListAsync();
+    }
 
     private static string? MediaDisplayName(string? shortName, string? name)
     {

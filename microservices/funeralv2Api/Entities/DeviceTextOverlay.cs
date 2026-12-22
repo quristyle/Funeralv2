@@ -35,6 +35,14 @@ public class DeviceTextOverlay : BaseEntity<string>
     public Device? Device { get; set; }
 
     /// <summary>
+    /// 글자 출처 — TEXT(적은 글자 그대로) | DECEASED_NAME(고인 성함) | CHIEF_MOURNER(상주)
+    /// </summary>
+    [Required]
+    [Column("source_kind")]
+    [MaxLength(20)]
+    public string SourceKind { get; set; } = "TEXT";
+
+    /// <summary>
     /// 표시할 텍스트 내용
     /// </summary>
     [Required]
@@ -99,6 +107,18 @@ public class DeviceTextOverlay : BaseEntity<string>
     /// </summary>
     [Column("height", TypeName = "decimal(6,3)")]
     public decimal Height { get; set; } = 10;
+
+    /// <summary>
+    /// 문구 좌우 반전 — 세로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("flip_horizontal")]
+    public bool FlipHorizontal { get; set; } = false;
+
+    /// <summary>
+    /// 문구 위아래 반전 — 가로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("flip_vertical")]
+    public bool FlipVertical { get; set; } = false;
 
     /// <summary>
     /// 정렬 순서

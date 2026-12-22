@@ -3863,6 +3863,18 @@ a.fn-device-card__name:focus-visible {
   width: 100%;
 }
 
+/* 고인 자료에서 글자가 오는 문구를 꽂는 단추들. 적는 칸과 한 덩어리로 보이게 위에 선을 긋는다. */
+.fn-scred__srcbtns {
+  display: flex;
+  gap: 0.3rem;
+  padding-top: 0.4rem;
+  border-top: 1px dashed var(--jsini-border);
+}
+
+.fn-scred__srcbtns > button {
+  flex: 1 1 0;
+}
+
 .fn-scred__layers {
   margin-top: 0.25rem;
   padding-top: 0.45rem;

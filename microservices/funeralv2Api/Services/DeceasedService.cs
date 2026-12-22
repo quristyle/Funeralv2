@@ -1196,6 +1196,8 @@ public class DeceasedService : IDeceasedService
                                                   PositionTop = dr.PositionTop,
                                                   Width = dr.Width,
                                                   Height = dr.Height,
+                                                  FlipHorizontal = dr.FlipHorizontal,
+                                                  FlipVertical = dr.FlipVertical,
                                                   SortOrder = dr.SortOrder,
                                                   Remark = dr.Remark
                                               }).ToListAsync();
@@ -1208,6 +1210,7 @@ public class DeceasedService : IDeceasedService
                     {
                         Id = t.Id,
                         DeviceId = t.DeviceId,
+                        SourceKind = t.SourceKind,
                         TextContent = t.TextContent,
                         FontSize = t.FontSize,
                         FontColor = t.FontColor,
@@ -1218,6 +1221,8 @@ public class DeceasedService : IDeceasedService
                         PositionTop = t.PositionTop,
                         Width = t.Width,
                         Height = t.Height,
+                        FlipHorizontal = t.FlipHorizontal,
+                        FlipVertical = t.FlipVertical,
                         SortOrder = t.SortOrder,
                         Remark = t.Remark
                     })

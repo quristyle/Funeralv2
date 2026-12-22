@@ -1366,6 +1366,16 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("device_id")
                         .HasComment("장비 식별자 (ID)");
 
+                    b.Property<bool>("FlipHorizontal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("flip_horizontal")
+                        .HasComment("리본 좌우 반전 — 세로축을 기준으로 뒤집는 거울상");
+
+                    b.Property<bool>("FlipVertical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("flip_vertical")
+                        .HasComment("리본 위아래 반전 — 가로축을 기준으로 뒤집는 거울상");
+
                     b.Property<decimal>("Height")
                         .HasColumnType("decimal(6,3)")
                         .HasColumnName("height")
@@ -1456,6 +1466,16 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("device_id")
                         .HasComment("장비 식별자 (ID)");
 
+                    b.Property<bool>("FlipHorizontal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("flip_horizontal")
+                        .HasComment("문구 좌우 반전 — 세로축을 기준으로 뒤집는 거울상");
+
+                    b.Property<bool>("FlipVertical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("flip_vertical")
+                        .HasComment("문구 위아래 반전 — 가로축을 기준으로 뒤집는 거울상");
+
                     b.Property<string>("FontColor")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1504,6 +1524,13 @@ namespace funeralv2Api.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sort_order")
                         .HasComment("정렬 순서");
+
+                    b.Property<string>("SourceKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("source_kind")
+                        .HasComment("글자 출처 — TEXT(적은 글자 그대로) | DECEASED_NAME(고인 성함) | CHIEF_MOURNER(상주)");
 
                     b.Property<string>("TextAlign")
                         .IsRequired()

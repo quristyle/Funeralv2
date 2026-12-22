@@ -38,6 +38,12 @@ public partial class DeviceScreenView
     /// <summary>장식·문구를 이 부품이 그릴지. 편집기는 손잡이 달린 제 것을 그리므로 끈다.</summary>
     [Parameter] public bool Items { get; set; } = true;
 
+    /// <summary>
+    /// 사진이 비었을 때 점선 자리표를 그릴지. 플레이어는 레이어 자체를 안 그리므로 기본은 끔이고,
+    /// 자리를 잡아야 하는 편집기에서만 켠다.
+    /// </summary>
+    [Parameter] public bool ShowPlaceholder { get; set; }
+
     [Parameter] public IReadOnlyList<DeviceRibbon> Ribbons { get; set; } = [];
     [Parameter] public IReadOnlyList<DeviceTextOverlay> Overlays { get; set; } = [];
 
@@ -181,13 +187,7 @@ public partial class DeviceScreenView
     /// </remarks>
     internal static string TransformStyle(int deg, bool flipHorizontal, bool flipVertical)
     {
-        var flip = (flipHorizontal, flipVertical) switch
-        {
-            (true, true) => "scale(-1, -1)",
-            (true, false) => "scaleX(-1)",
-            (false, true) => "scaleY(-1)",
-            _ => string.Empty,
-        };
+        var flip = FlipFunction(flipHorizontal, flipVertical);
         var rotate = deg == 0 ? string.Empty : $"rotate({deg}deg)";
 
         if (flip.Length == 0 && rotate.Length == 0)
@@ -198,61 +198,135 @@ public partial class DeviceScreenView
         return $"transform: {string.Join(' ', new[] { flip, rotate }.Where(p => p.Length > 0))};";
     }
 
+    private static string FlipFunction(bool flipHorizontal, bool flipVertical) =>
+        (flipHorizontal, flipVertical) switch
+        {
+            (true, true) => "scale(-1, -1)",
+            (true, false) => "scaleX(-1)",
+            (false, true) => "scaleY(-1)",
+            _ => string.Empty,
+        };
+
+    /// <summary>
+    /// 플레이어의 <c>RotatedBox</c> 와 같은 뜻으로 <b>상자째</b> 돌린다 — 90°·270° 는 상자의 가로·세로를
+    /// 맞바꿔 px 로 박고 가운데로 옮긴 뒤 돌리므로, 돌린 그림이 부모를 정확히 채운다.
+    /// </summary>
+    /// <remarks>
+    /// CSS <c>rotate()</c> 는 그림만 돌리고 상자는 그대로라, 1080×1920 를 90° 돌리면 좌우가 잘리고
+    /// 위아래에 검은 띠가 남는다. 0°·180° 는 상자가 달라지지 않으므로 <see cref="TransformStyle"/> 과
+    /// 같은 글자를 그대로 돌려준다 — 멀쩡히 맞던 기기를 흔들지 않기 위해서다.
+    /// <para><c>boxWidth</c>·<c>boxHeight</c> 는 <b>회전 전</b> 상자가 부모를 채웠을 때의 px 크기다.</para>
+    /// </remarks>
+    internal static string RotatedBoxStyle(int deg, bool flipHorizontal, bool flipVertical, double boxWidth, double boxHeight)
+    {
+        var norm = ((deg % 360) + 360) % 360;
+        if (norm is not (90 or 270))
+        {
+            return TransformStyle(norm, flipHorizontal, flipVertical);
+        }
+
+        var parts = new[] { "translate(-50%, -50%)", FlipFunction(flipHorizontal, flipVertical), $"rotate({norm}deg)" }
+            .Where(p => p.Length > 0);
+
+        // inset:auto 를 먼저 적는 까닭 — 바탕 CSS 의 `inset: 0`(또는 여백 %)이 right·bottom 을 묶어 두면
+        // 아래에서 박는 width·height 와 싸운다.
+        return string.Format(
+            CultureInfo.InvariantCulture,
+            "position: absolute; inset: auto; top: 50%; left: 50%; width: {0:0.###}px; height: {1:0.###}px; transform: {2};",
+            boxHeight, boxWidth, string.Join(' ', parts));
+    }
+
+    /// <summary>영정사진 상자(캔버스에서 영정 여백을 뺀 칸)의 px 크기.</summary>
+    private static (double Width, double Height) MemorialBoxPx(DeviceAttribute? attr)
+    {
+        var (cw, ch, _) = CanvasGeometry(attr);
+        var w = cw * Math.Max(1, 100 - (attr?.MemorialPaddingLeft ?? 0) - (attr?.MemorialPaddingRight ?? 0)) / 100;
+        var h = ch * Math.Max(1, 100 - (attr?.MemorialPaddingTop ?? 0) - (attr?.MemorialPaddingBottom ?? 0)) / 100;
+        return (w, h);
+    }
+
     internal static string MemorialImageStyle(DeviceAttribute? attr)
     {
-        var fit = attr?.IsMemorialPhotoKeepAspectRatio == true ? "contain" : "fill";
+        // 값이 비었을 때 고르는 것은 플레이어가 정본이다 — contain · 세로 가운데.
+        var fit = attr?.IsMemorialPhotoKeepAspectRatio == false ? "fill" : "contain";
         var hPos = (attr?.PhotoHorizontalAlignment ?? "CENTER").ToUpperInvariant() switch
         {
             "LEFT" => "left",
             "RIGHT" => "right",
             _ => "center",
         };
-        var vPos = (attr?.PhotoVerticalAlignment ?? "TOP").ToUpperInvariant() switch
+        var vPos = (attr?.PhotoVerticalAlignment ?? "CENTER").ToUpperInvariant() switch
         {
-            "CENTER" => "center",
+            "TOP" => "top",
             "BOTTOM" => "bottom",
-            _ => "top",
+            _ => "center",
         };
-        var transform = TransformStyle(
+        var (boxW, boxH) = MemorialBoxPx(attr);
+        var transform = RotatedBoxStyle(
             OrientationDegrees(attr?.PortraitOrientation),
             attr?.PortraitFlipHorizontal ?? false,
-            attr?.PortraitFlipVertical ?? false);
+            attr?.PortraitFlipVertical ?? false,
+            boxW,
+            boxH);
 
         return $"object-fit: {fit}; object-position: {hPos} {vPos};{(transform.Length == 0 ? string.Empty : " " + transform)}";
     }
 
+    /// <summary>사진 자리표는 상자를 채우지 않는 편집 보조물이라 상자째 돌리지 않는다(그림만 돌린다).</summary>
+    internal static string MemorialPlaceholderStyle(DeviceAttribute? attr) =>
+        TransformStyle(
+            OrientationDegrees(attr?.PortraitOrientation),
+            attr?.PortraitFlipHorizontal ?? false,
+            attr?.PortraitFlipVertical ?? false);
+
     internal static string MultimediaImageStyle(DeviceAttribute? attr) =>
         attr?.IsMemorialPhotoKeepAspectRatio == false ? "object-fit: fill;" : "object-fit: contain;";
 
-    internal static string BackgroundImageStyle(DeviceAttribute? attr) =>
-        TransformStyle(
+    internal static string BackgroundImageStyle(DeviceAttribute? attr)
+    {
+        var (w, h, _) = CanvasGeometry(attr);
+        return RotatedBoxStyle(
             OrientationDegrees(attr?.BackgroundOrientation),
             attr?.BackgroundFlipHorizontal ?? false,
-            attr?.BackgroundFlipVertical ?? false);
+            attr?.BackgroundFlipVertical ?? false,
+            w,
+            h);
+    }
 
-    internal static string VideoLayerStyle(DeviceAttribute? attr) =>
-        TransformStyle(
+    internal static string VideoLayerStyle(DeviceAttribute? attr)
+    {
+        var (w, h, _) = CanvasGeometry(attr);
+        return RotatedBoxStyle(
             VideoRotationDegrees(attr?.DisplayOrientation, attr?.VideoOrientation),
             attr?.VideoFlipHorizontal ?? false,
-            attr?.VideoFlipVertical ?? false);
+            attr?.VideoFlipVertical ?? false,
+            w,
+            h);
+    }
 
-    internal static string RibbonItemStyle(DeviceRibbon r, DeviceAttribute? attr)
-    {
-        var itemDeg = ParseRotation(r.Remark);
-        var deviceDeg = OrientationDegrees(attr?.PortraitOrientation);
-        var finalDeg = (itemDeg + deviceDeg) % 360;
+    /// <summary>항목에 적힌 회전과 기기(영정) 회전을 합친 각도.</summary>
+    internal static int ItemDegrees(string? remark, DeviceAttribute? attr) =>
+        (ParseRotation(remark) + OrientationDegrees(attr?.PortraitOrientation)) % 360;
 
-        return string.Format(
+    internal static string RibbonItemStyle(DeviceRibbon r, DeviceAttribute? attr) =>
+        string.Format(
             CultureInfo.InvariantCulture,
             "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg;",
-            r.PositionLeft, r.PositionTop, r.Width, r.Height, 20 + r.SortOrder, finalDeg);
+            r.PositionLeft, r.PositionTop, r.Width, r.Height, 20 + r.SortOrder, ItemDegrees(r.Remark, attr));
+
+    /// <summary>
+    /// 장식 알맹이의 상자째 회전·반전. 바깥 상자는 끌어 옮기기 때문에 % 로 남겨 두고, 돌리는 일만 여기서 한다.
+    /// </summary>
+    internal static string RibbonInnerStyle(DeviceRibbon r, DeviceAttribute? attr)
+    {
+        var (cw, ch, _) = CanvasGeometry(attr);
+        return RotatedBoxStyle(
+            ItemDegrees(r.Remark, attr), r.FlipHorizontal, r.FlipVertical,
+            cw * r.Width / 100, ch * r.Height / 100);
     }
 
     internal static string OverlayItemStyle(DeviceTextOverlay o, DeviceAttribute? attr)
     {
-        var itemDeg = ParseRotation(o.Remark);
-        var deviceDeg = OrientationDegrees(attr?.PortraitOrientation);
-        var finalDeg = (itemDeg + deviceDeg) % 360;
         var fontPx = Math.Max(8, CanvasGeometry(attr).Width * (o.FontSize / 100.0));
         var justify = (o.TextAlign ?? "center").ToLowerInvariant() switch
         {
@@ -264,12 +338,52 @@ public partial class DeviceScreenView
             ? "transparent"
             : o.BackgroundColor;
 
+        // 문구는 고정 성함·상주 층(z-index 150)보다 위다 — 플레이어가 그 차례로 그린다.
         return string.Format(
             CultureInfo.InvariantCulture,
             "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg; font-size: {6:0.##}px; color: {7}; background-color: {8}; justify-content: {9}; text-align: {10}; font-weight: {11}; text-shadow: {12};",
-            o.PositionLeft, o.PositionTop, o.Width, o.Height, 40 + o.SortOrder, finalDeg,
+            o.PositionLeft, o.PositionTop, o.Width, o.Height, 160 + o.SortOrder, ItemDegrees(o.Remark, attr),
             fontPx, o.FontColor, bg, justify, o.TextAlign, o.FontWeight, TextShadowForColor(o.FontColor));
     }
+
+    /// <inheritdoc cref="RibbonInnerStyle"/>
+    internal static string OverlayInnerStyle(DeviceTextOverlay o, DeviceAttribute? attr)
+    {
+        var (cw, ch, _) = CanvasGeometry(attr);
+        return RotatedBoxStyle(
+            ItemDegrees(o.Remark, attr), o.FlipHorizontal, o.FlipVertical,
+            cw * o.Width / 100, ch * o.Height / 100);
+    }
+
+    /// <summary>적은 글자를 그대로 쓰는 문구인가(아니면 고인 자료에서 끌어온다).</summary>
+    internal static bool IsPlainText(DeviceTextOverlay o) =>
+        string.IsNullOrWhiteSpace(o.SourceKind)
+        || string.Equals(o.SourceKind, "TEXT", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>상주 이름. 요약 칸이 비면 상주 표시가 달린 사람에서 찾는다.</summary>
+    internal static string? ChiefMournerName(DeceasedDetail? dec)
+    {
+        if (dec is null)
+        {
+            return null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(dec.ChiefMourner))
+        {
+            return dec.ChiefMourner;
+        }
+
+        return dec.Mourners?.FirstOrDefault(m => m.IsChief && !string.IsNullOrWhiteSpace(m.Name))?.Name;
+    }
+
+    /// <summary>문구에 실제로 찍히는 글자. 자료가 없으면 자리를 잡을 수 있게 이름표를 보인다.</summary>
+    internal static string OverlayText(DeviceTextOverlay o, DeceasedDetail? deceased) =>
+        (o.SourceKind ?? "TEXT").ToUpperInvariant() switch
+        {
+            "DECEASED_NAME" => string.IsNullOrWhiteSpace(deceased?.Name) ? "고인 성함" : deceased!.Name,
+            "CHIEF_MOURNER" => ChiefMournerName(deceased) is { Length: > 0 } n ? n : "상주",
+            _ => o.TextContent,
+        };
 
     /// <summary>장식 이미지 주소. 줄에 실려 온 주소가 비면 매체 목록에서 찾는다.</summary>
     internal static string? RibbonImageUrl(DeviceRibbon ribbon, IReadOnlyList<MediaSource> decorations)

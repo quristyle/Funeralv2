@@ -224,6 +224,8 @@ public partial class DeviceRibbonEditor
                 Width = r.Width,
                 Height = r.Height,
                 SortOrder = r.SortOrder,
+                FlipHorizontal = r.FlipHorizontal,
+                FlipVertical = r.FlipVertical,
                 Remark = r.Remark,
             })
             .ToList();
@@ -237,6 +239,8 @@ public partial class DeviceRibbonEditor
             r.Width,
             r.Height,
             r.SortOrder,
+            r.FlipHorizontal,
+            r.FlipVertical,
             Remark = r.Remark ?? string.Empty,
         }));
 }

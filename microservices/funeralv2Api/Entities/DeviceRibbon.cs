@@ -73,6 +73,18 @@ public class DeviceRibbon : BaseEntity<string>
     public decimal Height { get; set; } = 10;
 
     /// <summary>
+    /// 리본 좌우 반전 — 세로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("flip_horizontal")]
+    public bool FlipHorizontal { get; set; } = false;
+
+    /// <summary>
+    /// 리본 위아래 반전 — 가로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("flip_vertical")]
+    public bool FlipVertical { get; set; } = false;
+
+    /// <summary>
     /// 정렬 순서
     /// </summary>
     [Column("sort_order")]

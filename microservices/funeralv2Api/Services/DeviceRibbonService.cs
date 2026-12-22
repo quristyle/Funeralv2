@@ -70,6 +70,8 @@ public class DeviceRibbonService : IDeviceRibbonService
             PositionTop = Math.Round(dto.PositionTop, 3),
             Width = Math.Round(dto.Width, 3),
             Height = Math.Round(dto.Height, 3),
+            FlipHorizontal = dto.FlipHorizontal,
+            FlipVertical = dto.FlipVertical,
             SortOrder = dto.SortOrder,
             Remark = dto.Remark,
         };
@@ -106,6 +108,8 @@ public class DeviceRibbonService : IDeviceRibbonService
         ribbon.PositionTop = Math.Round(dto.PositionTop, 3);
         ribbon.Width = Math.Round(dto.Width, 3);
         ribbon.Height = Math.Round(dto.Height, 3);
+        ribbon.FlipHorizontal = dto.FlipHorizontal;
+        ribbon.FlipVertical = dto.FlipVertical;
         ribbon.SortOrder = dto.SortOrder;
         ribbon.Remark = dto.Remark;
         ribbon.UpdatedAt = DateTime.UtcNow;
@@ -166,6 +170,8 @@ public class DeviceRibbonService : IDeviceRibbonService
             PositionTop = Math.Round(r.PositionTop, 3),
             Width = Math.Round(r.Width, 3),
             Height = Math.Round(r.Height, 3),
+            FlipHorizontal = r.FlipHorizontal,
+            FlipVertical = r.FlipVertical,
             SortOrder = r.SortOrder > 0 ? r.SortOrder : index,
             Remark = r.Remark,
         }).ToList();
@@ -213,6 +219,8 @@ public class DeviceRibbonService : IDeviceRibbonService
         PositionTop = r.PositionTop,
         Width = r.Width,
         Height = r.Height,
+        FlipHorizontal = r.FlipHorizontal,
+        FlipVertical = r.FlipVertical,
         SortOrder = r.SortOrder,
         Remark = r.Remark,
     };

@@ -92,6 +92,15 @@ public class DeviceDto
     public bool IsMuted { get; set; } = false;
     public string MemorialPhotoEffect { get; set; } = "FADE";
     public int ContentIntervalSec { get; set; } = 10;
+
+    // 고인 경로(DeceasedDetailDto)와 같은 이름·같은 모양으로 둔다 — 플레이어가 파싱을 한 벌만 들고 있게.
+    // 고인이 배정되지 않은 장비에서도 자리 설정이 내려가야 해서 기기 응답에도 싣는다.
+
+    /// <summary>장비 화면에 얹히는 리본. 상세 조회(id · code)에서만 채운다.</summary>
+    public List<DeviceRibbonDto> DeviceRibbons { get; set; } = [];
+
+    /// <summary>장비 화면에 얹히는 문구. 상세 조회(id · code)에서만 채운다.</summary>
+    public List<DeviceTextOverlayDto> DeviceTextOverlays { get; set; } = [];
 }
 
 /// <summary>

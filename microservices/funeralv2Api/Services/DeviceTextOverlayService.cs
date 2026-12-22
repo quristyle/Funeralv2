@@ -57,6 +57,7 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
         var overlay = new DeviceTextOverlay
         {
             DeviceId = dto.DeviceId,
+            SourceKind = NormalizeSourceKind(dto.SourceKind),
             TextContent = dto.TextContent,
             FontSize = Math.Round(dto.FontSize, 3),
             FontColor = dto.FontColor,
@@ -67,6 +68,8 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
             PositionTop = Math.Round(dto.PositionTop, 3),
             Width = Math.Round(dto.Width, 3),
             Height = Math.Round(dto.Height, 3),
+            FlipHorizontal = dto.FlipHorizontal,
+            FlipVertical = dto.FlipVertical,
             SortOrder = dto.SortOrder,
             Remark = dto.Remark,
         };
@@ -92,6 +95,7 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
             return null;
         }
 
+        overlay.SourceKind = NormalizeSourceKind(dto.SourceKind);
         overlay.TextContent = dto.TextContent;
         overlay.FontSize = Math.Round(dto.FontSize, 3);
         overlay.FontColor = dto.FontColor;
@@ -102,6 +106,8 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
         overlay.PositionTop = Math.Round(dto.PositionTop, 3);
         overlay.Width = Math.Round(dto.Width, 3);
         overlay.Height = Math.Round(dto.Height, 3);
+        overlay.FlipHorizontal = dto.FlipHorizontal;
+        overlay.FlipVertical = dto.FlipVertical;
         overlay.SortOrder = dto.SortOrder;
         overlay.Remark = dto.Remark;
         overlay.UpdatedAt = DateTime.UtcNow;
@@ -149,6 +155,7 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
         var newOverlays = dto.Overlays.Select((o, index) => new DeviceTextOverlay
         {
             DeviceId = dto.DeviceId,
+            SourceKind = NormalizeSourceKind(o.SourceKind),
             TextContent = o.TextContent,
             FontSize = Math.Round(o.FontSize, 3),
             FontColor = o.FontColor,
@@ -159,6 +166,8 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
             PositionTop = Math.Round(o.PositionTop, 3),
             Width = Math.Round(o.Width, 3),
             Height = Math.Round(o.Height, 3),
+            FlipHorizontal = o.FlipHorizontal,
+            FlipVertical = o.FlipVertical,
             SortOrder = o.SortOrder > 0 ? o.SortOrder : index,
             Remark = o.Remark,
         }).ToList();
@@ -192,10 +201,18 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
     // private helper
     // ────────────────────────────────────────────────────────
 
+    // 모르는 값이 들어오면 적힌 글자 그대로 쓴다 — 화면이 비어 버리는 쪽보다 낫다.
+    private static string NormalizeSourceKind(string? kind)
+    {
+        var v = kind?.Trim().ToUpperInvariant();
+        return v is "DECEASED_NAME" or "CHIEF_MOURNER" ? v : "TEXT";
+    }
+
     private static DeviceTextOverlayDto MapToDto(DeviceTextOverlay o) => new()
     {
         Id = o.Id,
         DeviceId = o.DeviceId,
+        SourceKind = o.SourceKind,
         TextContent = o.TextContent,
         FontSize = o.FontSize,
         FontColor = o.FontColor,
@@ -206,6 +223,8 @@ public class DeviceTextOverlayService : IDeviceTextOverlayService
         PositionTop = o.PositionTop,
         Width = o.Width,
         Height = o.Height,
+        FlipHorizontal = o.FlipHorizontal,
+        FlipVertical = o.FlipVertical,
         SortOrder = o.SortOrder,
         Remark = o.Remark,
     };

@@ -393,11 +393,13 @@ public sealed class DeviceAttribute
     // 영정사진/추모 콘텐츠 설정
     public bool IsMemorialPhotoEnabled { get; set; }
     public string MemorialPhotoEffect { get; set; } = "FADE";
-    public string PhotoVerticalAlignment { get; set; } = "TOP";
+    // 아래 둘은 플레이어가 값이 비었을 때 고르는 것과 같아야 한다 — 다르면 설정을 건드린 적 없는
+    // 기기가 편집기·미리보기에서만 다르게 보인다.
+    public string PhotoVerticalAlignment { get; set; } = "CENTER";
     public string PhotoHorizontalAlignment { get; set; } = "CENTER";
     public bool IsDeceasedNameVisible { get; set; }
     public bool IsFamilyContactVisible { get; set; }
-    public bool IsMemorialPhotoKeepAspectRatio { get; set; }
+    public bool IsMemorialPhotoKeepAspectRatio { get; set; } = true;
     public int MemorialPaddingTop { get; set; }
     public int MemorialPaddingLeft { get; set; }
     public int MemorialPaddingRight { get; set; }
@@ -448,6 +450,8 @@ public sealed class DeviceRibbon
     public double Width { get; set; }
     public double Height { get; set; }
     public int SortOrder { get; set; }
+    public bool FlipHorizontal { get; set; }
+    public bool FlipVertical { get; set; }
     public string? Remark { get; set; }
 }
 
@@ -461,6 +465,8 @@ public sealed class DeviceRibbonUpsert
     public double Width { get; set; }
     public double Height { get; set; }
     public int SortOrder { get; set; }
+    public bool FlipHorizontal { get; set; }
+    public bool FlipVertical { get; set; }
     public string? Remark { get; set; }
 }
 
@@ -470,6 +476,13 @@ public sealed class DeviceTextOverlay
     public string Id { get; set; } = string.Empty;
     public string DeviceId { get; set; } = string.Empty;
     public string TextContent { get; set; } = string.Empty;
+
+    /// <summary>
+    /// 글자를 어디서 가져오는가 — TEXT(적은 그대로) · DECEASED_NAME(고인 성함) · CHIEF_MOURNER(상주).
+    /// TEXT 가 아니면 <see cref="TextContent"/> 는 목록에 보일 이름일 뿐이고 화면에는 고인 자료가 찍힌다.
+    /// </summary>
+    public string SourceKind { get; set; } = "TEXT";
+
     /// <summary>글자 크기 (화면 대비 %, 소수점 3자리)</summary>
     public double FontSize { get; set; } = 3;
     public string FontColor { get; set; } = "#ffffff";
@@ -483,6 +496,8 @@ public sealed class DeviceTextOverlay
     public double Width { get; set; }
     public double Height { get; set; }
     public int SortOrder { get; set; }
+    public bool FlipHorizontal { get; set; }
+    public bool FlipVertical { get; set; }
     public string? Remark { get; set; }
 }
 

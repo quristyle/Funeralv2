@@ -75,12 +75,10 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
 
       // 로컬 근조 리본 장식 셋업
       ribbonPaths.clear();
-      if (deceased != null) {
-        for (var ribbon in deceased!.deviceRibbons) {
-          if (ribbon.mediaSourceUrl != null) {
-            final lp = await _cacheManager.getLocalFile(ribbon.mediaSourceUrl);
-            if (lp != null) ribbonPaths[ribbon.id] = lp;
-          }
+      for (var ribbon in effectiveRibbons(device, deceased)) {
+        if (ribbon.mediaSourceUrl != null) {
+          final lp = await _cacheManager.getLocalFile(ribbon.mediaSourceUrl);
+          if (lp != null) ribbonPaths[ribbon.id] = lp;
         }
       }
 
@@ -185,12 +183,10 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
 
           // 근조 리본 장식 갱신
           ribbonPaths.clear();
-          if (deceased != null) {
-            for (var ribbon in deceased!.deviceRibbons) {
-              if (ribbon.mediaSourceUrl != null) {
-                final lp = await _cacheManager.getCachedFileByPath(serverBaseUrl, ribbon.mediaSourceUrl);
-                if (lp != null) ribbonPaths[ribbon.id] = lp;
-              }
+          for (var ribbon in effectiveRibbons(device, deceased)) {
+            if (ribbon.mediaSourceUrl != null) {
+              final lp = await _cacheManager.getCachedFileByPath(serverBaseUrl, ribbon.mediaSourceUrl);
+              if (lp != null) ribbonPaths[ribbon.id] = lp;
             }
           }
 
@@ -222,9 +218,9 @@ class PortraitController extends ChangeNotifier with DeviceAutoSync {
     if (d.playsMusic && d.musicId != null && localMusicPath == null) return true;
     if (d.isBackgroundImageEnabled && (d.backgroundImageUrl?.isNotEmpty ?? false) && localBackgroundPath == null) return true;
     final dec = deceased;
-    if (dec == null) return false;
-    if (d.isMemorialPhotoEnabled && (dec.displayPhotoUrl?.isNotEmpty ?? false) && localPhotoPath == null) return true;
-    return dec.deviceRibbons.any((r) => (r.mediaSourceUrl?.isNotEmpty ?? false) && !ribbonPaths.containsKey(r.id));
+    if (dec != null && d.isMemorialPhotoEnabled && (dec.displayPhotoUrl?.isNotEmpty ?? false) && localPhotoPath == null) return true;
+    // 리본은 고인이 없어도 기기 쪽에 매여 있을 수 있다.
+    return effectiveRibbons(d, dec).any((r) => (r.mediaSourceUrl?.isNotEmpty ?? false) && !ribbonPaths.containsKey(r.id));
   }
 
   /// [고인 영정사진 파일 경로 Getter]
