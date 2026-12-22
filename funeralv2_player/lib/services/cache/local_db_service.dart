@@ -4,6 +4,7 @@ import 'package:path/path.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart'; 
 import '../../models/device_models.dart';
+import '../platform/app_paths.dart';
 
 /// [로컬 캐시 데이터베이스 서비스]
 /// 오프라인 상황에서도 장례식장 사이니지가 정상 작동할 수 있도록 장비 설정, 고인 정보, 입구 안내 판 정보, 
@@ -43,8 +44,12 @@ class LocalDbService {
       databaseFactory = databaseFactoryFfi;
     }
 
-    final dbPath = await getDatabasesPath();
-    final fullPath = join(dbPath, 'funeral_signage_v2.db');
+    // 브라우저판은 파일이 아니라 이름이고, 그 밖에는 앱 폴더에 둔다.
+    // `getDatabasesPath()` 는 데스크톱 FFI 에서 현재 폴더를 주는데, systemd 로
+    // 띄우면 그것이 `/` 라서 DB 가 아예 안 열린다(AppPaths 머리말).
+    final fullPath = kIsWeb
+        ? join(await getDatabasesPath(), 'funeral_signage_v2.db')
+        : await AppPaths.databaseFile('funeral_signage_v2.db');
 
     return await openDatabase(
       fullPath,

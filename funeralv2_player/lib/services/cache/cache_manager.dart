@@ -3,7 +3,7 @@ import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+import '../platform/app_paths.dart';
 
 /// [미디어 캐시 관리 매니저]
 /// 서버의 대용량 비디오, 사진, 폰트 등의 파일을 로컬 스토리지에 캐싱하여 네트워크 트래픽을 아끼고
@@ -34,12 +34,7 @@ class CacheManager {
   bool _gcRunning = false;
 
   /// [캐시 디렉터리 확보]
-  Future<io.Directory> _cacheDir() async {
-    final docDir = await getApplicationDocumentsDirectory();
-    final dir = io.Directory(path.join(docDir.path, 'media_cache'));
-    if (!await dir.exists()) await dir.create(recursive: true);
-    return dir;
-  }
+  Future<io.Directory> _cacheDir() => AppPaths.mediaCacheDir();
 
   /// [캐시 적중 표시]
   /// 파일을 실제로 사용할 때 수정 시각을 현재로 갱신해 LRU 판단 근거로 삼는다.
@@ -149,13 +144,7 @@ class CacheManager {
     }
 
     try {
-      final docDir = await getApplicationDocumentsDirectory();
-      // 앱 문서 폴더 아래에 'media_cache' 폴더 생성
-      final cacheDir = io.Directory(path.join(docDir.path, 'media_cache'));
-      
-      if (!await cacheDir.exists()) {
-        await cacheDir.create(recursive: true);
-      }
+      final cacheDir = await AppPaths.mediaCacheDir();
 
       // 확장자 지정 여부에 따른 파일명 구성
       final fileName = ext.isEmpty ? fileId : '$fileId$ext';
@@ -202,9 +191,7 @@ class CacheManager {
     if (kIsWeb) return downloadUrl;
 
     try {
-      final docDir = await getApplicationDocumentsDirectory();
-      final cacheDir = io.Directory(path.join(docDir.path, 'media_cache'));
-      if (!await cacheDir.exists()) await cacheDir.create(recursive: true);
+      final cacheDir = await AppPaths.mediaCacheDir();
 
       // 전체 파일경로의 맨 마지막 단어(파일명)를 캐시 키로 획득
       final fileName = relativePath.split('/').last;
@@ -236,8 +223,7 @@ class CacheManager {
   Future<String?> getLocalFile(String? relativePath) async {
     if (relativePath == null || relativePath.isEmpty) return null;
     try {
-      final docDir = await getApplicationDocumentsDirectory();
-      final cacheDir = io.Directory(path.join(docDir.path, 'media_cache'));
+      final cacheDir = await AppPaths.mediaCacheDir();
       final fileName = relativePath.split('/').last;
       final localFilePath = path.join(cacheDir.path, fileName);
       final localFile = io.File(localFilePath);

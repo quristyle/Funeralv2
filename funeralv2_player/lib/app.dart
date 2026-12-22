@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -34,6 +35,8 @@ final String defaultServerBaseUrl = kDebugMode
 Future<void> runPlayerApp() async {
   // Flutter 프레임워크가 위젯을 그릴 준비가 될 때까지 기다립니다.
   WidgetsFlutterBinding.ensureInitialized();
+
+  _logToStderr();
 
   debugPrint('[Main] 프로그램 구동 시작'
       '${MediaPlayerService.videoSupported ? '' : ' (영상·추모곡 없는 경량 갈래)'}');
@@ -79,6 +82,23 @@ Future<void> runPlayerApp() async {
 
   // 실제 앱 위젯 트리를 실행합니다.
   runApp(const FuneralPlayerApp());
+}
+
+/// 로그를 stdout 이 아니라 stderr 로 내보낸다.
+///
+/// systemd 아래에서는 stdout 이 터미널이 아니라 버퍼에 갇혀 **journal 에 한 줄도
+/// 안 남는다.** 현장에서 화면만 까맣고 로그가 없으면 짚을 자리가 없다.
+/// 같은 자리에서 embedder 가 stderr 로 쓴 GL 오류는 그대로 남았다.
+void _logToStderr() {
+  if (kIsWeb) return;
+  debugPrint = (String? message, {int? wrapWidth}) {
+    if (message == null) return;
+    try {
+      io.stderr.writeln(message);
+    } catch (_) {
+      // 로그를 못 쓴다고 화면이 멈추면 안 된다.
+    }
+  };
 }
 
 /// [앱 루트 위젯]
