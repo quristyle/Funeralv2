@@ -2049,6 +2049,37 @@ a.fn-device-card__name:focus-visible {
   color: var(--jsini-text-muted);
 }
 
+/* 실행 환경 — 온도 딱지와 같은 알약 모양. 오프라인이면 마지막 값을 흐리게, 보고가 없으면 테두리만. */
+.fn-devrt {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  font-size: var(--jsini-fs-sm);
+  line-height: 1.4;
+  white-space: nowrap;
+  max-width: 18rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-devrt__label {
+  opacity: 0.8;
+}
+
+.fn-devrt__value {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fn-devrt--offline,
+.fn-devrt--none {
+  color: var(--jsini-text-muted);
+}
+
 .fn-devhead__type-text {
   color: var(--jsini-text-muted);
   font-size: var(--jsini-fs-sm);

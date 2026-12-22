@@ -488,6 +488,46 @@ public class DeviceService : IDeviceService
     /// <summary>
     /// 장비 상태 및 마지막 확인 시간 업데이트
     /// </summary>
+    /// <summary>값이 같으면 이 시간 동안은 다시 쓰지 않는다 — 플레이어가 60초 하트비트마다 보고한다.</summary>
+    internal static readonly TimeSpan PlayerRuntimeRefresh = TimeSpan.FromMinutes(10);
+
+    public async Task<bool> UpdatePlayerRuntimeAsync(string deviceCode, string? platform, string? version, string? runtime)
+    {
+        var entity = await _context.Devices.FirstOrDefaultAsync(d => d.Code == deviceCode && !d.IsDeleted);
+        if (entity == null)
+        {
+            return false;
+        }
+
+        var newPlatform = Clip(platform?.Trim().ToLowerInvariant(), 20) ?? entity.PlayerPlatform;
+        var newVersion = Clip(version, 50) ?? entity.PlayerVersion;
+        // 플랫폼을 안 보내는 옛 플레이어는 상세도 모른다 — 남아 있던 상세를 지우지 않는다.
+        var newRuntime = platform is null ? entity.PlayerRuntime : Clip(runtime, 200);
+
+        var now = AppTime.UtcNow;
+        var same = newPlatform == entity.PlayerPlatform
+            && newVersion == entity.PlayerVersion
+            && newRuntime == entity.PlayerRuntime;
+        if (same && entity.PlayerReportedAt is { } at && now - at < PlayerRuntimeRefresh)
+        {
+            return true;
+        }
+
+        entity.PlayerPlatform = newPlatform;
+        entity.PlayerVersion = newVersion;
+        entity.PlayerRuntime = newRuntime;
+        entity.PlayerReportedAt = now;
+        await _context.SaveChangesAsync();
+        return true;
+    }
+
+    private static string? Clip(string? value, int max)
+    {
+        var v = value?.Trim();
+        if (string.IsNullOrEmpty(v)) return null;
+        return v.Length <= max ? v : v[..max];
+    }
+
     public async Task<bool> UpdateStatusAsync(string deviceCode, string status, string? ipAddress = null, string? macAddress = null, string? publicIpAddress = null)
     {
         _logger.LogInformation("장비 상태를 업데이트합니다. Code: {Code}, Status: {Status}, IP: {IP}, MAC: {MAC}, PublicIP: {PublicIP}", deviceCode, status, ipAddress, macAddress, publicIpAddress);
@@ -676,6 +716,10 @@ public class DeviceService : IDeviceService
             LastSeenAt = d.LastSeenAt,
             CpuTemperature = cpuTemp?.TemperatureCelsius,
             CpuTemperatureReportedAt = cpuTemp?.ReportedAt,
+            PlayerPlatform = d.PlayerPlatform,
+            PlayerVersion = d.PlayerVersion,
+            PlayerRuntime = d.PlayerRuntime,
+            PlayerReportedAt = d.PlayerReportedAt,
             SortOrder = d.SortOrder,
             BuildingId = d.BuildingId ?? building?.Id,
             FloorId = d.FloorId ?? floor?.Id,

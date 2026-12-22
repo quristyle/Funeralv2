@@ -888,6 +888,29 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("name")
                         .HasComment("장비명");
 
+                    b.Property<string>("PlayerPlatform")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("player_platform")
+                        .HasComment("플레이어 실행 환경 (windows · android · linux · macos · web)");
+
+                    b.Property<DateTime?>("PlayerReportedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("player_reported_at")
+                        .HasComment("플레이어가 실행 환경을 마지막으로 보고한 시각");
+
+                    b.Property<string>("PlayerRuntime")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("player_runtime")
+                        .HasComment("플레이어 실행 환경 상세 (브라우저 이름 · OS 판)");
+
+                    b.Property<string>("PlayerVersion")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("player_version")
+                        .HasComment("플레이어 앱 버전");
+
                     b.Property<string>("PublicIpAddress")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")

@@ -83,6 +83,33 @@ public class Device : BaseEntity<string>
     public DateTime? LastSeenAt { get; set; }
 
     /// <summary>
+    /// 플레이어 실행 환경 (windows · android · linux · macos · web)
+    /// </summary>
+    [Column("player_platform")]
+    [MaxLength(20)]
+    public string? PlayerPlatform { get; set; }
+
+    /// <summary>
+    /// 플레이어 앱 버전
+    /// </summary>
+    [Column("player_version")]
+    [MaxLength(50)]
+    public string? PlayerVersion { get; set; }
+
+    /// <summary>
+    /// 플레이어 실행 환경 상세 (브라우저 이름 · OS 판)
+    /// </summary>
+    [Column("player_runtime")]
+    [MaxLength(200)]
+    public string? PlayerRuntime { get; set; }
+
+    /// <summary>
+    /// 플레이어가 실행 환경을 마지막으로 보고한 시각
+    /// </summary>
+    [Column("player_reported_at")]
+    public DateTime? PlayerReportedAt { get; set; }
+
+    /// <summary>
     /// 정렬 순서
     /// </summary>
     [Column("sort_order")]

@@ -51,13 +51,36 @@ public class DeviceHub : Hub
     /// 플레이어가 자기 앱 버전을 보고한다 (v1.0.2+ 만 부른다 — 없다고 오류가 아니다).
     /// </summary>
     public Task ReportVersion(string deviceCode, string version)
+        => SaveRuntimeAsync(deviceCode, null, version, null);
+
+    /// <summary>
+    /// 플레이어가 실행 환경(windows · android · linux · macos · web)과 버전, 상세(브라우저 이름 · OS 판)를 보고한다.
+    /// 오프라인이 된 뒤에도 「마지막으로 무엇으로 돌았나」를 보이도록 장비 줄에 남긴다.
+    /// </summary>
+    public Task ReportRuntime(string deviceCode, string platform, string version, string? runtime)
+        => SaveRuntimeAsync(deviceCode, string.IsNullOrWhiteSpace(platform) ? null : platform, version, runtime);
+
+    private async Task SaveRuntimeAsync(string deviceCode, string? platform, string? version, string? runtime)
     {
-        if (!string.IsNullOrEmpty(deviceCode) && !string.IsNullOrEmpty(version))
+        if (string.IsNullOrEmpty(deviceCode)) return;
+
+        if (!string.IsNullOrEmpty(version))
         {
             _deviceVersions[deviceCode] = (version, DateTime.UtcNow);
-            _logger.LogInformation("장비 버전 보고: {DeviceCode} = {Version}", deviceCode, version);
         }
-        return Task.CompletedTask;
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var deviceService = scope.ServiceProvider.GetRequiredService<IDeviceService>();
+            await deviceService.UpdatePlayerRuntimeAsync(deviceCode, platform, version, runtime);
+            _logger.LogDebug("장비 실행 환경 보고: {DeviceCode} = {Platform} {Version} ({Runtime})", deviceCode, platform, version, runtime);
+        }
+        catch (Exception ex)
+        {
+            // 표출과 무관한 기록이라 플레이어 쪽 호출을 실패시키지 않는다.
+            _logger.LogWarning(ex, "장비 실행 환경 저장 실패: {DeviceCode}", deviceCode);
+        }
     }
 
     // ── CPU 온도 보고 ─────────────────────────────────────────────────────

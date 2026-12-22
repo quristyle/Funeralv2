@@ -4,6 +4,7 @@ import 'dart:math';
 import '../auth/device_auth.dart';
 import '../device_temperature_service.dart';
 import '../display/display_mode_service.dart';
+import '../platform/browser_host.dart';
 import '../update/update_service.dart';
 import 'package:signalr_netcore/signalr_client.dart';
 import 'package:flutter/foundation.dart';
@@ -275,7 +276,7 @@ class SignalRService {
         debugPrint('[SignalR] >> RegisterDevice 완료 (그룹 참여됨): $deviceCode');
         // 앱 버전 보고 (D-P4). 포털이 장비별 현재 버전을 볼 수 있게 한다.
         // 옛 서버(이 메서드가 없는)에서는 실패하는데, 등록과 무관하므로 조용히 넘어간다.
-        unawaited(_reportVersion(deviceCode));
+        unawaited(_reportRuntime(deviceCode));
         unawaited(_reportCpuTemperature(deviceCode));
         return true;
       } catch (e) {
@@ -305,6 +306,45 @@ class SignalRService {
     } catch (e) {
       debugPrint('[SignalR] ReportVersion 실패(무시 — 옛 서버일 수 있음): $e');
     }
+  }
+
+  /// [실행 환경 보고]
+  /// 어떤 판(Windows · Android · Linux · 브라우저)의 몇 버전이 이 장비에서 도는지 알린다.
+  /// 서버는 장비 줄에 남겨 포털 기기 상세가 보여 준다. 이 메서드를 모르는 옛 서버에는
+  /// 버전만이라도 남도록 [ReportVersion] 으로 돌아간다.
+  Future<void> _reportRuntime(String deviceCode) async {
+    try {
+      final info = await runtimeInfo();
+      await _hubConnection
+          ?.invoke('ReportRuntime', args: [deviceCode, info.platform, info.version, info.detail])
+          .timeout(const Duration(seconds: 10));
+      debugPrint('[SignalR] >> ReportRuntime: ${info.platform} ${info.version} (${info.detail})');
+    } catch (e) {
+      debugPrint('[SignalR] ReportRuntime 실패 — ReportVersion 으로 돌아간다: $e');
+      await _reportVersion(deviceCode);
+    }
+  }
+
+  /// 서버에 보낼 실행 환경. platform 은 windows · android · linux · macos · web 중 하나다.
+  static Future<({String platform, String version, String detail})> runtimeInfo() async {
+    final version = await UpdateService.currentVersion();
+    if (kIsWeb) {
+      return (platform: 'web', version: version, detail: BrowserHost.browserName());
+    }
+    final platform = Platform.isWindows
+        ? 'windows'
+        : Platform.isAndroid
+            ? 'android'
+            : Platform.isLinux
+                ? 'linux'
+                : Platform.isMacOS
+                    ? 'macos'
+                    : Platform.operatingSystem;
+    var detail = Platform.isLinux
+        ? (await UpdateService.target()).label
+        : Platform.operatingSystemVersion.replaceAll('"', '').trim();
+    if (detail.length > 200) detail = detail.substring(0, 200);
+    return (platform: platform, version: version, detail: detail);
   }
 
   /// [CPU 온도 보고]

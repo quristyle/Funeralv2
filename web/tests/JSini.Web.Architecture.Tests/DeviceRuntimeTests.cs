@@ -1,0 +1,116 @@
+using System.Net;
+using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Shared;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Xunit;
+
+namespace JSini.Web.Architecture.Tests;
+
+/// <summary>
+/// 기기 상세 머리줄의 실행 환경(「Windows · v1.0.7」 · 「브라우저(Chrome) · v1.0.7」) 표시와
+/// 플레이어 → 허브 → 장비 줄 → 포털로 이어지는 계약을 검증한다.
+/// </summary>
+public sealed class DeviceRuntimeTests
+{
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !Directory.Exists(Path.Combine(dir.FullName, "src")))
+        {
+            dir = dir.Parent;
+        }
+
+        Assert.NotNull(dir);
+        return Directory.GetParent(dir!.FullName)!.FullName;
+    }
+
+    [Theory]
+    [InlineData("windows", "1.0.7", "\"Windows 10 Pro\" 10.0 (Build 19045)", "Windows · v1.0.7")]
+    [InlineData("web", "1.0.7", "Chrome", "브라우저(Chrome) · v1.0.7")]
+    [InlineData("android", "1.0.8", null, "Android · v1.0.8")]
+    [InlineData("linux", null, "Linux ubuntu24 amd64", "Linux")]
+    [InlineData(null, "1.0.6", null, "v1.0.6")]
+    [InlineData("WEB", "v1.0.7", "Edge", "브라우저(Edge) · v1.0.7")]
+    [InlineData(null, null, null, null)]
+    public void 실행_환경을_한_줄로_짓는다(string? platform, string? version, string? runtime, string? expected)
+    {
+        var device = new Device { PlayerPlatform = platform, PlayerVersion = version, PlayerRuntime = runtime };
+        Assert.Equal(expected, DeviceRuntime.Describe(device));
+    }
+
+    [Theory]
+    [InlineData("ONLINE", "windows", "fn-devrt--online", "Windows · v1.0.7", "로 실행 중")]
+    [InlineData("OFFLINE", "windows", "fn-devrt--offline", "Windows · v1.0.7", "마지막 실행")]
+    [InlineData("ONLINE", null, "fn-devrt--none", "정보 없음", "보고한 적이 없습니다")]
+    public async Task 머리줄_딱지가_연결_상태별로_갈린다(string status, string? platform, string css, string value, string title)
+    {
+        var device = new Device
+        {
+            Id = "dev-1",
+            Name = "영정 1",
+            Code = "MAIN-01-0001",
+            Status = status,
+            PlayerPlatform = platform,
+            PlayerVersion = platform is null ? null : "1.0.7",
+            PlayerRuntime = platform is null ? null : "Windows 10 Pro",
+            PlayerReportedAt = platform is null ? null : new DateTime(2026, 12, 22, 1, 0, 0, DateTimeKind.Utc),
+        };
+
+        var services = new ServiceCollection();
+        services.AddLogging();
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<DeviceRuntime>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Device"] = device }));
+            await root.QuiescenceTask;
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains($"fn-devrt {css}", html);
+        Assert.Contains($"<span class=\"fn-devrt__value\">{value}</span>", html);
+        Assert.Contains(title, html);
+        if (platform is not null)
+        {
+            Assert.Contains("보고 2026-12-22 10:00:00", html);
+        }
+    }
+
+    [Fact]
+    public void 기기_상세_판_머리줄에_실행_환경이_선다()
+    {
+        var panel = File.ReadAllText(Path.Combine(RepoRoot(), "web", "src", "Apps", "JSini.Web.Funeral",
+            "Components", "Shared", "DeviceDetailPanel.razor"));
+        var title = panel[panel.IndexOf("<TitleTemplate>", StringComparison.Ordinal)..panel.IndexOf("</TitleTemplate>", StringComparison.Ordinal)];
+        Assert.Contains("<DeviceRuntime Device=\"@device\" />", title);
+    }
+
+    [Fact]
+    public void 플레이어와_백엔드가_실행_환경_보고_계약을_갖춘다()
+    {
+        var apiRoot = Path.Combine(RepoRoot(), "microservices", "funeralv2Api");
+
+        var hub = File.ReadAllText(Path.Combine(apiRoot, "Hubs", "DeviceHub.cs"));
+        Assert.Contains("public Task ReportRuntime(string deviceCode, string platform, string version, string? runtime)", hub, StringComparison.Ordinal);
+        Assert.Contains("UpdatePlayerRuntimeAsync", hub, StringComparison.Ordinal);
+
+        var entity = File.ReadAllText(Path.Combine(apiRoot, "Entities", "Device.cs"));
+        foreach (var column in new[] { "player_platform", "player_version", "player_runtime", "player_reported_at" })
+        {
+            Assert.Contains($"[Column(\"{column}\")]", entity, StringComparison.Ordinal);
+        }
+
+        var service = File.ReadAllText(Path.Combine(apiRoot, "Services", "DeviceService.cs"));
+        Assert.Contains("PlayerPlatform = d.PlayerPlatform", service, StringComparison.Ordinal);
+
+        var signalr = File.ReadAllText(Path.Combine(RepoRoot(), "funeralv2_player", "lib", "services", "signalr", "signalr_service.dart"));
+        Assert.Contains("'ReportRuntime'", signalr, StringComparison.Ordinal);
+        // 옛 서버(메서드 없음)에는 버전만이라도 남기도록 돌아간다.
+        Assert.Contains("await _reportVersion(deviceCode)", signalr, StringComparison.Ordinal);
+    }
+}

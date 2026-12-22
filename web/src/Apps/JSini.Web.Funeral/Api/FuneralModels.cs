@@ -88,6 +88,13 @@ public sealed class Device
     public double? CpuTemperature { get; set; }
     /// <summary>장비 CPU 온도 마지막 보고 시각(UTC).</summary>
     public DateTime? CpuTemperatureReportedAt { get; set; }
+    /// <summary>플레이어 실행 환경(windows · android · linux · macos · web). 보고한 적이 없으면 null.</summary>
+    public string? PlayerPlatform { get; set; }
+    public string? PlayerVersion { get; set; }
+    /// <summary>실행 환경 상세 — 브라우저 이름이나 OS 판.</summary>
+    public string? PlayerRuntime { get; set; }
+    /// <summary>실행 환경을 마지막으로 보고한 시각(UTC).</summary>
+    public DateTime? PlayerReportedAt { get; set; }
     public int SortOrder { get; set; }
     public string? CompanyId { get; set; }
     public string? BuildingId { get; set; }
