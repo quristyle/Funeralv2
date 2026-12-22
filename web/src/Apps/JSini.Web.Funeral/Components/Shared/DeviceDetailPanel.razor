@@ -220,11 +220,6 @@ else if (_notFound)
                                         Checked="@IsPortrait(attr.DisplayOrientation)"
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.DisplayOrientation = ToDisplayOrientation(v)))">@DisplayOrientationText(attr.DisplayOrientation)</DxCheckBox>
                         </DeviceField>
-                        <DeviceField Label="세로 배치">
-                            <DxCheckBox CheckType="CheckType.Switch"
-                                        Checked="@IsVertical(attr.PortraitOrientation)"
-                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitOrientation = ToAlignment(v)))">@OrientationText(attr.PortraitOrientation)</DxCheckBox>
-                        </DeviceField>
                         <DeviceField Label="전환 간격(초)">
                             <NumberTrackBar Value="@attr.ContentIntervalSec"
                                             ValueChanged="@((int v) => SetAttributeAsync(a => a.ContentIntervalSec = v))"
@@ -286,6 +281,11 @@ else if (_notFound)
                             <DxCheckBox Checked="@attr.IsMemorialPhotoKeepAspectRatio"
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMemorialPhotoKeepAspectRatio = v))">유지</DxCheckBox>
                         </DeviceField>
+                        <DeviceField Label="영정 회전">
+                            <DxCheckBox CheckType="CheckType.Switch"
+                                        Checked="@IsVertical(attr.PortraitOrientation)"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitOrientation = ToAlignment(v)))">@OrientationText(attr.PortraitOrientation)</DxCheckBox>
+                        </DeviceField>
                         <DeviceField Label="좌우 반전">
                             <DxCheckBox CheckType="CheckType.Switch"
                                         Checked="@attr.PortraitFlipHorizontal"
@@ -296,6 +296,11 @@ else if (_notFound)
                                         Checked="@attr.PortraitFlipVertical"
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitFlipVertical = v))">켬</DxCheckBox>
                         </DeviceField>
+                        <p class="fn-note fn-devsec__note">
+                            영정 회전은 세로로 건 모니터에 맞춰 영정사진을 90° 돌립니다. 근조 리본과 글자도 같이 돌아갑니다.
+                            장비 자체가 어느 방향으로 걸렸는지를 정하는 「화면 배치」의 「화면 방향」과는 다른 것입니다.
+                            반전은 회전한 결과를 거울처럼 뒤집습니다 — 좌우 반전은 세로축, 위아래 반전은 가로축 기준입니다.
+                        </p>
                         <DeviceField Label="사진 여백 (상·하·좌·우)" Wide="true" Group="true">
                             <PaddingBoxEditor Top="@attr.MemorialPaddingTop"
                                               Bottom="@attr.MemorialPaddingBottom"

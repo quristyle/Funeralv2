@@ -2844,6 +2844,12 @@ a.fn-device-card__name:focus-visible {
   gap: 0.5rem 0.9rem;
 }
 
+/* 묶음 안의 부연설명. 격자 한 칸에 갇히면 260px 로 좁아져 줄이 잘게 끊긴다. */
+.fn-devsec__note {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 /* 미디어 묶음의 영상·음악·배경 카드. 묶음 격자의 한 칸씩이라 넓으면 나란히, 좁으면 위아래로 선다. */
 .fn-devcard {
   display: grid;
