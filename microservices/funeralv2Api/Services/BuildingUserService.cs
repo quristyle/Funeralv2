@@ -65,6 +65,23 @@ public class BuildingUserService : IBuildingUserService
     }
 
     /// <inheritdoc />
+    public async Task<List<string>> GetBuildingIdsInScopeAsync(UserContext user, CancellationToken ct = default)
+    {
+        if (!user.SeesAllBuildings)
+        {
+            return await GetBuildingIdsForUserAsync(user.UserId, ct);
+        }
+
+        return await _dbContext.Buildings
+            .AsNoTracking()
+            .Where(b => !b.IsDeleted)
+            .OrderBy(b => b.SortOrder)
+            .ThenBy(b => b.Name)
+            .Select(b => b.Id)
+            .ToListAsync(ct);
+    }
+
+    /// <inheritdoc />
     public async Task<List<BuildingUserMappingDto>?> SaveUsersForBuildingAsync(
         string actorUserId, string buildingId, List<string> userIds, CancellationToken ct = default)
     {

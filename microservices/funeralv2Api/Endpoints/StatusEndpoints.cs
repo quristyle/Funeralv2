@@ -31,7 +31,7 @@ public static class StatusEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var board = await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds);
             return Results.Ok(board);
         })
@@ -52,7 +52,7 @@ public static class StatusEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var board = await service.GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds);
             return Results.Ok(board.Rooms);
         })
@@ -72,7 +72,7 @@ public static class StatusEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var board = await service.GetRoomBoardAsync(query, assignedBuildingIds);
             return Results.Ok(board);
         })
@@ -90,7 +90,7 @@ public static class StatusEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var result = await service.GetRoomStatusAsync(roomId, assignedBuildingIds);
             if (result == null)
             {

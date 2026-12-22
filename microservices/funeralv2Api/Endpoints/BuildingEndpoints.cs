@@ -22,7 +22,7 @@ public static class BuildingEndpoints
         })
         .WithName("GetBuildings");
 
-        // 로그인 사용자에게 할당된 건물 목록 조회 (하위 메뉴 건물 선택 콤보박스용)
+        // 로그인 사용자가 다룰 건물 목록 (하위 메뉴 건물 선택 콤보박스용). 시스템관리자는 배정과 무관하게 모든 건물이다.
         group.MapGet("/mine", async (
             [FromQuery] string? companyId,
             UserContext? user,
@@ -34,7 +34,9 @@ public static class BuildingEndpoints
                 return Results.Unauthorized();
             }
 
-            var list = await buildingService.GetAssignedBuildingsAsync(user.UserId, companyId, ct);
+            var list = user.SeesAllBuildings
+                ? await buildingService.GetBuildingsAsync(companyId)
+                : await buildingService.GetAssignedBuildingsAsync(user.UserId, companyId, ct);
             return Results.Ok(list);
         })
         .WithName("GetMyBuildings");

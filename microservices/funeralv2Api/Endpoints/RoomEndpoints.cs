@@ -30,7 +30,7 @@ public static class RoomEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var list = await roomService.GetRoomsAsync(companyId, buildingId, floorId, assignedBuildingIds);
             return Results.Ok(list);
         })
@@ -69,7 +69,7 @@ public static class RoomEndpoints
         {
             if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
             {
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(
@@ -93,7 +93,7 @@ public static class RoomEndpoints
         {
             if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
             {
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(

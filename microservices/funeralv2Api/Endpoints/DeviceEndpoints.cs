@@ -36,7 +36,7 @@ public static class DeviceEndpoints
                 return Results.Ok(result);
             }
 
-            var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             return Results.Ok(result.Where(d => IsVisible(d, assignedIds)).ToList());
 
         }).WithName("GetDevices");
@@ -85,7 +85,7 @@ public static class DeviceEndpoints
         {
             if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
             {
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(
@@ -122,7 +122,7 @@ public static class DeviceEndpoints
             {
                 if (!string.Equals(current.BuildingId, dto.BuildingId, StringComparison.Ordinal))
                 {
-                    var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                    var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                     if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
                     {
                         return Results.Json(
@@ -278,7 +278,7 @@ public static class DeviceEndpoints
             return true;
         }
 
-        var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+        var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
         return IsVisible(device, assignedIds);
     }
 

@@ -35,7 +35,7 @@ public static class FloorEndpoints
                 return Results.Unauthorized();
             }
 
-            var assignedBuildingIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+            var assignedBuildingIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
             var list = await floorService.GetFloorsAsync(buildingId, assignedBuildingIds);
             return Results.Ok(list);
         })
@@ -63,7 +63,7 @@ public static class FloorEndpoints
         {
             if (user is not null && !string.IsNullOrWhiteSpace(dto.BuildingId))
             {
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(dto.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(
@@ -93,7 +93,7 @@ public static class FloorEndpoints
                     return Results.NotFound(ApiResponse<FloorDto>.Fail("수정할 층 정보를 찾을 수 없습니다."));
                 }
 
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(existing.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(
@@ -127,7 +127,7 @@ public static class FloorEndpoints
                     return Results.NotFound(ApiResponse<bool>.Fail("삭제할 층 정보를 찾을 수 없습니다."));
                 }
 
-                var assignedIds = await buildingUserService.GetBuildingIdsForUserAsync(user.UserId, ct);
+                var assignedIds = await buildingUserService.GetBuildingIdsInScopeAsync(user, ct);
                 if (!assignedIds.Contains(existing.BuildingId, StringComparer.Ordinal))
                 {
                     return Results.Json(

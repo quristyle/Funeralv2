@@ -28,6 +28,16 @@ public class UserContext
     /// <summary>장비 제어·출상 취소를 할 수 있는 계정인지</summary>
     public bool CanControlDevices => Roles.Any(r => ControlRoles.Contains(r));
 
+    /// <summary>건물 배정과 무관하게 모든 건물을 보는 역할. 다른 서비스의 관리자 판정과 같은 둘이다.</summary>
+    private static readonly string[] AllBuildingRoles =
+    [
+        "SYSTEM_ADMINISTRATOR",
+        "ADMINISTRATOR",
+    ];
+
+    /// <summary>배정되지 않은 건물까지 모두 보는 계정인지</summary>
+    public bool SeesAllBuildings => Roles.Any(r => AllBuildingRoles.Contains(r));
+
     /// <summary>
     /// Minimal API 매개변수 바인딩 로직
     /// </summary>

@@ -14,6 +14,9 @@ public interface IBuildingUserService
     /// <summary>특정 사용자에게 배정된 건물 아이디 목록.</summary>
     Task<List<string>> GetBuildingIdsForUserAsync(string userId, CancellationToken ct = default);
 
+    /// <summary>로그인 사용자가 다룰 수 있는 건물 아이디. 시스템관리자는 배정과 무관하게 모든 건물이다.</summary>
+    Task<List<string>> GetBuildingIdsInScopeAsync(UserContext user, CancellationToken ct = default);
+
     /// <summary>건물 하나에 배정된 사용자 목록을 통째로 바꾼다. 건물이 없으면 <c>null</c>.</summary>
     Task<List<BuildingUserMappingDto>?> SaveUsersForBuildingAsync(
         string actorUserId, string buildingId, List<string> userIds, CancellationToken ct = default);

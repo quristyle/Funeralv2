@@ -63,7 +63,17 @@ public partial class BuildingFilter
             BuildingId = null;
             await BuildingIdChanged.InvokeAsync(null);
         }
+
+        // 건물이 하나뿐이면 비운 칸(「전체」) 대신 그 건물 이름을 보인다. 결과는 같다.
+        if (IsSingleBuilding && BuildingId != _buildings[0].Id)
+        {
+            BuildingId = _buildings[0].Id;
+            await BuildingIdChanged.InvokeAsync(BuildingId);
+        }
     }
+
+    /// <summary>고를 것이 하나뿐인 사용자. 콤보를 잠근다 — 비우면 빈 칸만 남는다.</summary>
+    private bool IsSingleBuilding => _buildingsLoaded && _buildings.Count == 1;
 
     /// <summary>건물이 바뀌면 층·호실을 다시 읽는다. _loadedBuildingId 로 한 번만 읽는다. OnParametersSetAsync 는 부모가 그릴 때마다 불려 그냥 두면 게이트웨이로 계속 나간다.</summary>
     protected override async Task OnParametersSetAsync()

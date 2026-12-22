@@ -45,9 +45,35 @@ public sealed class AssignedBuildingSelectionTests
         Assert.Contains("_context.BuildingUsers", service, StringComparison.Ordinal);
         Assert.Contains("!bu.IsDeleted && !b.IsDeleted", service, StringComparison.Ordinal);
 
-        Assert.Contains("GetBuildingIdsForUserAsync", floorEndpoints, StringComparison.Ordinal);
-        Assert.Contains("GetBuildingIdsForUserAsync", roomEndpoints, StringComparison.Ordinal);
-        Assert.Contains("GetBuildingIdsForUserAsync", deviceEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsInScopeAsync(user", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsInScopeAsync(user", roomEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsInScopeAsync(user", deviceEndpoints, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 시스템관리자는_배정과_무관하게_모든_건물을_본다()
+    {
+        var userContext = File.ReadAllText(Path.Combine(ApiRoot, "Endpoints", "UserContext.cs"));
+        var endpoints = File.ReadAllText(Path.Combine(ApiRoot, "Endpoints", "BuildingEndpoints.cs"));
+        var buildingUserService = File.ReadAllText(Path.Combine(ApiRoot, "Services", "BuildingUserService.cs"));
+
+        Assert.Contains("\"SYSTEM_ADMINISTRATOR\"", userContext, StringComparison.Ordinal);
+        Assert.Contains("SeesAllBuildings", userContext, StringComparison.Ordinal);
+
+        // /building/info/mine 과 범위 아이디(층·호실·장비·현황) 둘 다 같은 판정을 쓴다.
+        Assert.Contains("user.SeesAllBuildings", endpoints, StringComparison.Ordinal);
+        Assert.Contains("user.SeesAllBuildings", buildingUserService, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void 건물이_하나뿐인_사용자는_조건줄에_그_건물이_채워진다()
+    {
+        var filterRazor = RazorSource.Read(Path.Combine(FuneralRoot, "Components", "Shared", "BuildingFilter.razor"));
+        var filterCs = File.ReadAllText(Path.Combine(FuneralRoot, "Components", "Shared", "BuildingFilter.razor.cs"));
+
+        Assert.Contains("_buildings.Count == 1", filterCs, StringComparison.Ordinal);
+        Assert.Contains("BuildingId = _buildings[0].Id", filterCs, StringComparison.Ordinal);
+        Assert.Contains("ReadOnly=\"@IsSingleBuilding\"", filterRazor, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -130,7 +156,7 @@ public sealed class AssignedBuildingSelectionTests
         // /status/room-board 및 현황 API는 로그인 사용자의 할당 건물 아이디로 범위를 강제한다.
         Assert.Contains("group.MapGet(\"/room-board\"", statusEndpoints, StringComparison.Ordinal);
         Assert.Contains("Results.Unauthorized()", statusEndpoints, StringComparison.Ordinal);
-        Assert.Contains("GetBuildingIdsForUserAsync(user.UserId", statusEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsInScopeAsync(user", statusEndpoints, StringComparison.Ordinal);
         Assert.Contains("GetRoomBoardAsync(query, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
         Assert.Contains("GetBoardAsync(buildingId, floorId, onlyInUse ?? false, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
         Assert.Contains("GetRoomStatusAsync(roomId, assignedBuildingIds)", statusEndpoints, StringComparison.Ordinal);
@@ -167,7 +193,7 @@ public sealed class AssignedBuildingSelectionTests
         // 백엔드 /building/floor/mine 및 /building/room/list 는 로그인 사용자의 할당 건물 범위만 반환한다.
         Assert.Contains("group.MapGet(\"/mine\"", floorEndpoints, StringComparison.Ordinal);
         Assert.Contains("Results.Unauthorized()", floorEndpoints, StringComparison.Ordinal);
-        Assert.Contains("GetBuildingIdsForUserAsync(user.UserId", floorEndpoints, StringComparison.Ordinal);
+        Assert.Contains("GetBuildingIdsInScopeAsync(user", floorEndpoints, StringComparison.Ordinal);
         Assert.Contains("floorService.GetFloorsAsync(buildingId, assignedBuildingIds)", floorEndpoints, StringComparison.Ordinal);
         Assert.Contains("allowedBuildingIds", floorService, StringComparison.Ordinal);
         Assert.Contains("allowed.Contains(f.BuildingId)", floorService, StringComparison.Ordinal);
