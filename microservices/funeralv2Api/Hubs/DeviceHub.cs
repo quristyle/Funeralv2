@@ -73,7 +73,7 @@ public class DeviceHub : Hub
         {
             using var scope = _scopeFactory.CreateScope();
             var deviceService = scope.ServiceProvider.GetRequiredService<IDeviceService>();
-            await deviceService.UpdatePlayerRuntimeAsync(deviceCode, platform, version, runtime);
+            await deviceService.UpdatePlayerRuntimeAsync(deviceCode, platform, version, runtime, ConnectionUserAgent());
             _logger.LogDebug("장비 실행 환경 보고: {DeviceCode} = {Platform} {Version} ({Runtime})", deviceCode, platform, version, runtime);
         }
         catch (Exception ex)
@@ -81,6 +81,13 @@ public class DeviceHub : Hub
             // 표출과 무관한 기록이라 플레이어 쪽 호출을 실패시키지 않는다.
             _logger.LogWarning(ex, "장비 실행 환경 저장 실패: {DeviceCode}", deviceCode);
         }
+    }
+
+    /// <summary>허브 연결을 연 요청의 User-Agent — 브라우저판인지 설치본인지를 플레이어 판과 무관하게 가른다.</summary>
+    private string? ConnectionUserAgent()
+    {
+        var ua = Context.GetHttpContext()?.Request.Headers.UserAgent.ToString();
+        return string.IsNullOrWhiteSpace(ua) ? null : ua;
     }
 
     // ── CPU 온도 보고 ─────────────────────────────────────────────────────
@@ -202,6 +209,9 @@ public class DeviceHub : Hub
             var deviceService = scope.ServiceProvider.GetRequiredService<IDeviceService>();
             await deviceService.UpdateStatusAsync(deviceCode, "ONLINE", ipAddress, macAddress, clientPublicIp);
         }
+
+        // 실행 환경을 보고하지 않는 옛 플레이어도 무엇으로 붙었는지는 남긴다.
+        await SaveRuntimeAsync(deviceCode, null, null, null);
 
         _logger.LogInformation("장비 등록 성공 (ONLINE): {DeviceCode} (ConnectionId: {ConnectionId}, LocalIP: {IP}, MAC: {MAC}, PublicIP: {PublicIP})", deviceCode, Context.ConnectionId, ipAddress, macAddress, clientPublicIp);
         await Clients.Caller.SendAsync("ReceiveSystemMessage", $"Welcome! Registered as {deviceCode} (ONLINE)");

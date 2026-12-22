@@ -10,7 +10,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// 기기 상세 머리줄의 실행 환경(「Windows · v1.0.7」 · 「브라우저(Chrome) · v1.0.7」) 표시와
+/// 기기 상세 머리줄의 실행 프로그램(「Windows 앱 · v1.0.7」 · 「브라우저(Chrome 159 / Windows) · v1.0.7」) 표시와
 /// 플레이어 → 허브 → 장비 줄 → 포털로 이어지는 계약을 검증한다.
 /// </summary>
 public sealed class DeviceRuntimeTests
@@ -27,23 +27,27 @@ public sealed class DeviceRuntimeTests
         return Directory.GetParent(dir!.FullName)!.FullName;
     }
 
+    private const string ChromeUa = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+    private const string DartUa = "Dart/3.12 (dart:io)";
+
     [Theory]
-    [InlineData("windows", "1.0.7", "\"Windows 10 Pro\" 10.0 (Build 19045)", "Windows · v1.0.7")]
-    [InlineData("web", "1.0.7", "Chrome", "브라우저(Chrome) · v1.0.7")]
-    [InlineData("android", "1.0.8", null, "Android · v1.0.8")]
-    [InlineData("linux", null, "Linux ubuntu24 amd64", "Linux")]
-    [InlineData(null, "1.0.6", null, "v1.0.6")]
-    [InlineData("WEB", "v1.0.7", "Edge", "브라우저(Edge) · v1.0.7")]
-    [InlineData(null, null, null, null)]
-    public void 실행_환경을_한_줄로_짓는다(string? platform, string? version, string? runtime, string? expected)
+    [InlineData("windows", "1.0.7", "\"Windows 10 Pro\" 10.0 (Build 19045)", DartUa, "Windows 앱 · v1.0.7")]
+    [InlineData("web", "1.0.7", "Chrome 159 / Windows", ChromeUa, "브라우저(Chrome 159 / Windows) · v1.0.7")]
+    [InlineData("android", "1.0.8", null, DartUa, "Android 앱 · v1.0.8")]
+    [InlineData("linux", null, "Linux ubuntu24 amd64", null, "Linux 앱")]
+    [InlineData(null, "1.0.6", null, null, "v1.0.6")]
+    [InlineData(null, "1.0.6", null, DartUa, "설치형 앱 · v1.0.6")]
+    [InlineData("WEB", "v1.0.7", null, null, "브라우저 · v1.0.7")]
+    [InlineData(null, null, null, null, null)]
+    public void 실행_프로그램을_한_줄로_짓는다(string? platform, string? version, string? runtime, string? agent, string? expected)
     {
-        var device = new Device { PlayerPlatform = platform, PlayerVersion = version, PlayerRuntime = runtime };
+        var device = new Device { PlayerPlatform = platform, PlayerVersion = version, PlayerRuntime = runtime, PlayerAgent = agent };
         Assert.Equal(expected, DeviceRuntime.Describe(device));
     }
 
     [Theory]
-    [InlineData("ONLINE", "windows", "fn-devrt--online", "Windows · v1.0.7", "로 실행 중")]
-    [InlineData("OFFLINE", "windows", "fn-devrt--offline", "Windows · v1.0.7", "마지막 실행")]
+    [InlineData("ONLINE", "windows", "fn-devrt--online", "Windows 앱 · v1.0.7", "로 실행 중")]
+    [InlineData("OFFLINE", "windows", "fn-devrt--offline", "Windows 앱 · v1.0.7", "마지막 실행")]
     [InlineData("ONLINE", null, "fn-devrt--none", "정보 없음", "보고한 적이 없습니다")]
     public async Task 머리줄_딱지가_연결_상태별로_갈린다(string status, string? platform, string css, string value, string title)
     {
@@ -73,6 +77,7 @@ public sealed class DeviceRuntimeTests
         });
 
         Assert.Contains($"fn-devrt {css}", html);
+        Assert.Contains("<span class=\"fn-devrt__label\">프로그램</span>", html);
         Assert.Contains($"<span class=\"fn-devrt__value\">{value}</span>", html);
         Assert.Contains(title, html);
         if (platform is not null)
@@ -98,15 +103,19 @@ public sealed class DeviceRuntimeTests
         var hub = File.ReadAllText(Path.Combine(apiRoot, "Hubs", "DeviceHub.cs"));
         Assert.Contains("public Task ReportRuntime(string deviceCode, string platform, string version, string? runtime)", hub, StringComparison.Ordinal);
         Assert.Contains("UpdatePlayerRuntimeAsync", hub, StringComparison.Ordinal);
+        // 플랫폼을 안 보내는 옛 플레이어도 접속 UA 로 브라우저판·설치본을 가른다.
+        Assert.Contains("Request.Headers.UserAgent", hub, StringComparison.Ordinal);
 
         var entity = File.ReadAllText(Path.Combine(apiRoot, "Entities", "Device.cs"));
-        foreach (var column in new[] { "player_platform", "player_version", "player_runtime", "player_reported_at" })
+        foreach (var column in new[] { "player_platform", "player_version", "player_runtime", "player_reported_at", "player_agent" })
         {
             Assert.Contains($"[Column(\"{column}\")]", entity, StringComparison.Ordinal);
         }
 
         var service = File.ReadAllText(Path.Combine(apiRoot, "Services", "DeviceService.cs"));
         Assert.Contains("PlayerPlatform = d.PlayerPlatform", service, StringComparison.Ordinal);
+        Assert.Contains("PlayerAgent = d.PlayerAgent", service, StringComparison.Ordinal);
+        Assert.Contains("PlayerAgentSniffer.Sniff(agent)", service, StringComparison.Ordinal);
 
         var signalr = File.ReadAllText(Path.Combine(RepoRoot(), "funeralv2_player", "lib", "services", "signalr", "signalr_service.dart"));
         Assert.Contains("'ReportRuntime'", signalr, StringComparison.Ordinal);

@@ -30,6 +30,8 @@ public class DeviceDto
     /// <summary>실행 환경 상세 — 브라우저 이름이나 OS 판.</summary>
     public string? PlayerRuntime { get; set; }
     public DateTime? PlayerReportedAt { get; set; }
+    /// <summary>허브 접속의 User-Agent — 플랫폼을 안 보내는 옛 플레이어도 무엇으로 도는지 가른다.</summary>
+    public string? PlayerAgent { get; set; }
 
     public int SortOrder { get; set; }
 

@@ -68,6 +68,7 @@ public partial class DeviceInfoForm
         PlayerVersion = source.PlayerVersion,
         PlayerRuntime = source.PlayerRuntime,
         PlayerReportedAt = source.PlayerReportedAt,
+        PlayerAgent = source.PlayerAgent,
         PublicIpAddress = source.PublicIpAddress,
         BuildingName = source.BuildingName,
         FloorName = source.FloorName,

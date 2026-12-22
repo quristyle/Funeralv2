@@ -110,6 +110,13 @@ public class Device : BaseEntity<string>
     public DateTime? PlayerReportedAt { get; set; }
 
     /// <summary>
+    /// 플레이어가 허브에 붙을 때 보낸 User-Agent (실행 프로그램 판별 근거)
+    /// </summary>
+    [Column("player_agent")]
+    [MaxLength(400)]
+    public string? PlayerAgent { get; set; }
+
+    /// <summary>
     /// 정렬 순서
     /// </summary>
     [Column("sort_order")]

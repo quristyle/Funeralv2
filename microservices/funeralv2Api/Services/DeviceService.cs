@@ -510,13 +510,10 @@ public class DeviceService : IDeviceService
         }
     }
 
-    /// <summary>
-    /// 장비 상태 및 마지막 확인 시간 업데이트
-    /// </summary>
     /// <summary>값이 같으면 이 시간 동안은 다시 쓰지 않는다 — 플레이어가 60초 하트비트마다 보고한다.</summary>
     internal static readonly TimeSpan PlayerRuntimeRefresh = TimeSpan.FromMinutes(10);
 
-    public async Task<bool> UpdatePlayerRuntimeAsync(string deviceCode, string? platform, string? version, string? runtime)
+    public async Task<bool> UpdatePlayerRuntimeAsync(string deviceCode, string? platform, string? version, string? runtime, string? userAgent = null)
     {
         var entity = await _context.Devices.FirstOrDefaultAsync(d => d.Code == deviceCode && !d.IsDeleted);
         if (entity == null)
@@ -524,15 +521,44 @@ public class DeviceService : IDeviceService
             return false;
         }
 
-        var newPlatform = Clip(platform?.Trim().ToLowerInvariant(), 20) ?? entity.PlayerPlatform;
+        var agent = Clip(userAgent, 400);
+        var sniffed = PlayerAgentSniffer.Sniff(agent);
+        var reported = Clip(platform?.Trim().ToLowerInvariant(), 20);
+
+        string? newPlatform;
+        string? newRuntime;
+        if (reported is not null)
+        {
+            newPlatform = reported;
+            // 브라우저판이 보내는 것은 브라우저 이름뿐이다 — 판과 OS 는 접속 UA 가 더 많이 안다.
+            newRuntime = reported == "web" && sniffed is { Platform: "web" } web ? web.Runtime : Clip(runtime, 200);
+        }
+        else if (sniffed is { } s)
+        {
+            newPlatform = s.Platform;
+            newRuntime = s.Runtime;
+        }
+        else if (PlayerAgentSniffer.IsNativeApp(agent) && entity.PlayerPlatform == "web")
+        {
+            // 브라우저로 돌던 장비코드가 설치본으로 옮겨 갔는데 그 설치본이 플랫폼을 안 보낸다.
+            newPlatform = null;
+            newRuntime = null;
+        }
+        else
+        {
+            // 플랫폼을 안 보내는 옛 플레이어는 상세도 모른다 — 남아 있던 값을 지우지 않는다.
+            newPlatform = entity.PlayerPlatform;
+            newRuntime = entity.PlayerRuntime;
+        }
+
         var newVersion = Clip(version, 50) ?? entity.PlayerVersion;
-        // 플랫폼을 안 보내는 옛 플레이어는 상세도 모른다 — 남아 있던 상세를 지우지 않는다.
-        var newRuntime = platform is null ? entity.PlayerRuntime : Clip(runtime, 200);
+        var newAgent = agent ?? entity.PlayerAgent;
 
         var now = AppTime.UtcNow;
         var same = newPlatform == entity.PlayerPlatform
             && newVersion == entity.PlayerVersion
-            && newRuntime == entity.PlayerRuntime;
+            && newRuntime == entity.PlayerRuntime
+            && newAgent == entity.PlayerAgent;
         if (same && entity.PlayerReportedAt is { } at && now - at < PlayerRuntimeRefresh)
         {
             return true;
@@ -541,6 +567,7 @@ public class DeviceService : IDeviceService
         entity.PlayerPlatform = newPlatform;
         entity.PlayerVersion = newVersion;
         entity.PlayerRuntime = newRuntime;
+        entity.PlayerAgent = newAgent;
         entity.PlayerReportedAt = now;
         await _context.SaveChangesAsync();
         return true;
@@ -553,6 +580,9 @@ public class DeviceService : IDeviceService
         return v.Length <= max ? v : v[..max];
     }
 
+    /// <summary>
+    /// 장비 상태 및 마지막 확인 시간 업데이트
+    /// </summary>
     public async Task<bool> UpdateStatusAsync(string deviceCode, string status, string? ipAddress = null, string? macAddress = null, string? publicIpAddress = null)
     {
         _logger.LogInformation("장비 상태를 업데이트합니다. Code: {Code}, Status: {Status}, IP: {IP}, MAC: {MAC}, PublicIP: {PublicIP}", deviceCode, status, ipAddress, macAddress, publicIpAddress);
@@ -745,6 +775,7 @@ public class DeviceService : IDeviceService
             PlayerVersion = d.PlayerVersion,
             PlayerRuntime = d.PlayerRuntime,
             PlayerReportedAt = d.PlayerReportedAt,
+            PlayerAgent = d.PlayerAgent,
             SortOrder = d.SortOrder,
             BuildingId = d.BuildingId ?? building?.Id,
             FloorId = d.FloorId ?? floor?.Id,

@@ -95,6 +95,8 @@ public sealed class Device
     public string? PlayerRuntime { get; set; }
     /// <summary>실행 환경을 마지막으로 보고한 시각(UTC).</summary>
     public DateTime? PlayerReportedAt { get; set; }
+    /// <summary>허브 접속의 User-Agent — 설치본은 「Dart/x (dart:io)」, 브라우저판은 브라우저 UA.</summary>
+    public string? PlayerAgent { get; set; }
     public int SortOrder { get; set; }
     public string? CompanyId { get; set; }
     public string? BuildingId { get; set; }

@@ -888,6 +888,12 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("name")
                         .HasComment("장비명");
 
+                    b.Property<string>("PlayerAgent")
+                        .HasMaxLength(400)
+                        .HasColumnType("character varying(400)")
+                        .HasColumnName("player_agent")
+                        .HasComment("플레이어가 허브에 붙을 때 보낸 User-Agent (실행 프로그램 판별 근거)");
+
                     b.Property<string>("PlayerPlatform")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")

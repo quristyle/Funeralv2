@@ -21,19 +21,39 @@ public partial class DeviceRuntime
         var other => other,
     };
 
-    /// <summary>머리줄에 서는 한 줄. 브라우저판만 브라우저 이름을 붙인다 — OS 판 글자는 길어 풍선 도움말로 보낸다.</summary>
+    private static bool IsWeb(string? platform) =>
+        string.Equals(platform?.Trim(), "web", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>설치본(Flutter dart:io)은 OS 와 무관하게 UA 가 같다 — 플랫폼을 안 보낸 옛 판은 「설치형 앱」까지만 안다.</summary>
+    private static bool IsNativeAgent(string? agent) =>
+        agent?.Contains("dart:io", StringComparison.Ordinal) == true;
+
+    /// <summary>
+    /// 어떤 프로그램으로 도는가 — 브라우저판은 브라우저(판 · OS)까지, 설치본은 「OS 앱」.
+    /// OS 판 글자는 길어 풍선 도움말로 보낸다.
+    /// </summary>
+    internal static string? ProgramName(Device? device)
+    {
+        if (device is null) return null;
+
+        var platform = device.PlayerPlatform;
+        if (IsWeb(platform))
+        {
+            return string.IsNullOrWhiteSpace(device.PlayerRuntime) ? "브라우저" : $"브라우저({device.PlayerRuntime.Trim()})";
+        }
+        if (PlatformName(platform) is { } name)
+        {
+            return $"{name} 앱";
+        }
+        return IsNativeAgent(device.PlayerAgent) ? "설치형 앱" : null;
+    }
+
+    /// <summary>머리줄에 서는 한 줄 — 프로그램과 버전.</summary>
     internal static string? Describe(Device? device)
     {
         if (device is null) return null;
 
-        var name = PlatformName(device.PlayerPlatform);
-        if (name is not null
-            && string.Equals(device.PlayerPlatform, "web", StringComparison.OrdinalIgnoreCase)
-            && !string.IsNullOrWhiteSpace(device.PlayerRuntime))
-        {
-            name = $"{name}({device.PlayerRuntime.Trim()})";
-        }
-
+        var name = ProgramName(device);
         var version = string.IsNullOrWhiteSpace(device.PlayerVersion) ? null : $"v{device.PlayerVersion.Trim().TrimStart('v', 'V')}";
 
         return (name, version) switch
@@ -62,23 +82,30 @@ public partial class DeviceRuntime
         {
             if (Text is not { } text)
             {
-                return "장비가 실행 환경을 보고한 적이 없습니다 — 실행 환경을 보내지 않는 옛 플레이어이거나 아직 연결된 적이 없습니다.";
+                return "장비가 실행 프로그램을 보고한 적이 없습니다 — 아직 연결된 적이 없거나 실행 정보를 보내지 않는 옛 플레이어입니다.";
             }
 
             var head = IsOnline(Device.Status) ? $"{text} 로 실행 중" : $"마지막 실행: {text} (지금은 오프라인)";
-            var detail = string.IsNullOrWhiteSpace(Device.PlayerRuntime) ? null : Device.PlayerRuntime.Trim();
             var parts = new List<string> { head };
-            if (detail is not null && !string.Equals(Device.PlayerPlatform, "web", StringComparison.OrdinalIgnoreCase))
+            if (!IsWeb(Device.PlayerPlatform) && !string.IsNullOrWhiteSpace(Device.PlayerRuntime))
             {
-                parts.Add(detail);
+                parts.Add(Device.PlayerRuntime.Trim());
             }
-            if (Device.PlayerPlatform is null)
+            if (Device.PlayerPlatform is null && IsNativeAgent(Device.PlayerAgent))
             {
-                parts.Add("플랫폼은 보고되지 않았습니다(옛 플레이어)");
+                parts.Add("OS 는 보고되지 않았습니다(옛 플레이어 — 새 판으로 올리면 Windows · Android · Linux 가 갈립니다)");
+            }
+            else if (Device.PlayerPlatform is null)
+            {
+                parts.Add("프로그램은 보고되지 않았습니다(옛 플레이어)");
             }
             if (Device.PlayerReportedAt is { } at)
             {
                 parts.Add($"보고 {at.Kst("yyyy-MM-dd HH:mm:ss")}");
+            }
+            if (!string.IsNullOrWhiteSpace(Device.PlayerAgent))
+            {
+                parts.Add($"UA {Device.PlayerAgent.Trim()}");
             }
             return string.Join(" · ", parts);
         }
