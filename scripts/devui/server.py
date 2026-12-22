@@ -190,6 +190,39 @@ def app_help(app):
     }
 
 
+def service_help():
+    """서비스 카드의 ? 가 펼치는 것. 지금은 브라우저판 플레이어 하나뿐이다.
+
+    이 카드만 도움말이 필요한 까닭은 **주소에 장비코드를 붙여야 화면이 뜨기**
+    때문이다. 그냥 열면 장비를 고르라는 환경설정 화면이 나와서, 「열기」 단추만
+    보고는 무엇을 더 적어야 하는지 알 길이 없다.
+    """
+    call = SCRIPT.name if IS_WIN else f"./{SCRIPT.name}"
+    return {
+        "playerweb": {
+            "title": "playerweb — 브라우저판 플레이어 여는 법",
+            "sub": "주소 끝에 장비코드를 붙여야 그 장비의 화면이 뜹니다.",
+            "cmds": [
+                {"t": "장비 화면", "c": "http://localhost:5555/?device=MLB-06-0002"},
+                {"t": "세로 회전", "c": "http://localhost:5555/?device=MLB-06-0002&rotate=1"},
+                {"t": "띄우기", "c": f"{call} playerweb"},
+                {"t": "끄기", "c": f"{call} stop playerweb"},
+            ],
+            "notes": [
+                "`?device=` 에 포털에 등록한 장비코드를 적습니다(예: MLB-06-0002)."
+                " 빼고 열면 장비를 고르라는 환경설정 화면이 뜹니다.",
+                "장비코드는 포털의 장례식장 → 기기 관리에서 봅니다.",
+                "`&rotate=0~3` 은 화면을 90° 단위로 돌립니다 — 세로로 거는 영정 화면을"
+                " 가로 모니터에서 볼 때 씁니다.",
+                "포트 5555 는 바꾸면 안 됩니다. 디버그 웹 빌드는 게이트웨이(:5265)를"
+                " 직접 부르는데 게이트웨이 CORS 가 그 출처 하나만 허용합니다 —"
+                " 바꾸면 화면은 떠도 API 가 전부 막힙니다.",
+                "고친 것은 핫 리로드로 바로 반영됩니다. 다시 띄울 필요가 없습니다.",
+            ],
+        },
+    }
+
+
 def offline_help():
     """제어판이 꺼졌을 때 화면이 띄우는 띠에 담는 명령 — 다시 띄우는 길.
 
@@ -744,6 +777,8 @@ SERVICE_DIRS = {str((ROOT / s["path"]).resolve()): s["key"] for s in SERVICES}
 APPS = load_apps()
 APP_KEYS = {a["key"] for a in APPS}
 APP_HELP = {a["key"]: app_help(a) for a in APPS}
+# 앱과 서비스의 도움말을 한 표로 합친다 — 화면은 카드 종류를 가리지 않고 키로만 찾는다.
+HELP = {**APP_HELP, **service_help()}
 OFFLINE_HELP = offline_help()
 MODULES = load_modules()
 # MFE 를 품는 서비스. SERVER_NAME 으로 찾는다 — 경로나 순서보다 덜 흔들린다.
@@ -1157,6 +1192,8 @@ function card(s) {
               title="${esc(s.key)} 중지" aria-label="중지">■</button>
       <button class="ico" data-a="log" data-s="${esc(s.key)}"
               title="${esc(s.key)} 로그 보기" aria-label="로그 보기">☰</button>
+      ${HELP[s.key] ? `<button class="ico" data-a="help" data-s="${esc(s.key)}"
+              title="${esc(s.key)} 여는 법 보기" aria-label="여는 법 보기">?</button>` : ""}
     </div></div>`;
 }
 
@@ -1197,12 +1234,12 @@ function appSection(el, list) {
 }
 
 // 앱 카드의 ? — 손으로 빌드하고 띄우는 명령. 서버가 제 플랫폼 것만 담아 보낸다.
-const APP_HELP = __APP_HELP__;
+const HELP = __HELP__;
 const helpEl = document.getElementById("apphelp");
 let helpKey = null;
 
 function toggleHelp(key) {
-  const h = APP_HELP[key];
+  const h = HELP[key];
   if (!h) return;
   if (helpKey === key) { helpKey = null; helpEl.hidden = true; return; }
   helpKey = key;
@@ -1211,7 +1248,7 @@ function toggleHelp(key) {
     <button class="copy" data-copy="${esc(c.c)}" title="클립보드에 복사">복사</button></div>`).join("");
   const notes = h.notes.map(n => `<li>${esc(n)}</li>`).join("");
   helpEl.innerHTML = `<div class="help-top"><b>${esc(h.title)}</b>
-      <span class="mfe-note" style="margin:0">제어판 단추도 아래 스크립트를 그대로 부릅니다.</span>
+      <span class="mfe-note" style="margin:0">${esc(h.sub || "제어판 단추도 아래 스크립트를 그대로 부릅니다.")}</span>
       <span class="x" data-helpclose="1" title="닫기">×</span></div>
     ${rows}<ul class="help-notes">${notes}</ul>`;
   helpEl.hidden = false;
@@ -1529,7 +1566,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200,
                        PAGE.replace("__SCRIPT__", SCRIPT.name)
                            .replace("__APP_BUILD__", APP_BUILD_CMD)
-                           .replace("__APP_HELP__", json.dumps(APP_HELP, ensure_ascii=False))
+                           .replace("__HELP__", json.dumps(HELP, ensure_ascii=False))
                            .replace("__OFFLINE_HELP__",
                                     json.dumps(OFFLINE_HELP, ensure_ascii=False))
                            .replace("__BOOT_SLOW__", str(BOOT_SLOW_SEC)),
