@@ -63,9 +63,6 @@
     </ChildContent>
 
     <Actions>
-        <DxButton Text="새로 고침" RenderStyle="ButtonRenderStyle.Primary"
-                  IconCssClass="jsini-icon-refresh" Click="@ReloadAsync" />
-
         <DxButton Text="@(_showDates ? "기간 접기" : "기간 조건")"
                   RenderStyle="ButtonRenderStyle.Link" Click="@(() => _showDates = !_showDates)" />
 
