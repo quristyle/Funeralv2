@@ -6,6 +6,7 @@ import 'multimedia_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
 import '../../widgets/player_image_budget.dart';
+import '../../widgets/signage_flip.dart';
 
 /// [멀티미디어 추모 롤링 뷰 위젯 (MULTIMEDIA)]
 /// 빈소 안쪽에 조문객들이 고인의 생전 추억을 돌아볼 수 있도록 설치하는 추모 액자 사이니지 화면입니다.
@@ -141,6 +142,8 @@ class MultimediaContent extends StatelessWidget {
 
     int turns = 0;
     switch (dev.backgroundOrientation) {
+      // 관리 화면은 'VERTICAL' 만 보내므로 'VERTICAL_LEFT' 와 같게 본다.
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': turns = 3; break;
       case 'VERTICAL_RIGHT': turns = 1; break;
       case 'INVERTED': turns = 2; break;
@@ -152,7 +155,12 @@ class MultimediaContent extends StatelessWidget {
         : Image.file(io.File(path), cacheWidth: PlayerImageBudget.maxDecodeWidth, fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox());
 
     return SizedBox.expand(
-      child: RotatedBox(quarterTurns: turns, child: image),
+      child: rotatedWithFlip(
+        quarterTurns: turns,
+        flipHorizontal: dev.backgroundFlipHorizontal,
+        flipVertical: dev.backgroundFlipVertical,
+        child: image,
+      ),
     );
   }
 

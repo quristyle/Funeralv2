@@ -25,6 +25,14 @@ class DeviceDto {
   final String? backgroundImageName; // 배경 이미지 파일명
   final String? backgroundImageUrl; // 배경 이미지 URL
   final String backgroundOrientation; // 배경 방향 (HORIZONTAL, VERTICAL 등)
+  // 반전 설정. FlipHorizontal 은 좌우(세로축 거울), FlipVertical 은 위아래 반전이며
+  // 회전을 먼저 한 결과에 덧입힌다.
+  final bool backgroundFlipHorizontal; // 배경 좌우 반전
+  final bool backgroundFlipVertical; // 배경 위아래 반전
+  final bool portraitFlipHorizontal; // 영정사진 좌우 반전
+  final bool portraitFlipVertical; // 영정사진 위아래 반전
+  final bool videoFlipHorizontal; // 영상 좌우 반전
+  final bool videoFlipVertical; // 영상 위아래 반전
   final double musicVolume; // 음원 볼륨
   final bool isMemorialPhotoEnabled; // 모바일 영정(기념) 사진 활성화 여부
   final bool isDeceasedNameVisible; // 고인명 노출 여부
@@ -59,6 +67,12 @@ class DeviceDto {
     required this.isBackgroundImageEnabled,
     this.videoName, this.musicName, this.backgroundImageId, this.backgroundImageName, this.backgroundImageUrl,
     required this.backgroundOrientation,
+    this.backgroundFlipHorizontal = false,
+    this.backgroundFlipVertical = false,
+    this.portraitFlipHorizontal = false,
+    this.portraitFlipVertical = false,
+    this.videoFlipHorizontal = false,
+    this.videoFlipVertical = false,
     required this.musicVolume,
     required this.isMemorialPhotoEnabled, required this.isDeceasedNameVisible, required this.isFamilyContactVisible,
     required this.isMemorialPhotoKeepAspectRatio,
@@ -107,6 +121,12 @@ class DeviceDto {
       backgroundImageName: data['backgroundImageName'],
       backgroundImageUrl: data['backgroundImageUrl'],
       backgroundOrientation: data['backgroundOrientation'] ?? 'HORIZONTAL',
+      backgroundFlipHorizontal: (data['backgroundFlipHorizontal'] == 1 || data['backgroundFlipHorizontal'] == true),
+      backgroundFlipVertical: (data['backgroundFlipVertical'] == 1 || data['backgroundFlipVertical'] == true),
+      portraitFlipHorizontal: (data['portraitFlipHorizontal'] == 1 || data['portraitFlipHorizontal'] == true),
+      portraitFlipVertical: (data['portraitFlipVertical'] == 1 || data['portraitFlipVertical'] == true),
+      videoFlipHorizontal: (data['videoFlipHorizontal'] == 1 || data['videoFlipHorizontal'] == true),
+      videoFlipVertical: (data['videoFlipVertical'] == 1 || data['videoFlipVertical'] == true),
       musicVolume: (data['musicVolume'] ?? 50).toDouble(),
       isMemorialPhotoEnabled: (data['isMemorialPhotoEnabled'] == 1 || data['isMemorialPhotoEnabled'] == true),
       isDeceasedNameVisible: (data['isDeceasedNameVisible'] == 1 || data['isDeceasedNameVisible'] == true),
@@ -143,6 +163,12 @@ class DeviceDto {
       'videoName': videoName, 'musicName': musicName, 'backgroundImageId': backgroundImageId,
       'backgroundImageName': backgroundImageName, 'backgroundImageUrl': backgroundImageUrl,
       'backgroundOrientation': backgroundOrientation,
+      'backgroundFlipHorizontal': backgroundFlipHorizontal ? 1 : 0,
+      'backgroundFlipVertical': backgroundFlipVertical ? 1 : 0,
+      'portraitFlipHorizontal': portraitFlipHorizontal ? 1 : 0,
+      'portraitFlipVertical': portraitFlipVertical ? 1 : 0,
+      'videoFlipHorizontal': videoFlipHorizontal ? 1 : 0,
+      'videoFlipVertical': videoFlipVertical ? 1 : 0,
       'musicVolume': musicVolume,
       'isMemorialPhotoEnabled': isMemorialPhotoEnabled ? 1 : 0,
       'isDeceasedNameVisible': isDeceasedNameVisible ? 1 : 0,

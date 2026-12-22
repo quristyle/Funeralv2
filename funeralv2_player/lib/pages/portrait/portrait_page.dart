@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'portrait_controller.dart';
 import '../../models/device_models.dart';
 import '../../widgets/player_image_budget.dart';
+import '../../widgets/signage_flip.dart';
 
 /// [영정 페이지 단독 위젯]
 /// 사이니지에 얹어지는 개별 영정 정보 출력 페이지 컴포넌트입니다.
@@ -94,8 +95,10 @@ class _PortraitPageState extends State<PortraitPage> {
                       fit: StackFit.expand,
                       children: [
                         // [레이어 1] 배경 동영상 (영상 없는 경량 빌드에서는 빈 위젯)
-                        RotatedBox(
+                        rotatedWithFlip(
                           quarterTurns: _getVideoTurns(dev),
+                          flipHorizontal: dev.videoFlipHorizontal,
+                          flipVertical: dev.videoFlipVertical,
                           child: _controller.playerService
                               .buildVideoSurface(fit: BoxFit.cover),
                         ),
@@ -147,6 +150,8 @@ class _PortraitPageState extends State<PortraitPage> {
     // 3) 영정사진 자체 회전 보정 (VERTICAL_LEFT, VERTICAL_RIGHT 등)
     int turns = 0;
     switch (dev.portraitOrientation) {
+      // 관리 화면은 'VERTICAL' 만 보내므로 'VERTICAL_LEFT' 와 같게 본다.
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': turns = 3; break;
       case 'VERTICAL_RIGHT': turns = 1; break;
       case 'INVERTED': turns = 2; break;
@@ -164,8 +169,10 @@ class _PortraitPageState extends State<PortraitPage> {
           ),
           child: Align(
             alignment: finalAlignment,
-            child: RotatedBox(
+            child: rotatedWithFlip(
               quarterTurns: turns,
+              flipHorizontal: dev.portraitFlipHorizontal,
+              flipVertical: dev.portraitFlipVertical,
               child: _buildDeceasedImage(),
             ),
           ),

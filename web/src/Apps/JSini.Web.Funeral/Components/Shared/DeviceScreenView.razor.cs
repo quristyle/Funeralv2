@@ -172,6 +172,32 @@ public partial class DeviceScreenView
             w, h, scale);
     }
 
+    /// <summary>
+    /// 회전과 반전을 <c>transform</c> 한 줄로 묶는다. 셋 다 없으면 빈 글자라 기존 모양이 그대로 남는다.
+    /// </summary>
+    /// <remarks>
+    /// CSS 는 transform 목록을 <b>오른쪽부터</b> 적용하므로 <c>scaleX(-1) rotate(90deg)</c> 가
+    /// 「회전한 뒤 뒤집기」다 — 순서를 뒤집어 적으면 플레이어와 결과가 달라진다.
+    /// </remarks>
+    internal static string TransformStyle(int deg, bool flipHorizontal, bool flipVertical)
+    {
+        var flip = (flipHorizontal, flipVertical) switch
+        {
+            (true, true) => "scale(-1, -1)",
+            (true, false) => "scaleX(-1)",
+            (false, true) => "scaleY(-1)",
+            _ => string.Empty,
+        };
+        var rotate = deg == 0 ? string.Empty : $"rotate({deg}deg)";
+
+        if (flip.Length == 0 && rotate.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        return $"transform: {string.Join(' ', new[] { flip, rotate }.Where(p => p.Length > 0))};";
+    }
+
     internal static string MemorialImageStyle(DeviceAttribute? attr)
     {
         var fit = attr?.IsMemorialPhotoKeepAspectRatio == true ? "contain" : "fill";
@@ -187,26 +213,28 @@ public partial class DeviceScreenView
             "BOTTOM" => "bottom",
             _ => "top",
         };
-        var deg = OrientationDegrees(attr?.PortraitOrientation);
-        var transform = deg == 0 ? string.Empty : $" transform: rotate({deg}deg);";
+        var transform = TransformStyle(
+            OrientationDegrees(attr?.PortraitOrientation),
+            attr?.PortraitFlipHorizontal ?? false,
+            attr?.PortraitFlipVertical ?? false);
 
-        return $"object-fit: {fit}; object-position: {hPos} {vPos};{transform}";
+        return $"object-fit: {fit}; object-position: {hPos} {vPos};{(transform.Length == 0 ? string.Empty : " " + transform)}";
     }
 
     internal static string MultimediaImageStyle(DeviceAttribute? attr) =>
         attr?.IsMemorialPhotoKeepAspectRatio == false ? "object-fit: fill;" : "object-fit: contain;";
 
-    internal static string BackgroundImageStyle(DeviceAttribute? attr)
-    {
-        var deg = OrientationDegrees(attr?.BackgroundOrientation);
-        return deg == 0 ? string.Empty : $"transform: rotate({deg}deg);";
-    }
+    internal static string BackgroundImageStyle(DeviceAttribute? attr) =>
+        TransformStyle(
+            OrientationDegrees(attr?.BackgroundOrientation),
+            attr?.BackgroundFlipHorizontal ?? false,
+            attr?.BackgroundFlipVertical ?? false);
 
-    internal static string VideoLayerStyle(DeviceAttribute? attr)
-    {
-        var deg = VideoRotationDegrees(attr?.DisplayOrientation, attr?.VideoOrientation);
-        return deg == 0 ? string.Empty : $"transform: rotate({deg}deg);";
-    }
+    internal static string VideoLayerStyle(DeviceAttribute? attr) =>
+        TransformStyle(
+            VideoRotationDegrees(attr?.DisplayOrientation, attr?.VideoOrientation),
+            attr?.VideoFlipHorizontal ?? false,
+            attr?.VideoFlipVertical ?? false);
 
     internal static string RibbonItemStyle(DeviceRibbon r, DeviceAttribute? attr)
     {
@@ -299,10 +327,11 @@ public partial class DeviceScreenView
         return ((deg % 360) + 360) % 360;
     }
 
+    // 관리 화면은 'VERTICAL' 만 보내므로 VERTICAL_LEFT 와 같게 본다 — VideoRotationDegrees 의 선례를 따른다.
     internal static int OrientationDegrees(string? orientation) =>
         (orientation ?? string.Empty).ToUpperInvariant() switch
         {
-            "VERTICAL_LEFT" => 270,
+            "VERTICAL" or "VERTICAL_LEFT" => 270,
             "VERTICAL_RIGHT" => 90,
             "INVERTED" => 180,
             _ => 0,

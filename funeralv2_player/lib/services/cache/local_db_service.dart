@@ -53,7 +53,7 @@ class LocalDbService {
 
     return await openDatabase(
       fullPath,
-      version: 15, // 데이터베이스 버전 관리 (최신 마이그레이션 반영)
+      version: 16, // 데이터베이스 버전 관리 (최신 마이그레이션 반영)
       onCreate: _onCreate,
       onUpgrade: (db, oldVersion, newVersion) async {
         // 기존 테이블에 순차적으로 신규 스키마 컬럼을 주입하는 마이그레이션 과정
@@ -99,6 +99,19 @@ class LocalDbService {
             await db.execute('CREATE TABLE IF NOT EXISTS kiosk_guide (deviceCode TEXT PRIMARY KEY, jsonData TEXT)');
           } catch (_) {}
         }
+        if (oldVersion < 16) {
+          // 배경·영정·영상 좌우/위아래 반전 설정 추가
+          for (final col in const [
+            'backgroundFlipHorizontal',
+            'backgroundFlipVertical',
+            'portraitFlipHorizontal',
+            'portraitFlipVertical',
+            'videoFlipHorizontal',
+            'videoFlipVertical',
+          ]) {
+            try { await db.execute('ALTER TABLE devices ADD COLUMN $col INTEGER DEFAULT 0'); } catch (_) {}
+          }
+        }
       },
     );
   }
@@ -125,7 +138,13 @@ class LocalDbService {
         backgroundImageId TEXT,
         backgroundImageName TEXT,
         backgroundImageUrl TEXT,
-        backgroundOrientation TEXT
+        backgroundOrientation TEXT,
+        backgroundFlipHorizontal INTEGER DEFAULT 0,
+        backgroundFlipVertical INTEGER DEFAULT 0,
+        portraitFlipHorizontal INTEGER DEFAULT 0,
+        portraitFlipVertical INTEGER DEFAULT 0,
+        videoFlipHorizontal INTEGER DEFAULT 0,
+        videoFlipVertical INTEGER DEFAULT 0
       )
     ''');
 

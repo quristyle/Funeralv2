@@ -48,11 +48,35 @@ public class DeviceAttribute : BaseEntity<string>
     public string PortraitOrientation { get; set; } = "HORIZONTAL";
 
     /// <summary>
+    /// 영정사진 좌우 반전 — 세로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("portrait_flip_horizontal")]
+    public bool PortraitFlipHorizontal { get; set; } = false;
+
+    /// <summary>
+    /// 영정사진 위아래 반전 — 가로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("portrait_flip_vertical")]
+    public bool PortraitFlipVertical { get; set; } = false;
+
+    /// <summary>
     /// 영상 표현 (HORIZONTAL / VERTICAL)
     /// </summary>
     [Column("video_orientation")]
     [MaxLength(20)]
     public string VideoOrientation { get; set; } = "HORIZONTAL";
+
+    /// <summary>
+    /// 영상 좌우 반전 — 세로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("video_flip_horizontal")]
+    public bool VideoFlipHorizontal { get; set; } = false;
+
+    /// <summary>
+    /// 영상 위아래 반전 — 가로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("video_flip_vertical")]
+    public bool VideoFlipVertical { get; set; } = false;
 
     /// <summary>
     /// 전체 화면 여백 (위 %)
@@ -293,6 +317,18 @@ public class DeviceAttribute : BaseEntity<string>
     [Column("background_orientation")]
     [MaxLength(20)]
     public string BackgroundOrientation { get; set; } = "HORIZONTAL";
+
+    /// <summary>
+    /// 배경 이미지 좌우 반전 — 세로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("background_flip_horizontal")]
+    public bool BackgroundFlipHorizontal { get; set; } = false;
+
+    /// <summary>
+    /// 배경 이미지 위아래 반전 — 가로축을 기준으로 뒤집는 거울상
+    /// </summary>
+    [Column("background_flip_vertical")]
+    public bool BackgroundFlipVertical { get; set; } = false;
 
     // ─── 기타 확장 속성 ──────────────────────────────────────────
     /// <summary>

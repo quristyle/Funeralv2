@@ -377,7 +377,11 @@ public sealed class DeviceAttribute
     // 공통 표시 설정
     public string DisplayOrientation { get; set; } = "LANDSCAPE";
     public string PortraitOrientation { get; set; } = "HORIZONTAL";
+    public bool PortraitFlipHorizontal { get; set; }
+    public bool PortraitFlipVertical { get; set; }
     public string VideoOrientation { get; set; } = "HORIZONTAL";
+    public bool VideoFlipHorizontal { get; set; }
+    public bool VideoFlipVertical { get; set; }
     public int DisplayPaddingTop { get; set; }
     public int DisplayPaddingLeft { get; set; }
     public int DisplayPaddingRight { get; set; }
@@ -410,6 +414,8 @@ public sealed class DeviceAttribute
     public bool IsBackgroundImageEnabled { get; set; }
     public string? BackgroundImageId { get; set; }
     public string BackgroundOrientation { get; set; } = "HORIZONTAL";
+    public bool BackgroundFlipHorizontal { get; set; }
+    public bool BackgroundFlipVertical { get; set; }
 
     // 층별 안내 설정
     public bool IsFloorGuideEnabled { get; set; }

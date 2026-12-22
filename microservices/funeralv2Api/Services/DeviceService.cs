@@ -73,6 +73,8 @@ public class DeviceService : IDeviceService
                 dto.IsMemorialPhotoKeepAspectRatio = attr.IsMemorialPhotoKeepAspectRatio;
                 dto.BackgroundImageId = attr.BackgroundImageId;
                 dto.BackgroundOrientation = attr.BackgroundOrientation ?? "HORIZONTAL";
+                dto.BackgroundFlipHorizontal = attr.BackgroundFlipHorizontal;
+                dto.BackgroundFlipVertical = attr.BackgroundFlipVertical;
                 dto.VideoName = !string.IsNullOrEmpty(attr.VideoId) && mediaMap.TryGetValue(attr.VideoId, out var vName) ? vName : null;
                 dto.MusicName = !string.IsNullOrEmpty(attr.MusicId) && mediaMap.TryGetValue(attr.MusicId, out var mName) ? mName : null;
                 dto.BackgroundImageName = !string.IsNullOrEmpty(attr.BackgroundImageId) && mediaMap.TryGetValue(attr.BackgroundImageId, out var bgName) ? bgName : null;
@@ -167,12 +169,18 @@ public class DeviceService : IDeviceService
                 dto.MusicVolume = attr.MusicVolume ?? 50;
                 dto.DisplayOrientation = attr.DisplayOrientation;
                 dto.PortraitOrientation = attr.PortraitOrientation ?? "HORIZONTAL";
+                dto.PortraitFlipHorizontal = attr.PortraitFlipHorizontal;
+                dto.PortraitFlipVertical = attr.PortraitFlipVertical;
                 dto.VideoOrientation = attr.VideoOrientation ?? "HORIZONTAL";
+                dto.VideoFlipHorizontal = attr.VideoFlipHorizontal;
+                dto.VideoFlipVertical = attr.VideoFlipVertical;
                 dto.MemorialPhotoEffect = attr.MemorialPhotoEffect;
                 dto.ContentIntervalSec = attr.ContentIntervalSec;
                 dto.IsBackgroundImageEnabled = attr.IsBackgroundImageEnabled;
                 dto.BackgroundImageId = attr.BackgroundImageId;
                 dto.BackgroundOrientation = attr.BackgroundOrientation ?? "HORIZONTAL";
+                dto.BackgroundFlipHorizontal = attr.BackgroundFlipHorizontal;
+                dto.BackgroundFlipVertical = attr.BackgroundFlipVertical;
                 dto.VideoName = !string.IsNullOrEmpty(attr.VideoId) && mediaMap.TryGetValue(attr.VideoId, out var vName) ? vName : null;
                 dto.MusicName = !string.IsNullOrEmpty(attr.MusicId) && mediaMap.TryGetValue(attr.MusicId, out var mName) ? mName : null;
                 dto.BackgroundImageName = !string.IsNullOrEmpty(attr.BackgroundImageId) && mediaMap.TryGetValue(attr.BackgroundImageId, out var bgName) ? bgName : null;
@@ -220,7 +228,11 @@ public class DeviceService : IDeviceService
             dto.MusicVolume = attr.MusicVolume ?? 50;
             dto.DisplayOrientation = attr.DisplayOrientation;
             dto.PortraitOrientation = attr.PortraitOrientation ?? "HORIZONTAL";
+            dto.PortraitFlipHorizontal = attr.PortraitFlipHorizontal;
+            dto.PortraitFlipVertical = attr.PortraitFlipVertical;
             dto.VideoOrientation = attr.VideoOrientation ?? "HORIZONTAL";
+            dto.VideoFlipHorizontal = attr.VideoFlipHorizontal;
+            dto.VideoFlipVertical = attr.VideoFlipVertical;
             dto.DisplayPaddingTop = attr.DisplayPaddingTop ?? 0;
             dto.DisplayPaddingLeft = attr.DisplayPaddingLeft ?? 0;
             dto.DisplayPaddingRight = attr.DisplayPaddingRight ?? 0;
@@ -237,6 +249,8 @@ public class DeviceService : IDeviceService
             dto.IsBackgroundImageEnabled = attr.IsBackgroundImageEnabled;
             dto.BackgroundImageId = attr.BackgroundImageId;
             dto.BackgroundOrientation = attr.BackgroundOrientation ?? "HORIZONTAL";
+            dto.BackgroundFlipHorizontal = attr.BackgroundFlipHorizontal;
+            dto.BackgroundFlipVertical = attr.BackgroundFlipVertical;
             
             if (!string.IsNullOrEmpty(attr.VideoId))
             {
@@ -298,7 +312,11 @@ public class DeviceService : IDeviceService
             dto.MusicVolume = attr.MusicVolume ?? 50;
             dto.DisplayOrientation = attr.DisplayOrientation;
             dto.PortraitOrientation = attr.PortraitOrientation ?? "HORIZONTAL";
+            dto.PortraitFlipHorizontal = attr.PortraitFlipHorizontal;
+            dto.PortraitFlipVertical = attr.PortraitFlipVertical;
             dto.VideoOrientation = attr.VideoOrientation ?? "HORIZONTAL";
+            dto.VideoFlipHorizontal = attr.VideoFlipHorizontal;
+            dto.VideoFlipVertical = attr.VideoFlipVertical;
             dto.DisplayPaddingTop = attr.DisplayPaddingTop ?? 0;
             dto.DisplayPaddingLeft = attr.DisplayPaddingLeft ?? 0;
             dto.DisplayPaddingRight = attr.DisplayPaddingRight ?? 0;
@@ -315,6 +333,8 @@ public class DeviceService : IDeviceService
             dto.IsBackgroundImageEnabled = attr.IsBackgroundImageEnabled;
             dto.BackgroundImageId = attr.BackgroundImageId;
             dto.BackgroundOrientation = attr.BackgroundOrientation ?? "HORIZONTAL";
+            dto.BackgroundFlipHorizontal = attr.BackgroundFlipHorizontal;
+            dto.BackgroundFlipVertical = attr.BackgroundFlipVertical;
             
             if (!string.IsNullOrEmpty(attr.VideoId))
             {

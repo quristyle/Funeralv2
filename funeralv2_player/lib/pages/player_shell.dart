@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/device_models.dart';
 import '../services/display/debug_overlay_service.dart';
 import '../services/player/media_player_service.dart';
+import '../widgets/signage_flip.dart';
 import '../widgets/signage_viewport.dart';
 
 /// [플레이어 공통 셸 위젯]
@@ -56,8 +57,10 @@ class PlayerShell extends StatelessWidget {
                     children: [
                       // [레이어 1] 백그라운드 루프 비디오
                       if (device.playsVideo)
-                        RotatedBox(
+                        rotatedWithFlip(
                           quarterTurns: _getVideoTurns(device), // 영상 원본 방향에 맞추어 보정 회전
+                          flipHorizontal: device.videoFlipHorizontal,
+                          flipVertical: device.videoFlipVertical,
                           child: playerService.buildVideoSurface(
                             fit: BoxFit.fill, // 빈틈없이 늘려 채우기
                           ),

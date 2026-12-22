@@ -13,7 +13,15 @@ public class DeviceAttributeDto
     // 공통 표시 설정
     public string DisplayOrientation { get; set; } = "LANDSCAPE";
     public string PortraitOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>영정사진 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool PortraitFlipHorizontal { get; set; } = false;
+    /// <summary>영정사진 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool PortraitFlipVertical { get; set; } = false;
     public string VideoOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>영상 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool VideoFlipHorizontal { get; set; } = false;
+    /// <summary>영상 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool VideoFlipVertical { get; set; } = false;
     public decimal? DisplayPaddingTop { get; set; } = 0;
     public decimal? DisplayPaddingLeft { get; set; } = 0;
     public decimal? DisplayPaddingRight { get; set; } = 0;
@@ -46,6 +54,10 @@ public class DeviceAttributeDto
     public bool IsBackgroundImageEnabled { get; set; } = false;
     public string? BackgroundImageId { get; set; }
     public string BackgroundOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>배경 이미지 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool BackgroundFlipHorizontal { get; set; } = false;
+    /// <summary>배경 이미지 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool BackgroundFlipVertical { get; set; } = false;
 
     // 층별 안내 설정
     public bool IsFloorGuideEnabled { get; set; } = false;
@@ -75,7 +87,15 @@ public class DeviceAttributeUpsertDto
     // 공통 표시 설정
     public string DisplayOrientation { get; set; } = "LANDSCAPE";
     public string PortraitOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>영정사진 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool PortraitFlipHorizontal { get; set; } = false;
+    /// <summary>영정사진 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool PortraitFlipVertical { get; set; } = false;
     public string VideoOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>영상 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool VideoFlipHorizontal { get; set; } = false;
+    /// <summary>영상 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool VideoFlipVertical { get; set; } = false;
     public decimal? DisplayPaddingTop { get; set; } = 0;
     public decimal? DisplayPaddingLeft { get; set; } = 0;
     public decimal? DisplayPaddingRight { get; set; } = 0;
@@ -108,6 +128,10 @@ public class DeviceAttributeUpsertDto
     public bool IsBackgroundImageEnabled { get; set; } = false;
     public string? BackgroundImageId { get; set; }
     public string BackgroundOrientation { get; set; } = "HORIZONTAL";
+    /// <summary>배경 이미지 좌우 반전 — 세로축 기준 거울상</summary>
+    public bool BackgroundFlipHorizontal { get; set; } = false;
+    /// <summary>배경 이미지 위아래 반전 — 가로축 기준 거울상</summary>
+    public bool BackgroundFlipVertical { get; set; } = false;
 
     // 층별 안내 설정
     public bool IsFloorGuideEnabled { get; set; } = false;

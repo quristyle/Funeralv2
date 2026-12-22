@@ -974,6 +974,16 @@ namespace funeralv2Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("id");
 
+                    b.Property<bool>("BackgroundFlipHorizontal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("background_flip_horizontal")
+                        .HasComment("배경 이미지 좌우 반전 — 세로축을 기준으로 뒤집는 거울상");
+
+                    b.Property<bool>("BackgroundFlipVertical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("background_flip_vertical")
+                        .HasComment("배경 이미지 위아래 반전 — 가로축을 기준으로 뒤집는 거울상");
+
                     b.Property<string>("BackgroundImageId")
                         .HasMaxLength(50)
                         .HasColumnType("character varying(50)")
@@ -1190,6 +1200,16 @@ namespace funeralv2Api.Migrations
                         .HasColumnName("photo_vertical_alignment")
                         .HasComment("사진 세로 정렬 (TOP / CENTER / BOTTOM) - 기본값: 상단");
 
+                    b.Property<bool>("PortraitFlipHorizontal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("portrait_flip_horizontal")
+                        .HasComment("영정사진 좌우 반전 — 세로축을 기준으로 뒤집는 거울상");
+
+                    b.Property<bool>("PortraitFlipVertical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("portrait_flip_vertical")
+                        .HasComment("영정사진 위아래 반전 — 가로축을 기준으로 뒤집는 거울상");
+
                     b.Property<string>("PortraitOrientation")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -1215,6 +1235,16 @@ namespace funeralv2Api.Migrations
                     b.Property<string>("UpdatedBy")
                         .HasColumnType("text")
                         .HasColumnName("updatedby");
+
+                    b.Property<bool>("VideoFlipHorizontal")
+                        .HasColumnType("boolean")
+                        .HasColumnName("video_flip_horizontal")
+                        .HasComment("영상 좌우 반전 — 세로축을 기준으로 뒤집는 거울상");
+
+                    b.Property<bool>("VideoFlipVertical")
+                        .HasColumnType("boolean")
+                        .HasColumnName("video_flip_vertical")
+                        .HasComment("영상 위아래 반전 — 가로축을 기준으로 뒤집는 거울상");
 
                     b.Property<string>("VideoId")
                         .HasMaxLength(50)

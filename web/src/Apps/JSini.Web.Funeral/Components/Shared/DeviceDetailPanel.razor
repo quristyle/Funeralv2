@@ -286,6 +286,16 @@ else if (_notFound)
                             <DxCheckBox Checked="@attr.IsMemorialPhotoKeepAspectRatio"
                                         CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMemorialPhotoKeepAspectRatio = v))">유지</DxCheckBox>
                         </DeviceField>
+                        <DeviceField Label="좌우 반전">
+                            <DxCheckBox CheckType="CheckType.Switch"
+                                        Checked="@attr.PortraitFlipHorizontal"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitFlipHorizontal = v))">켬</DxCheckBox>
+                        </DeviceField>
+                        <DeviceField Label="위아래 반전">
+                            <DxCheckBox CheckType="CheckType.Switch"
+                                        Checked="@attr.PortraitFlipVertical"
+                                        CheckedChanged="@((bool v) => SetAttributeAsync(a => a.PortraitFlipVertical = v))">켬</DxCheckBox>
+                        </DeviceField>
                         <DeviceField Label="사진 여백 (상·하·좌·우)" Wide="true" Group="true">
                             <PaddingBoxEditor Top="@attr.MemorialPaddingTop"
                                               Bottom="@attr.MemorialPaddingBottom"
@@ -333,6 +343,16 @@ else if (_notFound)
                                             Checked="@IsVertical(attr.VideoOrientation)"
                                             CheckedChanged="@((bool v) => SetAttributeAsync(a => a.VideoOrientation = ToAlignment(v)))">@OrientationText(attr.VideoOrientation)</DxCheckBox>
                             </DeviceField>
+                            <DeviceField Label="좌우 반전">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@attr.VideoFlipHorizontal"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.VideoFlipHorizontal = v))">켬</DxCheckBox>
+                            </DeviceField>
+                            <DeviceField Label="위아래 반전">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@attr.VideoFlipVertical"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.VideoFlipVertical = v))">켬</DxCheckBox>
+                            </DeviceField>
                             <DeviceField Label="반복">
                                 <DxCheckBox CheckType="CheckType.Switch"
                                             Checked="@attr.IsMediaLoop"
@@ -376,6 +396,16 @@ else if (_notFound)
                                 <DxCheckBox CheckType="CheckType.Switch"
                                             Checked="@IsVertical(attr.BackgroundOrientation)"
                                             CheckedChanged="@((bool v) => SetAttributeAsync(a => a.BackgroundOrientation = ToAlignment(v)))">@OrientationText(attr.BackgroundOrientation)</DxCheckBox>
+                            </DeviceField>
+                            <DeviceField Label="좌우 반전">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@attr.BackgroundFlipHorizontal"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.BackgroundFlipHorizontal = v))">켬</DxCheckBox>
+                            </DeviceField>
+                            <DeviceField Label="위아래 반전">
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@attr.BackgroundFlipVertical"
+                                            CheckedChanged="@((bool v) => SetAttributeAsync(a => a.BackgroundFlipVertical = v))">켬</DxCheckBox>
                             </DeviceField>
                         </div>
                         break;

@@ -62,7 +62,11 @@ public class DeviceAttributeService : IDeviceAttributeService
         // 공통 표시 설정 적용
         existing.DisplayOrientation = dto.DisplayOrientation;
         existing.PortraitOrientation = dto.PortraitOrientation;
+        existing.PortraitFlipHorizontal = dto.PortraitFlipHorizontal;
+        existing.PortraitFlipVertical = dto.PortraitFlipVertical;
         existing.VideoOrientation = dto.VideoOrientation;
+        existing.VideoFlipHorizontal = dto.VideoFlipHorizontal;
+        existing.VideoFlipVertical = dto.VideoFlipVertical;
         existing.DisplayPaddingTop = dto.DisplayPaddingTop;
         existing.DisplayPaddingLeft = dto.DisplayPaddingLeft;
         existing.DisplayPaddingRight = dto.DisplayPaddingRight;
@@ -95,6 +99,8 @@ public class DeviceAttributeService : IDeviceAttributeService
         existing.IsBackgroundImageEnabled = dto.IsBackgroundImageEnabled;
         existing.BackgroundImageId = dto.BackgroundImageId;
         existing.BackgroundOrientation = dto.BackgroundOrientation;
+        existing.BackgroundFlipHorizontal = dto.BackgroundFlipHorizontal;
+        existing.BackgroundFlipVertical = dto.BackgroundFlipVertical;
 
         // 층별 안내 설정 적용
         existing.IsFloorGuideEnabled = dto.IsFloorGuideEnabled;
@@ -162,7 +168,11 @@ public class DeviceAttributeService : IDeviceAttributeService
         DeviceId = a.DeviceId,
         DisplayOrientation = a.DisplayOrientation,
         PortraitOrientation = a.PortraitOrientation,
+        PortraitFlipHorizontal = a.PortraitFlipHorizontal,
+        PortraitFlipVertical = a.PortraitFlipVertical,
         VideoOrientation = a.VideoOrientation,
+        VideoFlipHorizontal = a.VideoFlipHorizontal,
+        VideoFlipVertical = a.VideoFlipVertical,
         DisplayPaddingTop = a.DisplayPaddingTop,
         DisplayPaddingLeft = a.DisplayPaddingLeft,
         DisplayPaddingRight = a.DisplayPaddingRight,
@@ -191,6 +201,8 @@ public class DeviceAttributeService : IDeviceAttributeService
         IsBackgroundImageEnabled = a.IsBackgroundImageEnabled,
         BackgroundImageId = a.BackgroundImageId,
         BackgroundOrientation = a.BackgroundOrientation,
+        BackgroundFlipHorizontal = a.BackgroundFlipHorizontal,
+        BackgroundFlipVertical = a.BackgroundFlipVertical,
         IsFloorGuideEnabled = a.IsFloorGuideEnabled,
         IsRoomAssignmentVisible = a.IsRoomAssignmentVisible,
         IsActiveRoomsOnly = a.IsActiveRoomsOnly,

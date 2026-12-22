@@ -6,6 +6,7 @@ import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
 import '../player_shell.dart';
 import '../../widgets/player_image_budget.dart';
+import '../../widgets/signage_flip.dart';
 
 /// [영정 메인 뷰 위젯 (FUNERAL_PORTRAIT)]
 /// 사이니지에 얹어지는 영정 전용 화면 뷰입니다.
@@ -174,9 +175,10 @@ class PortraitContent extends StatelessWidget {
     final overlays = deceased?.deviceTextOverlays;
     if (overlays == null || overlays.isEmpty) return const SizedBox();
 
-    // 장비 물리 방향에 따른 베이스 회전 각도값 계산
+    // 장비 물리 방향에 따른 베이스 회전 각도값 계산 (영정사진과 같은 기준이어야 겹친다)
     int deviceTurns = 0;
     switch (dev.portraitOrientation) {
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': deviceTurns = 3; break;
       case 'VERTICAL_RIGHT': deviceTurns = 1; break;
       case 'INVERTED': deviceTurns = 2; break;
@@ -266,6 +268,7 @@ class PortraitContent extends StatelessWidget {
 
     int deviceTurns = 0;
     switch (dev.portraitOrientation) {
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': deviceTurns = 3; break;
       case 'VERTICAL_RIGHT': deviceTurns = 1; break;
       case 'INVERTED': deviceTurns = 2; break;
@@ -334,6 +337,8 @@ class PortraitContent extends StatelessWidget {
 
     int turns = 0;
     switch (dev.backgroundOrientation) {
+      // 관리 화면은 'VERTICAL' 만 보내므로 'VERTICAL_LEFT' 와 같게 본다.
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': turns = 3; break;
       case 'VERTICAL_RIGHT': turns = 1; break;
       case 'INVERTED': turns = 2; break;
@@ -343,8 +348,10 @@ class PortraitContent extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SizedBox.expand(
-          child: RotatedBox(
+          child: rotatedWithFlip(
             quarterTurns: turns,
+            flipHorizontal: dev.backgroundFlipHorizontal,
+            flipVertical: dev.backgroundFlipVertical,
             child: _buildBackgroundImage(),
           ),
         );
@@ -390,6 +397,7 @@ class PortraitContent extends StatelessWidget {
 
     int turns = 0;
     switch (dev.portraitOrientation) {
+      case 'VERTICAL':
       case 'VERTICAL_LEFT': turns = 3; break;
       case 'VERTICAL_RIGHT': turns = 1; break;
       case 'INVERTED': turns = 2; break;
@@ -406,8 +414,10 @@ class PortraitContent extends StatelessWidget {
             right: constraints.maxWidth * (dev.memorialPaddingRight / 100),
           ),
           child: SizedBox.expand(
-            child: RotatedBox(
+            child: rotatedWithFlip(
               quarterTurns: turns,
+              flipHorizontal: dev.portraitFlipHorizontal,
+              flipVertical: dev.portraitFlipVertical,
               child: _buildDeceasedImage(dev, Alignment(x, y)),
             ),
           ),
