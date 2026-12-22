@@ -159,6 +159,9 @@ public sealed class RoomStatusOtherDevicesTests
         Assert.Contains("<strong>2</strong>개 호실 표시", html);
         Assert.Contains("<strong>2</strong>대 그외 장비", html);
 
+        // 갱신 시각 옆에 다음 자동 갱신까지 남은 초가 선다.
+        Assert.Matches(@"class=""jsini-refresh-status__countdown""[^>]*>4[23]초 후 갱신<", html);
+
         var mainIdx = html.IndexOf("본관 빈소 현황", StringComparison.Ordinal);
         var annexIdx = html.IndexOf("신관 빈소 현황", StringComparison.Ordinal);
         Assert.True(mainIdx >= 0 && annexIdx > mainIdx);
@@ -206,15 +209,11 @@ public sealed class RoomStatusOtherDevicesTests
         Assert.DoesNotContain("fn-other-device-card__foot\"", mainOtherChunk);
         Assert.DoesNotContain(">장비 상세<", mainOtherChunk);
 
-        // 신관: 그외 장비가 없으면 호실별 묶음과 빈 그외 장비 묶음을 함께 표시한다.
-        var annexRoomsGroupIdx = annexSection.IndexOf("fn-building-group--rooms", StringComparison.Ordinal);
-        var annexOtherGroupIdx = annexSection.IndexOf("fn-building-group--other", StringComparison.Ordinal);
-        Assert.True(annexRoomsGroupIdx >= 0 && annexOtherGroupIdx > annexRoomsGroupIdx);
-
-        var annexOtherChunk = annexSection[annexOtherGroupIdx..];
-        Assert.Contains("0대", annexOtherChunk);
-        Assert.Contains("등록된 그외 장비가 없습니다.", annexOtherChunk);
-        Assert.DoesNotContain("fn-other-device-card", annexOtherChunk);
+        // 신관: 그외 장비가 없으면 그외 장비 묶음을 아예 그리지 않는다.
+        Assert.Contains("fn-building-group--rooms", annexSection);
+        Assert.DoesNotContain("fn-building-group--other", annexSection);
+        Assert.DoesNotContain("그외 장비가 없습니다", annexSection);
+        Assert.DoesNotContain("fn-other-device-card", annexSection);
     }
 
     [Fact]
@@ -473,6 +472,8 @@ public sealed class RoomStatusOtherDevicesTests
                 .SetValue(this, InitialOnlyInUse);
             typeof(RoomStatus).GetField("_onlyAlert", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .SetValue(this, InitialOnlyAlert);
+            typeof(RoomStatus).GetField("_nextRefreshAt", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(this, (DateTime?)AppTime.UtcNow.AddSeconds(42.5));
 
             foreach (var key in InitialCollapsedKeys)
             {

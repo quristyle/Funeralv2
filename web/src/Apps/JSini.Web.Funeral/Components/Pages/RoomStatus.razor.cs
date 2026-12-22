@@ -648,6 +648,9 @@ public partial class RoomStatus
     private DateTime? _lastRefreshAt;
     private bool _backgroundRefreshError;
 
+    /// <summary>다음 폴링 시각(UTC). 조회줄 아래에 남은 초로 보인다.</summary>
+    private DateTime? _nextRefreshAt;
+
     /// <summary>방송이 몰리면 다시 읽기를 묶는다. 한 건물이 동시에 켜지면 방송이 수십 개 온다.</summary>
     private CancellationTokenSource? _debounce;
 
@@ -656,9 +659,24 @@ public partial class RoomStatus
         _statusWatch = Status.Subscribe((_, _) => ScheduleReload());
         _assignmentWatch = Status.SubscribeAssignments(_ => ScheduleReload());
 
-        _poll = new Timer(_ => ScheduleReload(), null, PollInterval, PollInterval);
+        _poll = new Timer(_ => ScheduleReload(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
 
         await ReloadAsync();
+    }
+
+    /// <summary>읽을 때마다 60초 시계를 처음부터 다시 건다. 방송·수동 조회로 방금 읽었는데 남은 초가 엉뚱하게 흘러가지 않게 한다.</summary>
+    private void RestartCountdown()
+    {
+        _nextRefreshAt = AppTime.UtcNow + PollInterval;
+
+        try
+        {
+            _poll?.Change(PollInterval, PollInterval);
+        }
+        catch (ObjectDisposedException)
+        {
+            // 화면이 막 닫혔다.
+        }
     }
 
     /// <summary>0.8초 뒤에 조용히 다시 읽는다. LoadAsync 를 쓰면 안내 줄이 깜빡여 상황판에서 사람이 무언가 누른 것으로 읽힌다.</summary>
@@ -687,6 +705,8 @@ public partial class RoomStatus
     /// <summary>안내 줄을 건드리지 않고 자료만 갈아 끼운다.</summary>
     private async Task ReloadSilentlyAsync()
     {
+        RestartCountdown();
+
         try
         {
             var board = await Api.GetRoomBoardAsync(
@@ -712,7 +732,13 @@ public partial class RoomStatus
         }
     }
 
-    private Task ReloadAsync() => LoadAsync(async () =>
+    private Task ReloadAsync()
+    {
+        RestartCountdown();
+        return LoadBoardAsync();
+    }
+
+    private Task LoadBoardAsync() => LoadAsync(async () =>
     {
         _board = await Api.GetRoomBoardAsync(
             buildingId: _buildingId,

@@ -10,10 +10,14 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
     : IAsyncDisposable
 {
     /// <summary>지금 듣고 있는 화면들. 화면이 사라지면 스스로 빠진다.</summary>
-    private readonly List<Action<string, string>> _listeners = [];
+    private readonly List<Listener<Action<string, string>>> _listeners = [];
 
     /// <summary>호실 배정이 바뀌었다는 방송을 듣는 화면들(빈소현황).</summary>
-    private readonly List<Action<string>> _assignmentListeners = [];
+    private readonly List<Listener<Action<string>>> _assignmentListeners = [];
+
+    /// <summary>구독한 화면과 그 화면 회로의 실행 문맥. 허브 수신 고리는 처음 붙인 사람의 문맥을 들고 돌아서, 그대로 부르면
+    /// 받는 화면이 게이트웨이를 부를 때 그 사람의 신원(HttpContext)으로 나간다 — 남의 관리 건물이 섞여 보였다. 그래서 구독한 자리의 문맥으로 되돌려 부른다.</summary>
+    internal sealed record Listener<T>(T Handler, ExecutionContext? Context);
 
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -23,30 +27,61 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
     /// <param name="onChanged">장비 코드와 새 상태(<c>ONLINE</c> · <c>OFFLINE</c>)</param>
     public IDisposable Subscribe(Action<string, string> onChanged)
     {
+        var listener = new Listener<Action<string, string>>(onChanged, ExecutionContext.Capture());
+
         lock (_listeners)
         {
-            _listeners.Add(onChanged);
+            _listeners.Add(listener);
         }
 
         // 첫 구독자면 여기서 붙는다. 기다리지 않는다 — 화면이 뜨는 것을
         // 허브 연결이 붙잡고 있을 이유가 없다.
-        _ = EnsureConnectedAsync();
+        ConnectInBackground();
 
-        return new Subscription(this, onChanged);
+        return new Subscription(this, listener);
     }
 
     /// <summary>호실 배정이 바뀌는 방송(고인 등록·호실 이동·출상·취소). 인자는 바뀐 호실 식별자다.
     /// 바뀐 칸만 고칠 수 없어(고인·상주·장비가 통째로 달라진다) 빈소현황이 듣고 다시 읽는다.</summary>
     public IDisposable SubscribeAssignments(Action<string> onChanged)
     {
+        var listener = new Listener<Action<string>>(onChanged, ExecutionContext.Capture());
+
         lock (_assignmentListeners)
         {
-            _assignmentListeners.Add(onChanged);
+            _assignmentListeners.Add(listener);
         }
 
-        _ = EnsureConnectedAsync();
+        ConnectInBackground();
 
-        return new AssignmentSubscription(this, onChanged);
+        return new AssignmentSubscription(this, listener);
+    }
+
+    /// <summary>허브 연결이 첫 구독자의 문맥(그 사람의 HttpContext)을 물고 가지 않게 문맥 없이 붙인다.</summary>
+    private void ConnectInBackground()
+    {
+        if (_hub is not null)
+        {
+            return;
+        }
+
+        using (ExecutionContext.SuppressFlow())
+        {
+            _ = Task.Run(EnsureConnectedAsync);
+        }
+    }
+
+    /// <summary>구독한 화면의 문맥 안에서 부른다. 문맥이 없으면(흐름을 끈 자리에서 구독) 그냥 부른다.</summary>
+    internal static void Invoke<T>(Listener<T> listener, Action<T> call)
+    {
+        if (listener.Context is { } context)
+        {
+            ExecutionContext.Run(context, _ => call(listener.Handler), null);
+        }
+        else
+        {
+            call(listener.Handler);
+        }
     }
 
     private async Task EnsureConnectedAsync()
@@ -87,7 +122,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
 
             hub.On<string, string>("DeviceStatusChanged", (deviceCode, status) =>
             {
-                Action<string, string>[] listeners;
+                Listener<Action<string, string>>[] listeners;
 
                 lock (_listeners)
                 {
@@ -98,7 +133,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
                 {
                     try
                     {
-                        listener(deviceCode, status);
+                        Invoke(listener, h => h(deviceCode, status));
                     }
                     catch (Exception ex)
                     {
@@ -110,7 +145,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
 
             hub.On<string>("RoomAssignmentChanged", roomId =>
             {
-                Action<string>[] listeners;
+                Listener<Action<string>>[] listeners;
 
                 lock (_assignmentListeners)
                 {
@@ -121,7 +156,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
                 {
                     try
                     {
-                        listener(roomId);
+                        Invoke(listener, h => h(roomId));
                     }
                     catch (Exception ex)
                     {
@@ -156,7 +191,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
         _gate.Dispose();
     }
 
-    private sealed class Subscription(DeviceStatusRelay relay, Action<string, string> handler) : IDisposable
+    private sealed class Subscription(DeviceStatusRelay relay, Listener<Action<string, string>> handler) : IDisposable
     {
         public void Dispose()
         {
@@ -167,7 +202,7 @@ public sealed class DeviceStatusRelay(IConfiguration configuration, ILogger<Devi
         }
     }
 
-    private sealed class AssignmentSubscription(DeviceStatusRelay relay, Action<string> handler) : IDisposable
+    private sealed class AssignmentSubscription(DeviceStatusRelay relay, Listener<Action<string>> handler) : IDisposable
     {
         public void Dispose()
         {

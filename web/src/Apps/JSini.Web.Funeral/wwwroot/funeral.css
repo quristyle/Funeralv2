@@ -214,6 +214,8 @@
 .fn-board-bar__result { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem; margin-left: 0.35rem; color: var(--jsini-text-muted); }
 .fn-board-bar__result strong { color: var(--jsini-text); }
 .fn-board-bar .jsini-refresh-status { display: inline-flex; align-items: center; gap: 0.3rem; margin: 0; color: var(--jsini-text-muted); font-size: var(--jsini-fs-xs); white-space: nowrap; }
+.fn-board-bar .jsini-refresh-status__countdown { font-variant-numeric: tabular-nums; }
+.fn-board-bar .jsini-refresh-status__countdown::before { content: '\00B7'; margin-right: 0.3rem; }
 .fn-board-bar .jsini-refresh-status__error { display: inline-flex; align-items: center; gap: 0.25rem; color: #c62828; }
 
 /* ── 건물별 빈소 섹션 아코디언 ────────────────────────────── */

@@ -1,0 +1,7 @@
+@* 다음 자동 갱신까지 남은 초. 1초마다 이 조각만 다시 그린다 — 화면 전체를 다시 그리면 호실 카드 수십 장이 매초 비교된다. *@
+@implements IDisposable
+
+@if (DueAt is not null)
+{
+    <span class="jsini-refresh-status__countdown" title="다음 자동 갱신까지 남은 시간">@Label</span>
+}

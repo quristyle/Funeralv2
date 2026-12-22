@@ -122,6 +122,7 @@
         <div class="jsini-refresh-status" aria-label="자료 갱신 상태" title="마지막 갱신 시각">
             <span class="jsini-icon-refresh" aria-hidden="true"></span>
             <span>@_lastRefreshAt.Kst("HH:mm:ss", "아직 없음")</span>
+            <RefreshCountdown DueAt="@_nextRefreshAt" />
             @if (_backgroundRefreshError)
             {
                 <span class="jsini-refresh-status__error" title="자동 갱신 실패 · 마지막 자료 표시 중">
@@ -420,32 +421,24 @@
                                 }
                             </div>
 
-                            <div class="fn-building-group fn-building-group--other" aria-label="@($"{building.Name} 그외 장비 묶음")">
-                                <div class="fn-building-group__head">
-                                    <h3 class="fn-building-group__title">
-                                        <span class="jsini-icon-image" aria-hidden="true"></span>
-                                        <span>그외 장비</span>
-                                        <span class="fn-building-group__count">@($"{building.OtherDeviceCount}대")</span>
-                                    </h3>
-                                    @if (building.OtherDeviceCount > 0)
-                                    {
+                            @* 보일 그외 장비가 없으면 묶음째 그리지 않는다 — 빈 머리줄과 「없습니다」 한 줄이 건물마다 자리를 먹는다. *@
+                            @if (building.OtherDeviceCount > 0)
+                            {
+                                <div class="fn-building-group fn-building-group--other" aria-label="@($"{building.Name} 그외 장비 묶음")">
+                                    <div class="fn-building-group__head">
+                                        <h3 class="fn-building-group__title">
+                                            <span class="jsini-icon-image" aria-hidden="true"></span>
+                                            <span>그외 장비</span>
+                                            <span class="fn-building-group__count">@($"{building.OtherDeviceCount}대")</span>
+                                        </h3>
                                         <span class="fn-building-group__summary">
                                             온라인 @building.OnlineOtherDeviceCount/@building.OtherDeviceCount
                                         </span>
-                                    }
-                                </div>
-
-                                @if (building.OtherDeviceCount > 0)
-                                {
-                                    @RenderOtherDeviceCards(building.Name, building.OtherDeviceList)
-                                }
-                                else
-                                {
-                                    <div class="fn-building-group__empty" role="status">
-                                        @(_onlyAlert ? "이상이 있는 그외 장비가 없습니다." : "등록된 그외 장비가 없습니다.")
                                     </div>
-                                }
-                            </div>
+
+                                    @RenderOtherDeviceCards(building.Name, building.OtherDeviceList)
+                                </div>
+                            }
                         </div>
                     }
                 </section>
