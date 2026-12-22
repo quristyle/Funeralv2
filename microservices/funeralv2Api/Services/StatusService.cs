@@ -284,7 +284,7 @@ public class StatusService : IStatusService
         var buildings = await _dbContext.Buildings
             .Where(b => !b.IsDeleted)
             .AsNoTracking()
-            .Select(b => new { b.Id, b.Name, b.LinkTitle, b.LinkUrl })
+            .Select(b => new { b.Id, b.Name, b.SortOrder, b.LinkTitle, b.LinkUrl })
             .ToDictionaryAsync(b => b.Id);
 
         var floors = await _dbContext.Floors
@@ -438,6 +438,7 @@ public class StatusService : IStatusService
                 FloorName = floors.TryGetValue(room.FloorId, out var fn) ? fn : null,
                 BuildingId = room.BuildingId,
                 BuildingName = buildingInfo?.Name,
+                BuildingSortOrder = buildingInfo?.SortOrder ?? 0,
                 BuildingLinkTitle = buildingInfo?.LinkTitle,
                 BuildingLinkUrl = buildingInfo?.LinkUrl,
                 SortOrder = room.SortOrder,
@@ -511,7 +512,8 @@ public class StatusService : IStatusService
         }
 
         return result
-            .OrderBy(r => r.BuildingName)
+            .OrderBy(r => r.BuildingSortOrder)
+            .ThenBy(r => r.BuildingName)
             .ThenBy(r => r.FloorName)
             .ThenBy(r => r.SortOrder)
             .ThenBy(r => r.RoomName)

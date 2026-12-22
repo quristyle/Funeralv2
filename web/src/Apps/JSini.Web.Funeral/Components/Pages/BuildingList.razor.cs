@@ -223,6 +223,9 @@ public partial class BuildingList
     {
         // 회사 식별자는 서버가 토큰에서 정한다. 화면이 넣으면 남의 회사에 건물을 만들 수 있다.
         b.CompanyId = string.Empty;
+
+        // 건물은 수가 적고 사이에 끼워 넣을 일이 잦아 10 단위로 띄운다(시설 목록과 같다).
+        b.SortOrder = _all.Count == 0 ? 10 : _all.Max(x => x.SortOrder) + 10;
     }
 
     /// <summary>약어는 기기 코드의 머리라 영문 세 자리로, 다른 건물과 겹치지 않아야 한다. 서버도 같은 것을 막는다(이 목록에 없는 건물까지).</summary>

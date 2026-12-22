@@ -13,6 +13,7 @@ public sealed class Building
     public string Name { get; set; } = string.Empty;
     public string? ShortName { get; set; }
     public string? Abbreviation { get; set; }
+    public int SortOrder { get; set; }
     public string? Address { get; set; }
     public string? ZipCode { get; set; }
     public string? AddressDetail { get; set; }

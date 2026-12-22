@@ -42,7 +42,8 @@ public class BuildingService : IBuildingService
         }
 
         var list = await query
-            .OrderBy(b => b.Name)
+            .OrderBy(b => b.SortOrder)
+            .ThenBy(b => b.Name)
             .ToListAsync();
 
         var dtoList = await Task.WhenAll(list.Select(async b =>
@@ -58,6 +59,7 @@ public class BuildingService : IBuildingService
                 Name = b.Name,
                 ShortName = b.ShortName,
                 Abbreviation = b.Abbreviation,
+                SortOrder = b.SortOrder,
                 Address = b.Address,
                 ZipCode = b.ZipCode,
                 AddressDetail = b.AddressDetail,
@@ -113,6 +115,7 @@ public class BuildingService : IBuildingService
             Name = b.Name,
             ShortName = b.ShortName,
             Abbreviation = b.Abbreviation,
+            SortOrder = b.SortOrder,
             Address = b.Address,
             ZipCode = b.ZipCode,
             AddressDetail = b.AddressDetail,
@@ -143,6 +146,7 @@ public class BuildingService : IBuildingService
             Name = b.Name,
             ShortName = b.ShortName,
             Abbreviation = b.Abbreviation,
+            SortOrder = b.SortOrder,
             Address = b.Address,
             ZipCode = b.ZipCode,
             AddressDetail = b.AddressDetail,
@@ -175,6 +179,7 @@ public class BuildingService : IBuildingService
             Name = dto.Name,
             ShortName = dto.ShortName,
             Abbreviation = abbreviation,
+            SortOrder = dto.SortOrder,
             Address = dto.Address,
             ZipCode = dto.ZipCode,
             AddressDetail = dto.AddressDetail,
@@ -195,6 +200,7 @@ public class BuildingService : IBuildingService
             Name = b.Name,
             ShortName = b.ShortName,
             Abbreviation = b.Abbreviation,
+            SortOrder = b.SortOrder,
             Address = b.Address,
             ZipCode = b.ZipCode,
             AddressDetail = b.AddressDetail,
@@ -230,6 +236,7 @@ public class BuildingService : IBuildingService
         b.Name = dto.Name;
         b.ShortName = dto.ShortName;
         b.Abbreviation = abbreviation;
+        b.SortOrder = dto.SortOrder;
         b.Address = dto.Address;
         b.ZipCode = dto.ZipCode;
         b.AddressDetail = dto.AddressDetail;
@@ -249,6 +256,7 @@ public class BuildingService : IBuildingService
             Name = b.Name,
             ShortName = b.ShortName,
             Abbreviation = b.Abbreviation,
+            SortOrder = b.SortOrder,
             Address = b.Address,
             ZipCode = b.ZipCode,
             AddressDetail = b.AddressDetail,

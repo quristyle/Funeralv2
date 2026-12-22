@@ -63,6 +63,7 @@
             <DxGridDataColumn FieldName="@nameof(Building.Name)" Caption="건물명" MinWidth="180" />
             <DxGridDataColumn FieldName="@nameof(Building.ShortName)" Caption="약칭" Width="110" />
             <DxGridDataColumn FieldName="@nameof(Building.Abbreviation)" Caption="약어" Width="80" />
+            <DxGridDataColumn FieldName="@nameof(Building.SortOrder)" Caption="정렬" Width="70" />
             <DxGridDataColumn FieldName="@nameof(Building.Address)" Caption="주소" MinWidth="240" />
             <DxGridDataColumn FieldName="@nameof(Building.ZipCode)" Caption="우편번호" Width="100" />
 
@@ -132,6 +133,10 @@
                 <DxFormLayoutItem Caption="약어 *" ColSpanMd="4">
                     @* 기기 코드의 머리라 영문 세 자리 · 건물마다 하나다. 저장할 때 대문자로 맞춘다. *@
                     <DxTextBox @bind-Text="b.Abbreviation" MaxLength="3" NullText="영문 3자 (예: ABC)" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="정렬" ColSpanMd="4">
+                    <DxSpinEdit @bind-Value="b.SortOrder" MinValue="0" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="우편번호" ColSpanMd="4">

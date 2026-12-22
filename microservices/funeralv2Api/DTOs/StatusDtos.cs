@@ -15,6 +15,10 @@ public class FuneralStatusDto
     public string? FloorName { get; set; }
     public string? BuildingId { get; set; }
     public string? BuildingName { get; set; }
+
+    /// <summary>건물 정렬순서. 건물을 가로지르는 목록이 이름이 아니라 이것으로 줄을 선다.</summary>
+    public int BuildingSortOrder { get; set; }
+
     public string? BuildingLinkTitle { get; set; }
     public string? BuildingLinkUrl { get; set; }
     public int SortOrder { get; set; }
