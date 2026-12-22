@@ -181,6 +181,7 @@ public class BuildingService : IBuildingService
             Remark = dto.Remark,
             BuildingPhotoGroupId = dto.BuildingPhotoGroupId,
             ParkingPhotoGroupId = dto.ParkingPhotoGroupId,
+            SortOrder = dto.SortOrder,
             LinkTitle = linkTitle,
             LinkUrl = linkUrl
         };
