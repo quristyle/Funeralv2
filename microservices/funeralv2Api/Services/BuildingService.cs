@@ -229,13 +229,12 @@ public class BuildingService : IBuildingService
 
         if (b == null) return null;
 
-        var abbreviation = await NormalizeAndValidateAbbreviationAsync(dto.Abbreviation, b.Id);
+        EnsureAbbreviationUnchanged(dto.Abbreviation, b.Abbreviation);
         var linkTitle = NormalizeAndValidateLinkTitle(dto.LinkTitle);
         var linkUrl = NormalizeAndValidateLinkUrl(dto.LinkUrl);
 
         b.Name = dto.Name;
         b.ShortName = dto.ShortName;
-        b.Abbreviation = abbreviation;
         b.SortOrder = dto.SortOrder;
         b.Address = dto.Address;
         b.ZipCode = dto.ZipCode;
@@ -295,6 +294,25 @@ public class BuildingService : IBuildingService
     private static readonly Regex AbbreviationPattern = new("^[A-Za-z]{3}$", RegexOptions.CultureInvariant);
 
     /// <summary>약어는 기기 코드의 머리(「ABC-12-…」)라 영문 세 자리로, 모든 건물에서 하나뿐이어야 한다. 대문자로 맞춰 둔다.</summary>
+    /// <summary>약어는 처음 만들 때 정하고 그 뒤로는 못 바꾼다.</summary>
+    ///
+    /// <remarks>
+    /// 기기 코드의 머리라, 이미 현장에 나간 코드들이 건물과 어긋나기 때문이다.
+    /// 화면은 수정창에서 그 칸을 읽기 전용으로 두지만 API 는 그것을 믿지 않는다.
+    /// 같은 값을 그대로 돌려보내는 것(화면이 객체를 통째로 보낸다)은 받아 준다 —
+    /// 다른 값일 때만 막는다. 조용히 버리면 바뀐 줄 알고 넘어간다.
+    /// </remarks>
+    private static void EnsureAbbreviationUnchanged(string? incoming, string? stored)
+    {
+        if (string.IsNullOrEmpty(incoming)
+            || string.Equals(incoming, stored, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        throw new BuildingValidationException("건물약어는 등록한 뒤에 바꿀 수 없습니다.");
+    }
+
     private async Task<string> NormalizeAndValidateAbbreviationAsync(string? raw, string? selfId)
     {
         if (string.IsNullOrEmpty(raw))

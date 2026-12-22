@@ -131,8 +131,12 @@
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="약어 *" ColSpanMd="4">
-                    @* 기기 코드의 머리라 영문 세 자리 · 건물마다 하나다. 저장할 때 대문자로 맞춘다. *@
-                    <DxTextBox @bind-Text="b.Abbreviation" MaxLength="3" NullText="영문 3자 (예: ABC)" />
+                    @* 기기 코드의 머리라 영문 세 자리 · 건물마다 하나다. 저장할 때 대문자로 맞춘다.
+                       등록할 때만 정할 수 있다 — 이미 현장에 나간 기기 코드가 건물과 어긋나기 때문이다.
+                       Id 가 비어 있는 것이 새 건물이다. 서버도 같은 것을 막는다. *@
+                    <DxTextBox @bind-Text="b.Abbreviation" MaxLength="3"
+                               NullText="영문 3자 (예: ABC)"
+                               ReadOnly="@(!string.IsNullOrEmpty(b.Id))" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="정렬" ColSpanMd="4">
