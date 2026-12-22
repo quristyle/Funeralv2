@@ -302,6 +302,17 @@ else if (_notFound)
 
                     case "media":
                         @* 영상·음악·배경을 카드 셋으로 가른다. 반복은 영상과 음악 모두에 걸리지만 칸이 하나라 영상 카드에 둔다. *@
+                        @if (_device?.DeviceType == "MULTIMEDIA")
+                        {
+                            @* 영정사진과 같은 칸(is_memorial_photo_keep_aspect_ratio)을 쓴다 — 멀티미디어에는 영정사진 탭이 없다. *@
+                            <div class="fn-devcard">
+                                <h4 class="fn-devcard__head">사진</h4>
+                                <DeviceField Label="비율 유지">
+                                    <DxCheckBox Checked="@attr.IsMemorialPhotoKeepAspectRatio"
+                                                CheckedChanged="@((bool v) => SetAttributeAsync(a => a.IsMemorialPhotoKeepAspectRatio = v))">유지</DxCheckBox>
+                                </DeviceField>
+                            </div>
+                        }
                         <div class="fn-devcard">
                             <h4 class="fn-devcard__head">영상</h4>
                             <DeviceField Label="영상">

@@ -193,6 +193,9 @@ public partial class DeviceScreenView
         return $"object-fit: {fit}; object-position: {hPos} {vPos};{transform}";
     }
 
+    internal static string MultimediaImageStyle(DeviceAttribute? attr) =>
+        attr?.IsMemorialPhotoKeepAspectRatio == false ? "object-fit: fill;" : "object-fit: contain;";
+
     internal static string BackgroundImageStyle(DeviceAttribute? attr)
     {
         var deg = OrientationDegrees(attr?.BackgroundOrientation);

@@ -332,7 +332,7 @@
         <div class="fn-scred__multimedia">
             @if (!string.IsNullOrEmpty(photoUrl))
             {
-                <img src="@photoUrl" alt="" draggable="false" />
+                <img src="@photoUrl" style="@MultimediaImageStyle(Attribute)" alt="" draggable="false" />
             }
             else if (ActiveVideo(Attribute, Videos) is null && string.IsNullOrEmpty(bgUrl))
             {

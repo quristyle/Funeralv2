@@ -28,6 +28,8 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
 
   // 로컬에 캐싱된 사진 경로들의 리스트
   List<String> localPhotoPaths = [];
+  // 배경 이미지 로컬 경로(웹은 서버 주소)
+  String? localBackgroundPath;
 
   /// [자원 해제]
   /// 컨트롤러 파괴 시 슬라이드 루프 타이머를 멈추고 재생 자원을 반납합니다.
@@ -87,6 +89,10 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
         }
       }
 
+      if (device!.isBackgroundImageEnabled && (device!.backgroundImageUrl?.isNotEmpty ?? false)) {
+        localBackgroundPath = await _cacheManager.getLocalFile(device!.backgroundImageUrl);
+      }
+
       // 로컬 가족사진 캐시 매핑 (getLocalFile을 사용하여 네트워크 대기 차단)
       localPhotoPaths.clear();
       if (deceased != null) {
@@ -126,7 +132,11 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
         bool isChanged = device == null ||
             !device!.signageEquals(fetchedDevice) ||
             deceased?.id != fetchedDeceased?.id ||
-            deceased?.familyPhotos.length != fetchedDeceased?.familyPhotos.length;
+            deceased?.familyPhotos.length != fetchedDeceased?.familyPhotos.length ||
+            // 캐시에 없던 배경은 설정이 같아도 내려받아야 한다
+            (fetchedDevice.isBackgroundImageEnabled &&
+                (fetchedDevice.backgroundImageUrl?.isNotEmpty ?? false) &&
+                localBackgroundPath == null);
 
         if (!isChanged && deceased != null && fetchedDeceased != null) {
           // 세부 이미지 매핑 목록 비교
@@ -163,6 +173,12 @@ class MultimediaController extends ChangeNotifier with DeviceAutoSync {
             }
           } else {
             await playerService.stopMusic();
+          }
+
+          if (device!.isBackgroundImageEnabled && (device!.backgroundImageUrl?.isNotEmpty ?? false)) {
+            localBackgroundPath = await _cacheManager.getCachedFileByPath(serverBaseUrl, device!.backgroundImageUrl);
+          } else {
+            localBackgroundPath = null;
           }
 
           // 가족 사진 캐싱 동기화

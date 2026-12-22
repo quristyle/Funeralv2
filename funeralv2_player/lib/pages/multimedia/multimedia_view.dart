@@ -86,6 +86,7 @@ class _MultimediaViewState extends State<MultimediaView> {
             serverBaseUrl: widget.serverBaseUrl,
             localPhotoPaths: _controller.localPhotoPaths,
             currentPhotoIndex: _controller.currentPhotoIndex,
+            localBackgroundPath: _controller.localBackgroundPath,
           ),
         );
       },
@@ -102,6 +103,7 @@ class MultimediaContent extends StatelessWidget {
   final String serverBaseUrl;
   final List<String> localPhotoPaths;
   final int currentPhotoIndex;
+  final String? localBackgroundPath;
 
   const MultimediaContent({
     super.key,
@@ -110,6 +112,7 @@ class MultimediaContent extends StatelessWidget {
     this.serverBaseUrl = '',
     this.localPhotoPaths = const [],
     this.currentPhotoIndex = 0,
+    this.localBackgroundPath,
   });
 
   @override
@@ -118,7 +121,37 @@ class MultimediaContent extends StatelessWidget {
 
     return SignageViewport(
       isPortrait: isPortrait,
-      child: _buildPhotoLayer(device, deceased),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          _buildBackgroundImageLayer(device),
+          _buildPhotoLayer(device, deceased),
+        ],
+      ),
+    );
+  }
+
+  bool get _hasBackground => device.isBackgroundImageEnabled && localBackgroundPath != null;
+
+  /// 사진 아래에 까는 배경 이미지. 영정사진 화면과 같은 방향 보정을 쓴다.
+  Widget _buildBackgroundImageLayer(DeviceDto dev) {
+    final path = localBackgroundPath;
+    if (!_hasBackground || path == null) return const SizedBox();
+
+    int turns = 0;
+    switch (dev.backgroundOrientation) {
+      case 'VERTICAL_LEFT': turns = 3; break;
+      case 'VERTICAL_RIGHT': turns = 1; break;
+      case 'INVERTED': turns = 2; break;
+      default: turns = 0; break;
+    }
+
+    final Widget image = kIsWeb
+        ? Image.network(path, fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox())
+        : Image.file(io.File(path), fit: BoxFit.fill, errorBuilder: (c, e, s) => const SizedBox());
+
+    return SizedBox.expand(
+      child: RotatedBox(quarterTurns: turns, child: image),
     );
   }
 
@@ -128,6 +161,8 @@ class MultimediaContent extends StatelessWidget {
   /// `AnimatedSwitcher` 아래에 페이드(Fade) 또는 슬라이드(Slide) 애니메이션 트랜지션을 생성해 렌더링합니다.
   Widget _buildPhotoLayer(DeviceDto dev, DeceasedDto? dec) {
     if (dec == null || dec.familyPhotos.isEmpty) {
+      // 배경이 있으면 빈 안내로 배경을 가리지 않는다
+      if (_hasBackground) return const SizedBox();
       return const Center(child: Text("추모 사진이 없습니다.", style: TextStyle(color: Colors.white54, fontSize: 24)));
     }
 
@@ -140,6 +175,8 @@ class MultimediaContent extends StatelessWidget {
 
     // 현재 인덱스에 해당하는 패밀리 포토 이미지 서버 주소 획득
     final imageUrl = "$serverBaseUrl${dec.familyPhotos[safeIndex]}";
+    // 영정사진과 같은 설정값(비율 유지)을 따른다
+    final BoxFit fit = dev.isMemorialPhotoKeepAspectRatio ? BoxFit.contain : BoxFit.fill;
 
     // 1) SLIDE 효과 분기 처리 (우측에서 좌측으로 흐름)
     if (dev.memorialPhotoEffect == 'SLIDE') {
@@ -155,7 +192,7 @@ class MultimediaContent extends StatelessWidget {
           );
         },
         // 이미지 객체의 갱신 및 스위칭 감지를 위해 ValueKey 주입
-        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex)),
+        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex), fit),
       );
     } else {
       // 2) 기본값 FADE 교차 효과 처리 (불투명도가 점점 살아남)
@@ -167,7 +204,7 @@ class MultimediaContent extends StatelessWidget {
             child: child,
           );
         },
-        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex)),
+        child: _buildImage(localPath, imageUrl, ValueKey(safeIndex), fit),
       );
     }
   }
@@ -175,16 +212,16 @@ class MultimediaContent extends StatelessWidget {
   /// [이미지 렌더러 구성]
   /// 로컬 파일 캐시 경로([localPath])가 존재하는 경우 `Image.file`로 렌더링하고,
   /// 없거나 로딩 실패 시 네트워크 이미지([networkUrl])로 폴백합니다.
-  Widget _buildImage(String? localPath, String networkUrl, Key key) {
+  Widget _buildImage(String? localPath, String networkUrl, Key key, BoxFit fit) {
     if (localPath != null && localPath.isNotEmpty && !kIsWeb) {
       return SizedBox.expand(
         key: key,
         child: Image.file(
           io.File(localPath),
-          fit: BoxFit.contain,
+          fit: fit,
           errorBuilder: (c, e, s) => Image.network(
             networkUrl,
-            fit: BoxFit.contain,
+            fit: fit,
             errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 100, color: Colors.white10),
           ),
         ),
@@ -195,7 +232,7 @@ class MultimediaContent extends StatelessWidget {
       key: key,
       child: Image.network(
         networkUrl,
-        fit: BoxFit.contain, // 이미지 원본 비율을 깨지 않고 전체 채우기
+        fit: fit,
         errorBuilder: (c, e, s) => const Icon(Icons.broken_image, size: 100, color: Colors.white10),
       ),
     );
