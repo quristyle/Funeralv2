@@ -320,6 +320,14 @@ DEFAULTS
   chmod 644 "$1"
 }
 
+# 플레이어 로그를 읽는 길 (현장 진단)
+#
+#   journalctl -b _COMM=funeralv2_playe
+#
+# `journalctl -u funeral-player.service` 로는 **안 보인다.** 유닛이
+# PAMName=login 으로 사용자 세션을 여는 탓에 앱 출력이 그쪽 슬라이스로 분류되고,
+# 줄에는 `cage[pid]` 가 붙는다. 그걸 모르면 로그가 없는 줄 알고 헤맨다.
+
 # 앱이 스스로 새 버전을 설치할 때 쓰는 root 도우미 (결정 D-P2).
 #
 # 플레이어는 일반 사용자로 돌지만 .deb 설치에는 root 가 필요하다. sudo 를 통째로
