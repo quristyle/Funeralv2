@@ -2016,6 +2016,39 @@ a.fn-device-card__name:focus-visible {
   width: 9rem;
 }
 
+/* 장비 온도 — 색은 빈소현황 장비 카드의 온도 딱지(fn-device-temp--*)를 그대로 쓴다.
+   값이 없을 때는 색 없이 테두리만 남겨 「정상」으로 잘못 읽히지 않게 한다. */
+.fn-devtemp {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: var(--jsini-fs-sm);
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-devtemp__label {
+  opacity: 0.8;
+}
+
+.fn-devtemp__value {
+  font-weight: 650;
+}
+
+.fn-devtemp__level {
+  font-size: 0.75em;
+  font-weight: 600;
+}
+
+.fn-devtemp--none {
+  border-color: var(--jsini-border);
+  color: var(--jsini-text-muted);
+}
+
 .fn-devhead__type-text {
   color: var(--jsini-text-muted);
   font-size: var(--jsini-fs-sm);

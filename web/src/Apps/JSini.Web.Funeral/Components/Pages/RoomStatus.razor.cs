@@ -1,4 +1,3 @@
-using System.Globalization;
 using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Abstractions;
@@ -6,6 +5,7 @@ using JSini.Web.Http;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
+using JSini.Web.Funeral.Components.Shared;
 
 namespace JSini.Web.Funeral.Components.Pages;
 
@@ -297,25 +297,9 @@ public partial class RoomStatus
         return DeviceTypeLabels.TryGetValue(trimmed, out var label) ? label : trimmed;
     }
 
-    internal static string? FormatCpuTemperature(double? celsius)
-    {
-        if (celsius is null || double.IsNaN(celsius.Value) || double.IsInfinity(celsius.Value))
-        {
-            return null;
-        }
+    internal static string? FormatCpuTemperature(double? celsius) => DeviceTemperature.FormatCelsius(celsius);
 
-        if (celsius.Value <= 0 || celsius.Value > 150)
-        {
-            return null;
-        }
-
-        return $"{celsius.Value.ToString("0.0", CultureInfo.InvariantCulture)}°C";
-    }
-
-    internal static string DeviceCpuTempCss(double? celsius) =>
-        celsius >= 80.0 ? "fn-device-temp--hot"
-        : celsius >= 65.0 ? "fn-device-temp--warn"
-        : "fn-device-temp--normal";
+    internal static string DeviceCpuTempCss(double? celsius) => DeviceTemperature.LevelCss(celsius);
 
     internal static string DeviceCpuTempTitle(Device device, string tempText)
         => device.CpuTemperatureReportedAt is not null

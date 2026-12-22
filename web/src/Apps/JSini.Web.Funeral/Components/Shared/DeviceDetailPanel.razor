@@ -17,6 +17,7 @@
         <DeviceLed Status="@device.Status" CssClass="fn-devhead__led" />
         <h2 class="commcont__title">@device.Name</h2>
         <span class="fn-devhead__code">@device.Code</span>
+        <DeviceTemperature Device="@device" />
 
         @* 종류는 탭 밖이다 — 어느 탭에서든 보이고, 고르는 순간 저장된다. *@
         <PermissionView Action="MenuAction.Update" Path="@MenuPath">

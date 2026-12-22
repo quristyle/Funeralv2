@@ -1,0 +1,12 @@
+@* [장비 온도] — 기기 상세 판 머리줄에 서서 플레이어가 보낸 CPU 온도를 보인다. 어느 탭을 보고 있든 보여야 해 탭 안이 아니라 머리줄이다.
+온도는 DB 가 아니라 funeralv2Api 의 메모리에만 있고(DeviceHub), 플레이어가 1분마다 보낸다 — 판을 연 채 두어도 따라가도록 스스로 1분마다 다시 읽는다.
+오프라인이면 서버도 값을 주지 않는다. 그때와 「붙어 있는데 값이 없다」(온도를 안 보내는 옛 플레이어 · 센서를 못 읽는 장비)를 글자로 가른다. *@
+
+<span class="fn-devtemp @StateCss" title="@Title" aria-label="@Title" role="status">
+    <span class="fn-devtemp__label">온도</span>
+    <span class="fn-devtemp__value">@ValueText</span>
+    @if (LevelText is { } level)
+    {
+        <span class="fn-devtemp__level">@level</span>
+    }
+</span>

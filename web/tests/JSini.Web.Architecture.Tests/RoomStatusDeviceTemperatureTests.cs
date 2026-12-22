@@ -7,6 +7,7 @@ using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
 using JSini.Web.Funeral.Components.Pages;
+using JSini.Web.Funeral.Components.Shared;
 using JSini.Web.Http;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -164,6 +165,59 @@ public sealed class RoomStatusDeviceTemperatureTests
         Assert.Equal("fn-device-temp--warn", RoomStatus.DeviceCpuTempCss(65.0));
         Assert.Equal("fn-device-temp--warn", RoomStatus.DeviceCpuTempCss(79.9));
         Assert.Equal("fn-device-temp--hot", RoomStatus.DeviceCpuTempCss(80.0));
+    }
+
+    [Theory]
+    [InlineData("ONLINE", 52.3, "52.3°C", "fn-device-temp--normal", "정상")]
+    [InlineData("ONLINE", 71.0, "71.0°C", "fn-device-temp--warn", "주의")]
+    [InlineData("ONLINE", 85.4, "85.4°C", "fn-device-temp--hot", "과열")]
+    [InlineData("ONLINE", null, "수집 안 됨", "fn-devtemp--none", null)]
+    [InlineData("OFFLINE", 52.3, "—", "fn-devtemp--none", null)]
+    public async Task 기기_상세_머리줄의_온도_영역이_상태별로_값과_색을_가른다(
+        string status, double? celsius, string value, string css, string? level)
+    {
+        var device = new Device
+        {
+            Id = "dev-1",
+            Name = "영정 1",
+            Code = "MAIN-01-0001",
+            Status = status,
+            CpuTemperature = celsius,
+            CpuTemperatureReportedAt = celsius is null ? null : new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc),
+        };
+
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<DeviceTemperature>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Device"] = device }));
+            await root.QuiescenceTask;
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains($"fn-devtemp {css}", html);
+        Assert.Contains($"<span class=\"fn-devtemp__value\">{value}</span>", html);
+        if (level is null)
+        {
+            Assert.DoesNotContain("fn-devtemp__level", html);
+        }
+        else
+        {
+            Assert.Contains($"<span class=\"fn-devtemp__level\">{level}</span>", html);
+            Assert.Contains("측정 2026-12-20 19:00:00", html);
+        }
+    }
+
+    [Fact]
+    public void 기기_상세_판_머리줄에_온도_영역이_선다()
+    {
+        var panel = File.ReadAllText(Path.Combine(WebRoot(), "src", "Apps", "JSini.Web.Funeral",
+            "Components", "Shared", "DeviceDetailPanel.razor"));
+        var title = panel[panel.IndexOf("<TitleTemplate>", StringComparison.Ordinal)..panel.IndexOf("</TitleTemplate>", StringComparison.Ordinal)];
+
+        Assert.Contains("<DeviceTemperature Device=\"@device\" />", title);
     }
 
     [Fact]
