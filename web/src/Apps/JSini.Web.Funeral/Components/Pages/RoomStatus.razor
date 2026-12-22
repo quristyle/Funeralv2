@@ -346,9 +346,13 @@
                                             var hasCancelDeparture = room.LastDepartedDeceasedId is { Length: > 0 };
 
                                             <div class="fn-card__body fn-card__body--empty">
-                                                @if (roomDevices.Count > 0)
-                                                {
-                                                    <div class="fn-card__main">
+                                                <div class="fn-card__main">
+                                                    @* 사진 자리를 점선 상자로 비워 두어 고인 있는 호실과 같은 짜임으로 선다. *@
+                                                    <div class="fn-card__deceased fn-card__deceased--empty">
+                                                        <div class="fn-card__portrait fn-card__portrait--empty" aria-hidden="true">
+                                                            <span class="jsini-icon-user"></span>
+                                                        </div>
+
                                                         <div class="fn-card__empty-col">
                                                             <div class="fn-empty-state">
                                                                 <span class="jsini-icon-check-circle" aria-hidden="true"></span>
@@ -360,22 +364,13 @@
                                                                 <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
                                                             }
                                                         </div>
-
-                                                        @RenderDeviceCards(room, roomDevices)
-                                                    </div>
-                                                }
-                                                else
-                                                {
-                                                    <div class="fn-empty-state">
-                                                        <span class="jsini-icon-check-circle" aria-hidden="true"></span>
-                                                        <strong>현재 비어 있습니다</strong>
                                                     </div>
 
-                                                    @if (room.LastVacatedAt is not null)
+                                                    @if (roomDevices.Count > 0)
                                                     {
-                                                        <div class="fn-card__sub">마지막 퇴실 @Fmt(room.LastVacatedAt)</div>
+                                                        @RenderDeviceCards(room, roomDevices)
                                                     }
-                                                }
+                                                </div>
 
                                                 @if (hasCancelDeparture || CanUpdate)
                                                 {

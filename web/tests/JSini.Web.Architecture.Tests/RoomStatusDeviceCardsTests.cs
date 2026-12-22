@@ -251,6 +251,8 @@ public sealed class RoomStatusDeviceCardsTests
         var html = await RenderRoomStatusAsync(board);
 
         Assert.Contains("현재 비어 있습니다", html);
+        // 빈 호실도 사진 자리에 점선 상자를 두어 고인 있는 호실과 같은 짜임으로 선다.
+        Assert.Contains("fn-card__portrait fn-card__portrait--empty", html);
         Assert.Equal(2, Regex.Matches(html, @"<section class=""fn-device-card""").Count);
         Assert.Contains("연꽃", html);
         Assert.Contains("찬송", html);

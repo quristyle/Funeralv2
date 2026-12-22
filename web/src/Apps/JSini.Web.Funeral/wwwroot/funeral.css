@@ -1217,6 +1217,20 @@ a.fn-other-device-card__name:focus-visible {
   opacity: 0.45;
 }
 
+/* 빈 호실의 사진 자리 — 고인 있는 호실과 같은 치수의 점선 상자. */
+.fn-card__portrait--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--jsini-border);
+  background: transparent;
+  color: var(--jsini-text-muted);
+}
+
+.fn-card__portrait--empty > span { opacity: 0.35; }
+
+.fn-card__deceased--empty .fn-card__empty-col { padding-top: 0.15rem; }
+
 .fn-card__age-line {
   display: flex;
   flex-wrap: wrap;
@@ -1474,7 +1488,9 @@ a.fn-device-card__name:focus-visible {
   flex-direction: row;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.15rem 0.3rem 0.15rem 0.45rem;
+  padding: 0.15rem 0;
+  border: 0;
+  background: transparent;
 }
 
 .fn-card .fn-device-card__head {
@@ -1526,7 +1542,7 @@ a.fn-device-card__name:focus-visible {
     flex-direction: column;
     align-items: stretch;
     gap: 0.45rem;
-    padding: 0.5rem 0.6rem;
+    padding: 0.35rem 0;
   }
 
   .fn-card .fn-device-card__head {
