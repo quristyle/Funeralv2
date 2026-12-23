@@ -883,8 +883,8 @@ class SettingsContent extends StatelessWidget {
               onChanged: ScreenScaleService.setEnabled,
               title: '화면 비율 조절',
               description: on
-                  ? 'TV 가 가장자리를 잘라 먹으면 줄이고, 화면이 작게 뜨면 키웁니다. 지금 $pct%.'
-                  : '사용 안 함 — 자동 비율(100%)로 표시합니다. 체크하면 비율을 직접 맞춥니다.',
+                  ? '화면은 그대로 가득 채우고 글자·사진·칸의 크기만 키우거나 줄입니다. 지금 $pct%. (설정을 닫으면 표출 화면에 보입니다)'
+                  : '사용 안 함 — 해상도에 맞춘 자동 비율(100%)로 표시합니다. 체크하면 요소 크기를 직접 맞춥니다.',
             ),
             if (on) ...[
               const SizedBox(height: 6),
@@ -1449,6 +1449,7 @@ class SettingsContent extends StatelessWidget {
         quarterTurns: rotationTurns,
         child: SignageViewport(
           isPortrait: isPortrait,
+          followScreenScale: false,
           child: Scaffold(
             backgroundColor: Colors.black,
             resizeToAvoidBottomInset: false,

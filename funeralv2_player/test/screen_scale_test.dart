@@ -6,9 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:funeralv2_player/pages/settings_screen.dart';
 import 'package:funeralv2_player/services/display/screen_scale_service.dart';
 import 'package:funeralv2_player/services/network/device_mac_service.dart';
-import 'package:funeralv2_player/widgets/screen_scale_box.dart';
+import 'package:funeralv2_player/widgets/signage_viewport.dart';
 
 const _probeKey = ValueKey('probe');
+const _fillKey = ValueKey('fill');
 
 Widget _settings({bool showScreenScaleSection = true, int rotationTurns = 0}) => MaterialApp(
       theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
@@ -26,7 +27,7 @@ Widget _settings({bool showScreenScaleSection = true, int rotationTurns = 0}) =>
         showWindowModeSection: false,
         windowFreeMove: false,
         applyingWindowMode: false,
-        versionText: '1.0.14 (빌드 15) · Android Release',
+        versionText: '1.0.15 (빌드 16) · Android Release',
         macSource: DeviceMacSource.androidId,
         onRotate: () {},
         onServerChanged: () {},
@@ -85,37 +86,64 @@ void main() {
     expect(ScreenScaleService.effectiveScale, 1.0);
   });
 
-  testWidgets('켜고 값을 바꾸면 화면이 그 배율로 가운데에 줄고 커진다 — 상태는 그대로', (tester) async {
+  testWidgets('켜고 값을 바꾸면 화면은 가득 찬 채 요소 크기만 바뀐다 — 상태는 그대로', (tester) async {
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(const Directionality(
       textDirection: TextDirection.ltr,
-      child: ScreenScaleBox(child: SizedBox.expand(key: _probeKey, child: _Counter())),
+      child: SignageViewport(
+        isPortrait: false,
+        child: Stack(children: [
+          SizedBox.expand(key: _fillKey, child: _Counter()),
+          Center(child: SizedBox(key: _probeKey, width: 200, height: 100)),
+        ]),
+      ),
     ));
     final state = tester.state(find.byType(_Counter));
-    expect(tester.getRect(find.byKey(_probeKey)), const Rect.fromLTWH(0, 0, 1920, 1080));
+    expect(tester.getRect(find.byKey(_probeKey)).size, const Size(200, 100));
 
     await ScreenScaleService.setPercent(80);
     await tester.pump();
     // 꺼져 있으면 값이 있어도 자동이다.
-    expect(tester.getRect(find.byKey(_probeKey)).size, const Size(1920, 1080));
+    expect(tester.getRect(find.byKey(_probeKey)).size, const Size(200, 100));
 
     await ScreenScaleService.setEnabled(true);
     await tester.pump();
-    expect(tester.getRect(find.byKey(_probeKey)), const Rect.fromLTWH(192, 108, 1536, 864));
+    // 확대·축소가 아니다 — 화면은 끝까지 채우고(검은 테두리 없음) 요소만 작아진다.
+    expect(tester.getRect(find.byKey(_fillKey)), const Rect.fromLTWH(0, 0, 1920, 1080));
+    final small = tester.getRect(find.byKey(_probeKey));
+    expect(small.width, closeTo(160, 0.01));
+    expect(small.height, closeTo(80, 0.01));
+    expect(small.center, const Offset(960, 540));
 
-    await ScreenScaleService.setPercent(110);
+    await ScreenScaleService.setPercent(120);
     await tester.pump();
+    expect(tester.getRect(find.byKey(_fillKey)), const Rect.fromLTWH(0, 0, 1920, 1080));
     final big = tester.getRect(find.byKey(_probeKey));
-    expect(big.size.width, closeTo(2112, 0.01));
-    expect(big.center, const Offset(960, 540));
+    expect(big.width, closeTo(240, 0.01));
+    expect(big.height, closeTo(120, 0.01));
 
     // 켜고 끄는 동안 안쪽이 다시 만들어지면 재생 중 영상이 처음부터 다시 돈다.
     await ScreenScaleService.setEnabled(false);
     await tester.pump();
     expect(identical(tester.state(find.byType(_Counter)), state), isTrue);
+    expect(tester.getRect(find.byKey(_probeKey)).size, const Size(200, 100));
+  });
+
+  testWidgets('환경설정 화면은 배율을 따르지 않는다 — 키운 값에 넘쳐 되돌릴 수 없게 되지 않는다', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(_settings());
+    final before = tester.getRect(find.text('화면 비율 조절'));
+    await ScreenScaleService.setEnabled(true);
+    await ScreenScaleService.setPercent(ScreenScaleService.maxPercent);
+    await tester.pump();
+    expect(tester.getRect(find.text('화면 비율 조절')).size, before.size);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('환경설정: 기본은 체크 해제이고 막대가 없다. 켜면 막대가 나와 값이 바뀐다', (tester) async {

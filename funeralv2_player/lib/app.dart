@@ -14,7 +14,6 @@ import 'services/display/window_mode_service.dart';
 import 'services/display/debug_overlay_service.dart';
 import 'services/display/player_font_service.dart';
 import 'services/display/screen_scale_service.dart';
-import 'widgets/screen_scale_box.dart';
 import 'services/network/device_mac_service.dart';
 import 'services/player/media_player_service.dart';
 import 'package:http/http.dart' as http;
@@ -102,10 +101,7 @@ class FuneralPlayerApp extends StatelessWidget {
       ),
       // 마우스 포인터는 움직일 때만 보이고 멈추면 사라집니다. (사이니지 요건)
       builder: (context, child) {
-        // 화면 비율 조절은 설정 화면·팝업까지 함께 줄이고 키워 TV 가 잘라 먹는 가장자리를 되찾는다.
-        final content = AutoHideCursor(
-          child: ScreenScaleBox(child: child ?? const SizedBox.shrink()),
-        );
+        final content = AutoHideCursor(child: child ?? const SizedBox.shrink());
         return kIsWeb ? WebFullscreenHint(child: content) : content;
       },
       // 앱의 실제 관문 역할을 하는 MainRouter를 홈 화면으로 설정합니다.

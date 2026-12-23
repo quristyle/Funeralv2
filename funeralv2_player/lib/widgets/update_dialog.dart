@@ -43,6 +43,7 @@ class UpdateDialog extends StatefulWidget {
         quarterTurns: quarterTurns,
         child: SignageViewport(
           isPortrait: isPortrait,
+          followScreenScale: false,
           designSize: isPortrait
               ? portraitDialogDesignSize
               : landscapeDialogDesignSize,

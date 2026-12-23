@@ -2,12 +2,12 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 안드로이드 TV 의 화면 비율(크기) 조절.
+/// 안드로이드 TV 의 화면 비율(표출 요소 크기) 조절.
 ///
-/// TV 는 패널마다 오버스캔(가장자리를 잘라 내고 확대해 보여 주는 것)이 달라
-/// 같은 영상 신호가 어떤 TV 에서는 가장자리가 잘리고 어떤 TV 에서는 작게 뜬다.
-/// 기본은 꺼짐(자동 — 100%)이고, 켜 둔 동안만 [percent] 배율로 앱 전체를 줄이거나 키운다.
-/// 바꾸는 즉시 저장되고 화면이 다시 그려져 다시 시작하지 않아도 먹는다.
+/// 표출 화면은 해상도에 맞춰 자동 비율로 그려지는데, 같은 비율이라도 TV 크기·보는 거리에 따라
+/// 글자·사진이 커 보이거나 작아 보인다. 화면을 확대하는 것이 아니라 `SignageViewport` 의 기준
+/// 캔버스를 배율로 나눠 화면은 그대로 가득 채우고 요소 크기만 [percent] 배로 바꾼다.
+/// 기본은 꺼짐(자동 — 100%)이고, 바꾸는 즉시 저장되고 다시 시작하지 않아도 먹는다.
 class ScreenScaleService {
   ScreenScaleService._();
 

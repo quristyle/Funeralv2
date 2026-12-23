@@ -10,6 +10,7 @@ import 'package:funeralv2_player/pages/multimedia/multimedia_view.dart';
 import 'package:funeralv2_player/pages/portrait/portrait_view.dart';
 import 'package:funeralv2_player/pages/settings_screen.dart';
 import 'package:funeralv2_player/services/display/player_font_service.dart';
+import 'package:funeralv2_player/services/display/screen_scale_service.dart';
 import 'package:funeralv2_player/services/network/device_mac_service.dart';
 import 'package:funeralv2_player/services/display/debug_overlay_service.dart';
 import 'package:funeralv2_player/services/network/link_probe.dart';
@@ -1200,5 +1201,62 @@ void main() {
     await tester.pumpAndSettle();
     await portraitDialogFuture;
     expect(find.text('프로그램 업데이트'), findsNothing);
+  });
+
+  testWidgets('화면 비율 조절 끝값(60%·120%)에서도 표출 화면 다섯이 넘치지 않는다', (tester) async {
+    ScreenScaleService.debugSupportedOverride = true;
+    addTearDown(() {
+      ScreenScaleService.debugSupportedOverride = null;
+      ScreenScaleService.enabled.value = false;
+      ScreenScaleService.percent.value = ScreenScaleService.defaultPercent;
+    });
+    ScreenScaleService.enabled.value = true;
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final fixedTime = DateTime(2026, 7, 3, 9, 30);
+
+    for (final pct in const [ScreenScaleService.minPercent, ScreenScaleService.maxPercent]) {
+      ScreenScaleService.percent.value = pct;
+      for (final orientation in const ['LANDSCAPE', 'PORTRAIT']) {
+        tester.view.physicalSize =
+            orientation == 'PORTRAIT' ? const Size(1080, 1920) : const Size(1920, 1080);
+        final screens = <String, Widget>{
+          'room': Scaffold(
+            body: RoomGuideContent(
+              device: _makeRoomGuideDevice(displayOrientation: orientation, isMemorialPhotoEnabled: true),
+              deceased: _makeDeceased(extraMournerLines: 6),
+            ),
+          ),
+          'entrance': Scaffold(
+            body: EntranceGuideContent(
+              device: _makeDevice(deviceType: 'ENTRANCE_GUIDE', displayOrientation: orientation),
+              guideRooms: _makeGuideRooms(count: 8),
+              currentTime: fixedTime,
+            ),
+          ),
+          'portrait': Scaffold(
+            body: PortraitContent(
+              device: _makeDevice(deviceType: 'FUNERAL_PORTRAIT', displayOrientation: orientation),
+              deceased: _makeDeceased(),
+            ),
+          ),
+          'kiosk': KioskContent(
+            device: _makeDevice(deviceType: 'KIOSK', displayOrientation: orientation),
+            rooms: _makeGuideRooms(count: 8),
+          ),
+          'multimedia': Scaffold(
+            body: MultimediaContent(
+              device: _makeDevice(deviceType: 'MULTIMEDIA', displayOrientation: orientation),
+              deceased: _makeDeceased(),
+            ),
+          ),
+        };
+        for (final MapEntry(key: name, value: screen) in screens.entries) {
+          await tester.pumpWidget(MaterialApp(home: screen));
+          await tester.pump();
+          expect(tester.takeException(), isNull, reason: '$name $orientation $pct%');
+        }
+      }
+    }
   });
 }
