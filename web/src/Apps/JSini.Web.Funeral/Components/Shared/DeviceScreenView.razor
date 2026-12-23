@@ -214,47 +214,68 @@
             }
             else
             {
-                <div class="fn-scred__ent-grid @(IsPortrait ? "is-portrait" : "is-landscape")">
-                    @foreach (var room in rooms.Take(IsPortrait ? 6 : 8))
+                // 플레이어와 같은 셈 — 층의 호실을 전부 싣고 줄마다 나눠 화면을 채운다.
+                const double gap = 20;
+                var gridW = (IsPortrait ? 1080.0 : 1920.0) - 48;
+                var gridH = (IsPortrait ? 1920.0 : 1080.0) - 48 - 24 - 44;
+                var rowCounts = EntranceRowCounts(rooms.Count, gridH > gridW);
+                var s = EntranceCardScale(gridW, gridH, rowCounts, gap);
+                var cardH = (gridH - gap * (rowCounts.Count - 1)) / rowCounts.Count;
+                var bodyH = cardH - (30 * 1.2 + 24) * s - 36 * s;
+                var idx = 0;
+                <div class="fn-scred__ent-grid" style="--ent-s:@s.ToString("0.###", CultureInfo.InvariantCulture)">
+                    @foreach (var cnt in rowCounts)
                     {
-                        var dec = room.DeceasedDetail;
-                        var occupied = dec is not null;
-                        var pUrl = DeceasedPhotoUrl(dec);
-                        <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
-                            <div class="fn-scred__ent-card-head">
-                                <span>@room.RoomName</span>
-                                <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "빈 소")</span>
-                            </div>
-                            <div class="fn-scred__ent-card-body">
-                                @if (occupied && dec is not null)
-                                {
-                                    <div class="fn-scred__ent-photo">
-                                        @if (!string.IsNullOrEmpty(pUrl))
+                        var cardW = (gridW - gap * (cnt - 1)) / cnt;
+                        var wide = cardW - 36 * s >= bodyH * 1.1;
+                        <div class="fn-scred__ent-row">
+                            @foreach (var room in rooms.Skip(idx).Take(cnt))
+                            {
+                                var dec = room.DeceasedDetail;
+                                var occupied = dec is not null;
+                                var pUrl = DeceasedPhotoUrl(dec);
+                                <div class="fn-scred__ent-card @(occupied ? "is-used" : string.Empty)">
+                                    <div class="fn-scred__ent-card-head">
+                                        <span>@room.RoomName</span>
+                                        <span class="fn-scred__ent-tag @(occupied ? "is-used" : string.Empty)">@(occupied ? "사용 중" : "빈 소")</span>
+                                    </div>
+                                    <div class="fn-scred__ent-card-body @(wide ? "is-wide" : "is-tall")">
+                                        @if (occupied && dec is not null)
                                         {
-                                            <img src="@pUrl" alt="" draggable="false" />
+                                            <div class="fn-scred__ent-photo">
+                                                @if (!string.IsNullOrEmpty(pUrl))
+                                                {
+                                                    <img src="@pUrl" alt="" draggable="false" />
+                                                }
+                                                else
+                                                {
+                                                    <span class="jsini-icon-user" aria-hidden="true"></span>
+                                                }
+                                            </div>
+                                            <div class="fn-scred__ent-info">
+                                                <div class="fn-scred__ent-name">
+                                                    <small class="fn-scred__ent-go">故</small> @dec.Name <small>(@(dec.Age)세/@GenderLabel(dec.Gender))</small>
+                                                </div>
+                                                <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
+                                                @if (dec.FuneralDate is not null)
+                                                {
+                                                    <div class="fn-scred__ent-date"><em>발인</em> @FormatKoreanDate(dec.FuneralDate)</div>
+                                                }
+                                                @if (dec.BurialDate is not null)
+                                                {
+                                                    <div class="fn-scred__ent-date"><em>장지</em> @FormatKoreanDate(dec.BurialDate)</div>
+                                                }
+                                            </div>
                                         }
                                         else
                                         {
-                                            <span class="jsini-icon-user" aria-hidden="true"></span>
+                                            <div class="fn-scred__ent-empty">사용 가능한 장례가 없습니다.</div>
                                         }
                                     </div>
-                                    <div class="fn-scred__ent-info">
-                                        <div class="fn-scred__ent-name">
-                                            故 @dec.Name <small>(@(dec.Age)세/@GenderLabel(dec.Gender))</small>
-                                        </div>
-                                        <div class="fn-scred__ent-mourners">@FormatMourners(dec)</div>
-                                        @if (dec.FuneralDate is not null)
-                                        {
-                                            <div class="fn-scred__ent-date"><em>발인</em> @FormatKoreanDate(dec.FuneralDate)</div>
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <div class="fn-scred__ent-empty">사용 가능한 장례가 없습니다.</div>
-                                }
-                            </div>
+                                </div>
+                            }
                         </div>
+                        idx += cnt;
                     }
                 </div>
             }

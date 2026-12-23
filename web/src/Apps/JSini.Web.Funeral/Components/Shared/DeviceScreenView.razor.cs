@@ -550,6 +550,40 @@ public partial class DeviceScreenView
     internal static string CurrentClockTime() =>
         AppTime.ToKorea(AppTime.UtcNow).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// 입구 안내판의 줄별 카드 수 — 플레이어 entrance_grid_layout.dart 의 entranceRowCounts 와 같은 셈.
+    /// 가로 판은 줄 r 개에 r+2 장까지, 세로 판은 열 c 개에 2c+1 줄까지 싣고 남는 자리는 아랫줄이 덜 갖는다.
+    /// </summary>
+    internal static IReadOnlyList<int> EntranceRowCounts(int count, bool portrait)
+    {
+        if (count <= 0) return [];
+        int rows;
+        if (portrait)
+        {
+            var cols = 1;
+            while (cols * (2 * cols + 1) < count) cols++;
+            rows = (count + cols - 1) / cols;
+        }
+        else
+        {
+            rows = 1;
+            while (rows * (rows + 2) < count) rows++;
+        }
+        var b = count / rows;
+        var extra = count % rows;
+        return Enumerable.Range(0, rows).Select(i => b + (i < extra ? 1 : 0)).ToArray();
+    }
+
+    /// <summary>입구 안내 카드 배율 — 플레이어 entranceCardScale 과 같다(600×430 칸이 1).</summary>
+    internal static double EntranceCardScale(double width, double height, IReadOnlyList<int> rowCounts, double gap)
+    {
+        if (rowCounts.Count == 0 || width <= 0 || height <= 0) return 1.0;
+        var maxCols = rowCounts.Max();
+        var cellW = (width - gap * (maxCols - 1)) / maxCols;
+        var cellH = (height - gap * (rowCounts.Count - 1)) / rowCounts.Count;
+        return Math.Clamp(Math.Min(cellW / 600, cellH / 430), 0.45, 2.0);
+    }
+
     internal static string FormatMourners(DeceasedDetail? dec)
     {
         if (dec is null)

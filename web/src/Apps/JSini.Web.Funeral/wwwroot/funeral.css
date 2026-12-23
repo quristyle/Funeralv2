@@ -4341,16 +4341,16 @@ a.fn-device-card__name:focus-visible {
 .fn-scred__ent-title {
   display: flex;
   align-items: center;
-  gap: 12px;
-  font-size: 28px;
+  gap: 14px;
+  font-size: 36px;
   font-weight: 700;
   letter-spacing: 1.5px;
 }
 
 .fn-scred__ent-bar {
-  width: 6px;
-  height: 32px;
-  border-radius: 3px;
+  width: 8px;
+  height: 40px;
+  border-radius: 4px;
   background: #c5a880;
 }
 
@@ -4358,39 +4358,41 @@ a.fn-device-card__name:focus-visible {
   display: flex;
   align-items: baseline;
   gap: 16px;
-  font-size: 18px;
+  font-size: 22px;
   color: rgb(255 255 255 / 72%);
 }
 
 .fn-scred__ent-clock strong {
   color: #c5a880;
-  font-size: 22px;
+  font-size: 28px;
   font-variant-numeric: tabular-nums;
 }
 
 .fn-scred__ent-grid {
+  --ent-s: 1;
   flex: 1 1 0;
-  display: grid;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
   gap: 20px;
-  align-content: start;
 }
 
-.fn-scred__ent-grid.is-landscape {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.fn-scred__ent-grid.is-portrait {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.fn-scred__ent-row {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: 20px;
 }
 
 .fn-scred__ent-card {
-  border-radius: 16px;
+  flex: 1 1 0;
+  min-width: 0;
+  border-radius: calc(16px * var(--ent-s));
   border: 1.5px solid rgb(255 255 255 / 12%);
   background: rgb(31 41 55 / 72%);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  min-height: 240px;
 }
 
 .fn-scred__ent-card.is-used {
@@ -4401,9 +4403,9 @@ a.fn-device-card__name:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  padding: calc(12px * var(--ent-s)) calc(20px * var(--ent-s));
   background: #111827;
-  font-size: 20px;
+  font-size: calc(30px * var(--ent-s));
   font-weight: 700;
 }
 
@@ -4412,36 +4414,54 @@ a.fn-device-card__name:focus-visible {
 }
 
 .fn-scred__ent-tag {
-  font-size: 13px;
+  font-size: calc(20px * var(--ent-s));
   color: rgb(255 255 255 / 42%);
 }
 
 .fn-scred__ent-tag.is-used {
-  padding: 2px 8px;
-  border-radius: 4px;
+  font-size: calc(18px * var(--ent-s));
+  padding: calc(3px * var(--ent-s)) calc(10px * var(--ent-s));
+  border-radius: 5px;
   border: 1px solid #c5a880;
   background: rgb(197 168 128 / 20%);
   color: #c5a880;
 }
 
+/* 넓은 카드는 사진을 왼쪽에, 좁고 긴 카드는 위에 — 사진이 카드 높이를 다 쓴다. */
 .fn-scred__ent-card-body {
   flex: 1 1 0;
-  padding: 16px;
+  min-height: 0;
+  padding: calc(18px * var(--ent-s));
   display: flex;
-  gap: 14px;
+  align-items: center;
+  gap: calc(18px * var(--ent-s));
+}
+
+.fn-scred__ent-card-body.is-tall {
+  flex-direction: column;
 }
 
 .fn-scred__ent-photo {
   flex: none;
-  width: 80px;
-  height: 105px;
-  border-radius: 8px;
-  border: 1.5px solid #c5a880;
+  aspect-ratio: 0.78;
+  border-radius: calc(10px * var(--ent-s));
+  border: 2px solid #c5a880;
   background: rgb(0 0 0 / 35%);
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
+  color: #c5a880;
+  font-size: calc(80px * var(--ent-s));
+}
+
+.fn-scred__ent-card-body.is-wide .fn-scred__ent-photo {
+  height: 100%;
+  max-width: 42%;
+}
+
+.fn-scred__ent-card-body.is-tall .fn-scred__ent-photo {
+  height: 50%;
 }
 
 .fn-scred__ent-photo img {
@@ -4454,45 +4474,63 @@ a.fn-device-card__name:focus-visible {
   flex: 1 1 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: center;
+  gap: calc(10px * var(--ent-s));
   min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.fn-scred__ent-card-body.is-tall .fn-scred__ent-info {
+  align-self: stretch;
+  align-items: center;
+  text-align: center;
 }
 
 .fn-scred__ent-name {
-  font-size: 22px;
+  font-size: calc(44px * var(--ent-s));
   font-weight: 700;
+  white-space: nowrap;
 }
 
 .fn-scred__ent-name small {
-  font-size: 14px;
+  font-size: calc(22px * var(--ent-s));
   color: rgb(255 255 255 / 72%);
   font-weight: 400;
 }
 
+.fn-scred__ent-name small.fn-scred__ent-go {
+  font-size: calc(30px * var(--ent-s));
+  color: rgb(255 255 255 / 54%);
+  font-weight: 700;
+}
+
 .fn-scred__ent-mourners {
-  font-size: 14px;
+  font-size: calc(24px * var(--ent-s));
   color: rgb(255 255 255 / 75%);
   white-space: pre-line;
   line-height: 1.4;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .fn-scred__ent-date {
-  margin-top: auto;
-  font-size: 13px;
+  font-size: calc(23px * var(--ent-s));
 }
 
 .fn-scred__ent-date em {
   font-style: normal;
-  padding: 1px 5px;
-  border-radius: 3px;
+  font-size: calc(18px * var(--ent-s));
+  padding: 2px 6px;
+  border-radius: 4px;
   background: rgb(0 0 0 / 45%);
   color: #c5a880;
-  margin-right: 6px;
+  margin-right: 8px;
 }
 
 .fn-scred__ent-empty {
   margin: auto;
-  font-size: 16px;
+  font-size: calc(22px * var(--ent-s));
   color: rgb(255 255 255 / 35%);
 }
 
