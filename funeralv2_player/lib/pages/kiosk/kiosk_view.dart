@@ -654,16 +654,19 @@ class _KioskContentState extends State<KioskContent> {
     final rowCounts = entranceRowCounts(math.max(slots, rooms.length), portrait: height > width);
     final scale = entranceCardScale(width: width, height: height, rowCounts: rowCounts, gap: _gridGap);
 
+    // 덜 든 줄도 가장 많이 든 줄과 같은 칸 수로 나눠 카드 폭을 맞추고, 남는 칸은 오른쪽을 비운다.
+    final cols = rowCounts.reduce(math.max);
     final rows = <Widget>[];
     var index = 0;
     for (var r = 0; r < rowCounts.length; r++) {
       final cards = <Widget>[];
-      for (var i = 0; i < rowCounts[r]; i++) {
+      for (var i = 0; i < cols; i++) {
         if (i > 0) cards.add(const SizedBox(width: _gridGap));
+        final filled = i < rowCounts[r] && index < rooms.length;
         cards.add(Expanded(
-          child: index < rooms.length ? _buildRoomCard(rooms[index], scale) : const SizedBox.shrink(),
+          child: filled ? _buildRoomCard(rooms[index], scale) : const SizedBox.shrink(),
         ));
-        index++;
+        if (i < rowCounts[r]) index++;
       }
       if (r > 0) rows.add(const SizedBox(height: _gridGap));
       rows.add(Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards)));

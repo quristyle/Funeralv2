@@ -192,13 +192,17 @@ class EntranceGuideContent extends StatelessWidget {
     final rowCounts = entranceRowCounts(guideRooms.length, portrait: height > width);
     final scale = entranceCardScale(width: width, height: height, rowCounts: rowCounts, gap: _gridGap);
 
+    // 덜 든 줄도 가장 많이 든 줄과 같은 칸 수로 나눠 카드 폭을 맞추고, 남는 칸은 오른쪽을 비운다.
+    final cols = rowCounts.reduce(math.max);
     final rows = <Widget>[];
     var index = 0;
     for (var r = 0; r < rowCounts.length; r++) {
       final cards = <Widget>[];
-      for (var i = 0; i < rowCounts[r]; i++) {
+      for (var i = 0; i < cols; i++) {
         if (i > 0) cards.add(const SizedBox(width: _gridGap));
-        cards.add(Expanded(child: _buildRoomCard(guideRooms[index++], scale)));
+        cards.add(Expanded(
+          child: i < rowCounts[r] ? _buildRoomCard(guideRooms[index++], scale) : const SizedBox.shrink(),
+        ));
       }
       if (r > 0) rows.add(const SizedBox(height: _gridGap));
       rows.add(Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards)));

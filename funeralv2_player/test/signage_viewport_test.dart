@@ -487,6 +487,43 @@ void main() {
     }
   });
 
+  testWidgets('입구 종합 안내(ENTRANCE_GUIDE) 덜 든 줄도 카드 폭이 같고 남는 칸은 오른쪽을 비운다', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1.0;
+
+    Future<Map<int, Rect>> pump(Size size, String orientation, int count) async {
+      tester.view.physicalSize = size;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: EntranceGuideContent(
+            key: ValueKey('$orientation-$count'),
+            device: _makeDevice(deviceType: 'ENTRANCE_GUIDE', displayOrientation: orientation),
+            guideRooms: _makeGuideRooms(count: count),
+            currentTime: DateTime(2026, 7, 3, 14, 30, 0),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      return {for (var i = 1; i <= count; i++) i: tester.getRect(find.text('$i호실'))};
+    }
+
+    // 가로 7개 → 4,3. 아랫줄 세 장이 윗줄 칸에 그대로 선다(마지막 칸은 빈다).
+    var r = await pump(const Size(1920, 1080), 'LANDSCAPE', 7);
+    final pitch = r[2]!.left - r[1]!.left;
+    expect(r[5]!.top, greaterThan(r[1]!.top + 100), reason: '5호실은 아랫줄');
+    for (var i = 5; i <= 7; i++) {
+      expect(r[i]!.left, closeTo(r[i - 4]!.left, 1), reason: '$i호실이 ${i - 4}호실 바로 아래');
+    }
+    expect(r[6]!.left - r[5]!.left, closeTo(pitch, 1));
+
+    // 세로 5개 → 2,2,1. 마지막 한 장도 반 폭이다.
+    r = await pump(const Size(1080, 1920), 'PORTRAIT', 5);
+    expect(r[5]!.left, closeTo(r[1]!.left, 1));
+    expect(r[5]!.top, greaterThan(r[3]!.top + 100));
+    final colPitch = r[2]!.left - r[1]!.left;
+    expect(colPitch, lessThan(600), reason: '2칸 줄 — 마지막 줄이 늘어나지 않는다');
+  });
+
   testWidgets('입구 종합 안내(ENTRANCE_GUIDE) 세로형·긴 이름·빈 목록 상태에서도 넘치지 않는다', (tester) async {
     tester.view.physicalSize = const Size(320, 200);
     tester.view.devicePixelRatio = 1.0;

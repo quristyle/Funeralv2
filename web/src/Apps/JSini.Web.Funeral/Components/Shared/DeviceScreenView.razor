@@ -223,11 +223,13 @@
                 var cardH = (gridH - gap * (rowCounts.Count - 1)) / rowCounts.Count;
                 var bodyH = cardH - (30 * 1.2 + 24) * s - 36 * s;
                 var idx = 0;
+                // 덜 든 줄도 가장 많이 든 줄과 같은 칸 수로 나눠 카드 폭을 맞추고, 남는 칸은 오른쪽을 비운다.
+                var cols = rowCounts.Max();
+                var cardW = (gridW - gap * (cols - 1)) / cols;
+                var wide = cardW - 36 * s >= bodyH * 1.1;
                 <div class="fn-scred__ent-grid" style="--ent-s:@s.ToString("0.###", CultureInfo.InvariantCulture)">
                     @foreach (var cnt in rowCounts)
                     {
-                        var cardW = (gridW - gap * (cnt - 1)) / cnt;
-                        var wide = cardW - 36 * s >= bodyH * 1.1;
                         <div class="fn-scred__ent-row">
                             @foreach (var room in rooms.Skip(idx).Take(cnt))
                             {
@@ -273,6 +275,10 @@
                                         }
                                     </div>
                                 </div>
+                            }
+                            @for (var k = cnt; k < cols; k++)
+                            {
+                                <div class="fn-scred__ent-slot"></div>
                             }
                         </div>
                         idx += cnt;
@@ -330,20 +336,22 @@
                     var cardH = (gridH - gap * (rowCounts.Count - 1)) / rowCounts.Count;
                     var bodyH = cardH - (30 * 1.2 + 24) * s - 36 * s;
                     var idx = 0;
+                    var cols = rowCounts.Max();
+                    var cardW = (gridW - gap * (cols - 1)) / cols;
+                    var wide = cardW - 36 * s >= bodyH * 1.1;
                     <div class="fn-scred__ent-grid fn-scred__kiosk-grid" style="--ent-s:@s.ToString("0.###", CultureInfo.InvariantCulture)">
                         @foreach (var cnt in rowCounts)
                         {
-                            var cardW = (gridW - gap * (cnt - 1)) / cnt;
-                            var wide = cardW - 36 * s >= bodyH * 1.1;
                             <div class="fn-scred__ent-row">
-                                @for (var k = 0; k < cnt; k++, idx++)
+                                @for (var k = 0; k < cols; k++)
                                 {
-                                    if (idx >= page.Count)
+                                    var at = k < cnt ? idx++ : -1;
+                                    if (at < 0 || at >= page.Count)
                                     {
                                         <div class="fn-scred__ent-slot"></div>
                                         continue;
                                     }
-                                    var room = page[idx];
+                                    var room = page[at];
                                     var dec = room.DeceasedDetail;
                                     var occupied = dec is not null;
                                     var pUrl = DeceasedPhotoUrl(dec);
