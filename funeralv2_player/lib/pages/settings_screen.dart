@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import '../services/auth/device_auth.dart';
@@ -931,16 +932,8 @@ class SettingsContent extends StatelessWidget {
           ),
           stepButton(Icons.add_circle_outline, '크게', 1),
           SizedBox(
-            width: 72,
-            child: Text(
-              '$pct%',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: fontSize,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
+            width: 108,
+            child: _ScreenScaleInput(percent: pct, fontSize: fontSize),
           ),
           const SizedBox(width: 8),
           TextButton(
@@ -1609,6 +1602,87 @@ class SettingsContent extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 화면 비율 숫자 입력칸. 범위가 넓어(30~500) 막대·리모컨만으로는 멀리 옮기기 어렵다.
+/// 치는 동안은 반영하지 않고 확인(엔터)·칸을 떠날 때 범위로 잘라 저장한다 — 「3」을 치는
+/// 순간 30% 로 줄어 화면이 출렁이지 않게.
+class _ScreenScaleInput extends StatefulWidget {
+  const _ScreenScaleInput({required this.percent, required this.fontSize});
+
+  final int percent;
+  final double fontSize;
+
+  @override
+  State<_ScreenScaleInput> createState() => _ScreenScaleInputState();
+}
+
+class _ScreenScaleInputState extends State<_ScreenScaleInput> {
+  late final TextEditingController _controller =
+      TextEditingController(text: '${widget.percent}');
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus) _commit();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _ScreenScaleInput oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // 막대·단추로 바뀐 값은 치는 중이 아닐 때만 칸에 옮긴다.
+    if (!_focus.hasFocus && _controller.text != '${widget.percent}') {
+      _controller.text = '${widget.percent}';
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    final parsed = int.tryParse(_controller.text.trim());
+    final v = parsed == null
+        ? ScreenScaleService.percent.value
+        : ScreenScaleService.clampPercent(parsed);
+    _controller.text = '$v';
+    if (v != ScreenScaleService.percent.value) ScreenScaleService.setPercent(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      key: const ValueKey('screen_scale_input'),
+      controller: _controller,
+      focusNode: _focus,
+      keyboardType: TextInputType.number,
+      inputFormatters: [
+        FilteringTextInputFormatter.digitsOnly,
+        LengthLimitingTextInputFormatter(3),
+      ],
+      textAlign: TextAlign.right,
+      textInputAction: TextInputAction.done,
+      style: TextStyle(
+        color: Colors.white,
+        fontSize: widget.fontSize,
+        fontWeight: FontWeight.bold,
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        suffixText: '%',
+        suffixStyle: TextStyle(color: Colors.white70, fontSize: widget.fontSize),
+        border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+      ),
+      onSubmitted: (_) => _commit(),
     );
   }
 }

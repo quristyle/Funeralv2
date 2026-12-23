@@ -61,7 +61,7 @@ void main() {
   test('켜 둔 값은 다시 켜도 읽히고, 범위를 벗어난 값은 잘린다', () async {
     SharedPreferences.setMockInitialValues({
       ScreenScaleService.enabledKey: true,
-      ScreenScaleService.percentKey: 500,
+      ScreenScaleService.percentKey: 900,
     });
     await ScreenScaleService.load();
     expect(ScreenScaleService.enabled.value, isTrue);
@@ -172,6 +172,64 @@ void main() {
     await tester.tap(find.text('100%').last);
     await tester.pump();
     expect(ScreenScaleService.percent.value, 100);
+  });
+
+  testWidgets('범위는 30~500% 이고 끝값에서도 배율이 그대로 먹는다', (tester) async {
+    expect(ScreenScaleService.minPercent, 30);
+    expect(ScreenScaleService.maxPercent, 500);
+    await ScreenScaleService.setEnabled(true);
+    await ScreenScaleService.setPercent(500);
+    expect(ScreenScaleService.effectiveScale, closeTo(5.0, 1e-9));
+    await ScreenScaleService.setPercent(30);
+    expect(ScreenScaleService.effectiveScale, closeTo(0.3, 1e-9));
+    await ScreenScaleService.setPercent(10);
+    expect(ScreenScaleService.percent.value, 30);
+    await ScreenScaleService.setPercent(999);
+    expect(ScreenScaleService.percent.value, 500);
+  });
+
+  testWidgets('환경설정: 막대 옆 입력칸으로 값을 치면 확인할 때 범위로 잘라 저장한다', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await ScreenScaleService.setEnabled(true);
+
+    await tester.pumpWidget(_settings());
+    final input = find.byKey(const ValueKey('screen_scale_input'));
+    expect(input, findsOneWidget);
+    expect(tester.widget<TextField>(input).controller!.text, '100');
+
+    // 치는 동안에는 반영하지 않는다.
+    await tester.enterText(input, '3');
+    await tester.pump();
+    expect(ScreenScaleService.percent.value, 100);
+
+    await tester.enterText(input, '350');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(ScreenScaleService.percent.value, 350);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(ScreenScaleService.percentKey), 350);
+
+    await tester.enterText(input, '5');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(ScreenScaleService.percent.value, 30);
+    expect(tester.widget<TextField>(input).controller!.text, '30');
+
+    // 숫자가 아닌 글자는 들어가지 않고, 세 자리를 넘지 않는다.
+    await tester.enterText(input, '9999');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(ScreenScaleService.percent.value, 500);
+
+    // 막대·단추로 바꾼 값은 칸에도 옮겨진다.
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.tap(find.byTooltip('작게'));
+    await tester.pump();
+    expect(ScreenScaleService.percent.value, 499);
+    expect(tester.widget<TextField>(input).controller!.text, '499');
   });
 
   testWidgets('리모컨: 막대에서 좌·우는 값을 바꾼다', (tester) async {

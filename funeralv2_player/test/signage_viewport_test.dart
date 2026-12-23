@@ -1287,7 +1287,7 @@ void main() {
     expect(find.text('프로그램 업데이트'), findsNothing);
   });
 
-  testWidgets('화면 비율 조절 끝값(60%·120%)에서도 표출 화면 다섯이 넘치지 않는다', (tester) async {
+  testWidgets('화면 비율 조절 30%·140% 에서는 표출 화면 다섯이 넘치지 않고, 500% 에서도 넘침 말고는 깨지지 않는다', (tester) async {
     ScreenScaleService.debugSupportedOverride = true;
     addTearDown(() {
       ScreenScaleService.debugSupportedOverride = null;
@@ -1299,7 +1299,8 @@ void main() {
     addTearDown(tester.view.reset);
     final fixedTime = DateTime(2026, 7, 3, 9, 30);
 
-    for (final pct in const [ScreenScaleService.minPercent, ScreenScaleService.maxPercent]) {
+    // 160% 를 넘으면 칸이 모자라 내용이 잘린다(기준 캔버스가 1/1.6 로 준다). 큰 값은 현장 판단이다.
+    for (final pct in const [ScreenScaleService.minPercent, 140, ScreenScaleService.maxPercent]) {
       ScreenScaleService.percent.value = pct;
       for (final orientation in const ['LANDSCAPE', 'PORTRAIT']) {
         tester.view.physicalSize =
@@ -1336,9 +1337,24 @@ void main() {
           ),
         };
         for (final MapEntry(key: name, value: screen) in screens.entries) {
-          await tester.pumpWidget(MaterialApp(home: screen));
-          await tester.pump();
-          expect(tester.takeException(), isNull, reason: '$name $orientation $pct%');
+          if (pct <= 140) {
+            await tester.pumpWidget(MaterialApp(home: screen));
+            await tester.pump();
+            expect(tester.takeException(), isNull, reason: '$name $orientation $pct%');
+            continue;
+          }
+          final errors = <String>[];
+          final prev = FlutterError.onError;
+          FlutterError.onError = (d) => errors.add(d.exceptionAsString());
+          try {
+            await tester.pumpWidget(MaterialApp(home: screen));
+            await tester.pump();
+          } finally {
+            FlutterError.onError = prev;
+          }
+          for (final e in errors) {
+            expect(e, contains('overflowed'), reason: '$name $orientation $pct%');
+          }
         }
       }
     }

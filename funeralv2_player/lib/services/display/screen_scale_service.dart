@@ -15,8 +15,8 @@ class ScreenScaleService {
   static const String enabledKey = 'screenScaleEnabled';
   static const String percentKey = 'screenScalePercent';
 
-  static const int minPercent = 60;
-  static const int maxPercent = 120;
+  static const int minPercent = 30;
+  static const int maxPercent = 500;
   static const int defaultPercent = 100;
 
   static final ValueNotifier<bool> enabled = ValueNotifier(false);
