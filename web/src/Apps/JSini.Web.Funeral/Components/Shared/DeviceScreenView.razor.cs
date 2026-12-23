@@ -15,8 +15,11 @@ namespace JSini.Web.Funeral.Components.Shared;
 /// </summary>
 public partial class DeviceScreenView
 {
+    internal const string SourceDeceasedName = "DECEASED_NAME";
+    internal const string SourceChiefMourner = "CHIEF_MOURNER";
+
     private static readonly Regex RotationPattern = new(
-        @"(?:^|\s)rotation:(\d+)",
+        @"(?:^|\s)rotation:(-?\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly string[] KoreanWeekdays = ["일", "월", "화", "수", "목", "금", "토"];
@@ -37,6 +40,9 @@ public partial class DeviceScreenView
 
     /// <summary>장식·문구를 이 부품이 그릴지. 편집기는 손잡이 달린 제 것을 그리므로 끈다.</summary>
     [Parameter] public bool Items { get; set; } = true;
+
+    /// <summary>영정 화면의 고정 고인명·상주 층을 감출지. 편집기에서 고인명·상주를 직접 선택·편집 가능 항목으로 그릴 때 켠다.</summary>
+    [Parameter] public bool SuppressFixedInfo { get; set; }
 
     /// <summary>
     /// 사진이 비었을 때 점선 자리표를 그릴지. 플레이어는 레이어 자체를 안 그리므로 기본은 끔이고,
@@ -334,31 +340,69 @@ public partial class DeviceScreenView
             "right" => "flex-end",
             _ => "center",
         };
-        var bg = string.Equals(o.BackgroundColor, "transparent", StringComparison.OrdinalIgnoreCase)
-            ? "transparent"
-            : o.BackgroundColor;
 
         // 문구는 고정 성함·상주 층(z-index 150)보다 위다 — 플레이어가 그 차례로 그린다.
         return string.Format(
             CultureInfo.InvariantCulture,
-            "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg; font-size: {6:0.##}px; color: {7}; background-color: {8}; justify-content: {9}; text-align: {10}; font-weight: {11}; text-shadow: {12};",
+            "left: {0}%; top: {1}%; width: {2}%; height: {3}%; z-index: {4}; --fn-item-rot: {5}deg; font-size: {6:0.##}px; color: {7}; justify-content: {8}; text-align: {9}; font-weight: {10}; text-shadow: {11};",
             o.PositionLeft, o.PositionTop, o.Width, o.Height, 160 + o.SortOrder, ItemDegrees(o.Remark, attr),
-            fontPx, o.FontColor, bg, justify, o.TextAlign, o.FontWeight, TextShadowForColor(o.FontColor));
+            fontPx, o.FontColor, justify, o.TextAlign, o.FontWeight, TextShadowForColor(o.FontColor));
     }
 
     /// <inheritdoc cref="RibbonInnerStyle"/>
     internal static string OverlayInnerStyle(DeviceTextOverlay o, DeviceAttribute? attr)
     {
         var (cw, ch, _) = CanvasGeometry(attr);
-        return RotatedBoxStyle(
+        var rot = RotatedBoxStyle(
             ItemDegrees(o.Remark, attr), o.FlipHorizontal, o.FlipVertical,
             cw * o.Width / 100, ch * o.Height / 100);
+        var bg = string.Equals(o.BackgroundColor, "transparent", StringComparison.OrdinalIgnoreCase)
+                 || string.IsNullOrWhiteSpace(o.BackgroundColor)
+            ? "transparent"
+            : o.BackgroundColor;
+
+        return string.IsNullOrEmpty(rot)
+            ? $"background-color: {bg};"
+            : $"{rot} background-color: {bg};";
     }
 
     /// <summary>적은 글자를 그대로 쓰는 문구인가(아니면 고인 자료에서 끌어온다).</summary>
     internal static bool IsPlainText(DeviceTextOverlay o) =>
         string.IsNullOrWhiteSpace(o.SourceKind)
         || string.Equals(o.SourceKind, "TEXT", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsOverlayKind(DeviceTextOverlay o, string kind) =>
+        string.Equals(o.SourceKind, kind, StringComparison.OrdinalIgnoreCase);
+
+    internal static bool HasOverlayKind(IEnumerable<DeviceTextOverlay> overlays, string kind) =>
+        overlays.Any(o => IsOverlayKind(o, kind));
+
+    /// <summary>영정사진 장비에서는 영정사진 탭의 고인 이름·상주 연락처 사용 여부가 해당 오버레이 표출도 제어한다.</summary>
+    internal static bool IsOverlayVisible(DeviceTextOverlay o, DeviceAttribute? attr, string? deviceType)
+    {
+        if (!string.Equals(deviceType, "FUNERAL_PORTRAIT", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (IsOverlayKind(o, SourceDeceasedName))
+        {
+            return attr?.IsDeceasedNameVisible ?? true;
+        }
+
+        if (IsOverlayKind(o, SourceChiefMourner))
+        {
+            return attr?.IsFamilyContactVisible ?? false;
+        }
+
+        return true;
+    }
+
+    internal static bool ShouldShowFixedDeceasedName(DeviceAttribute? attr, IEnumerable<DeviceTextOverlay> overlays) =>
+        (attr?.IsDeceasedNameVisible ?? true) && !HasOverlayKind(overlays, SourceDeceasedName);
+
+    internal static bool ShouldShowFixedChiefMourner(DeviceAttribute? attr, IEnumerable<DeviceTextOverlay> overlays) =>
+        (attr?.IsFamilyContactVisible ?? false) && !HasOverlayKind(overlays, SourceChiefMourner);
 
     /// <summary>상주 이름. 요약 칸이 비면 상주 표시가 달린 사람에서 찾는다.</summary>
     internal static string? ChiefMournerName(DeceasedDetail? dec)
@@ -376,12 +420,22 @@ public partial class DeviceScreenView
         return dec.Mourners?.FirstOrDefault(m => m.IsChief && !string.IsNullOrWhiteSpace(m.Name))?.Name;
     }
 
-    /// <summary>문구에 실제로 찍히는 글자. 자료가 없으면 자리를 잡을 수 있게 이름표를 보인다.</summary>
+    /// <summary>플레이어 고정 층·오버레이와 한 글자도 다르지 않게 같은 표기를 만든다.</summary>
+    internal static string DeceasedNameText(string name) => $"故 {name} 魂靈";
+
+    /// <inheritdoc cref="DeceasedNameText"/>
+    internal static string ChiefMournerText(string name) => $"상주 : {name}";
+
+    /// <summary>문구에 실제로 찍히는 글자. 자료가 없으면 자리를 잡을 수 있게 견본 표기를 보인다.</summary>
     internal static string OverlayText(DeviceTextOverlay o, DeceasedDetail? deceased) =>
         (o.SourceKind ?? "TEXT").ToUpperInvariant() switch
         {
-            "DECEASED_NAME" => string.IsNullOrWhiteSpace(deceased?.Name) ? "고인 성함" : deceased!.Name,
-            "CHIEF_MOURNER" => ChiefMournerName(deceased) is { Length: > 0 } n ? n : "상주",
+            SourceDeceasedName => string.IsNullOrWhiteSpace(deceased?.Name)
+                ? DeceasedNameText("고인 성함")
+                : DeceasedNameText(deceased!.Name),
+            SourceChiefMourner => ChiefMournerName(deceased) is { Length: > 0 } n
+                ? ChiefMournerText(n)
+                : ChiefMournerText("상주"),
             _ => o.TextContent,
         };
 

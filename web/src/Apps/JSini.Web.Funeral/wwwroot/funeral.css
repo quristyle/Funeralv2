@@ -3949,6 +3949,25 @@ a.fn-device-card__name:focus-visible {
   white-space: nowrap;
 }
 
+.fn-scred__layer.is-dimmed {
+  opacity: 0.55;
+}
+
+.fn-scred__layer-badge {
+  flex: none;
+  padding: 0.05rem 0.28rem;
+  border-radius: 0.2rem;
+  background: color-mix(in srgb, var(--jsini-accent) 14%, transparent);
+  color: var(--jsini-accent);
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.fn-scred__layer-badge.is-off {
+  background: color-mix(in srgb, var(--jsini-text-muted) 16%, transparent);
+  color: var(--jsini-text-muted);
+}
+
 .fn-scred__layer-acts {
   flex: none;
   display: inline-flex;
@@ -4692,6 +4711,52 @@ a.fn-device-card__name:focus-visible {
 .fn-scred__handle--sw { bottom: calc(-5.5px * var(--fn-scred-inv-scale)); left: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nesw-resize; }
 .fn-scred__handle--se { bottom: calc(-5.5px * var(--fn-scred-inv-scale)); right: calc(-5.5px * var(--fn-scred-inv-scale)); cursor: nwse-resize; }
 
+.fn-scred__rotate-stem {
+  position: absolute;
+  left: 50%;
+  top: calc(-18px * var(--fn-scred-inv-scale));
+  width: calc(2px * var(--fn-scred-inv-scale));
+  height: calc(18px * var(--fn-scred-inv-scale));
+  transform: translateX(-50%);
+  background: #38bdf8;
+  pointer-events: none;
+  z-index: 9;
+}
+
+.fn-scred__item--overlay .fn-scred__rotate-stem {
+  background: #facc15;
+}
+
+.fn-scred__rotate-handle {
+  position: absolute;
+  left: 50%;
+  top: calc(-34px * var(--fn-scred-inv-scale));
+  width: calc(22px * var(--fn-scred-inv-scale));
+  height: calc(22px * var(--fn-scred-inv-scale));
+  transform: translateX(-50%);
+  border-radius: 50%;
+  border: calc(2px * var(--fn-scred-inv-scale)) solid #fff;
+  background: #2563eb;
+  color: #fff;
+  font-size: calc(13px * var(--fn-scred-inv-scale));
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  z-index: 10;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 45%);
+}
+
+.fn-scred__item--overlay .fn-scred__rotate-handle {
+  background: #ca8a04;
+}
+
+.fn-scred__item.is-dragging .fn-scred__rotate-handle {
+  cursor: grabbing;
+}
+
 /* ── 격자 · 중앙 맞춤선 · 드롭 힌트 · 실시간 HUD ── */
 
 .fn-scred__grid {
@@ -4874,6 +4939,49 @@ a.fn-device-card__name:focus-visible {
   border-color: var(--jsini-accent);
   background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
   color: var(--jsini-accent);
+}
+
+.fn-scred__rot-presets {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.2rem;
+}
+
+.fn-scred__rot-presets button {
+  padding: 0.2rem 0.1rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.fn-scred__rot-presets button:hover:not(:disabled) {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+}
+
+.fn-scred__rot-presets button.is-on {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 16%, transparent);
+  color: var(--jsini-accent);
+  font-weight: 700;
+}
+
+.fn-scred__rot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 74px;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.fn-scred__rot-slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--jsini-accent);
+  cursor: pointer;
 }
 
 .fn-scred__color {

@@ -145,6 +145,9 @@ class PortraitContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isPortrait = device.displayOrientation == 'PORTRAIT';
+    final overlays = effectiveTextOverlays(device, deceased);
+    final bool showFixedName = usesFixedDeceasedName(device, overlays);
+    final bool showFixedMourner = usesFixedChiefMourner(device, overlays);
 
     return SignageViewport(
       isPortrait: isPortrait,
@@ -158,10 +161,14 @@ class PortraitContent extends StatelessWidget {
           // [레이어 2] 화면 장식 레이어 (서버 연동 근조 리본 장식 등)
           _buildDecorationsLayer(device),
           // [레이어 3] 정보 레이아웃 레이어 (故 고인 성함 한자명 및 상주 명단 박스)
-          // 성함·상주 자리를 오버레이로 잡은 기기는 이 고정 레이어를 그리지 않는다.
-          if (usesFixedInfoLayer(effectiveTextOverlays(device, deceased)))
-            _buildUILayoutLayer(device),
-          // [레이어 4] 텍스트 오버레이 레이어 (원격 커스텀 텍스트 렌더러)
+          // 성함·상주를 각각 독립적으로 따져, 한쪽만 오버레이로 옮겨도 나머지 쪽은 유지된다.
+          if (showFixedName || showFixedMourner)
+            _buildUILayoutLayer(
+              device,
+              showName: showFixedName,
+              showMourner: showFixedMourner,
+            ),
+          // [레이어 4] 텍스트 오버레이 레이어 (원격 커스텀 텍스트 · 고인 성함 · 상주 렌더러)
           _buildTextOverlaysLayer(device),
         ],
       ),
@@ -174,45 +181,72 @@ class PortraitContent extends StatelessWidget {
   static String deceasedNameText(String name) => '故 $name 魂靈';
   static String chiefMournerText(String name) => '상주 : $name';
 
+  /// 상주 이름. 요약 칸(chiefMourner)이 비면 상주 목록에서 대표 상주를 찾는다(웹 편집기와 동일).
+  static String? chiefMournerName(DeceasedDto? deceased) {
+    if (deceased == null) return null;
+    final summary = deceased.chiefMourner;
+    if (summary != null && summary.trim().isNotEmpty) return summary;
+    for (final m in deceased.mourners) {
+      if (m.isChief && m.name != null && m.name!.trim().isNotEmpty) {
+        return m.name;
+      }
+    }
+    return null;
+  }
+
   /// 오버레이에 그릴 글자. 고인 성함·상주를 고른 오버레이는 값이 없으면(고인 미배정·상주 없음)
   /// null 을 돌려주고, 그 오버레이는 아예 그리지 않는다.
   static String? overlayText(DeviceTextOverlayDto overlay, DeceasedDto? deceased) {
-    switch (overlay.sourceKind) {
+    switch (overlay.sourceKind.toUpperCase()) {
       case 'DECEASED_NAME':
         final name = deceased?.name;
         return (name == null || name.isEmpty) ? null : deceasedNameText(name);
       case 'CHIEF_MOURNER':
-        final mourner = deceased?.chiefMourner;
+        final mourner = chiefMournerName(deceased);
         return (mourner == null || mourner.isEmpty) ? null : chiefMournerText(mourner);
       default:
         return overlay.textContent;
     }
   }
 
-  /// 성함·상주를 그리는 고정 레이어([_buildUILayoutLayer])를 그릴지 여부.
-  /// `TEXT` 가 아닌 오버레이가 하나라도 있으면 그 기기는 자리를 직접 잡은 것이라 고정 레이어를 접는다 —
-  /// 자리를 잡지 않은 기기는 오버레이가 있든 없든 예전과 같은 화면이 나온다.
+  /// 영정사진 탭의 고인 이름·상주 연락처 사용 여부를 오버레이 표출에도 동일하게 적용한다.
+  static bool isOverlayVisible(DeviceTextOverlayDto overlay, DeviceDto device) {
+    switch (overlay.sourceKind.toUpperCase()) {
+      case 'DECEASED_NAME':
+        return device.isDeceasedNameVisible;
+      case 'CHIEF_MOURNER':
+        return device.isFamilyContactVisible;
+      default:
+        return true;
+    }
+  }
+
+  static bool _hasOverlayKind(List<DeviceTextOverlayDto> overlays, String kind) =>
+      overlays.any((o) => o.sourceKind.toUpperCase() == kind);
+
+  /// 고정 고인 성함 표시 여부 — 사용 중이고 별도 DECEASED_NAME 오버레이가 없을 때만 고정 층으로 그린다.
+  static bool usesFixedDeceasedName(DeviceDto device, List<DeviceTextOverlayDto> overlays) =>
+      device.isDeceasedNameVisible && !_hasOverlayKind(overlays, 'DECEASED_NAME');
+
+  /// 고정 상주 정보 표시 여부 — 사용 중이고 별도 CHIEF_MOURNER 오버레이가 없을 때만 고정 층으로 그린다.
+  static bool usesFixedChiefMourner(DeviceDto device, List<DeviceTextOverlayDto> overlays) =>
+      device.isFamilyContactVisible && !_hasOverlayKind(overlays, 'CHIEF_MOURNER');
+
+  /// 성함·상주를 그리는 고정 레이어([_buildUILayoutLayer])를 온전히 쓰는지 여부.
   static bool usesFixedInfoLayer(List<DeviceTextOverlayDto> overlays) =>
-      !overlays.any((o) => o.sourceKind != 'TEXT');
+      !overlays.any((o) => o.sourceKind.toUpperCase() != 'TEXT');
 
   // --- 레이어별 세부 빌더 구현부 ---
 
   /// [레이어 4: 커스텀 텍스트 오버레이 렌더러]
   /// 서버 디렉토리 설정에서 내려온 텍스트 오버레이 객체들을 화면 가로세로 비율 좌표(%)에 맞추어 절대 좌표로 위치시킵니다.
-  /// 폰트 크기 비율, 글자 두께, 정렬, 배경색 및 가시성 개선을 위한 텍스트 음영(Shadow) 처리를 수행합니다.
+  /// 폰트 크기 비율, 글자 두께, 정렬, 배경색, 임의 각도 회전 및 가시성 개선을 위한 텍스트 음영(Shadow) 처리를 수행합니다.
   Widget _buildTextOverlaysLayer(DeviceDto dev) {
     final overlays = effectiveTextOverlays(dev, deceased);
     if (overlays.isEmpty) return const SizedBox();
 
     // 장비 물리 방향에 따른 베이스 회전 각도값 계산 (영정사진과 같은 기준이어야 겹친다)
-    int deviceTurns = 0;
-    switch (dev.portraitOrientation) {
-      case 'VERTICAL':
-      case 'VERTICAL_LEFT': deviceTurns = 3; break;
-      case 'VERTICAL_RIGHT': deviceTurns = 1; break;
-      case 'INVERTED': deviceTurns = 2; break;
-      default: deviceTurns = 0; break;
-    }
+    final int deviceDegrees = _portraitOrientationDegrees(dev.portraitOrientation);
 
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
@@ -220,19 +254,19 @@ class PortraitContent extends StatelessWidget {
 
       return Stack(
         children: overlays.map((text) {
+          if (!isOverlayVisible(text, dev)) return const SizedBox();
           final content = overlayText(text, deceased);
           if (content == null) return const SizedBox();
 
-          final itemTurns = (text.rotation / 90).round();
-          final finalTurns = (itemTurns + deviceTurns) % 4; // 아이템 고유 회전과 장비 기본 방향을 합산
+          final finalDegrees = ((text.rotation + deviceDegrees) % 360 + 360) % 360;
 
           return Positioned(
             left: width * text.positionLeft / 100,
             top: height * text.positionTop / 100,
             width: width * text.width / 100,
             height: height * text.height / 100,
-            child: rotatedWithFlip(
-              quarterTurns: finalTurns,
+            child: rotatedDegreesWithFlip(
+              degrees: finalDegrees,
               flipHorizontal: text.flipHorizontal,
               flipVertical: text.flipVertical,
               child: Container(
@@ -240,6 +274,7 @@ class PortraitContent extends StatelessWidget {
                 color: _parseColor(text.backgroundColor),
                 child: Text(
                   content,
+                  textAlign: _getTextAlign(text.textAlign),
                   style: TextStyle(
                     fontSize: width * (text.fontSize / 100), // 기준 캔버스 스케일에 맞춘 폰트 크기 계산
                     color: _parseColor(text.fontColor),
@@ -261,6 +296,20 @@ class PortraitContent extends StatelessWidget {
     });
   }
 
+  static int _portraitOrientationDegrees(String orientation) {
+    switch (orientation) {
+      case 'VERTICAL':
+      case 'VERTICAL_LEFT':
+        return 270;
+      case 'VERTICAL_RIGHT':
+        return 90;
+      case 'INVERTED':
+        return 180;
+      default:
+        return 0;
+    }
+  }
+
   /// [텍스트 정렬 매퍼]
   Alignment _getTextAlignment(String align) {
     switch (align.toLowerCase()) {
@@ -268,6 +317,16 @@ class PortraitContent extends StatelessWidget {
       case 'right': return Alignment.centerRight;
       case 'center':
       default: return Alignment.center;
+    }
+  }
+
+  /// [다중 행 텍스트 정렬 매퍼]
+  TextAlign _getTextAlign(String align) {
+    switch (align.toLowerCase()) {
+      case 'left': return TextAlign.left;
+      case 'right': return TextAlign.right;
+      case 'center':
+      default: return TextAlign.center;
     }
   }
 
@@ -300,14 +359,7 @@ class PortraitContent extends StatelessWidget {
       return const SizedBox();
     }
 
-    int deviceTurns = 0;
-    switch (dev.portraitOrientation) {
-      case 'VERTICAL':
-      case 'VERTICAL_LEFT': deviceTurns = 3; break;
-      case 'VERTICAL_RIGHT': deviceTurns = 1; break;
-      case 'INVERTED': deviceTurns = 2; break;
-      default: deviceTurns = 0; break;
-    }
+    final int deviceDegrees = _portraitOrientationDegrees(dev.portraitOrientation);
 
     return LayoutBuilder(builder: (context, constraints) {
       final width = constraints.maxWidth;
@@ -318,16 +370,15 @@ class PortraitContent extends StatelessWidget {
           if (ribbon.mediaSourceUrl == null) return const SizedBox();
 
           final String? localPath = ribbonPaths[ribbon.id];
-          final itemTurns = (ribbon.rotation / 90).round();
-          final finalTurns = (itemTurns + deviceTurns) % 4;
+          final finalDegrees = ((ribbon.rotation + deviceDegrees) % 360 + 360) % 360;
 
           return Positioned(
             left: width * ribbon.positionLeft / 100,
             top: height * ribbon.positionTop / 100,
             width: width * ribbon.width / 100,
             height: height * ribbon.height / 100,
-            child: rotatedWithFlip(
-              quarterTurns: finalTurns,
+            child: rotatedDegreesWithFlip(
+              degrees: finalDegrees,
               flipHorizontal: ribbon.flipHorizontal,
               flipVertical: ribbon.flipVertical,
               child: _buildDynamicImage(localPath, ribbon.mediaSourceUrl!),
@@ -463,22 +514,31 @@ class PortraitContent extends StatelessWidget {
   }
 
   /// [레이어 3: 성함 및 상주 정보 UI 레이아웃 분기]
-  Widget _buildUILayoutLayer(DeviceDto dev) {
+  Widget _buildUILayoutLayer(
+    DeviceDto dev, {
+    required bool showName,
+    required bool showMourner,
+  }) {
     final bool isMonitorVertical = dev.displayOrientation == 'PORTRAIT';
     if (isMonitorVertical) {
-      return _buildVerticalUILayout(dev, infoAtBottom: true);
+      return _buildVerticalUILayout(dev, infoAtBottom: true, showName: showName, showMourner: showMourner);
     } else {
-      return _buildHorizontalUILayout(dev, infoAtLeft: false);
+      return _buildHorizontalUILayout(dev, infoAtLeft: false, showName: showName, showMourner: showMourner);
     }
   }
 
   /// [가로 모니터용 성함 및 상주 정보 빌더]
-  Widget _buildHorizontalUILayout(DeviceDto dev, {required bool infoAtLeft}) {
+  Widget _buildHorizontalUILayout(
+    DeviceDto dev, {
+    required bool infoAtLeft,
+    required bool showName,
+    required bool showMourner,
+  }) {
     final dec = deceased;
     final spacer = const Expanded(flex: 1, child: SizedBox());
     final infoWidget = Expanded(
       flex: 1,
-      child: _buildDeceasedInfo(dev, dec, isHorizontal: true),
+      child: _buildDeceasedInfo(dev, dec, isHorizontal: true, showName: showName, showMourner: showMourner),
     );
 
     return Positioned.fill(
@@ -494,12 +554,17 @@ class PortraitContent extends StatelessWidget {
   }
 
   /// [세로 모니터용 성함 및 상주 정보 빌더]
-  Widget _buildVerticalUILayout(DeviceDto dev, {required bool infoAtBottom}) {
+  Widget _buildVerticalUILayout(
+    DeviceDto dev, {
+    required bool infoAtBottom,
+    required bool showName,
+    required bool showMourner,
+  }) {
     final dec = deceased;
     final spacer = const Expanded(flex: 2, child: SizedBox());
     final infoWidget = Expanded(
       flex: 3,
-      child: _buildDeceasedInfo(dev, dec, isHorizontal: false),
+      child: _buildDeceasedInfo(dev, dec, isHorizontal: false, showName: showName, showMourner: showMourner),
     );
 
     return Positioned.fill(
@@ -516,13 +581,20 @@ class PortraitContent extends StatelessWidget {
   }
 
   /// [고인 인적 정보 한자 텍스트 생성]
-  Widget _buildDeceasedInfo(DeviceDto dev, DeceasedDto? dec, {required bool isHorizontal}) {
+  Widget _buildDeceasedInfo(
+    DeviceDto dev,
+    DeceasedDto? dec, {
+    required bool isHorizontal,
+    required bool showName,
+    required bool showMourner,
+  }) {
     if (dec == null) return const SizedBox();
+    final mourner = chiefMournerName(dec);
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: isHorizontal ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
-        if (dev.isDeceasedNameVisible)
+        if (showName)
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: isHorizontal ? Alignment.centerLeft : Alignment.center,
@@ -536,10 +608,11 @@ class PortraitContent extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 24),
-        if (dev.isFamilyContactVisible && dec.chiefMourner != null)
+        if (showName && showMourner && mourner != null)
+          const SizedBox(height: 24),
+        if (showMourner && mourner != null)
           Flexible(
-            child: _buildChiefMournerBox(dec.chiefMourner!, isHorizontal ? 36 : 28, 16, 24, 48),
+            child: _buildChiefMournerBox(mourner, isHorizontal ? 36 : 28, 16, 24, 48),
           ),
       ],
     );

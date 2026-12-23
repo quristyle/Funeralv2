@@ -21,7 +21,22 @@
             {
                 <span class="jsini-badge">견본 표시 중</span>
             }
-            <span class="fn-scred__counts">장식 <b>@_ribbons.Count</b> · 문구 <b>@_overlays.Count</b></span>
+            <span class="fn-scred__counts">장식 <b>@_ribbons.Count</b> · 문구 <b>@SidebarOverlays.Count</b></span>
+            @if (IsPortraitDevice)
+            {
+                <button type="button"
+                        class="fn-scred__chip @(IsSourceSelected(SourceDeceasedName) ? "is-on" : string.Empty)"
+                        title="@(IsDeceasedNameVisible ? "고인 성함 선택·위치/회전/색상 편집" : "고인 이름 표시를 켜고 편집")"
+                        @onclick="@(() => SelectOrCreateSourceOverlayAsync(SourceDeceasedName))">
+                    고인 성함@(IsDeceasedNameVisible ? string.Empty : " (꺼짐)")
+                </button>
+                <button type="button"
+                        class="fn-scred__chip @(IsSourceSelected(SourceChiefMourner) ? "is-on" : string.Empty)"
+                        title="@(IsFamilyContactVisible ? "상주 정보 선택·위치/회전/색상 편집" : "상주 연락처 표시를 켜고 편집")"
+                        @onclick="@(() => SelectOrCreateSourceOverlayAsync(SourceChiefMourner))">
+                    상주 정보@(IsFamilyContactVisible ? string.Empty : " (꺼짐)")
+                </button>
+            }
         </div>
 
         <div class="fn-scred__bar-tools">
@@ -66,7 +81,7 @@
                         aria-selected="@(_paletteTab == "text")"
                         class="fn-scred__ptab @(_paletteTab == "text" ? "is-on" : string.Empty)"
                         @onclick="@(() => _paletteTab = "text")">
-                    문구 (@_overlays.Count)
+                    문구 (@SidebarOverlays.Count)
                 </button>
             </div>
 
@@ -184,42 +199,60 @@
                             <DxButton Text="문구 삽입" RenderStyle="ButtonRenderStyle.Primary"
                                       CssClass="fn-scred__fullbtn" Click="@AddTextOverlayAsync" />
 
-                            @* 고인 자료에서 글자가 오는 문구. 적는 칸 없이 종류만 다르게 꽂는다. *@
+                            @* 고인 자료에서 글자가 오는 문구. 적는 칸 없이 종류만 다르게 꽂거나 바로 선택한다. *@
                             <div class="fn-scred__srcbtns">
                                 <button type="button" class="fn-scred__chip"
                                         title="배정된 고인의 성함이 자동으로 찍힙니다"
-                                        @onclick="@(() => AddSourceOverlayAsync(SourceDeceasedName))">
+                                        @onclick="@(() => SelectOrCreateSourceOverlayAsync(SourceDeceasedName))">
                                     + 고인 성함
                                 </button>
                                 <button type="button" class="fn-scred__chip"
                                         title="배정된 고인의 상주 이름이 자동으로 찍힙니다"
-                                        @onclick="@(() => AddSourceOverlayAsync(SourceChiefMourner))">
+                                        @onclick="@(() => SelectOrCreateSourceOverlayAsync(SourceChiefMourner))">
                                     + 상주
                                 </button>
                             </div>
                         </div>
                     }
 
-                    @if (_overlays.Count > 0)
+                    @{
+                        var sidebarItems = SidebarOverlays;
+                    }
+                    @if (sidebarItems.Count > 0)
                     {
                         <div class="fn-scred__layers">
-                            <div class="fn-scred__layers-title">배치된 문구 (@_overlays.Count)</div>
-                            @for (var i = 0; i < _overlays.Count; i++)
+                            <div class="fn-scred__layers-title">배치된 문구 (@sidebarItems.Count)</div>
+                            @for (var i = 0; i < sidebarItems.Count; i++)
                             {
-                                var o = _overlays[i];
+                                var o = sidebarItems[i];
+                                var isVirtual = IsVirtualOverlay(o);
+                                var isHidden = !DeviceScreenView.IsOverlayVisible(o, Attribute, Device.DeviceType);
                                 var isSel = _selectedType == "overlay" && string.Equals(_selectedId, o.Id, StringComparison.Ordinal);
-                                <div class="fn-scred__layer @(isSel ? "is-selected" : string.Empty)"
+                                var savedIdx = isVirtual ? -1 : _overlays.IndexOf(o);
+                                <div class="fn-scred__layer @(isSel ? "is-selected" : string.Empty) @(isHidden ? "is-dimmed" : string.Empty)"
                                      @onclick="@(() => SelectItem("overlay", o.Id))">
                                     <span class="fn-scred__layer-tag">@(IsPlainText(o) ? "T" : "故")</span>
                                     <span class="fn-scred__layer-name">@OverlayLabel(o)</span>
+                                    @if (isVirtual)
+                                    {
+                                        <span class="fn-scred__layer-badge">기본</span>
+                                    }
+                                    else if (isHidden)
+                                    {
+                                        <span class="fn-scred__layer-badge is-off">숨김</span>
+                                    }
                                     @if (CanEdit)
                                     {
                                         <span class="fn-scred__layer-acts" @onclick:stopPropagation="true">
-                                            <button type="button" title="뒤로" disabled="@(i == 0)"
-                                                    @onclick="@(() => MoveOverlayOrderAsync(o, -1))">↓</button>
-                                            <button type="button" title="앞으로" disabled="@(i == _overlays.Count - 1)"
-                                                    @onclick="@(() => MoveOverlayOrderAsync(o, 1))">↑</button>
-                                            <button type="button" class="is-del" title="제거"
+                                            @if (!isVirtual)
+                                            {
+                                                <button type="button" title="뒤로" disabled="@(savedIdx <= 0)"
+                                                        @onclick="@(() => MoveOverlayOrderAsync(o, -1))">↓</button>
+                                                <button type="button" title="앞으로" disabled="@(savedIdx < 0 || savedIdx >= _overlays.Count - 1)"
+                                                        @onclick="@(() => MoveOverlayOrderAsync(o, 1))">↑</button>
+                                            }
+                                            <button type="button" class="is-del"
+                                                    title="@(isVirtual ? "표시 끄기" : (!IsPlainText(o) && IsPortraitDevice ? "기본 위치로 복원" : "제거"))"
                                                     @onclick="@(() => RemoveOverlayAsync(o))">×</button>
                                         </span>
                                     }
@@ -248,23 +281,25 @@
                             <div class="fn-scred__canvas @(_previewOnly ? "is-preview-only" : string.Empty)"
                                  style="@CanvasStyle()"
                                  data-editable="@(CanEdit ? "true" : "false")"
+                                 data-device-rot="@DeviceScreenView.OrientationDegrees(Attribute?.PortraitOrientation)"
                                  @onclick="ClearSelection">
 
                                 @* [배경 영상 · 장비 유형별 화면 본문] 미리보기 카드와 같은 부품으로 그린다.
                                    장식·문구는 손잡이가 달려야 하므로 Items 를 끄고 아래에서 따로 그린다.
-                                   그래도 Overlays 는 넘긴다 — 성함·상주 문구가 있으면 고정 층을 접어야 한다. *@
+                                   영정사진 장비는 고인 성함·상주도 직접 선택·이동·회전·색상 변경 가능하도록 아래에서 그리므로 SuppressFixedInfo 를 켠다. *@
                                 <DeviceScreenView Device="@Device" Attribute="@Attribute"
                                                   Backgrounds="@Backgrounds" Videos="@Videos"
                                                   Deceased="@EffectiveDeceased" GuideRooms="@EffectiveGuideRooms"
                                                   Overlays="@_overlays"
-                                                  Items="false" ShowPlaceholder="true" PlayVideo="true" />
+                                                  Items="false" SuppressFixedInfo="@IsPortraitDevice" ShowPlaceholder="true" PlayVideo="true" />
 
                                 @* [편집 가능 레이어: 장식(리본)] *@
                                 @foreach (var ribbon in _ribbons)
                                 {
                                     var isSel = !_previewOnly && _selectedType == "ribbon" && string.Equals(_selectedId, ribbon.Id, StringComparison.Ordinal);
                                     var imgUrl = RibbonImageUrl(ribbon);
-                                    <div class="fn-scred__item fn-scred__item--ribbon @(isSel ? "is-selected" : string.Empty)"
+                                    <div @key="ribbon.Id"
+                                         class="fn-scred__item fn-scred__item--ribbon @(isSel ? "is-selected" : string.Empty)"
                                          data-scred-item="true"
                                          data-scred-type="ribbon"
                                          data-scred-id="@ribbon.Id"
@@ -272,6 +307,7 @@
                                          data-top="@ribbon.PositionTop.ToString(CultureInfo.InvariantCulture)"
                                          data-width="@ribbon.Width.ToString(CultureInfo.InvariantCulture)"
                                          data-height="@ribbon.Height.ToString(CultureInfo.InvariantCulture)"
+                                         data-rot="@ParseRotation(ribbon.Remark)"
                                          style="@RibbonItemStyle(ribbon)"
                                          @onclick:stopPropagation="true"
                                          @onclick="@(() => { if (!_previewOnly) SelectItem("ribbon", ribbon.Id); })">
@@ -288,6 +324,8 @@
 
                                         @if (isSel && CanEdit)
                                         {
+                                            <span class="fn-scred__rotate-stem" aria-hidden="true"></span>
+                                            <span class="fn-scred__rotate-handle" data-scred-rotate="true" title="끌어서 회전 (Shift: 15° 단위)">↻</span>
                                             <button type="button" class="fn-scred__del" data-scred-action="delete"
                                                     title="제거" aria-label="장식 제거"
                                                     @onclick:stopPropagation="true"
@@ -300,11 +338,13 @@
                                     </div>
                                 }
 
-                                @* [편집 가능 레이어: 문구(텍스트 오버레이)] *@
-                                @foreach (var overlay in _overlays)
+                                @* [편집 가능 레이어: 문구 · 고인 성함 · 상주 정보] *@
+                                @foreach (var overlay in CanvasOverlays)
                                 {
                                     var isSel = !_previewOnly && _selectedType == "overlay" && string.Equals(_selectedId, overlay.Id, StringComparison.Ordinal);
-                                    <div class="fn-scred__item fn-scred__item--overlay @(isSel ? "is-selected" : string.Empty)"
+                                    var isVirtual = IsVirtualOverlay(overlay);
+                                    <div @key="overlay.Id"
+                                         class="fn-scred__item fn-scred__item--overlay @(isSel ? "is-selected" : string.Empty)"
                                          data-scred-item="true"
                                          data-scred-type="overlay"
                                          data-scred-id="@overlay.Id"
@@ -312,6 +352,7 @@
                                          data-top="@overlay.PositionTop.ToString(CultureInfo.InvariantCulture)"
                                          data-width="@overlay.Width.ToString(CultureInfo.InvariantCulture)"
                                          data-height="@overlay.Height.ToString(CultureInfo.InvariantCulture)"
+                                         data-rot="@ParseRotation(overlay.Remark)"
                                          style="@OverlayItemStyle(overlay)"
                                          @onclick:stopPropagation="true"
                                          @onclick="@(() => { if (!_previewOnly) SelectItem("overlay", overlay.Id); })">
@@ -321,8 +362,11 @@
 
                                         @if (isSel && CanEdit)
                                         {
+                                            <span class="fn-scred__rotate-stem" aria-hidden="true"></span>
+                                            <span class="fn-scred__rotate-handle" data-scred-rotate="true" title="끌어서 회전 (Shift: 15° 단위)">↻</span>
                                             <button type="button" class="fn-scred__del" data-scred-action="delete"
-                                                    title="제거" aria-label="문구 제거"
+                                                    title="@(isVirtual ? "표시 끄기" : "제거")"
+                                                    aria-label="@(isVirtual ? "표시 끄기" : "문구 제거")"
                                                     @onclick:stopPropagation="true"
                                                     @onclick="@(() => RemoveOverlayAsync(overlay))">×</button>
                                             <span class="fn-scred__handle fn-scred__handle--nw" data-scred-handle="nw"></span>
@@ -351,7 +395,7 @@
             </div>
 
             <div class="fn-scred__hint">
-                장식을 왼쪽에서 끌어다 놓거나 <b>+</b> 버튼으로 삽입하세요. 선택한 항목은 드래그·모서리 조절·방향키(Shift=2%)·Delete 로 편집할 수 있습니다.
+                고인 성함·상주·장식·문구를 클릭해 드래그·모서리 크기 조절·상단 <b>↻</b> 손잡이 회전·방향키(Shift=2%)·Delete 로 편집하세요.
             </div>
         </section>
 
@@ -424,13 +468,29 @@
                     </div>
 
                     <div class="fn-scred__field">
-                        <label>회전 각도</label>
-                        <DxComboBox Data="@RotationOptions"
-                                    TextFieldName="@nameof(RotationOption.Name)"
-                                    ValueFieldName="@nameof(RotationOption.Degrees)"
-                                    Value="@srRot"
-                                    ValueChanged="@((int v) => SetRibbonRotationAsync(sr, v))"
-                                    Enabled="@CanEdit" />
+                        <label>회전 각도 (°)</label>
+                        <div class="fn-scred__rot-presets">
+                            <button type="button" title="90° 왼쪽 회전" disabled="@(!CanEdit)"
+                                    @onclick="@(() => StepRibbonRotationAsync(sr, -90))">↺</button>
+                            @foreach (var opt in RotationOptions)
+                            {
+                                <button type="button"
+                                        class="@(srRot == opt.Degrees ? "is-on" : string.Empty)"
+                                        disabled="@(!CanEdit)"
+                                        @onclick="@(() => SetRibbonRotationAsync(sr, opt.Degrees))">@(opt.Degrees)°</button>
+                            }
+                            <button type="button" title="90° 오른쪽 회전" disabled="@(!CanEdit)"
+                                    @onclick="@(() => StepRibbonRotationAsync(sr, 90))">↻</button>
+                        </div>
+                        <div class="fn-scred__rot-row">
+                            <input type="range" class="fn-scred__rot-slider" min="0" max="359" value="@srRot"
+                                   disabled="@(!CanEdit)"
+                                   @oninput="@((ChangeEventArgs e) => SetRibbonRotationFromInputAsync(sr, e.Value?.ToString(), debounce: true))"
+                                   @onchange="@((ChangeEventArgs e) => SetRibbonRotationFromInputAsync(sr, e.Value?.ToString(), debounce: false))" />
+                            <DxSpinEdit Value="@srRot"
+                                        ValueChanged="@((int v) => SetRibbonRotationAsync(sr, v))"
+                                        MinValue="0" MaxValue="359" Increment="1" Enabled="@CanEdit" />
+                        </div>
                     </div>
 
                     <div class="fn-scred__field-row">
@@ -460,14 +520,22 @@
             else if (SelectedOverlay is { } so)
             {
                 var soRot = ParseRotation(so.Remark);
+                var soIsVirtual = IsVirtualOverlay(so);
                 var isBgTransparent = string.Equals(so.BackgroundColor, "transparent", StringComparison.OrdinalIgnoreCase);
                 <div class="fn-scred__insp-head">
                     <strong>@(IsPlainText(so) ? "문구 속성" : $"{OverlayKindName(so)} 속성")</strong>
                     @if (CanEdit)
                     {
                         <div class="fn-scred__insp-acts">
-                            <button type="button" class="fn-scred__mini-btn" title="복제" @onclick="DuplicateSelectedAsync">복제</button>
-                            <button type="button" class="fn-scred__mini-btn is-del" title="제거" @onclick="@(() => RemoveOverlayAsync(so))">제거</button>
+                            @if (IsPlainText(so))
+                            {
+                                <button type="button" class="fn-scred__mini-btn" title="복제" @onclick="DuplicateSelectedAsync">복제</button>
+                                <button type="button" class="fn-scred__mini-btn is-del" title="제거" @onclick="@(() => RemoveOverlayAsync(so))">제거</button>
+                            }
+                            else if (!soIsVirtual)
+                            {
+                                <button type="button" class="fn-scred__mini-btn is-del" title="기본 위치로 되돌립니다" @onclick="@(() => RemoveOverlayAsync(so))">초기화</button>
+                            }
                         </div>
                     }
                 </div>
@@ -490,6 +558,18 @@
                             <label>문구 내용</label>
                             <p class="fn-note">@OverlayKindHint(so)</p>
                         </div>
+                        @if (IsPortraitDevice)
+                        {
+                            var isNameKind = DeviceScreenView.IsOverlayKind(so, SourceDeceasedName);
+                            var isVisibleNow = isNameKind ? IsDeceasedNameVisible : IsFamilyContactVisible;
+                            <div class="fn-scred__field">
+                                <label>@(isNameKind ? "고인 이름 표시 (영정사진 탭 연동)" : "상주 연락처 표시 (영정사진 탭 연동)")</label>
+                                <DxCheckBox CheckType="CheckType.Switch"
+                                            Checked="@isVisibleNow"
+                                            CheckedChanged="@((bool v) => ToggleSourceVisibilityAsync(so.SourceKind, v))"
+                                            Enabled="@CanEdit">@(isVisibleNow ? "표시" : "숨김")</DxCheckBox>
+                            </div>
+                        }
                     }
 
                     <div class="fn-scred__field">
@@ -586,13 +666,29 @@
                     </div>
 
                     <div class="fn-scred__field">
-                        <label>회전 각도</label>
-                        <DxComboBox Data="@RotationOptions"
-                                    TextFieldName="@nameof(RotationOption.Name)"
-                                    ValueFieldName="@nameof(RotationOption.Degrees)"
-                                    Value="@soRot"
-                                    ValueChanged="@((int v) => SetOverlayRotationAsync(so, v))"
-                                    Enabled="@CanEdit" />
+                        <label>회전 각도 (°)</label>
+                        <div class="fn-scred__rot-presets">
+                            <button type="button" title="90° 왼쪽 회전" disabled="@(!CanEdit)"
+                                    @onclick="@(() => StepOverlayRotationAsync(so, -90))">↺</button>
+                            @foreach (var opt in RotationOptions)
+                            {
+                                <button type="button"
+                                        class="@(soRot == opt.Degrees ? "is-on" : string.Empty)"
+                                        disabled="@(!CanEdit)"
+                                        @onclick="@(() => SetOverlayRotationAsync(so, opt.Degrees))">@(opt.Degrees)°</button>
+                            }
+                            <button type="button" title="90° 오른쪽 회전" disabled="@(!CanEdit)"
+                                    @onclick="@(() => StepOverlayRotationAsync(so, 90))">↻</button>
+                        </div>
+                        <div class="fn-scred__rot-row">
+                            <input type="range" class="fn-scred__rot-slider" min="0" max="359" value="@soRot"
+                                   disabled="@(!CanEdit)"
+                                   @oninput="@((ChangeEventArgs e) => SetOverlayRotationFromInputAsync(so, e.Value?.ToString(), debounce: true))"
+                                   @onchange="@((ChangeEventArgs e) => SetOverlayRotationFromInputAsync(so, e.Value?.ToString(), debounce: false))" />
+                            <DxSpinEdit Value="@soRot"
+                                        ValueChanged="@((int v) => SetOverlayRotationAsync(so, v))"
+                                        MinValue="0" MaxValue="359" Increment="1" Enabled="@CanEdit" />
+                        </div>
                     </div>
 
                     <div class="fn-scred__field-row">

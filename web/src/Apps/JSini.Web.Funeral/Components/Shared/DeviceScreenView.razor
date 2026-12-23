@@ -61,11 +61,14 @@
 
     @foreach (var overlay in Overlays)
     {
-        <div class="fn-scred__item fn-scred__item--overlay" style="@OverlayItemStyle(overlay, Attribute)">
-            <div class="fn-scred__item-inner fn-scred__overlay-inner" style="@OverlayInnerStyle(overlay, Attribute)">
-                <span>@OverlayText(overlay, Deceased)</span>
+        @if (IsOverlayVisible(overlay, Attribute, Device.DeviceType))
+        {
+            <div class="fn-scred__item fn-scred__item--overlay" style="@OverlayItemStyle(overlay, Attribute)">
+                <div class="fn-scred__item-inner fn-scred__overlay-inner" style="@OverlayInnerStyle(overlay, Attribute)">
+                    <span>@OverlayText(overlay, Deceased)</span>
+                </div>
             </div>
-        </div>
+        }
     }
 }
 
@@ -78,10 +81,10 @@
         var photoUrl = DeceasedPhotoUrl(dec);
         var showPhoto = Attribute?.IsMemorialPhotoEnabled ?? true;
 
-        // 성함·상주를 문구로 얹은 화면은 그 문구가 정본이다 — 고정 층을 함께 그리면 두 벌이 겹친다.
-        var pinnedByOverlay = Overlays.Any(o => !IsPlainText(o));
-        var showName = (Attribute?.IsDeceasedNameVisible ?? true) && !pinnedByOverlay;
-        var showFamily = (Attribute?.IsFamilyContactVisible ?? false) && !pinnedByOverlay;
+        // 성함·상주를 문구로 얹은 화면은 그 문구가 정본이다 — 종류별로 따로 따져 한쪽만 옮겨도 다른 쪽이 사라지지 않게 한다.
+        // 편집기는 고인 성함·상주를 직접 편집 가능 항목으로 그리므로 SuppressFixedInfo 로 중복을 막는다.
+        var showName = !SuppressFixedInfo && ShouldShowFixedDeceasedName(Attribute, Overlays);
+        var showFamily = !SuppressFixedInfo && ShouldShowFixedChiefMourner(Attribute, Overlays);
 
         @* [레이어 0] 배경 스킨 이미지 *@
         @if (!string.IsNullOrEmpty(bgUrl))

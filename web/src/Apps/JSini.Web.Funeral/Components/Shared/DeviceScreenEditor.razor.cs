@@ -20,11 +20,13 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     private const string JsModulePath = "./_content/JSini.Web.Funeral/js/device-screen-editor.js";
 
     private static readonly Regex RotationPattern = new(
-        @"(?:^|\s)rotation:(\d+)",
+        @"(?:^|\s)rotation:(-?\d+)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private const string SourceDeceasedName = "DECEASED_NAME";
-    private const string SourceChiefMourner = "CHIEF_MOURNER";
+    private const string SourceDeceasedName = DeviceScreenView.SourceDeceasedName;
+    private const string SourceChiefMourner = DeviceScreenView.SourceChiefMourner;
+    internal const string DefaultDeceasedNameId = "default-deceased-name";
+    internal const string DefaultChiefMournerId = "default-chief-mourner";
 
     private sealed record Option(string Code, string Name);
     private sealed record RotationOption(int Degrees, string Name);
@@ -82,6 +84,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     /// <summary>동작·장식 탭에서 저장했을 때 다시 읽기 위한 세대 번호.</summary>
     [Parameter] public int SyncVersion { get; set; }
 
+    /// <summary>편집 탭에서 고인 이름·상주 연락처 표시 여부를 바꿀 때 상위 기기 상세 판의 속성 저장 경로를 부른다.</summary>
+    [Parameter] public EventCallback<Action<DeviceAttribute>> OnAttributeChangeRequested { get; set; }
+
     /// <summary>편집 탭에서 저장이 끝나면 상위 화면에 알려 다른 탭을 맞춘다.</summary>
     [Parameter] public EventCallback OnSaved { get; set; }
 
@@ -103,6 +108,12 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     private List<DeviceRibbon> _ribbons = [];
     private List<DeviceTextOverlay> _overlays = [];
     private IReadOnlyList<MediaSource> _decorations = [];
+
+    // 영정사진 탭에서 고인 이름·상주 연락처를 켰지만 아직 편집기로 자리를 옮기지 않은 경우,
+    // 캔버스에서 바로 클릭·드래그·회전·색상 편집할 수 있도록 기본 위치의 가상 항목을 세워 둔다.
+    private DeviceTextOverlay? _virtualDeceasedName;
+    private DeviceTextOverlay? _virtualChiefMourner;
+    private string? _virtualSignature;
 
     private string? _savedRibbonsSnapshot;
     private string? _savedOverlaysSnapshot;
@@ -135,6 +146,12 @@ public partial class DeviceScreenEditor : IAsyncDisposable
     private bool IsPortrait =>
         string.Equals(Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
 
+    private bool IsPortraitDevice =>
+        string.Equals(Device.DeviceType, "FUNERAL_PORTRAIT", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsDeceasedNameVisible => Attribute?.IsDeceasedNameVisible ?? true;
+    private bool IsFamilyContactVisible => Attribute?.IsFamilyContactVisible ?? false;
+
     private int DesignWidth => IsPortrait ? 1080 : 1920;
     private int DesignHeight => IsPortrait ? 1920 : 1080;
 
@@ -145,15 +162,190 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         || (_savedOverlaysSnapshot is not null
             && !string.Equals(BuildOverlaysSnapshot(), _savedOverlaysSnapshot, StringComparison.Ordinal));
 
+    internal static bool IsVirtualOverlay(DeviceTextOverlay o) =>
+        string.Equals(o.Id, DefaultDeceasedNameId, StringComparison.Ordinal)
+        || string.Equals(o.Id, DefaultChiefMournerId, StringComparison.Ordinal);
+
+    /// <summary>영정사진 화면에서 고인 성함·상주 정보의 기본 자리·크기·스타일을 만든다.</summary>
+    internal static DeviceTextOverlay BuildDefaultSourceOverlay(string deviceId, string sourceKind, bool isPortrait)
+    {
+        var isName = string.Equals(sourceKind, SourceDeceasedName, StringComparison.OrdinalIgnoreCase);
+        return new DeviceTextOverlay
+        {
+            Id = isName ? DefaultDeceasedNameId : DefaultChiefMournerId,
+            DeviceId = deviceId,
+            SourceKind = isName ? SourceDeceasedName : SourceChiefMourner,
+            TextContent = isName ? "고인 성함" : "상주",
+            FontSize = isName ? (isPortrait ? 5.5 : 4.2) : (isPortrait ? 2.6 : 1.9),
+            FontColor = isName ? "#FFFFFF" : "#E0E0E0",
+            BackgroundColor = "transparent",
+            TextAlign = isPortrait ? "center" : "left",
+            FontWeight = isName ? "bold" : "normal",
+            PositionLeft = isPortrait ? (isName ? 8 : 10) : 52,
+            PositionTop = isPortrait ? (isName ? 62 : 73) : (isName ? 36 : 52),
+            Width = isPortrait ? (isName ? 84 : 80) : 44,
+            Height = isPortrait ? (isName ? 8 : 7) : (isName ? 12 : 10),
+            SortOrder = isName ? 0 : 1,
+            Remark = string.Empty,
+        };
+    }
+
+    private void EnsureVirtualDefaults()
+    {
+        var sig = $"{Device.Id}:{IsPortrait}";
+        if (string.Equals(_virtualSignature, sig, StringComparison.Ordinal)
+            && _virtualDeceasedName is not null
+            && _virtualChiefMourner is not null)
+        {
+            return;
+        }
+
+        _virtualSignature = sig;
+        _virtualDeceasedName = BuildDefaultSourceOverlay(Device.Id, SourceDeceasedName, IsPortrait);
+        _virtualChiefMourner = BuildDefaultSourceOverlay(Device.Id, SourceChiefMourner, IsPortrait);
+    }
+
+    /// <summary>캔버스에 실제로 그려지는 문구·고인 성함·상주 목록(영정사진 탭의 표시 여부 반영).</summary>
+    private List<DeviceTextOverlay> CanvasOverlays
+    {
+        get
+        {
+            var list = new List<DeviceTextOverlay>(_overlays.Count + 2);
+            foreach (var o in _overlays)
+            {
+                if (DeviceScreenView.IsOverlayVisible(o, Attribute, Device.DeviceType))
+                {
+                    list.Add(o);
+                }
+            }
+
+            if (IsPortraitDevice)
+            {
+                EnsureVirtualDefaults();
+                if (IsDeceasedNameVisible && !DeviceScreenView.HasOverlayKind(_overlays, SourceDeceasedName))
+                {
+                    list.Add(_virtualDeceasedName!);
+                }
+
+                if (IsFamilyContactVisible && !DeviceScreenView.HasOverlayKind(_overlays, SourceChiefMourner))
+                {
+                    list.Add(_virtualChiefMourner!);
+                }
+            }
+
+            return list;
+        }
+    }
+
+    /// <summary>왼쪽 문구 탭 목록에 보이는 전체 항목(숨겨진 저장 문구 + 기본 위치 가상 항목 포함).</summary>
+    private List<DeviceTextOverlay> SidebarOverlays
+    {
+        get
+        {
+            var list = new List<DeviceTextOverlay>(_overlays);
+            if (IsPortraitDevice)
+            {
+                EnsureVirtualDefaults();
+                if (IsDeceasedNameVisible && !DeviceScreenView.HasOverlayKind(_overlays, SourceDeceasedName))
+                {
+                    list.Add(_virtualDeceasedName!);
+                }
+
+                if (IsFamilyContactVisible && !DeviceScreenView.HasOverlayKind(_overlays, SourceChiefMourner))
+                {
+                    list.Add(_virtualChiefMourner!);
+                }
+            }
+
+            return list;
+        }
+    }
+
     private DeviceRibbon? SelectedRibbon =>
         _selectedType == "ribbon"
             ? _ribbons.FirstOrDefault(r => string.Equals(r.Id, _selectedId, StringComparison.Ordinal))
             : null;
 
-    private DeviceTextOverlay? SelectedOverlay =>
-        _selectedType == "overlay"
-            ? _overlays.FirstOrDefault(o => string.Equals(o.Id, _selectedId, StringComparison.Ordinal))
-            : null;
+    private DeviceTextOverlay? SelectedOverlay
+    {
+        get
+        {
+            if (_selectedType != "overlay")
+            {
+                return null;
+            }
+
+            var saved = _overlays.FirstOrDefault(o => string.Equals(o.Id, _selectedId, StringComparison.Ordinal));
+            if (saved is not null)
+            {
+                return saved;
+            }
+
+            if (!IsPortraitDevice)
+            {
+                return null;
+            }
+
+            EnsureVirtualDefaults();
+            if (string.Equals(_selectedId, DefaultDeceasedNameId, StringComparison.Ordinal)
+                && IsDeceasedNameVisible
+                && !DeviceScreenView.HasOverlayKind(_overlays, SourceDeceasedName))
+            {
+                return _virtualDeceasedName;
+            }
+
+            if (string.Equals(_selectedId, DefaultChiefMournerId, StringComparison.Ordinal)
+                && IsFamilyContactVisible
+                && !DeviceScreenView.HasOverlayKind(_overlays, SourceChiefMourner))
+            {
+                return _virtualChiefMourner;
+            }
+
+            return null;
+        }
+    }
+
+    private bool IsSourceSelected(string sourceKind) =>
+        SelectedOverlay is { } so && DeviceScreenView.IsOverlayKind(so, sourceKind);
+
+    /// <summary>기본 위치 가상 항목을 처음 움직이거나 속성을 고칠 때 실제 오버레이 목록으로 승격한다.</summary>
+    private DeviceTextOverlay EnsureMaterialized(DeviceTextOverlay overlay)
+    {
+        if (!IsVirtualOverlay(overlay))
+        {
+            return overlay;
+        }
+
+        var real = new DeviceTextOverlay
+        {
+            Id = $"tmp-o-{Guid.NewGuid():N}",
+            DeviceId = Device.Id,
+            SourceKind = overlay.SourceKind,
+            TextContent = overlay.TextContent,
+            FontSize = overlay.FontSize,
+            FontColor = overlay.FontColor,
+            BackgroundColor = overlay.BackgroundColor,
+            TextAlign = overlay.TextAlign,
+            FontWeight = overlay.FontWeight,
+            PositionLeft = overlay.PositionLeft,
+            PositionTop = overlay.PositionTop,
+            Width = overlay.Width,
+            Height = overlay.Height,
+            SortOrder = _overlays.Count,
+            FlipHorizontal = overlay.FlipHorizontal,
+            FlipVertical = overlay.FlipVertical,
+            Remark = overlay.Remark,
+        };
+
+        _overlays.Add(real);
+        ReindexOrders();
+        if (string.Equals(_selectedId, overlay.Id, StringComparison.Ordinal))
+        {
+            _selectedId = real.Id;
+        }
+
+        return real;
+    }
 
     private IReadOnlyList<MediaSourceTag> DecorationPaletteTags =>
         _decorations
@@ -736,11 +928,36 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
         else if (itemType == "overlay" && SelectedOverlay is { } overlay)
         {
+            var target = EnsureMaterialized(overlay);
             var g = ClampGeometry(left, top, width, height, minW: 5, minH: 3);
-            overlay.PositionLeft = g.Left;
-            overlay.PositionTop = g.Top;
-            overlay.Width = g.Width;
-            overlay.Height = g.Height;
+            target.PositionLeft = g.Left;
+            target.PositionTop = g.Top;
+            target.Width = g.Width;
+            target.Height = g.Height;
+        }
+
+        await CommitChangeAsync();
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public async Task OnItemRotationCommitted(string itemType, string itemId, int degrees)
+    {
+        if (!CanEdit)
+        {
+            return;
+        }
+
+        SelectItem(itemType, itemId);
+
+        if (itemType == "ribbon" && SelectedRibbon is { } ribbon)
+        {
+            ribbon.Remark = SetRotationInRemark(ribbon.Remark, degrees);
+        }
+        else if (itemType == "overlay" && SelectedOverlay is { } overlay)
+        {
+            var target = EnsureMaterialized(overlay);
+            target.Remark = SetRotationInRemark(target.Remark, degrees);
         }
 
         await CommitChangeAsync();
@@ -784,8 +1001,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
         else if (_selectedType == "overlay" && SelectedOverlay is { } overlay)
         {
-            overlay.PositionLeft = Round3(Math.Clamp(overlay.PositionLeft + dx, 0, 100 - overlay.Width));
-            overlay.PositionTop = Round3(Math.Clamp(overlay.PositionTop + dy, 0, 100 - overlay.Height));
+            var target = EnsureMaterialized(overlay);
+            target.PositionLeft = Round3(Math.Clamp(target.PositionLeft + dx, 0, 100 - target.Width));
+            target.PositionTop = Round3(Math.Clamp(target.PositionTop + dy, 0, 100 - target.Height));
             await CommitChangeAsync(debounce: true);
             StateHasChanged();
         }
@@ -898,6 +1116,63 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         await CommitChangeAsync();
     }
 
+    /// <summary>고인 성함·상주 오버레이를 선택하거나(영정사진 탭이 꺼져 있으면 켜면서) 새로 배치한다.</summary>
+    private async Task SelectOrCreateSourceOverlayAsync(string sourceKind)
+    {
+        var existing = _overlays.FirstOrDefault(o => DeviceScreenView.IsOverlayKind(o, sourceKind));
+
+        if (IsPortraitDevice && CanEdit)
+        {
+            var isName = string.Equals(sourceKind, SourceDeceasedName, StringComparison.OrdinalIgnoreCase);
+            var visible = isName ? IsDeceasedNameVisible : IsFamilyContactVisible;
+            if (!visible)
+            {
+                await ToggleSourceVisibilityAsync(sourceKind, true);
+            }
+        }
+
+        _paletteTab = "text";
+
+        if (existing is not null)
+        {
+            SelectItem("overlay", existing.Id);
+            return;
+        }
+
+        if (IsPortraitDevice)
+        {
+            EnsureVirtualDefaults();
+            var virtualId = string.Equals(sourceKind, SourceDeceasedName, StringComparison.OrdinalIgnoreCase)
+                ? DefaultDeceasedNameId
+                : DefaultChiefMournerId;
+            SelectItem("overlay", virtualId);
+            return;
+        }
+
+        await AddSourceOverlayAsync(sourceKind);
+    }
+
+    private async Task ToggleSourceVisibilityAsync(string sourceKind, bool visible)
+    {
+        if (!CanEdit || !IsPortraitDevice || !OnAttributeChangeRequested.HasDelegate)
+        {
+            return;
+        }
+
+        var isName = string.Equals(sourceKind, SourceDeceasedName, StringComparison.OrdinalIgnoreCase);
+        await OnAttributeChangeRequested.InvokeAsync(a =>
+        {
+            if (isName)
+            {
+                a.IsDeceasedNameVisible = visible;
+            }
+            else
+            {
+                a.IsFamilyContactVisible = visible;
+            }
+        });
+    }
+
     /// <summary>고인 자료에서 글자가 오는 문구를 꽂는다. 적는 칸이 없을 뿐 나머지는 보통 문구와 같다.</summary>
     private async Task AddSourceOverlayAsync(string sourceKind)
     {
@@ -906,26 +1181,9 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             return;
         }
 
-        // 자리·크기는 플레이어 고정 층이 서던 자리(아래쪽 가운데)를 그대로 집는다 — 꽂자마자 쓸 수 있게.
-        var isName = string.Equals(sourceKind, SourceDeceasedName, StringComparison.Ordinal);
-        var overlay = new DeviceTextOverlay
-        {
-            Id = $"tmp-o-{Guid.NewGuid():N}",
-            DeviceId = Device.Id,
-            SourceKind = sourceKind,
-            TextContent = isName ? "고인 성함" : "상주",
-            FontSize = isName ? 5 : 3,
-            FontColor = "#FFFFFF",
-            BackgroundColor = "transparent",
-            TextAlign = "center",
-            FontWeight = isName ? "bold" : "normal",
-            PositionLeft = isName ? 10 : 20,
-            PositionTop = isName ? 72 : 84,
-            Width = isName ? 80 : 60,
-            Height = isName ? 10 : 7,
-            SortOrder = _overlays.Count,
-            Remark = string.Empty,
-        };
+        var overlay = BuildDefaultSourceOverlay(Device.Id, sourceKind, IsPortrait);
+        overlay.Id = $"tmp-o-{Guid.NewGuid():N}";
+        overlay.SortOrder = _overlays.Count;
 
         _overlays.Add(overlay);
         ReindexOrders();
@@ -959,6 +1217,18 @@ public partial class DeviceScreenEditor : IAsyncDisposable
             return;
         }
 
+        if (IsVirtualOverlay(overlay))
+        {
+            await ToggleSourceVisibilityAsync(overlay.SourceKind, false);
+            ClearSelection();
+            var label = OverlayKindName(overlay);
+            Say($"영정사진 탭의 {label} 표시를 껐습니다.", NoticeTone.Info);
+            return;
+        }
+
+        var wasSource = !IsPlainText(overlay);
+        var sourceVisible = wasSource && DeviceScreenView.IsOverlayVisible(overlay, Attribute, Device.DeviceType);
+
         _overlays.Remove(overlay);
         ReindexOrders();
 
@@ -968,6 +1238,11 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
 
         await CommitChangeAsync();
+
+        if (IsPortraitDevice && sourceVisible)
+        {
+            Say($"{OverlayKindName(overlay)} 위치를 기본값으로 되돌렸습니다.", NoticeTone.Info);
+        }
     }
 
     private async Task DuplicateSelectedAsync()
@@ -1095,9 +1370,10 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         }
         else if (SelectedOverlay is { } o)
         {
-            var (left, top) = AlignBox(preset, o.Width, o.Height);
-            o.PositionLeft = left;
-            o.PositionTop = top;
+            var target = EnsureMaterialized(o);
+            var (left, top) = AlignBox(preset, target.Width, target.Height);
+            target.PositionLeft = left;
+            target.PositionTop = top;
             await CommitChangeAsync();
         }
     }
@@ -1124,11 +1400,19 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         await CommitChangeAsync();
     }
 
-    private async Task SetRibbonRotationAsync(DeviceRibbon ribbon, int degrees)
+    private async Task SetRibbonRotationAsync(DeviceRibbon ribbon, int degrees, bool debounce = false)
     {
         ribbon.Remark = SetRotationInRemark(ribbon.Remark, degrees);
-        await CommitChangeAsync();
+        await CommitChangeAsync(debounce: debounce);
     }
+
+    private Task StepRibbonRotationAsync(DeviceRibbon ribbon, int delta) =>
+        SetRibbonRotationAsync(ribbon, ParseRotation(ribbon.Remark) + delta);
+
+    private Task SetRibbonRotationFromInputAsync(DeviceRibbon ribbon, string? raw, bool debounce) =>
+        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var deg)
+            ? SetRibbonRotationAsync(ribbon, deg, debounce: debounce)
+            : Task.CompletedTask;
 
     private async Task SetRibbonFlipAsync(DeviceRibbon ribbon, bool horizontal, bool value)
     {
@@ -1146,13 +1430,14 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     private async Task SetOverlayFlipAsync(DeviceTextOverlay overlay, bool horizontal, bool value)
     {
+        var target = EnsureMaterialized(overlay);
         if (horizontal)
         {
-            overlay.FlipHorizontal = value;
+            target.FlipHorizontal = value;
         }
         else
         {
-            overlay.FlipVertical = value;
+            target.FlipVertical = value;
         }
 
         await CommitChangeAsync();
@@ -1160,53 +1445,64 @@ public partial class DeviceScreenEditor : IAsyncDisposable
 
     private async Task SetOverlayNumberAsync(DeviceTextOverlay overlay, string field, double value)
     {
+        var target = EnsureMaterialized(overlay);
         var rounded = Round3(value);
         switch (field)
         {
             case "left":
-                overlay.PositionLeft = Math.Clamp(rounded, 0, Math.Max(0, 100 - overlay.Width));
+                target.PositionLeft = Math.Clamp(rounded, 0, Math.Max(0, 100 - target.Width));
                 break;
             case "top":
-                overlay.PositionTop = Math.Clamp(rounded, 0, Math.Max(0, 100 - overlay.Height));
+                target.PositionTop = Math.Clamp(rounded, 0, Math.Max(0, 100 - target.Height));
                 break;
             case "width":
-                overlay.Width = Math.Clamp(rounded, 1, 100 - overlay.PositionLeft);
+                target.Width = Math.Clamp(rounded, 1, 100 - target.PositionLeft);
                 break;
             case "height":
-                overlay.Height = Math.Clamp(rounded, 1, 100 - overlay.PositionTop);
+                target.Height = Math.Clamp(rounded, 1, 100 - target.PositionTop);
                 break;
             case "fontSize":
-                overlay.FontSize = Math.Clamp(rounded, 0.5, 50);
+                target.FontSize = Math.Clamp(rounded, 0.5, 50);
                 break;
         }
 
         await CommitChangeAsync();
     }
 
-    private async Task SetOverlayRotationAsync(DeviceTextOverlay overlay, int degrees)
+    private async Task SetOverlayRotationAsync(DeviceTextOverlay overlay, int degrees, bool debounce = false)
     {
-        overlay.Remark = SetRotationInRemark(overlay.Remark, degrees);
-        await CommitChangeAsync();
+        var target = EnsureMaterialized(overlay);
+        target.Remark = SetRotationInRemark(target.Remark, degrees);
+        await CommitChangeAsync(debounce: debounce);
     }
+
+    private Task StepOverlayRotationAsync(DeviceTextOverlay overlay, int delta) =>
+        SetOverlayRotationAsync(overlay, ParseRotation(overlay.Remark) + delta);
+
+    private Task SetOverlayRotationFromInputAsync(DeviceTextOverlay overlay, string? raw, bool debounce) =>
+        int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var deg)
+            ? SetOverlayRotationAsync(overlay, deg, debounce: debounce)
+            : Task.CompletedTask;
 
     private async Task SetOverlayStringAsync(DeviceTextOverlay overlay, string field, string? value)
     {
+        var target = EnsureMaterialized(overlay);
         switch (field)
         {
             case "text":
-                overlay.TextContent = value ?? string.Empty;
+                target.TextContent = value ?? string.Empty;
                 break;
             case "fontColor":
-                overlay.FontColor = string.IsNullOrWhiteSpace(value) ? "#FFFFFF" : value;
+                target.FontColor = string.IsNullOrWhiteSpace(value) ? "#FFFFFF" : value;
                 break;
             case "bgColor":
-                overlay.BackgroundColor = string.IsNullOrWhiteSpace(value) ? "transparent" : value;
+                target.BackgroundColor = string.IsNullOrWhiteSpace(value) ? "transparent" : value;
                 break;
             case "align":
-                overlay.TextAlign = string.IsNullOrWhiteSpace(value) ? "center" : value;
+                target.TextAlign = string.IsNullOrWhiteSpace(value) ? "center" : value;
                 break;
             case "weight":
-                overlay.FontWeight = string.IsNullOrWhiteSpace(value) ? "normal" : value;
+                target.FontWeight = string.IsNullOrWhiteSpace(value) ? "normal" : value;
                 break;
         }
 
@@ -1326,7 +1622,7 @@ public partial class DeviceScreenEditor : IAsyncDisposable
         (o.SourceKind ?? "TEXT").ToUpperInvariant() switch
         {
             SourceDeceasedName => "고인 성함",
-            SourceChiefMourner => "상주",
+            SourceChiefMourner => "상주 정보",
             _ => "문구",
         };
 

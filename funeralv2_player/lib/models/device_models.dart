@@ -269,12 +269,13 @@ class DeviceRibbonDto {
   Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'mediaSourceId': mediaSourceId, 'mediaSourceUrl': mediaSourceUrl, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark, 'flipHorizontal': flipHorizontal, 'flipVertical': flipVertical};
 
   /// [회전 각도 Getter]
-  /// remark 필드에 들어있는 'rotation:90' 포맷의 정보를 정규식으로 파싱해 각도 값을 리턴합니다.
+  /// remark 필드에 들어있는 'rotation:90' · 'rotation:45' 포맷의 정보를 정규식으로 파싱해 0~359 각도 값을 리턴합니다.
   int get rotation {
     if (remark == null || remark!.isEmpty) return 0;
-    final match = RegExp(r'rotation:(\d+)').firstMatch(remark!);
+    final match = RegExp(r'rotation:(-?\d+)').firstMatch(remark!);
     if (match != null) {
-      return int.tryParse(match.group(1) ?? '0') ?? 0;
+      final deg = int.tryParse(match.group(1) ?? '0') ?? 0;
+      return ((deg % 360) + 360) % 360;
     }
     return 0;
   }
@@ -321,12 +322,13 @@ class DeviceTextOverlayDto {
   Map<String, dynamic> toJson() => {'id': id, 'deviceId': deviceId, 'textContent': textContent, 'sourceKind': sourceKind, 'fontSize': fontSize, 'fontColor': fontColor, 'backgroundColor': backgroundColor, 'textAlign': textAlign, 'fontWeight': fontWeight, 'positionLeft': positionLeft, 'positionTop': positionTop, 'width': width, 'height': height, 'remark': remark, 'flipHorizontal': flipHorizontal, 'flipVertical': flipVertical};
 
   /// [회전 각도 Getter]
-  /// remark 필드에 들어있는 'rotation:90' 포맷의 정보를 정규식으로 파싱해 각도 값을 리턴합니다.
+  /// remark 필드에 들어있는 'rotation:90' · 'rotation:45' 포맷의 정보를 정규식으로 파싱해 0~359 각도 값을 리턴합니다.
   int get rotation {
     if (remark == null || remark!.isEmpty) return 0;
-    final match = RegExp(r'rotation:(\d+)').firstMatch(remark!);
+    final match = RegExp(r'rotation:(-?\d+)').firstMatch(remark!);
     if (match != null) {
-      return int.tryParse(match.group(1) ?? '0') ?? 0;
+      final deg = int.tryParse(match.group(1) ?? '0') ?? 0;
+      return ((deg % 360) + 360) % 360;
     }
     return 0;
   }

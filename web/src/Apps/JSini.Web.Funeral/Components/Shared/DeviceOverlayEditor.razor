@@ -26,9 +26,17 @@ else
         <div class="fn-devsec is-on">
             <div class="fn-devsec__body">
                 <DeviceField Label="문구" Wide="true">
-                    <DxTextBox Text="@overlay.TextContent"
-                               BindValueMode="BindValueMode.OnLostFocus"
-                               TextChanged="@((string? v) => SetAsync(() => overlay.TextContent = v ?? string.Empty))" />
+                    @if (DeviceScreenView.IsPlainText(overlay))
+                    {
+                        <DxTextBox Text="@overlay.TextContent"
+                                   BindValueMode="BindValueMode.OnLostFocus"
+                                   TextChanged="@((string? v) => SetAsync(() => overlay.TextContent = v ?? string.Empty))" />
+                    }
+                    else
+                    {
+                        <span class="jsini-badge jsini-badge--info">@SourceKindLabel(overlay.SourceKind)</span>
+                        <span class="fn-note">고인 자료에서 자동으로 채워집니다.</span>
+                    }
                 </DeviceField>
 
                 <DeviceField Label="글자 크기 (%)">
@@ -79,6 +87,12 @@ else
                         <DxSpinEdit Value="@overlay.Height" ValueChanged="@((double v) => SetAsync(() => overlay.Height = v))"
                                     MinValue="0" MaxValue="100" Increment="0.5" />
                     </div>
+                </DeviceField>
+
+                <DeviceField Label="회전 각도 (°)">
+                    <DxSpinEdit Value="@DeviceScreenEditor.ParseRotation(overlay.Remark)"
+                                ValueChanged="@((int v) => SetAsync(() => overlay.Remark = DeviceScreenEditor.SetRotationInRemark(overlay.Remark, v)))"
+                                MinValue="0" MaxValue="359" Increment="15" />
                 </DeviceField>
 
                 <DeviceField Label="순서">

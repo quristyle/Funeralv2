@@ -11,6 +11,22 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function norm360(deg) {
+  return ((Math.round(deg) % 360) + 360) % 360;
+}
+
+function snapRotation(deg, shiftKey, allowSnap) {
+  const n = norm360(deg);
+  if (shiftKey) {
+    return norm360(Math.round(n / 15) * 15);
+  }
+  if (!allowSnap) return n;
+  for (const target of [0, 90, 180, 270, 360]) {
+    if (Math.abs(n - target) <= 3) return target % 360;
+  }
+  return n;
+}
+
 function isEditableFocus(target) {
   if (!target || !(target instanceof Element)) return false;
   const tag = target.tagName;
@@ -94,13 +110,14 @@ export function attach(root, dotNetRef) {
     if (gy) gy.classList.toggle('is-visible', Boolean(snapY));
   }
 
-  // ── 캔버스 내 장식·문구 포인터 이동 및 크기 조절 ──
+  // ── 캔버스 내 장식·문구 포인터 이동 · 크기 조절 · 회전 ──
   on(root, 'pointerdown', (evt) => {
     if (evt.button !== 0) return;
 
     const canvas = root.querySelector('.fn-scred__canvas');
     if (!canvas || canvas.dataset.editable !== 'true') return;
 
+    const rotateEl = evt.target.closest('[data-scred-rotate]');
     const handleEl = evt.target.closest('[data-scred-handle]');
     const itemEl = evt.target.closest('[data-scred-item]');
     if (!itemEl || !canvas.contains(itemEl)) return;
@@ -111,7 +128,7 @@ export function attach(root, dotNetRef) {
     evt.preventDefault();
     evt.stopPropagation();
 
-    const mode = handleEl ? handleEl.dataset.scredHandle : 'move';
+    const mode = rotateEl ? 'rotate' : (handleEl ? handleEl.dataset.scredHandle : 'move');
     const itemType = itemEl.dataset.scredType;
     const itemId = itemEl.dataset.scredId;
     const canvasRect = canvas.getBoundingClientRect();
@@ -121,24 +138,34 @@ export function attach(root, dotNetRef) {
     const startTop = Number(itemEl.dataset.top) || 0;
     const startWidth = Number(itemEl.dataset.width) || 10;
     const startHeight = Number(itemEl.dataset.height) || 10;
+    const startRot = norm360(Number(itemEl.dataset.rot) || 0);
+    const deviceRot = norm360(Number(canvas.dataset.deviceRot) || 0);
+    const itemRect = itemEl.getBoundingClientRect();
+    const innerEl = itemEl.querySelector('.fn-scred__item-inner');
 
     state.active = {
       pointerId: evt.pointerId,
       mode,
       itemEl,
+      innerEl,
       itemType,
       itemId,
       canvasRect,
+      centerX: itemRect.left + itemRect.width / 2,
+      centerY: itemRect.top + itemRect.height / 2,
       startX: evt.clientX,
       startY: evt.clientY,
       startLeft,
       startTop,
       startWidth,
       startHeight,
+      startRot,
+      deviceRot,
       curLeft: startLeft,
       curTop: startTop,
       curWidth: startWidth,
       curHeight: startHeight,
+      curRot: startRot,
       moved: false,
     };
 
@@ -159,6 +186,25 @@ export function attach(root, dotNetRef) {
     const dyPx = evt.clientY - a.startY;
     if (!a.moved && Math.hypot(dxPx, dyPx) < 2) return;
     a.moved = true;
+
+    if (a.mode === 'rotate') {
+      const rawDeg = Math.atan2(evt.clientY - a.centerY, evt.clientX - a.centerX) * (180 / Math.PI) + 90;
+      const itemDeg = snapRotation(rawDeg - a.deviceRot, evt.shiftKey, !evt.altKey);
+      const totalDeg = norm360(itemDeg + a.deviceRot);
+      a.curRot = itemDeg;
+      a.itemEl.style.setProperty('--fn-item-rot', `${totalDeg}deg`);
+      if (a.innerEl) {
+        a.innerEl.style.position = '';
+        a.innerEl.style.inset = '';
+        a.innerEl.style.top = '';
+        a.innerEl.style.left = '';
+        a.innerEl.style.width = '';
+        a.innerEl.style.height = '';
+        a.innerEl.style.transform = `rotate(${totalDeg}deg)`;
+      }
+      setHud(`회전 ${itemDeg}°`, true);
+      return;
+    }
 
     const dxPct = (dxPx / a.canvasRect.width) * 100;
     const dyPct = (dyPx / a.canvasRect.height) * 100;
@@ -236,7 +282,15 @@ export function attach(root, dotNetRef) {
     showGuides(false, false);
     setHud('', false);
 
-    if (a.moved) {
+    if (a.moved && a.mode === 'rotate') {
+      a.itemEl.dataset.rot = String(a.curRot);
+      state.dotNetRef.invokeMethodAsync(
+        'OnItemRotationCommitted',
+        a.itemType,
+        a.itemId,
+        a.curRot,
+      );
+    } else if (a.moved) {
       a.itemEl.dataset.left = String(a.curLeft);
       a.itemEl.dataset.top = String(a.curTop);
       a.itemEl.dataset.width = String(a.curWidth);

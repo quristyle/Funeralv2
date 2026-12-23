@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using JSini.Web.Funeral.Api;
 using JSini.Web.Funeral.Components.Shared;
 using Xunit;
 
@@ -108,6 +109,8 @@ public sealed class DeviceListEditTabTests
         Assert.Contains("data-scred-item=\"true\"", razor);
         Assert.Contains("data-scred-handle=\"nw\"", razor);
         Assert.Contains("data-scred-handle=\"se\"", razor);
+        Assert.Contains("data-scred-rotate=\"true\"", razor);
+        Assert.Contains("SuppressFixedInfo=\"@IsPortraitDevice\"", razor);
         Assert.Contains("InsertDecorationAtCenterAsync", razor);
         Assert.Contains("RemoveRibbonAsync", razor);
         Assert.Contains("RemoveOverlayAsync", razor);
@@ -118,18 +121,26 @@ public sealed class DeviceListEditTabTests
         Assert.Contains("export function refreshScale", js);
         Assert.Contains("export function detach", js);
         Assert.Contains("OnItemGeometryCommitted", js);
+        Assert.Contains("OnItemRotationCommitted", js);
         Assert.Contains("OnDecorationDropped", js);
+
+        var overlayEditorPath = Path.Combine(
+            SolutionRoot(), "src", "Apps", "JSini.Web.Funeral", "Components", "Shared", "DeviceOverlayEditor.razor");
+        Assert.Contains("SetRotationInRemark", File.ReadAllText(overlayEditorPath));
 
         var css = File.ReadAllText(FuneralCssPath);
         Assert.Contains(".fn-scred", css);
         Assert.Contains(".fn-scred__stage", css);
+        Assert.Contains(".fn-scred__rotate-handle", css);
     }
 
     [Theory]
     [InlineData(null, 0)]
     [InlineData("", 0)]
+    [InlineData("rotation:45", 45)]
     [InlineData("rotation:90", 90)]
     [InlineData("메모 rotation:270", 270)]
+    [InlineData("rotation:-90", 270)]
     [InlineData("rotation:360", 0)]
     public void 회전_표식을_플레이어와_같은_규칙으로_읽는다(string? remark, int expected)
     {
@@ -140,9 +151,66 @@ public sealed class DeviceListEditTabTests
     public void 회전_표식을_갱신해도_기존_비고_메모는_유지된다()
     {
         Assert.Equal("rotation:90", DeviceScreenEditor.SetRotationInRemark(null, 90));
+        Assert.Equal("rotation:45", DeviceScreenEditor.SetRotationInRemark(null, 45));
+        Assert.Equal("rotation:270", DeviceScreenEditor.SetRotationInRemark(null, -90));
         Assert.Equal("상단 리본 rotation:180", DeviceScreenEditor.SetRotationInRemark("상단 리본 rotation:90", 180));
         Assert.Equal("상단 리본", DeviceScreenEditor.SetRotationInRemark("상단 리본 rotation:180", 0));
         Assert.Equal(string.Empty, DeviceScreenEditor.SetRotationInRemark("rotation:270", 0));
+    }
+
+    [Fact]
+    public void 고인명_상주_오버레이_글자는_플레이어와_동일한_형식으로_만든다()
+    {
+        var deceased = new DeceasedDetail
+        {
+            Name = "홍길동",
+            ChiefMourner = "홍판서, 홍인형",
+        };
+
+        var nameOverlay = new DeviceTextOverlay { SourceKind = DeviceScreenView.SourceDeceasedName };
+        var mournerOverlay = new DeviceTextOverlay { SourceKind = DeviceScreenView.SourceChiefMourner };
+        var plainOverlay = new DeviceTextOverlay { SourceKind = "TEXT", TextContent = "삼가 고인의 명복을 빕니다" };
+
+        Assert.Equal("故 홍길동 魂靈", DeviceScreenView.OverlayText(nameOverlay, deceased));
+        Assert.Equal("상주 : 홍판서, 홍인형", DeviceScreenView.OverlayText(mournerOverlay, deceased));
+        Assert.Equal("삼가 고인의 명복을 빕니다", DeviceScreenView.OverlayText(plainOverlay, deceased));
+    }
+
+    [Fact]
+    public void 영정사진_탭의_고인이름_상주연락처_표시여부가_종류별로_오버레이와_고정층을_제어한다()
+    {
+        var nameOverlay = new DeviceTextOverlay { SourceKind = DeviceScreenView.SourceDeceasedName };
+        var mournerOverlay = new DeviceTextOverlay { SourceKind = DeviceScreenView.SourceChiefMourner };
+        var textOverlay = new DeviceTextOverlay { SourceKind = "TEXT", TextContent = "문구" };
+
+        var attrBothOn = new DeviceAttribute { IsDeceasedNameVisible = true, IsFamilyContactVisible = true };
+        var attrOnlyName = new DeviceAttribute { IsDeceasedNameVisible = true, IsFamilyContactVisible = false };
+        var attrBothOff = new DeviceAttribute { IsDeceasedNameVisible = false, IsFamilyContactVisible = false };
+
+        // 둘 다 켜진 상태에서 고인명만 오버레이로 옮겨도 상주 고정층은 유지된다.
+        Assert.False(DeviceScreenView.ShouldShowFixedDeceasedName(attrBothOn, [nameOverlay]));
+        Assert.True(DeviceScreenView.ShouldShowFixedChiefMourner(attrBothOn, [nameOverlay]));
+
+        // 영정사진 탭에서 끄면 오버레이도 숨기고 일반 문구만 남긴다.
+        Assert.True(DeviceScreenView.IsOverlayVisible(nameOverlay, attrOnlyName, "FUNERAL_PORTRAIT"));
+        Assert.False(DeviceScreenView.IsOverlayVisible(mournerOverlay, attrOnlyName, "FUNERAL_PORTRAIT"));
+        Assert.False(DeviceScreenView.IsOverlayVisible(nameOverlay, attrBothOff, "FUNERAL_PORTRAIT"));
+        Assert.False(DeviceScreenView.IsOverlayVisible(mournerOverlay, attrBothOff, "FUNERAL_PORTRAIT"));
+        Assert.True(DeviceScreenView.IsOverlayVisible(textOverlay, attrBothOff, "FUNERAL_PORTRAIT"));
+    }
+
+    [Fact]
+    public void 영정사진_편집기의_기본_고인명_상주_가상항목은_방향별_초기좌표를_갖는다()
+    {
+        var landName = DeviceScreenEditor.BuildDefaultSourceOverlay("dev-1", DeviceScreenView.SourceDeceasedName, isPortrait: false);
+        var portMourner = DeviceScreenEditor.BuildDefaultSourceOverlay("dev-1", DeviceScreenView.SourceChiefMourner, isPortrait: true);
+
+        Assert.True(DeviceScreenEditor.IsVirtualOverlay(landName));
+        Assert.True(DeviceScreenEditor.IsVirtualOverlay(portMourner));
+        Assert.Equal("left", landName.TextAlign);
+        Assert.Equal("center", portMourner.TextAlign);
+        Assert.InRange(landName.PositionLeft, 0, 100 - landName.Width);
+        Assert.InRange(portMourner.PositionTop, 0, 100 - portMourner.Height);
     }
 
     [Fact]

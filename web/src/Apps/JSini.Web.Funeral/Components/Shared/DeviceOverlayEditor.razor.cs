@@ -140,8 +140,8 @@ public partial class DeviceOverlayEditor
                     break;
                 }
 
-                // 새로 추가한 빈 문구는 내용을 채워 확정할 때까지 기다린다 — 추가 직후 경고 토스트가 뜨지 않게.
-                if (_overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+                // 새로 추가한 빈 일반 문구는 내용을 채워 확정할 때까지 기다린다 — 추가 직후 경고 토스트가 뜨지 않게.
+                if (_overlays.Any(o => DeviceScreenView.IsPlainText(o) && string.IsNullOrWhiteSpace(o.TextContent)))
                 {
                     break;
                 }
@@ -190,7 +190,7 @@ public partial class DeviceOverlayEditor
 
     private async Task SaveAsync()
     {
-        if (_overlays.Any(o => string.IsNullOrWhiteSpace(o.TextContent)))
+        if (_overlays.Any(o => DeviceScreenView.IsPlainText(o) && string.IsNullOrWhiteSpace(o.TextContent)))
         {
             Say("내용이 비어 있는 문구가 있습니다.", NoticeTone.Warning);
             return;
@@ -231,6 +231,14 @@ public partial class DeviceOverlayEditor
                 Remark = o.Remark,
             })
             .ToList();
+
+    private static string SourceKindLabel(string? kind) =>
+        (kind ?? "TEXT").ToUpperInvariant() switch
+        {
+            DeviceScreenView.SourceDeceasedName => "고인 성함",
+            DeviceScreenView.SourceChiefMourner => "상주 정보",
+            _ => "문구",
+        };
 
     private static string BuildSnapshot(IReadOnlyList<DeviceTextOverlay> overlays) => JsonSerializer.Serialize(
         overlays.Select(o => new

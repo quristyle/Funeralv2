@@ -11,6 +11,8 @@ import 'package:funeralv2_player/pages/portrait/portrait_view.dart';
 /// 잘못 접으면 자리를 잡지 않은 현장 기기에서 성함이 통째로 사라진다.
 DeviceDto _device({
   String displayOrientation = 'LANDSCAPE',
+  bool isDeceasedNameVisible = true,
+  bool isFamilyContactVisible = true,
   List<DeviceTextOverlayDto> deviceTextOverlays = const [],
   List<DeviceRibbonDto> deviceRibbons = const [],
 }) {
@@ -27,8 +29,8 @@ DeviceDto _device({
     backgroundOrientation: 'HORIZONTAL',
     musicVolume: 50,
     isMemorialPhotoEnabled: false,
-    isDeceasedNameVisible: true,
-    isFamilyContactVisible: true,
+    isDeceasedNameVisible: isDeceasedNameVisible,
+    isFamilyContactVisible: isFamilyContactVisible,
     isMemorialPhotoKeepAspectRatio: true,
     displayOrientation: displayOrientation,
     portraitOrientation: 'HORIZONTAL',
@@ -77,6 +79,7 @@ DeviceTextOverlayDto _overlay({
   String textContent = '삼가 고인의 명복을 빕니다',
   double positionLeft = 10,
   double positionTop = 10,
+  String? remark,
   bool flipHorizontal = false,
   bool flipVertical = false,
 }) {
@@ -94,6 +97,7 @@ DeviceTextOverlayDto _overlay({
     positionTop: positionTop,
     width: 40,
     height: 10,
+    remark: remark,
     flipHorizontal: flipHorizontal,
     flipVertical: flipVertical,
   );
@@ -181,15 +185,32 @@ void main() {
       expect(find.text('상주 : 신현주'), findsOneWidget);
     });
 
-    testWidgets('성함 오버레이만 잡아도 고정 레이어는 접히므로 상주는 안 나온다', (tester) async {
+    testWidgets('성함 오버레이만 옮겨도 상주 연락처가 켜져 있으면 상주는 고정 자리에 유지된다', (tester) async {
       await _pump(
         tester,
-        _device(),
+        _device(isDeceasedNameVisible: true, isFamilyContactVisible: true),
         _deceased(deviceTextOverlays: [_overlay(id: 'ov-name', sourceKind: 'DECEASED_NAME')]),
       );
 
       expect(find.text('故 홍동기 魂靈'), findsOneWidget);
+      expect(find.text('상주 : 신현주'), findsOneWidget);
+    });
+
+    testWidgets('영정사진 탭에서 고인 이름·상주 연락처를 끄면 오버레이가 있어도 숨긴다', (tester) async {
+      final overlays = [
+        _overlay(id: 'ov-name', sourceKind: 'DECEASED_NAME', positionTop: 10),
+        _overlay(id: 'ov-mourner', sourceKind: 'CHIEF_MOURNER', positionTop: 30),
+        _overlay(id: 'ov-text', positionTop: 50),
+      ];
+      await _pump(
+        tester,
+        _device(isDeceasedNameVisible: false, isFamilyContactVisible: false, deviceTextOverlays: overlays),
+        _deceased(),
+      );
+
+      expect(find.text('故 홍동기 魂靈'), findsNothing);
       expect(find.text('상주 : 신현주'), findsNothing);
+      expect(find.text('삼가 고인의 명복을 빕니다'), findsOneWidget);
     });
 
     testWidgets('상주가 없으면 그 오버레이만 빠지고 나머지는 그대로', (tester) async {
@@ -240,15 +261,46 @@ void main() {
       expect(effectiveRibbons(null, null), isEmpty);
     });
 
-    testWidgets('기기 쪽 오버레이만으로도 고정 레이어 규칙이 먹는다', (tester) async {
+    testWidgets('기기 쪽 오버레이만으로도 성함·상주 오버레이가 중복 없이 그려진다', (tester) async {
       await _pump(
         tester,
-        _device(deviceTextOverlays: [_overlay(id: 'ov-name', sourceKind: 'DECEASED_NAME')]),
+        _device(
+          isDeceasedNameVisible: true,
+          isFamilyContactVisible: false,
+          deviceTextOverlays: [_overlay(id: 'ov-name', sourceKind: 'DECEASED_NAME')],
+        ),
         _deceased(),
       );
 
       expect(find.text('故 홍동기 魂靈'), findsOneWidget);
       expect(find.text('상주 : 신현주'), findsNothing);
+    });
+  });
+
+  group('오버레이 임의 각도 회전', () {
+    test('remark 에서 임의 각도와 음수 각도를 0~359 로 정규화해 읽는다', () {
+      expect(_overlay(remark: 'rotation:45').rotation, 45);
+      expect(_overlay(remark: '메모 rotation:315').rotation, 315);
+      expect(_overlay(remark: 'rotation:-90').rotation, 270);
+      expect(_overlay(remark: 'rotation:360').rotation, 0);
+    });
+
+    testWidgets('90도 배수가 아닌 각도(45도)는 Transform.rotate 로 회전한다', (tester) async {
+      await _pump(
+        tester,
+        _device(deviceTextOverlays: [_overlay(id: 'ov-rot', remark: 'rotation:45')]),
+        _deceased(),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('삼가 고인의 명복을 빕니다'), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('삼가 고인의 명복을 빕니다'),
+          matching: find.byType(Transform),
+        ),
+        findsAtLeastNWidgets(1),
+      );
     });
   });
 

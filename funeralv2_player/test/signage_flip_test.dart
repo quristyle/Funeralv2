@@ -106,6 +106,50 @@ void main() {
     });
   });
 
+  group('rotatedDegreesWithFlip', () {
+    testWidgets('90도 배수는 기존 RotatedBox 경로를 그대로 탄다', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 200,
+            height: 200,
+            child: rotatedDegreesWithFlip(
+              degrees: 90,
+              flipHorizontal: false,
+              flipVertical: false,
+              child: const SizedBox(key: _markerKey),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(RotatedBox), findsOneWidget);
+      expect(find.byType(Transform), findsNothing);
+    });
+
+    testWidgets('45도 회전은 Transform.rotate 로 렌더링한다', (tester) async {
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: SizedBox(
+            width: 200,
+            height: 200,
+            child: rotatedDegreesWithFlip(
+              degrees: 45,
+              flipHorizontal: false,
+              flipVertical: false,
+              child: const SizedBox(key: _markerKey),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.byType(Transform), findsOneWidget);
+      expect(find.byType(RotatedBox), findsNothing);
+    });
+  });
+
   group('DeviceDto 반전 설정', () {
     test('키가 없으면 전부 false 다', () {
       final dev = DeviceDto.fromJson(_deviceJson());
