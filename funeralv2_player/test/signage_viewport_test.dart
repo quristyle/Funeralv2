@@ -717,6 +717,53 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('키오스크(KIOSK) 카드는 줄을 나눠 판을 채우고 영정 사진·글자가 칸을 따라 커진다', (tester) async {
+    tester.view.physicalSize = const Size(1920, 1080);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // 가로 6장 → 3,3 줄. 사진은 옛 60×80 고정보다 훨씬 커야 한다.
+    final rooms = _makeGuideRooms(count: 8);
+    await tester.pumpWidget(MaterialApp(
+      home: KioskContent(device: _makeDevice(deviceType: 'KIOSK', displayOrientation: 'LANDSCAPE'), rooms: rooms),
+    ));
+    expect(tester.takeException(), isNull);
+    final r1 = tester.getRect(find.text('1호실'));
+    final r3 = tester.getRect(find.text('3호실'));
+    final r4 = tester.getRect(find.text('4호실'));
+    expect((r1.top - r3.top).abs(), lessThan(1), reason: '1·3호실이 한 줄');
+    expect(r4.top, greaterThan(r1.top + 100), reason: '4호실은 아랫줄');
+    expect(r4.left, closeTo(r1.left, 1));
+    final name = tester.getRect(find.text('고인1'));
+    expect(name.height, greaterThan(30), reason: '이름 글자가 17px 고정이던 것보다 크다');
+    final photo = tester.getRect(find.byIcon(Icons.person_outline).first);
+    expect(photo.height, greaterThan(40));
+
+    // 마지막 쪽(2장)도 첫 쪽과 같은 칸 크기다.
+    final firstCardWidth = r3.left - r1.left;
+    await tester.tap(find.text('다음'));
+    await tester.pumpAndSettle();
+    final p7 = tester.getRect(find.text('7호실'));
+    final p8 = tester.getRect(find.text('8호실'));
+    expect(p8.left - p7.left, closeTo(firstCardWidth / 2, 2), reason: '7·8호실이 3칸 줄의 앞 두 칸에 선다');
+
+    // 세로 6장 → 2,2,2 줄.
+    tester.view.physicalSize = const Size(1080, 1920);
+    await tester.pumpWidget(MaterialApp(
+      // 키를 바꿔 앞 판의 쪽 번호(2쪽)를 물려받지 않게 한다.
+      home: KioskContent(key: const ValueKey('portrait'), device: _makeDevice(deviceType: 'KIOSK', displayOrientation: 'PORTRAIT'), rooms: rooms),
+    ));
+    expect(tester.takeException(), isNull);
+    final q1 = tester.getRect(find.text('1호실'));
+    final q2 = tester.getRect(find.text('2호실'));
+    final q3 = tester.getRect(find.text('3호실'));
+    final q5 = tester.getRect(find.text('5호실'));
+    expect((q1.top - q2.top).abs(), lessThan(1));
+    expect(q3.top, greaterThan(q1.top + 100));
+    expect(q5.top, greaterThan(q3.top + 100));
+    expect(q3.left, closeTo(q1.left, 1));
+  });
+
   testWidgets('키오스크(KIOSK) 세로형·빈 목록 상태에서도 넘치지 않는다', (tester) async {
     tester.view.physicalSize = const Size(320, 200);
     tester.view.devicePixelRatio = 1.0;

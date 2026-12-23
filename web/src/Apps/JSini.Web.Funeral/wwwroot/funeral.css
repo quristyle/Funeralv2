@@ -4623,6 +4623,25 @@ a.fn-device-card__name:focus-visible {
   color: #c5a880;
 }
 
+/* 키오스크 호실 판 — 입구 안내 카드를 18px 틈으로 쓴다. 마지막 쪽의 빈 칸은 자리만 지킨다. */
+.fn-scred__kiosk-main {
+  min-height: 0;
+}
+
+.fn-scred__kiosk-grid {
+  min-width: 0;
+  gap: 18px;
+}
+
+.fn-scred__kiosk-grid .fn-scred__ent-row {
+  gap: 18px;
+}
+
+.fn-scred__ent-slot {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 /* ── 멀티미디어 화면 ── */
 
 .fn-scred__multimedia {

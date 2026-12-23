@@ -1,8 +1,10 @@
 import 'dart:io' as io;
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../player_shell.dart';
 import 'kiosk_controller.dart';
+import '../guide/entrance_grid_layout.dart';
 import '../../models/device_models.dart';
 import '../../widgets/signage_viewport.dart';
 import '../../widgets/player_image_budget.dart';
@@ -538,35 +540,13 @@ class _KioskContentState extends State<KioskContent> {
                     ),
                   )
                 : LayoutBuilder(
-                    builder: (context, constraints) {
-                      final int crossAxisCount = isPortrait ? 2 : 3;
-                      final int rowCount = isPortrait ? 3 : 2;
-
-                      final double availableWidth = constraints.maxWidth;
-                      final double availableHeight = constraints.maxHeight;
-
-                      const double crossAxisSpacing = 18.0;
-                      const double mainAxisSpacing = 18.0;
-
-                      final double cardWidth = (availableWidth - (crossAxisSpacing * (crossAxisCount - 1))) / crossAxisCount;
-                      final double cardHeight = (availableHeight - (mainAxisSpacing * (rowCount - 1))) / rowCount;
-                      final double dynamicAspectRatio = (cardWidth > 0 && cardHeight > 0) ? (cardWidth / cardHeight) : 1.05;
-
-                      return GridView.builder(
-                        physics: const NeverScrollableScrollPhysics(), // 드래그 차단
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: crossAxisCount,
-                          childAspectRatio: dynamicAspectRatio,
-                          crossAxisSpacing: crossAxisSpacing,
-                          mainAxisSpacing: mainAxisSpacing,
-                        ),
-                        itemCount: paginatedRooms.length,
-                        itemBuilder: (context, index) {
-                          final room = paginatedRooms[index];
-                          return _buildRoomCard(room); // 개별 호실 카드 빌드
-                        },
-                      );
-                    },
+                    builder: (context, c) => _buildRoomGrid(
+                      paginatedRooms,
+                      c.maxWidth,
+                      c.maxHeight,
+                      // 쪽이 여럿이면 마지막 쪽도 같은 칸에 싣는다 — 한 장 남은 쪽만 카드가 화면을 채우면 쪽마다 생김새가 갈린다.
+                      slots: maxPage > 1 ? _itemsPerPage : paginatedRooms.length,
+                    ),
                   ),
           ),
           const SizedBox(height: 20),
@@ -666,16 +646,41 @@ class _KioskContentState extends State<KioskContent> {
     );
   }
 
+  static const double _gridGap = 18;
+
+  /// 입구 안내와 같은 셈으로 줄을 나눈다(가로 6장 → 3,3 · 세로 → 2,2,2 · 5장 → 3,2).
+  /// 줄 수는 장비 방향이 아니라 실제 그릴 칸의 생김새로 가른다.
+  Widget _buildRoomGrid(List<EntranceGuideRoomDto> rooms, double width, double height, {required int slots}) {
+    final rowCounts = entranceRowCounts(math.max(slots, rooms.length), portrait: height > width);
+    final scale = entranceCardScale(width: width, height: height, rowCounts: rowCounts, gap: _gridGap);
+
+    final rows = <Widget>[];
+    var index = 0;
+    for (var r = 0; r < rowCounts.length; r++) {
+      final cards = <Widget>[];
+      for (var i = 0; i < rowCounts[r]; i++) {
+        if (i > 0) cards.add(const SizedBox(width: _gridGap));
+        cards.add(Expanded(
+          child: index < rooms.length ? _buildRoomCard(rooms[index], scale) : const SizedBox.shrink(),
+        ));
+        index++;
+      }
+      if (r > 0) rows.add(const SizedBox(height: _gridGap));
+      rows.add(Expanded(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: cards)));
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+
   /// [개별 호실 카드 빌더 (Glassmorphism 적용)]
-  /// 호실 사용 상태에 따라 색상을 분기하고, 사용 중인 호실의 고인, 대표상주, 발인일정, 영정 사진을 밀도 높게 채웁니다.
-  Widget _buildRoomCard(EntranceGuideRoomDto room) {
+  /// [s] 는 [entranceCardScale] — 글자·사진·여백이 모두 이것을 곱해 칸 크기를 따라 커진다.
+  Widget _buildRoomCard(EntranceGuideRoomDto room, double s) {
     final deceased = room.deceasedDetail;
     final isOccupied = deceased != null;
 
     return Container(
       decoration: BoxDecoration(
         color: isOccupied ? Colors.white.withValues(alpha: 0.06) : Colors.white.withValues(alpha: 0.02),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14 * s),
         border: Border.all(
           color: isOccupied ? const Color(0xFFC5A880).withValues(alpha: 0.6) : Colors.white10,
           width: 1.2,
@@ -690,227 +695,235 @@ class _KioskContentState extends State<KioskContent> {
               ]
             : null,
       ),
-      child: Column(
-        children: [
-          // 1) 카드 내부 호실명 표시 상단 띠
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isOccupied
-                  ? const Color(0xFFC5A880).withValues(alpha: 0.15)
-                  : Colors.white.withValues(alpha: 0.02),
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(10),
-                topRight: Radius.circular(10),
-              ),
-              border: Border(
-                bottom: BorderSide(
-                  color: isOccupied ? const Color(0xFFC5A880).withValues(alpha: 0.3) : Colors.white10,
-                  width: 1,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14 * s),
+        child: Column(
+          children: [
+            // 1) 호실명 띠
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: 20 * s, vertical: 12 * s),
+              decoration: BoxDecoration(
+                color: isOccupied
+                    ? const Color(0xFFC5A880).withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.02),
+                border: Border(
+                  bottom: BorderSide(
+                    color: isOccupied ? const Color(0xFFC5A880).withValues(alpha: 0.3) : Colors.white10,
+                    width: 1,
+                  ),
                 ),
               ),
+              child: Row(
+                children: [
+                  Icon(Icons.door_sliding, color: const Color(0xFFC5A880), size: 30 * s),
+                  SizedBox(width: 10 * s),
+                  Expanded(
+                    child: Text(
+                      room.roomName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white, fontSize: 30 * s, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  SizedBox(width: 8 * s),
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 10 * s, vertical: 3 * s),
+                    decoration: BoxDecoration(
+                      color: isOccupied
+                          ? const Color(0xFFC5A880).withValues(alpha: 0.3)
+                          : Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(5 * s),
+                    ),
+                    child: Text(
+                      isOccupied ? "사용 중" : "준비 중",
+                      style: TextStyle(
+                        color: isOccupied ? const Color(0xFFC5A880) : Colors.white30,
+                        fontSize: 18 * s,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Row(
-                    children: [
-                      const Icon(Icons.door_sliding, color: Color(0xFFC5A880), size: 18),
-                      const SizedBox(width: 6),
-                      Expanded(
+            // 2) 영정 사진 + 인적사항
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.all(18 * s),
+                child: isOccupied
+                    ? LayoutBuilder(builder: (context, c) => _buildDeceasedBody(deceased, s, c.maxWidth, c.maxHeight))
+                    : Center(
                         child: Text(
-                          room.roomName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                          ),
+                          "현재 사용 대기 중인 호실입니다.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white24, fontSize: 22 * s),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: isOccupied
-                        ? const Color(0xFFC5A880).withValues(alpha: 0.3)
-                        : Colors.white.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    isOccupied ? "사용 중" : "준비 중",
-                    style: TextStyle(
-                      color: isOccupied ? const Color(0xFFC5A880) : Colors.white30,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          // 2) 카드 내부 바디 영역 (고인 이미지 + 세부 사항 인적사항 목록)
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(12.0),
-              child: isOccupied
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildMemorialPhoto(deceased),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      "故 ${deceased.name}",
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Text(
-                                    "${deceased.gender}/${deceased.age}",
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Expanded(
-                                child: Text(
-                                  _getMournersString(deceased.mourners),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white60,
-                                    fontSize: 11,
-                                    height: 1.25,
-                                  ),
-                                ),
-                              ),
-                              if (deceased.funeralDate != null)
-                                _buildInfoRow(
-                                  "발인",
-                                  _formatDateTimeString(deceased.funeralDate!),
-                                ),
-                              if (deceased.burialDate != null)
-                                _buildInfoRow(
-                                  "장지",
-                                  deceased.burialDate ?? '',
-                                ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    )
-                  : const Center(
-                      child: Text(
-                        "현재 사용 대기 중인 호실입니다.",
-                        style: TextStyle(color: Colors.white24, fontSize: 13),
-                      ),
-                    ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
+  /// 영정 사진은 카드 높이를 다 쓰도록 키운다. 넓은 카드는 사진을 왼쪽에, 좁고 긴 카드는 위에 둔다.
+  Widget _buildDeceasedBody(DeceasedDto deceased, double s, double w, double h) {
+    const photoAspect = 0.78; // 영정 사진의 가로/세로
+    final gap = 18 * s;
+
+    if (w >= h * 1.1) {
+      var photoH = h;
+      var photoW = photoH * photoAspect;
+      if (photoW > w * 0.42) {
+        photoW = w * 0.42;
+        photoH = photoW / photoAspect;
+      }
+      return Row(
+        children: [
+          _buildMemorialPhoto(deceased, photoW, photoH, s),
+          SizedBox(width: gap),
+          Expanded(child: _buildDeceasedInfo(deceased, s, centered: false)),
+        ],
+      );
+    }
+
+    var photoH = h * 0.5;
+    var photoW = photoH * photoAspect;
+    if (photoW > w * 0.8) {
+      photoW = w * 0.8;
+      photoH = photoW / photoAspect;
+    }
+    return Column(
+      children: [
+        _buildMemorialPhoto(deceased, photoW, photoH, s),
+        SizedBox(height: gap),
+        Expanded(child: _buildDeceasedInfo(deceased, s, centered: true)),
+      ],
+    );
+  }
+
+  /// 성함 · 상주 · 발인/장지. 상주 줄 수는 남은 높이에 맞춰 잘라 카드를 넘치지 않게 한다.
+  Widget _buildDeceasedInfo(DeceasedDto deceased, double s, {required bool centered}) {
+    final mourners = _getMournersString(deceased.mourners);
+    final mournerFont = 22 * s;
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: centered ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        // 이름이 말줄임으로 사라지지 않게 줄 전체를 줄여 맞춘다.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: centered ? Alignment.center : Alignment.centerLeft,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text("故 ", style: TextStyle(color: Colors.white54, fontSize: 30 * s, fontWeight: FontWeight.bold)),
+              Text(deceased.name, maxLines: 1, style: TextStyle(color: Colors.white, fontSize: 42 * s, fontWeight: FontWeight.bold)),
+              SizedBox(width: 10 * s),
+              Text(
+                "${deceased.gender}/${deceased.age}",
+                style: TextStyle(color: Colors.white70, fontSize: 20 * s),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: 12 * s),
+        Flexible(
+          child: LayoutBuilder(
+            builder: (context, c) => Text(
+              mourners,
+              textAlign: centered ? TextAlign.center : TextAlign.start,
+              maxLines: math.max(1, (c.maxHeight / (mournerFont * 1.35)).floor()),
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white60, fontSize: mournerFont, height: 1.35),
+            ),
+          ),
+        ),
+        if (deceased.funeralDate != null || deceased.burialDate != null) SizedBox(height: 8 * s),
+        if (deceased.funeralDate != null)
+          _buildInfoRow("발인", _formatDateTimeString(deceased.funeralDate!), s, centered),
+        if (deceased.burialDate != null)
+          _buildInfoRow("장지", deceased.burialDate ?? '', s, centered),
+      ],
+    );
+  }
+
   /// [고인 보정 영정 이미지 컴포넌트 빌더]
-  Widget _buildMemorialPhoto(DeceasedDto deceased) {
+  Widget _buildMemorialPhoto(DeceasedDto deceased, double width, double height, double s) {
     final photoUrl = deceased.memorialEditedPhotoUrl ?? deceased.memorialPhotoUrl;
     final localPath = widget.deceasedPhotoPaths[deceased.id];
     final hasNetworkUrl = photoUrl != null && photoUrl.isNotEmpty;
 
     return Container(
-      width: 60,
-      height: 80,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
-        border: Border.all(color: const Color(0xFFC5A880), width: 1.0),
-        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: const Color(0xFFC5A880), width: 1.5),
+        borderRadius: BorderRadius.circular(8 * s),
         color: Colors.black38,
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(7 * s),
         child: (localPath != null && localPath.isNotEmpty && !kIsWeb)
             ? Image.file(
                 io.File(localPath),
                 cacheWidth: PlayerImageBudget.maxDecodeWidth,
                 fit: BoxFit.cover,
-                errorBuilder: (c, e, s) => hasNetworkUrl
+                errorBuilder: (c, e, st) => hasNetworkUrl
                     ? Image.network(
                         "${widget.serverBaseUrl}$photoUrl",
                         cacheWidth: PlayerImageBudget.maxDecodeWidth,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
+                        errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(s),
                       )
-                    : _buildPlaceholderPhoto(),
+                    : _buildPlaceholderPhoto(s),
               )
             : hasNetworkUrl
                 ? Image.network(
                     "${widget.serverBaseUrl}$photoUrl",
                     cacheWidth: PlayerImageBudget.maxDecodeWidth,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(),
+                    errorBuilder: (context, error, stackTrace) => _buildPlaceholderPhoto(s),
                   )
-                : _buildPlaceholderPhoto(),
+                : _buildPlaceholderPhoto(s),
       ),
     );
   }
 
   /// [영정 실루엣 플레이스홀더]
-  Widget _buildPlaceholderPhoto() {
-    return const Center(
-      child: Icon(
-        Icons.person_outline,
-        color: Color(0xFFC5A880),
-        size: 26,
-      ),
+  Widget _buildPlaceholderPhoto(double s) {
+    return Center(
+      child: Icon(Icons.person_outline, color: const Color(0xFFC5A880), size: 64 * s),
     );
   }
 
   /// [카드 내부 한 줄 세부일정 항목 빌더]
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(String label, String value, double s, bool centered) {
     return Padding(
-      padding: const EdgeInsets.only(top: 3.0),
+      padding: EdgeInsets.only(top: 5 * s),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            padding: EdgeInsets.symmetric(horizontal: 6 * s, vertical: 2 * s),
             decoration: BoxDecoration(
               color: Colors.black45,
-              borderRadius: BorderRadius.circular(3),
+              borderRadius: BorderRadius.circular(4 * s),
             ),
             child: Text(
               label,
-              style: const TextStyle(color: Color(0xFFC5A880), fontSize: 9, fontWeight: FontWeight.bold),
+              style: TextStyle(color: const Color(0xFFC5A880), fontSize: 16 * s, fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(width: 5),
-          Expanded(
+          SizedBox(width: 8 * s),
+          Flexible(
             child: Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 11),
+              style: TextStyle(color: Colors.white, fontSize: 21 * s),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
