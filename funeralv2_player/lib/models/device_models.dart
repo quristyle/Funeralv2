@@ -339,7 +339,19 @@ class DeviceTextOverlayDto {
 class DeceasedDto {
   final String id;
   final String name; // 고인 성함
-  final String gender; // 성별
+  final String gender; // 성별 — 서버는 MALE/FEMALE, 옛 자료는 M/F 를 준다
+
+  /// 화면에 적는 성별(남·여). 모르는 값이면 빈 글자다.
+  String get genderLabel {
+    switch (gender.trim().toUpperCase()) {
+      case 'MALE': case 'M': case '남':
+        return '남';
+      case 'FEMALE': case 'F': case '여':
+        return '여';
+      default:
+        return '';
+    }
+  }
   final int age; // 연세
   final String? religion; // 종교
   final String? deathDate; // 사망 일시

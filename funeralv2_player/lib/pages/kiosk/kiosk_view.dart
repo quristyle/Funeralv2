@@ -828,7 +828,7 @@ class _KioskContentState extends State<KioskContent> {
               Text(deceased.name, maxLines: 1, style: TextStyle(color: Colors.white, fontSize: 42 * s, fontWeight: FontWeight.bold)),
               SizedBox(width: 10 * s),
               Text(
-                "${deceased.gender}/${deceased.age}",
+                deceased.genderLabel.isEmpty ? "${deceased.age}" : "${deceased.genderLabel}/${deceased.age}",
                 style: TextStyle(color: Colors.white70, fontSize: 20 * s),
               ),
             ],

@@ -412,7 +412,7 @@ class EntranceGuideContent extends StatelessWidget {
               Text(deceased.name, maxLines: 1, style: TextStyle(color: Colors.white, fontSize: 44 * s, fontWeight: FontWeight.bold)),
               SizedBox(width: 10 * s),
               Text(
-                "(${deceased.age}세/${deceased.gender == 'MALE' ? '남' : '여'})",
+                deceased.genderLabel.isEmpty ? "(${deceased.age}세)" : "(${deceased.age}세/${deceased.genderLabel})",
                 style: TextStyle(color: Colors.white70, fontSize: 22 * s),
               ),
             ],

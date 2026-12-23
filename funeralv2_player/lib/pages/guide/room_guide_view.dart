@@ -259,7 +259,7 @@ class RoomGuideContent extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Text(
-          "${dec.gender == 'M' ? '남' : '여'} / 향년 ${dec.age}세${(dec.religion != null && dec.religion != 'NONE') ? ' / ${dec.religion}' : ''}",
+          "${dec.genderLabel.isEmpty ? '' : '${dec.genderLabel} / '}향년 ${dec.age}세${(dec.religion != null && dec.religion != 'NONE') ? ' / ${dec.religion}' : ''}",
           style: const TextStyle(color: Colors.white70, fontSize: 24),
         ),
       ],
