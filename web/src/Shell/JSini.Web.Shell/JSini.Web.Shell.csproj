@@ -38,6 +38,12 @@
              CopyToPublishDirectory="Never" />
   </ItemGroup>
 
+  <!-- 포털 /p.sh · /p.ps1 이 내주는 플레이어 설치 스크립트. 주소(__PORTAL__)를 요청마다 채워 내므로 정적 파일이 아니다. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Install\player-install.sh" LogicalName="player-install.sh" />
+    <EmbeddedResource Include="Install\player-install.ps1" LogicalName="player-install.ps1" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Piral.Blazor.Orchestrator" />
     <PackageReference Include="Piral.Blazor.Shared" />

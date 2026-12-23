@@ -106,6 +106,8 @@
 - `funeralv2_player/` — Flutter 빈소 디스플레이 플레이어. OS 설치본(태그 → release.yml)과 별도로
   **브라우저판**이 포털 `/player/?device=장비코드` 에 실린다(deploy.yml 의 `build-player-web` →
   포털 이미지 `wwwroot/player`, main 을 따른다). 브라우저별 띄우는 명령은 「플레이어 다운로드」 화면의 브라우저 탭.
+  장비 앞에서 손으로 칠 때는 `curl -fsSL portal.jsini.co.kr/p.sh | sh`(Windows `irm portal.jsini.co.kr/p.ps1 | iex`) —
+  배포판·아키텍처는 스크립트가 가리고 파일은 `/dl/{이름}` 이 최신 판으로 넘긴다. 정본은 `web/src/Shell/JSini.Web.Shell/Install/`.
   **영상을 들어낸 경량 갈래**도 있다(X96 Mini 같은 1GB arm64 보드) — 리눅스는 영상이
   S/W 디코딩 고정이라 그런 장비에서 못 돌고, 영상을 끄는 설정만으로는 libmpv 가 그대로
   링크된다: [docs/player-novideo-build.md](docs/player-novideo-build.md)

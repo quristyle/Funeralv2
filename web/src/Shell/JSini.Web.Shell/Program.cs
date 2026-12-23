@@ -175,6 +175,15 @@ app.MapGet("/player", async (HttpContext context, IWebHostEnvironment environmen
     return Results.Text("브라우저판 플레이어가 이 배포에 실려 있지 않습니다.", "text/plain; charset=utf-8", statusCode: 404);
 }).AllowAnonymous();
 
+// 플레이어 설치 스크립트. 장비 앞에서 손으로 치는 명령(`curl -fsSL portal.jsini.co.kr/p.sh | sh` · `irm portal.jsini.co.kr/p.ps1 | iex`)이
+// 받아 가고, 배포판 판별과 /dl/{이름} 내려받기는 스크립트가 한다. 로그인이 없다 — 장비의 터미널이 부른다.
+app.MapMethods("/p.sh", ["GET", "HEAD"], (HttpContext context) =>
+    JSini.Web.Shell.Install.PlayerInstallScript.Serve(context.Request, JSini.Web.Shell.Install.PlayerInstallScript.ShellResource))
+    .AllowAnonymous();
+app.MapMethods("/p.ps1", ["GET", "HEAD"], (HttpContext context) =>
+    JSini.Web.Shell.Install.PlayerInstallScript.Serve(context.Request, JSini.Web.Shell.Install.PlayerInstallScript.PowerShellResource))
+    .AllowAnonymous();
+
 // 플레이어 설치 파일의 짧은 주소. 「플레이어 다운로드」 화면의 설치 명령이 GitHub 주소(110자 남짓) 대신 이것을 싣는다.
 // 이름에 판 번호가 없어 **늘 최신 판**으로 넘긴다 — 같은 명령을 다음 판에도 그대로 쓴다. 바이트는 중계하지 않는다(302).
 // 장비의 터미널(curl)이 부르므로 로그인이 없다. 이름은 AuthServer 가 짓는다(ShortNameOf).

@@ -294,6 +294,30 @@ public partial class PlayerDownload : IDisposable
             ? null
             : $"{baseUri.TrimEnd('/')}/dl/{Uri.EscapeDataString(shortName)}";
 
+    /// <summary>
+    /// 장비 앞에서 손으로 치는 짧은 명령. 포털의 <c>/p.sh</c> · <c>/p.ps1</c> 이 배포판·아키텍처를 스스로 가려 <c>/dl/{이름}</c> 에서 받는다.
+    /// 주소에 scheme 을 안 붙인다 — 칠 글자가 줄고, http 로 들어와도 nginx 가 https 로 넘긴다(curl -L · irm 모두 따라간다).
+    /// 옵션 이름의 정본은 셸 <c>Install/player-install.sh</c> 다.
+    /// </summary>
+    internal static string? QuickInstallCommand(string platformKey, string baseUri)
+    {
+        var host = new Uri(baseUri).Authority;
+        var sh = $"curl -fsSL {host}/p.sh | sh";
+
+        return platformKey switch
+        {
+            "windows-x64" => $"irm {host}/p.ps1 | iex",
+            "rpi-deb" or "ubuntu-amd64-deb" or "ubuntu-arm64-deb" or "lowend-arm64-video-deb" => sh,
+            "rpi-tar" or "ubuntu-amd64-tar" or "ubuntu-arm64-tar" or "lowend-arm64-video-tar" => sh + " -s tar",
+            "lowend-arm64-deb" => sh + " -s novideo",
+            "lowend-arm64-tar" => sh + " -s novideo tar",
+            "android-apk" => sh + " -s apk",
+            _ => null,
+        };
+    }
+
+    private string? Quick(Platform platform) => QuickInstallCommand(platform.Key, Navigation.BaseUri);
+
     private PlayerLatest _latest = new();
     private int _tabIndex;
     private string? _copiedKey;

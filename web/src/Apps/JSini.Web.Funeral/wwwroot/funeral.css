@@ -3258,6 +3258,12 @@ a.fn-device-card__name:focus-visible {
   user-select: all;
 }
 
+/* 장비 앞에서 손으로 치는 명령. 읽어 옮겨 적기 좋게 글자를 한 단 키운다. */
+.fn-pd__cmd--quick .fn-pd__cmd-code {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+}
+
 .fn-pd__cmd-empty {
   padding: 0.65rem;
   font-size: var(--jsini-fs-2xs);

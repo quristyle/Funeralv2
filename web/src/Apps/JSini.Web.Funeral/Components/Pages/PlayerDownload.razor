@@ -67,6 +67,26 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
                                     }
                                 </ul>
 
+                                @{ var quick = command is null ? null : Quick(platform); var quickKey = platform.Key + ":quick"; }
+                                @if (quick is not null)
+                                {
+                                    <div class="fn-pd__cmd fn-pd__cmd--quick">
+                                        <div class="fn-pd__cmd-head">
+                                            <div class="fn-pd__cmd-meta">
+                                                <span class="fn-pd__cmd-title">짧은 설치 명령 · 직접 입력용</span>
+                                                <span class="fn-pd__cmd-shell">@platform.ShellLabel</span>
+                                            </div>
+                                            <DxButton Text="@(IsCopied(quickKey) ? "복사됨" : "복사")"
+                                                      IconCssClass="@(IsCopied(quickKey) ? "jsini-icon-check" : "jsini-icon-copy")"
+                                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                                      SizeMode="SizeMode.Small"
+                                                      CssClass="fn-pd__copy"
+                                                      Click="@(() => CopyTextAsync(quickKey, platform.Title, quick))" />
+                                        </div>
+                                        <div class="fn-pd__cmd-code" role="region" aria-label="@($"{platform.Title} 짧은 설치 명령")">@quick</div>
+                                    </div>
+                                }
+
                                 @* 고정폭 글꼴을 쓰지 않는다. 환경설정의 글꼴이 이 칸에만 안 먹어 화면 안에서 글꼴이 갈린다. 명령어는 회색 상자와 머리글로 알린다. *@
                                 <div class="fn-pd__cmd">
                                     <div class="fn-pd__cmd-head">
