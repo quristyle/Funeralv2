@@ -171,6 +171,9 @@ public class PlayerReleaseAssetDto
     /// <summary>브라우저가 바로 받는 주소. 공개 저장소라 인증이 필요 없다.</summary>
     public string DownloadUrl { get; set; } = string.Empty;
 
+    /// <summary>판 번호를 뗀 이름(<c>ubuntu24-amd64.deb</c>). 포털의 <c>/dl/{이름}</c> 이 이것을 받아 늘 최신 판으로 넘긴다.</summary>
+    public string ShortName { get; set; } = string.Empty;
+
     public long Size { get; set; }
 
     /// <summary>GitHub 이 세어 준 내려받은 횟수</summary>

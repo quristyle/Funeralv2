@@ -31,4 +31,7 @@ public interface IPlayerReleaseService
 
     /// <summary>최신 릴리스와 첨부 파일. 릴리스가 없거나 GitHub 이 응답하지 않아도 던지지 않는다 — 화면은 떠야 한다.</summary>
     Task<PlayerReleaseLatestDto> GetLatestAsync();
+
+    /// <summary>짧은 이름(<c>ubuntu24-amd64.deb</c>)을 최신 릴리스의 실제 내려받기 주소로 푼다. 없으면 <c>null</c>.</summary>
+    Task<string?> ResolveShortNameAsync(string shortName);
 }

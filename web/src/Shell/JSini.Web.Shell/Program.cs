@@ -175,6 +175,36 @@ app.MapGet("/player", async (HttpContext context, IWebHostEnvironment environmen
     return Results.Text("브라우저판 플레이어가 이 배포에 실려 있지 않습니다.", "text/plain; charset=utf-8", statusCode: 404);
 }).AllowAnonymous();
 
+// 플레이어 설치 파일의 짧은 주소. 「플레이어 다운로드」 화면의 설치 명령이 GitHub 주소(110자 남짓) 대신 이것을 싣는다.
+// 이름에 판 번호가 없어 **늘 최신 판**으로 넘긴다 — 같은 명령을 다음 판에도 그대로 쓴다. 바이트는 중계하지 않는다(302).
+// 장비의 터미널(curl)이 부르므로 로그인이 없다. 이름은 AuthServer 가 짓는다(ShortNameOf).
+app.MapMethods("/dl/{shortName}", ["GET", "HEAD"], async (string shortName, IHttpClientFactory factory, CancellationToken cancellationToken) =>
+{
+    try
+    {
+        var client = factory.CreateClient(JSini.Web.Http.ServiceCollectionExtensions.AnonymousClientName);
+        using var response = await client.GetAsync(
+            "auth/player-download/" + Uri.EscapeDataString(shortName), cancellationToken);
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            return Results.Text($"그런 설치 파일이 없습니다: {shortName}\n", "text/plain; charset=utf-8", statusCode: 404);
+        }
+
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadFromJsonAsync<PlayerDownloadLink>(cancellationToken);
+
+        return body?.Url is { } url && url.StartsWith("https://", StringComparison.Ordinal)
+            ? Results.Redirect(url)
+            : Results.Text("설치 파일 주소를 풀지 못했습니다.\n", "text/plain; charset=utf-8", statusCode: 502);
+    }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+    {
+        // curl -f 는 본문을 안 보여 주지만 브라우저로 열었을 때 까닭이 남는다.
+        return Results.Text("릴리스 정보를 읽지 못했습니다. 잠시 뒤 다시 시도하십시오.\n", "text/plain; charset=utf-8", statusCode: 502);
+    }
+}).AllowAnonymous();
+
 // Flutter 개발 서버가 떠 있는지 짧게 두드려 본다. 떠 있지 않은데 넘기면
 // 브라우저가 연결 실패 화면을 띄워 까닭이 안 보인다 — 그때는 할 일을 적어 준다.
 static async Task<bool> DevPlayerServerIsUpAsync(string baseUrl)
@@ -234,3 +264,6 @@ app.Run();
 /// <summary>패스키 도전값 요청. 아이디는 있어도 되고 없어도 된다(없으면 기기가 열쇠를 고른다).</summary>
 /// <param name="Username">로그인 아이디. 비워도 된다.</param>
 internal sealed record PasskeyOptionsRequest(string? Username);
+
+/// <summary>AuthServer 가 짧은 이름을 풀어 준 GitHub 내려받기 주소.</summary>
+internal sealed record PlayerDownloadLink(string? Url);

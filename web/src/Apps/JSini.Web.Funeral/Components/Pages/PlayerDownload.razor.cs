@@ -285,6 +285,15 @@ public partial class PlayerDownload : IDisposable
 
     private string PlayerUrl => BrowserPlayerUrl(Navigation.BaseUri);
 
+    /// <summary>
+    /// 설치 명령에 싣는 짧은 주소(<c>https://portal.jsini.co.kr/dl/ubuntu24-amd64.deb</c>). 포털이 최신 판의 GitHub 주소로 302 를 준다.
+    /// 짧은 이름이 없으면(옛 AuthServer) <c>null</c> — 명령은 GitHub 주소로 돌아간다.
+    /// </summary>
+    internal static string? ShortDownloadUrl(string baseUri, string? shortName) =>
+        string.IsNullOrWhiteSpace(shortName)
+            ? null
+            : $"{baseUri.TrimEnd('/')}/dl/{Uri.EscapeDataString(shortName)}";
+
     private PlayerLatest _latest = new();
     private int _tabIndex;
     private string? _copiedKey;
@@ -299,6 +308,11 @@ public partial class PlayerDownload : IDisposable
     private Task ReloadAsync() => LoadAsync(async () =>
     {
         _latest = await Api.GetPlayerLatestAsync();
+
+        foreach (var asset in _latest.Assets)
+        {
+            asset.InstallUrl = ShortDownloadUrl(Navigation.BaseUri, asset.ShortName) ?? string.Empty;
+        }
 
         // 서버가 릴리스를 읽으며 알아낸 것이다 — 조회의 **결과**라 토스트다.
         Say(_latest.Warning, NoticeTone.Warning);
@@ -406,8 +420,8 @@ public partial class PlayerDownload : IDisposable
 
     internal static string BuildWindowsInstallCommand(PlayerAsset asset)
     {
-        var file = EscapePowerShellSingle(asset.Name);
-        var url = EscapePowerShellSingle(asset.DownloadUrl);
+        var file = EscapePowerShellSingle(asset.CommandFileName);
+        var url = EscapePowerShellSingle(asset.CommandUrl);
 
         return $"$zip = Join-Path $env:TEMP '{file}'; " +
                "$dst = Join-Path $env:LOCALAPPDATA 'funeralv2_player'; " +
@@ -417,8 +431,8 @@ public partial class PlayerDownload : IDisposable
 
     internal static string BuildDebInstallCommand(PlayerAsset asset)
     {
-        var file = EscapePosixSingle($"/tmp/{asset.Name}");
-        var url = EscapePosixSingle(asset.DownloadUrl);
+        var file = EscapePosixSingle($"/tmp/{asset.CommandFileName}");
+        var url = EscapePosixSingle(asset.CommandUrl);
 
         return $"curl -fSL -o '{file}' '{url}' && sudo apt-get update && sudo apt-get install -y '{file}' && rm -f '{file}'";
     }
@@ -428,7 +442,7 @@ public partial class PlayerDownload : IDisposable
         var dir = asset.Name.EndsWith(".tar.gz", StringComparison.OrdinalIgnoreCase)
             ? asset.Name[..^".tar.gz".Length]
             : Path.GetFileNameWithoutExtension(asset.Name);
-        var url = EscapePosixSingle(asset.DownloadUrl);
+        var url = EscapePosixSingle(asset.CommandUrl);
         var target = EscapePosixSingle($"/tmp/{dir}");
 
         return $"curl -fSL '{url}' | tar -xz -C /tmp " +
@@ -443,8 +457,8 @@ public partial class PlayerDownload : IDisposable
 
     internal static string BuildAndroidInstallCommand(PlayerAsset asset)
     {
-        var file = EscapeDoubleQuoted(asset.Name);
-        var url = EscapeDoubleQuoted(asset.DownloadUrl);
+        var file = EscapeDoubleQuoted(asset.CommandFileName);
+        var url = EscapeDoubleQuoted(asset.CommandUrl);
 
         return $"curl -fSL -o \"{file}\" \"{url}\" && adb install -r \"{file}\"";
     }

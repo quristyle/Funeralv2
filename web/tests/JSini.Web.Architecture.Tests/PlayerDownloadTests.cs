@@ -120,6 +120,50 @@ public sealed class PlayerDownloadTests
     }
 
     [Fact]
+    public void 짧은_이름이_있으면_설치_명령이_GitHub_대신_포털의_짧은_주소를_싣는다()
+    {
+        Assert.Equal("https://portal.jsini.co.kr/dl/ubuntu24-amd64.deb",
+            PlayerDownload.ShortDownloadUrl("https://portal.jsini.co.kr/", "ubuntu24-amd64.deb"));
+        Assert.Null(PlayerDownload.ShortDownloadUrl("https://portal.jsini.co.kr/", ""));
+
+        var deb = new PlayerAsset
+        {
+            Name = "funeralv2-player_1.0.16_ubuntu24_amd64.deb",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.16/funeralv2-player_1.0.16_ubuntu24_amd64.deb",
+            ShortName = "ubuntu24-amd64.deb",
+            InstallUrl = "https://portal.jsini.co.kr/dl/ubuntu24-amd64.deb",
+        };
+        var debCmd = PlayerDownload.BuildDebInstallCommand(deb);
+        Assert.Equal(
+            "curl -fSL -o '/tmp/ubuntu24-amd64.deb' 'https://portal.jsini.co.kr/dl/ubuntu24-amd64.deb' && sudo apt-get update && sudo apt-get install -y '/tmp/ubuntu24-amd64.deb' && rm -f '/tmp/ubuntu24-amd64.deb'",
+            debCmd);
+        Assert.DoesNotContain("github.com", debCmd);
+
+        // tar 는 묶음 속 폴더 이름이 자산 이름이라 cd 자리는 그대로다 — 주소만 짧아진다.
+        var tar = new PlayerAsset
+        {
+            Name = "funeralv2_player-1.0.16-ubuntu24-amd64.tar.gz",
+            DownloadUrl = "https://github.com/quristyle/Funeralv2/releases/download/v1.0.16/funeralv2_player-1.0.16-ubuntu24-amd64.tar.gz",
+            ShortName = "ubuntu24-amd64.tar.gz",
+            InstallUrl = "https://portal.jsini.co.kr/dl/ubuntu24-amd64.tar.gz",
+        };
+        var tarCmd = PlayerDownload.BuildTarInstallCommand(tar);
+        Assert.Contains("curl -fSL 'https://portal.jsini.co.kr/dl/ubuntu24-amd64.tar.gz' | tar -xz -C /tmp", tarCmd);
+        Assert.Contains("cd '/tmp/funeralv2_player-1.0.16-ubuntu24-amd64'", tarCmd);
+        Assert.DoesNotContain("github.com", tarCmd);
+
+        var win = new PlayerAsset
+        {
+            Name = "funeralv2_player-1.0.16-windows-x64.zip",
+            DownloadUrl = "https://github.com/x",
+            ShortName = "windows-x64.zip",
+            InstallUrl = "https://portal.jsini.co.kr/dl/windows-x64.zip",
+        };
+        Assert.Contains("curl.exe -fSL -o $zip 'https://portal.jsini.co.kr/dl/windows-x64.zip'",
+            PlayerDownload.BuildWindowsInstallCommand(win));
+    }
+
+    [Fact]
     public void PlayerDownload_화면에_OS_탭_설치명령_클립보드복사_스타일이_정의되어_있다()
     {
         var razor = File.ReadAllText(RazorPath);

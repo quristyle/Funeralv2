@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AuthServer.DTOs;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
 
 namespace AuthServer.Services;
@@ -29,17 +30,37 @@ public class PlayerReleaseService : IPlayerReleaseService
     private readonly IHttpClientFactory _httpFactory;
     private readonly IMenuService _menus;
     private readonly ILogger<PlayerReleaseService> _log;
+    private readonly IMemoryCache _cache;
+
+    /// <summary>
+    /// 자산 이름 앞머리의 꾸러미 이름과 판 번호. deb 은 <c>funeralv2-player_1.0.16_</c>, 나머지는 <c>funeralv2_player-1.0.16-</c> 꼴이다.
+    /// 판 번호 뒤의 <c>-rc1</c> 같은 꼬리는 짧은 이름에 남는다 — 「-」 로 이어 붙어 갈래 이름과 가를 수 없다.
+    /// </summary>
+    private static readonly Regex AssetPrefix =
+        new(@"^funeralv2[-_]player[-_]v?\d+\.\d+\.\d+[-_]", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>짧은 주소가 GitHub 을 부르는 간격. 익명으로 열리는 길이라 부를 때마다 GitHub 에 가면 한도를 남이 써 버린다.</summary>
+    private static readonly TimeSpan ShortLinkCache = TimeSpan.FromMinutes(5);
 
     public PlayerReleaseService(
         IOptions<GitHubOptions> options,
         IHttpClientFactory httpFactory,
         IMenuService menus,
+        IMemoryCache cache,
         ILogger<PlayerReleaseService> log)
     {
         _options = options.Value;
         _httpFactory = httpFactory;
         _menus = menus;
+        _cache = cache;
         _log = log;
+    }
+
+    /// <summary>판 번호를 뗀 이름. <c>funeralv2-player_1.0.16_ubuntu24_amd64.deb</c> → <c>ubuntu24-amd64.deb</c>.</summary>
+    public static string ShortNameOf(string assetName)
+    {
+        var rest = AssetPrefix.Replace(assetName.Trim(), string.Empty, 1);
+        return rest.Replace('_', '-').ToLowerInvariant();
     }
 
     // ── 화면 첫 그림 ────────────────────────────────────────
@@ -318,6 +339,7 @@ public class PlayerReleaseService : IPlayerReleaseService
                                     c.TryGetInt32(out var count) ? count : 0,
                     DownloadUrl = Str(a, "browser_download_url") ?? string.Empty,
                     Name = Str(a, "name") ?? string.Empty,
+                    ShortName = ShortNameOf(Str(a, "name") ?? string.Empty),
                     Size = a.TryGetProperty("size", out var s) && s.TryGetInt64(out var size) ? size : 0,
                 }).ToList();
             }
@@ -330,6 +352,31 @@ public class PlayerReleaseService : IPlayerReleaseService
         }
 
         return latest;
+    }
+
+    // ── 짧은 주소 ───────────────────────────────────────────
+
+    public async Task<string?> ResolveShortNameAsync(string shortName)
+    {
+        var key = shortName.Trim().ToLowerInvariant();
+        if (key.Length == 0) return null;
+
+        // 못 읽은 때(경고만 있고 파일이 없다)는 담아 두지 않는다 — GitHub 이 잠깐 흔들린 것이 5분 동안 404 가 된다.
+        if (!_cache.TryGetValue("player-release:short-links", out Dictionary<string, string>? links) || links is null)
+        {
+            var latest = await GetLatestAsync();
+            links = latest.Assets
+                .Where(a => a.ShortName.Length > 0 && a.DownloadUrl.StartsWith("https://", StringComparison.Ordinal))
+                .GroupBy(a => a.ShortName)
+                .ToDictionary(g => g.Key, g => g.First().DownloadUrl);
+
+            if (latest.Published && links.Count > 0)
+            {
+                _cache.Set("player-release:short-links", links, ShortLinkCache);
+            }
+        }
+
+        return links.TryGetValue(key, out var url) ? url : null;
     }
 
     // ── 도우미 ──────────────────────────────────────────────

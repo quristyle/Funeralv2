@@ -137,8 +137,19 @@ public sealed class PlayerAsset
     /// <summary>브라우저가 GitHub 에서 바로 받는 주소.</summary>
     public string DownloadUrl { get; set; } = string.Empty;
 
+    /// <summary>판 번호를 뗀 이름(<c>ubuntu24-amd64.deb</c>). 서버가 짓는다 — 포털의 <c>/dl/{이름}</c> 이 받는 열쇠다.</summary>
+    public string ShortName { get; set; } = string.Empty;
+
+    /// <summary>설치 명령에 싣는 주소. 화면이 포털 짧은 주소(<c>/dl/…</c>)로 채운다. 비어 있으면 GitHub 주소를 쓴다.</summary>
+    public string InstallUrl { get; set; } = string.Empty;
+
     public long Size { get; set; }
     public int DownloadCount { get; set; }
+
+    internal string CommandUrl => string.IsNullOrWhiteSpace(InstallUrl) ? DownloadUrl : InstallUrl;
+
+    /// <summary>설치 명령이 내려받아 둘 파일 이름. 짧은 이름이 있으면 그것이다.</summary>
+    internal string CommandFileName => string.IsNullOrWhiteSpace(ShortName) ? Name : ShortName;
 }
 
 /// <summary>

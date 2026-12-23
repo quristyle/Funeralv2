@@ -91,5 +91,20 @@ public static class PlayerReleaseEndpoints
             return Results.Ok(ApiResponse<PlayerReleaseRunDto>.Ok(run));
         })
         .WithName("GetPlayerReleaseRun");
+
+        // ── 짧은 주소 풀기 (익명) ───────────────────────────
+        //
+        // 포털의 /dl/{이름} 이 부른다. 설치 명령은 장비의 터미널이 쳐서 로그인이 없다.
+        // /system 밖에 두는 까닭이 그것이다 — 거기는 AdminPathGuard 가 신원을 요구한다.
+        // 302 가 아니라 주소를 돌려준다. 302 를 주면 부르는 쪽 HttpClient 가 GitHub 파일을 통째로 따라 받는다.
+        app.MapGet("/player-download/{shortName}", async (string shortName,
+            [FromServices] IPlayerReleaseService service) =>
+        {
+            var url = await service.ResolveShortNameAsync(shortName);
+            return url is null ? Results.NotFound() : Results.Ok(new { url });
+        })
+        .WithTags("Player Release")
+        .AllowAnonymous()
+        .WithName("ResolvePlayerDownload");
     }
 }
