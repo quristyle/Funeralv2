@@ -54,13 +54,18 @@ public partial class Downloads
             return 1;
         }
 
-        // quricapture 와 앞 글자가 겹치지 않는다(quriCapture / QuriRecord) — 섞이지 않는다.
+        // quricapture 와 앞 글자가 겹치지 않는다(quriCapture / QuriRecord / QuriLandChat) — 섞이지 않는다.
         if (key.StartsWith("qurirecord", StringComparison.Ordinal))
         {
             return 2;
         }
 
-        return string.Equals(category, T.Player.Category, StringComparison.Ordinal) ? 3 : 4;
+        if (key.StartsWith("qurilandchat", StringComparison.Ordinal))
+        {
+            return 3;
+        }
+
+        return string.Equals(category, T.Player.Category, StringComparison.Ordinal) ? 4 : 5;
     }
 
     /// <summary>그 분류를 들고 온 조각의 key. 조각이 없는 분류(CMS)면 빈 글자다.</summary>
@@ -144,6 +149,7 @@ public partial class Downloads
         key.StartsWith("android", StringComparison.Ordinal) ? "jsini-portal.png"
         : key.StartsWith("quricapture", StringComparison.Ordinal) ? "quricapture.png"
         : key.StartsWith("qurirecord", StringComparison.Ordinal) ? "qurirecord.png"
+        : key.StartsWith("qurilandchat", StringComparison.Ordinal) ? "qurilandchat.png"
         : FallbackIcon;
 
     private string? PlayerIcon => IconUrl("player.png");

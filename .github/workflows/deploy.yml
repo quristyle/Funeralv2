@@ -72,7 +72,7 @@ on:
   # 보낸다. 태그 푸시는 main 푸시가 아니라서 이것이 없으면 새 플레이어가
   # 자료실에 뜨는 시점이 다음 배포까지 밀린다.
   repository_dispatch:
-    types: [quricapture-released, qurirecord-released, player-released]
+    types: [quricapture-released, qurirecord-released, qurilandchat-released, player-released]
 
 concurrency:
   group: deploy
@@ -272,6 +272,47 @@ jobs:
           path: dist/
           # 릴리스가 없으면 dist/site/downloads 가 비어 있다. 그때 경고로
           # 어지럽히지 않는다 — 위에서 이미 경고를 냈다.
+          if-no-files-found: ignore
+
+  # ── 로컬 네트워크 메신저 (GitHub Release 를 가리킨다) ────────────
+  fetch-landchat:
+    runs-on: ubuntu-latest
+    outputs:
+      found: ${{ steps.fetch.outputs.found }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 최신 릴리스에서 받을 곳 적어 두기
+        id: fetch
+        env:
+          GH_TOKEN: ${{ secrets.LANDCHAT_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: quristyle/QuriLandChat
+        run: |
+          mkdir -p dist/site/downloads
+
+          if ! gh release view --repo "$REPO" \
+                 --json tagName,publishedAt,createdAt,assets > /tmp/landchat-release.json 2>/dev/null; then
+            echo "::warning::$REPO 에 릴리스가 없다. 메신저 항목 없이 간다."
+            echo "found=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if ! python3 .github/scripts/landchat_manifest.py \
+                 /tmp/landchat-release.json \
+                 dist/site/downloads/qurilandchat.manifest.json; then
+            echo "::warning::자산이 모자라 메신저 항목 없이 간다."
+            rm -f dist/site/downloads/qurilandchat.manifest.json
+            echo "found=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "found=yes" >> "$GITHUB_OUTPUT"
+          cat dist/site/downloads/qurilandchat.manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: landchat-site-assets
+          path: dist/
           if-no-files-found: ignore
 
   # ── 빈소 디스플레이 플레이어 (GitHub Release 를 가리킨다) ─────────
@@ -494,7 +535,7 @@ jobs:
   #
   # 컨텍스트가 `web` 이다. 저장소 루트가 아닌 이유는 Dockerfile.web 머리말 참조.
   build-web:
-    needs: [build-android, fetch-capture, fetch-record, fetch-player, build-player-web]
+    needs: [build-android, fetch-capture, fetch-record, fetch-landchat, fetch-player, build-player-web]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -526,6 +567,13 @@ jobs:
         with:
           name: record-site-assets
           path: /tmp/record-site-assets
+
+      - uses: actions/download-artifact@v4
+        # 메신저 릴리스가 없으면 이 artifact 자체가 없다.
+        continue-on-error: true
+        with:
+          name: landchat-site-assets
+          path: /tmp/landchat-site-assets
 
       - uses: actions/download-artifact@v4
         # 플레이어 릴리스가 없으면 이 artifact 자체가 없다.
@@ -597,6 +645,17 @@ jobs:
                 echo "녹화 설치 파일을 함께 싣는다: $(ls "$rec" | tr '\n' ' ')"
               else
                 echo "녹화 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
+              fi
+
+              landchat=/tmp/landchat-site-assets/site/downloads
+              if [ -f "$landchat/qurilandchat.manifest.json" ]; then
+                for f in "$landchat"/*; do
+                  install -D "$f" "$dst/$(basename "$f")"
+                done
+                test -f "$dst/qurilandchat.manifest.json"
+                echo "메신저 설치 파일을 함께 싣는다: $(ls "$landchat" | tr '\n' ' ')"
+              else
+                echo "메신저 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
               fi
 
               player=/tmp/player-site-assets/site/downloads/player.manifest.json
