@@ -79,6 +79,21 @@ public static class SiteMessages
                 Android = "Android TV",
                 AndroidDesc = "Android 5.0 이상(TV 박스 · 태블릿). 알 수 없는 출처 설치를 허용한 뒤 APK 로 설치합니다.",
             },
+            Dl = new DownloadsMessages
+            {
+                QuickInstall = "짧은 설치 명령",
+                Copy = "복사",
+                Copied = "복사됨",
+                Terminal = "터미널",
+                Windows = "Windows",
+                MacOs = "macOS",
+                Ubuntu = "Ubuntu",
+                Linux = "Linux",
+                RaspberryPi = "라즈베리파이",
+                Debian = "Debian · Armbian",
+                Android = "Android",
+                Other = "기타",
+            },
             Contact = new ContactMessages
             {
                 Title = "문의",
@@ -174,6 +189,21 @@ public static class SiteMessages
                 Android = "Android TV",
                 AndroidDesc = "Android 5.0+ (TV box / tablet). Allow installs from unknown sources and install the APK.",
             },
+            Dl = new DownloadsMessages
+            {
+                QuickInstall = "Quick install",
+                Copy = "Copy",
+                Copied = "Copied",
+                Terminal = "Terminal",
+                Windows = "Windows",
+                MacOs = "macOS",
+                Ubuntu = "Ubuntu",
+                Linux = "Linux",
+                RaspberryPi = "Raspberry Pi",
+                Debian = "Debian · Armbian",
+                Android = "Android",
+                Other = "Other",
+            },
             Contact = new ContactMessages
             {
                 Title = "Contact",
@@ -223,6 +253,7 @@ public sealed class Messages
     public required WorkMessages Work { get; init; }
     public required CommonMessages Common { get; init; }
     public required PlayerMessages Player { get; init; }
+    public required DownloadsMessages Dl { get; init; }
     public required ContactMessages Contact { get; init; }
     public required FooterMessages Footer { get; init; }
 }
@@ -305,6 +336,25 @@ public sealed class PlayerMessages
     public required string LowEndArm64Desc { get; init; }
     public required string Android { get; init; }
     public required string AndroidDesc { get; init; }
+}
+
+/// <summary>자료실의 OS 카드 이름과 짧은 설치 명령 칸.</summary>
+public sealed class DownloadsMessages
+{
+    public required string QuickInstall { get; init; }
+    public required string Copy { get; init; }
+    public required string Copied { get; init; }
+
+    /// <summary>짧은 설치 명령을 어디에 붙여넣는지. Windows 는 PowerShell 이라 이름을 그대로 적는다.</summary>
+    public required string Terminal { get; init; }
+    public required string Windows { get; init; }
+    public required string MacOs { get; init; }
+    public required string Ubuntu { get; init; }
+    public required string Linux { get; init; }
+    public required string RaspberryPi { get; init; }
+    public required string Debian { get; init; }
+    public required string Android { get; init; }
+    public required string Other { get; init; }
 }
 
 /// <summary>문의 화면.</summary>

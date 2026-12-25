@@ -297,7 +297,7 @@ public partial class PlayerDownload : IDisposable
     /// <summary>
     /// 장비 앞에서 손으로 치는 짧은 명령. 포털의 <c>/p.sh</c> · <c>/p.ps1</c> 이 배포판·아키텍처를 스스로 가려 <c>/dl/{이름}</c> 에서 받는다.
     /// 주소에 scheme 을 안 붙인다 — 칠 글자가 줄고, http 로 들어와도 nginx 가 https 로 넘긴다(curl -L · irm 모두 따라간다).
-    /// 옵션 이름의 정본은 셸 <c>Install/player-install.sh</c> 다.
+    /// 옵션 이름의 정본은 셸 <c>Install/player-install.sh</c> 다. 소개 사이트 자료실(<c>Downloads.PlayerQuickCommand</c>)도 같은 줄을 들고 있다.
     /// </summary>
     internal static string? QuickInstallCommand(string platformKey, string baseUri)
     {

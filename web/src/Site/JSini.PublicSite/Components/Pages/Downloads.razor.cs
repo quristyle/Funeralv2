@@ -176,6 +176,7 @@ public partial class Downloads
         _bundled = LoadBundled();
         _player = LoadPlayer();
         _categories = BuildCategories();
+        _cards = BuildCards();
         Api.RecordVisit($"/{L}/downloads", L);
     }
 
@@ -517,4 +518,164 @@ public partial class Downloads
             apk.Length,
             apk.LastModified);
     }
+
+    // -----------------------------------------------------------------------
+    // OS 카드
+    // -----------------------------------------------------------------------
+    //
+    // 탭 하나(제품 하나) 안을 OS 별 카드로 가른다. 플레이어 · 구워 온 설치 파일 ·
+    // CMS 자료가 출처는 셋이지만 카드에 서면 모양이 같아야 하므로 한 꼴(DlEntry)로 모은다.
+
+    /// <summary>링크를 어떻게 걸지. 바깥 주소에 download 를 붙이면 브라우저가 무시하고 그냥 연다.</summary>
+    private enum DlLink { External, Local, Counted }
+
+    private sealed record DlEntry(
+        string Os,
+        string Title,
+        string? Desc,
+        string? FileName,
+        long Size,
+        DateTimeOffset? Date,
+        int? Count,
+        string? Href,
+        DlLink Link,
+        string? Command);
+
+    /// <summary>같은 명령을 쓰는 파일 묶음. 이름표는 한 카드에 명령이 둘 이상일 때만 붙는다.</summary>
+    private sealed record DlCommand(string Text, string Shell, string? Label);
+
+    private sealed record OsCard(string Os, string Name, string Icon, List<DlEntry> Entries, List<DlCommand> Commands);
+
+    private static readonly string[] OsOrder = ["windows", "macos", "ubuntu", "linux", "raspberrypi", "debian", "android", "other"];
+
+    private string OsName(string os) => os switch
+    {
+        "windows" => T.Dl.Windows,
+        "macos" => T.Dl.MacOs,
+        "ubuntu" => T.Dl.Ubuntu,
+        "linux" => T.Dl.Linux,
+        "raspberrypi" => T.Dl.RaspberryPi,
+        "debian" => T.Dl.Debian,
+        "android" => T.Dl.Android,
+        _ => T.Dl.Other,
+    };
+
+    private static string OsIcon(string os) => os == "other" ? $"{IconDir}/{FallbackIcon}" : $"assets/os/{os}.svg";
+
+    /// <summary>플레이어 조각의 key → OS. 저사양 보드 둘은 Armbian · Debian 12 라 데비안 카드에 선다.</summary>
+    private static string PlayerOs(string key) => key switch
+    {
+        "windows" => "windows",
+        "raspberrypi" => "raspberrypi",
+        "ubuntu-x64" or "ubuntu-arm64" => "ubuntu",
+        "lowend-arm64-video" or "lowend-arm64" => "debian",
+        "android" => "android",
+        _ => "other",
+    };
+
+    /// <summary>
+    /// 이름에서 OS 를 가린다. 조각에도 DB 에도 OS 칸이 없어서 key · 파일 이름 · 제목을 함께 본다.
+    /// 「Ubuntu」 가 적힌 것은 우분투 카드로, 나머지 리눅스 꾸러미는 리눅스 카드로 간다.
+    /// </summary>
+    internal static string GuessOs(params string?[] names)
+    {
+        var s = string.Join(' ', names.Where(n => !string.IsNullOrWhiteSpace(n))).ToLowerInvariant();
+
+        if (s.Contains("android") || s.EndsWith(".apk") || s.Contains(".apk "))
+        {
+            return "android";
+        }
+
+        if (s.Contains("win") || s.Contains(".exe") || s.Contains(".msi"))
+        {
+            return "windows";
+        }
+
+        if (s.Contains("macos") || s.Contains("mac ") || s.Contains(".dmg") || s.Contains(".pkg") || s.Contains("darwin"))
+        {
+            return "macos";
+        }
+
+        if (s.Contains("ubuntu"))
+        {
+            return "ubuntu";
+        }
+
+        if (s.Contains("raspberry"))
+        {
+            return "raspberrypi";
+        }
+
+        if (s.Contains("linux") || s.Contains(".deb") || s.Contains("appimage") || s.Contains(".tar.gz") || s.Contains(".tgz"))
+        {
+            return "linux";
+        }
+
+        return "other";
+    }
+
+    /// <summary>포털이 내주는 설치 스크립트의 주소. 소개 사이트와 포털은 따로 뜨므로 주소를 박아 둔다(머리 띠의 포털 링크와 같다).</summary>
+    private const string PortalHost = "portal.jsini.co.kr";
+
+    /// <summary>
+    /// 장비 앞에서 손으로 치는 짧은 명령. 포털 「플레이어 다운로드」 화면(QuickInstallCommand)과 같은 줄이어야 한다 —
+    /// 옵션 이름의 정본은 포털 셸의 Install/player-install.sh 다. 배포판 · 아키텍처는 스크립트가 가린다.
+    /// </summary>
+    internal static string? PlayerQuickCommand(string key)
+    {
+        var sh = $"curl -fsSL {PortalHost}/p.sh | sh";
+
+        return key switch
+        {
+            "windows" => $"irm {PortalHost}/p.ps1 | iex",
+            "raspberrypi" or "ubuntu-x64" or "ubuntu-arm64" or "lowend-arm64-video" => sh,
+            "lowend-arm64" => sh + " -s novideo",
+            "android" => sh + " -s apk",
+            _ => null,
+        };
+    }
+
+    private List<DlEntry> Entries()
+    {
+        var list = new List<DlEntry>();
+
+        if (ShowPlayer && _player is { } p)
+        {
+            list.AddRange(p.Assets.Select(a => new DlEntry(
+                PlayerOs(a.Key), PlayerLabel(a), PlayerDesc(a), a.FileName, a.Size, null, null,
+                a.Url, DlLink.External, PlayerQuickCommand(a.Key))));
+        }
+
+        list.AddRange(ShownBundled.Select(b => new DlEntry(
+            GuessOs(b.Spec.Key, b.Name, b.Spec.Title), b.Title(L), b.Desc(L), b.Name, b.Size, b.Date, null,
+            b.Href, b.External ? DlLink.External : DlLink.Local, null)));
+
+        list.AddRange(Shown.Select(d => new DlEntry(
+            GuessOs(d.FileName, d.Title), d.Title, d.Description, d.FileName, d.FileSize ?? 0, d.CreatedAt, d.DownloadCount,
+            Api.PublicUrl(d.DownloadUrl), DlLink.Counted, null)));
+
+        return list;
+    }
+
+    private List<OsCard> BuildCards()
+    {
+        return [.. Entries()
+            .GroupBy(e => e.Os)
+            .OrderBy(g => Array.IndexOf(OsOrder, g.Key) is var i and >= 0 ? i : OsOrder.Length)
+            .Select(g =>
+            {
+                var entries = g.ToList();
+                var groups = entries.Where(e => e.Command is not null).GroupBy(e => e.Command!).ToList();
+                var commands = groups.Select(c => new DlCommand(
+                    c.Key,
+                    c.Key.StartsWith("irm ", StringComparison.Ordinal) ? "PowerShell" : T.Dl.Terminal,
+                    groups.Count > 1 ? string.Join(" · ", c.Select(e => e.Title)) : null)).ToList();
+                return new OsCard(g.Key, OsName(g.Key), OsIcon(g.Key), entries, commands);
+            })];
+    }
+
+    private List<OsCard> _cards = [];
+
+    /// <summary>탭 머리에 세울 판 번호와 날짜. 구워 온 설치 파일의 첫 항목에서 읽는다(한 분류는 한 판이다).</summary>
+    private BundledItem? Lead => ShownBundled.FirstOrDefault();
 }

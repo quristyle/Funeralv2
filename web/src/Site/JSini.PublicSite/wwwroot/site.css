@@ -657,25 +657,6 @@ a {
   color: var(--paper);
 }
 
-.dl-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--mist);
-  border-bottom: 1px solid var(--mist);
-}
-
-.dl-item {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 1.25rem 0;
-}
-
-.dl-item + .dl-item { border-top: 1px solid var(--mist); }
-
-.dl-item__body { min-width: 0; flex: 1; }
-
 /* 프로그램 아이콘. 줄마다 같은 자리를 먹도록 치수를 못 박는다(그림이 없는 줄은 빈 네모가 그 자리를 지킨다). */
 .dl-item__icon {
   flex-shrink: 0;
@@ -686,12 +667,7 @@ a {
 
 .dl-item__icon--none { border: 1px solid var(--mist); }
 
-/* 아래로 펼치는 항목(플레이어)은 세로로 쌓이므로 아이콘과 글을 머리 줄에서 나란히 세운다. */
-.dl-item__head {
-  display: flex;
-  align-items: center;
-  gap: 1.5rem;
-}
+.dl-item__body { min-width: 0; flex: 1; }
 
 .dl-item__title {
   margin: 0;
@@ -711,25 +687,16 @@ a {
   color: var(--steel);
 }
 
+.dl-item__desc--wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .dl-item__meta {
   margin: 0.25rem 0 0;
   font-size: 0.75rem;
   /* --mist(#d2d2d7)는 흰 바탕에서 읽기 어렵다. 설명(--steel)보다는 한 단 옅게 둔다. */
   color: #8e8e93;
-}
-
-.dl-item .btn-outline-dark { flex-shrink: 0; }
-
-/* 하위 목록을 아래로 펼치는 항목(플레이어). */
-.dl-item--stack {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.75rem;
-}
-
-.dl-item__desc--wrap {
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 .dl-item__meta .link-quiet {
@@ -738,32 +705,139 @@ a {
   text-underline-offset: 2px;
 }
 
-.dl-sublist {
-  margin: 0.25rem 0 0;
-  padding: 0 0 0 1rem;
-  list-style: none;
-  border-left: 2px solid var(--mist);
-}
-
-.dl-subitem {
+/* 탭 머리 — 제품 이름과 판. 그 아래 OS 카드들이 선다. */
+.dl-product {
   display: flex;
   align-items: center;
-  gap: 1.25rem;
-  padding: 0.875rem 0;
+  gap: 1.5rem;
+  padding-bottom: 1.5rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid var(--mist);
 }
 
-.dl-subitem + .dl-subitem { border-top: 1px solid var(--mist); }
+/* OS 카드. 좁은 화면에서는 한 줄에 하나, 넓으면 둘씩 선다. */
+.os-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  gap: 1.25rem;
+  align-items: start;
+}
 
-.dl-subitem__title {
+.os-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--mist);
+}
+
+.os-card__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.os-card__logo {
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  object-fit: contain;
+}
+
+.os-card__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.os-card__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.os-file {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--mist);
+}
+
+.os-file__body { min-width: 0; flex: 1; }
+
+.os-file__title {
   margin: 0;
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--ink);
 }
 
-.dl-subitem .dl-item__meta { overflow-wrap: anywhere; }
+.os-file__desc {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
 
-.dl-subitem .btn-outline-dark { flex-shrink: 0; }
+.os-file .dl-item__meta { overflow-wrap: anywhere; }
+
+.os-file .btn-outline-dark { flex-shrink: 0; }
+
+/* 짧은 설치 명령. 고정폭 글꼴로 한 글자씩 옮겨 치기 쉽게 하고, 길면 줄을 바꾼다(가로로 굴리면 휴대폰에서 끝이 안 보인다). */
+.cmd {
+  padding: 0.75rem;
+  background: #f5f5f7;
+}
+
+.cmd__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.cmd__title {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: var(--steel);
+}
+
+.cmd__label {
+  margin: 0.375rem 0 0;
+  font-size: 0.6875rem;
+  color: #8e8e93;
+}
+
+.cmd__copy {
+  flex-shrink: 0;
+  border: 1px solid var(--mist);
+  background: var(--paper);
+  color: var(--ink);
+  padding: 0.25rem 0.625rem;
+  font: inherit;
+  font-size: 0.6875rem;
+  cursor: pointer;
+}
+
+.cmd__copy:hover { border-color: var(--ink); }
+
+.cmd__copy--done {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.cmd__code {
+  display: block;
+  margin-top: 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
 
 /* ── 문의 폼 ────────────────────────────────────────────── */
 

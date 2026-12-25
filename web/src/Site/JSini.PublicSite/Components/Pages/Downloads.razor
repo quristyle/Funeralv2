@@ -30,151 +30,146 @@
         </div>
     }
 
-    @if (Shown.Count == 0 && ShownBundled.Count == 0 && !ShowPlayer)
+    @if (_cards.Count == 0 && !ShowPlayer)
     {
         <p class="muted text-sm">@T.Common.Empty</p>
     }
     else
     {
-        <ul class="dl-list">
-            @* 판 하나를 한 항목으로 두고 OS 별 설치 파일(파일명·설명·크기)을 아래에 펼친다. 릴리스가 없어도 숨기지 않는다 — 장례식장이 찾아오는 자리라 「없다」보다 「준비 중」이 낫다. *@
-            @if (ShowPlayer)
-            {
-                <li class="dl-item dl-item--stack">
-                    <div class="dl-item__head">
-                        @IconBox(PlayerIcon)
-                        <div class="dl-item__body">
-                            <p class="dl-item__title">@T.Player.Title</p>
-                            <p class="dl-item__desc dl-item__desc--wrap">@T.Player.Desc</p>
-                            @if (_player is { } p)
-                            {
-                                <p class="dl-item__meta">
-                                    <span>v@(p.Version)</span>
-                                    @if (p.Date is { } pd)
-                                    {
-                                        <span> · @SiteTime.KoreaDate(pd)</span>
-                                    }
-                                    <span> · GitHub</span>
-                                    @if (p.ReleaseUrl is { } ru)
-                                    {
-                                        <span> · </span>
-                                        <a class="link-quiet" href="@ru"
-                                           target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
-                                    }
-                                </p>
-                            }
-                            else
-                            {
-                                <p class="dl-item__meta">@T.Player.Preparing</p>
-                            }
-                        </div>
-                    </div>
-                    @if (_player is { } pl)
+        @* 탭 머리 — 제품 이름과 판. 그 아래로 OS 마다 카드 한 장이다. *@
+        @if (ShowPlayer)
+        {
+            <div class="dl-product">
+                @IconBox(PlayerIcon)
+                <div class="dl-item__body">
+                    <p class="dl-item__title">@T.Player.Title</p>
+                    <p class="dl-item__desc dl-item__desc--wrap">@T.Player.Desc</p>
+                    @if (_player is { } p)
                     {
-                        @* 바깥(GitHub Release) 링크라 download 를 붙이지 않는다 — 아래 설치 파일과 같은 까닭이다. *@
-                        <ul class="dl-sublist">
-                            @foreach (var a in pl.Assets)
-                            {
-                                var desc = PlayerDesc(a);
-                                <li class="dl-subitem">
-                                    <div class="dl-item__body">
-                                        <p class="dl-subitem__title">@PlayerLabel(a)</p>
-                                        @if (!string.IsNullOrWhiteSpace(desc))
-                                        {
-                                            <p class="dl-item__desc dl-item__desc--wrap">@desc</p>
-                                        }
-                                        <p class="dl-item__meta">
-                                            <span>@a.FileName</span>
-                                            @if (a.Size > 0)
-                                            {
-                                                <span> · @FormatSize(a.Size)</span>
-                                            }
-                                        </p>
-                                    </div>
-                                    <a class="btn-outline-dark" href="@a.Url"
-                                       aria-label="@($"{PlayerLabel(a)} {T.Common.Download}")"
-                                       target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
-                                </li>
-                            }
-                        </ul>
-                    }
-                </li>
-            }
-
-            @* 이미지에 함께 구워 온 설치 파일. 아래 CMS 목록보다 먼저 보인다 — 배포할 때마다 최신으로 바뀌는 것이라 찾는 빈도가 높다. *@
-            @foreach (var b in ShownBundled)
-            {
-                <li class="dl-item">
-                    @IconBox(IconFor(b))
-                    <div class="dl-item__body">
-                        <p class="dl-item__title">@b.Title(L)</p>
-                        @if (!string.IsNullOrWhiteSpace(b.Desc(L)))
-                        {
-                            <p class="dl-item__desc">@b.Desc(L)</p>
-                        }
                         <p class="dl-item__meta">
-                            <span>@b.Name</span>
-                            <span> · @FormatSize(b.Size)</span>
-                            <span> · v@(b.Spec.Version)</span>
-                            @if (b.Date is { } bd)
+                            <span>v@(p.Version)</span>
+                            @if (p.Date is { } pd)
                             {
-                                <span> · @SiteTime.KoreaDate(bd)</span>
+                                <span> · @SiteTime.KoreaDate(pd)</span>
                             }
-                            @if (b.External)
+                            <span> · GitHub</span>
+                            @if (p.ReleaseUrl is { } ru)
                             {
-                                <span> · GitHub</span>
+                                <span> · </span>
+                                <a class="link-quiet" href="@ru"
+                                   target="_blank" rel="noopener noreferrer">@T.Player.AllFiles</a>
                             }
                         </p>
-                    </div>
-                    @*
-                        횟수를 세지 않는다. CMS 자료실(아래)과 달리 서버를 거치지 않는다.
-
-                        바깥(GitHub Release)으로 나가는 링크에는 download 를 붙이지 않는다 — 다른 오리진이면 브라우저가 무시하고 그냥 열어 버린다. 새 탭으로 띄우고 rel 로 opener 를 끊는다.
-                    *@
-                    @if (b.External)
-                    {
-                        <a class="btn-outline-dark" href="@b.Href"
-                           target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
                     }
                     else
                     {
-                        <a class="btn-outline-dark" href="@b.Href" download>@T.Common.Download</a>
+                        @* 릴리스가 없어도 숨기지 않는다 — 장례식장이 찾아오는 자리라 「없다」보다 「준비 중」이 낫다. *@
+                        <p class="dl-item__meta">@T.Player.Preparing</p>
                     }
-                </li>
-            }
-
-            @foreach (var d in Shown)
-            {
-                <li class="dl-item">
-                    @IconBox(IconFor(d))
-                    <div class="dl-item__body">
-                        <p class="dl-item__title">@d.Title</p>
-                        @if (!string.IsNullOrWhiteSpace(d.Description))
+                </div>
+            </div>
+        }
+        else if (Lead is { } lead)
+        {
+            <div class="dl-product">
+                @IconBox(IconFor(lead))
+                <div class="dl-item__body">
+                    <p class="dl-item__title">@Picked</p>
+                    <p class="dl-item__meta">
+                        <span>v@(lead.Spec.Version)</span>
+                        @if (lead.Date is { } ld)
                         {
-                            <p class="dl-item__desc">@d.Description</p>
+                            <span> · @SiteTime.KoreaDate(ld)</span>
                         }
-                        <p class="dl-item__meta">
-                            @if (!string.IsNullOrWhiteSpace(d.FileName))
-                            {
-                                <span>@d.FileName</span>
-                            }
-                            @if (d.FileSize is > 0)
-                            {
-                                <span> · @FormatSize(d.FileSize.Value)</span>
-                            }
-                            @if (d.CreatedAt is { } cd)
-                            {
-                                <span> · @SiteTime.KoreaDate(cd)</span>
-                            }
-                            <span> · @d.DownloadCount</span>
-                        </p>
-                    </div>
+                        @if (lead.External)
+                        {
+                            <span> · GitHub</span>
+                        }
+                    </p>
+                </div>
+            </div>
+        }
 
-                    @* 서버를 한 번 거친다. 그쪽이 횟수를 세고 FileServer 로 302 로 넘긴다(직접 가리키면 셀 수 없다). 넘겨받는 파일은 is_public 이 켜져 있어야 한다. *@
-                    <a class="btn-outline-dark" href="@Api.PublicUrl(d.DownloadUrl)">@T.Common.Download</a>
-                </li>
+        <div class="os-grid">
+            @foreach (var card in _cards)
+            {
+                <article class="os-card">
+                    <header class="os-card__head">
+                        <img class="os-card__logo" src="@card.Icon" alt="" width="32" height="32" loading="lazy" />
+                        <h2 class="os-card__name">@card.Name</h2>
+                    </header>
+
+                    @* 짧은 명령은 파일 목록보다 앞에 둔다 — 장비 앞에서 손으로 치는 사람이 찾는 것이 이것이다. *@
+                    @foreach (var cmd in card.Commands)
+                    {
+                        <div class="cmd">
+                            <div class="cmd__head">
+                                <span class="cmd__title">@T.Dl.QuickInstall · @cmd.Shell</span>
+                                <button type="button" class="cmd__copy" data-copy data-copied="@T.Dl.Copied">@T.Dl.Copy</button>
+                            </div>
+                            @if (cmd.Label is not null)
+                            {
+                                <p class="cmd__label">@cmd.Label</p>
+                            }
+                            <code class="cmd__code">@cmd.Text</code>
+                        </div>
+                    }
+
+                    <ul class="os-card__files">
+                        @foreach (var e in card.Entries)
+                        {
+                            <li class="os-file">
+                                <div class="os-file__body">
+                                    <p class="os-file__title">@e.Title</p>
+                                    @if (!string.IsNullOrWhiteSpace(e.Desc))
+                                    {
+                                        <p class="os-file__desc">@e.Desc</p>
+                                    }
+                                    <p class="dl-item__meta">
+                                        @if (!string.IsNullOrWhiteSpace(e.FileName))
+                                        {
+                                            <span>@e.FileName</span>
+                                        }
+                                        @if (e.Size > 0)
+                                        {
+                                            <span> · @FormatSize(e.Size)</span>
+                                        }
+                                        @if (e.Date is { } ed)
+                                        {
+                                            <span> · @SiteTime.KoreaDate(ed)</span>
+                                        }
+                                        @if (e.Count is { } n)
+                                        {
+                                            <span> · @n</span>
+                                        }
+                                    </p>
+                                </div>
+                                @*
+                                    바깥(GitHub Release) 링크에는 download 를 붙이지 않는다 — 다른 오리진이면 브라우저가 무시하고 그냥 연다. 새 탭으로 띄우고 rel 로 opener 를 끊는다.
+                                    CMS 자료는 서버를 한 번 거친다. 그쪽이 횟수를 세고 FileServer 로 302 로 넘긴다.
+                                *@
+                                @switch (e.Link)
+                                {
+                                    case DlLink.External:
+                                        <a class="btn-outline-dark" href="@e.Href"
+                                           aria-label="@($"{e.Title} {T.Common.Download}")"
+                                           target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
+                                        break;
+                                    case DlLink.Local:
+                                        <a class="btn-outline-dark" href="@e.Href"
+                                           aria-label="@($"{e.Title} {T.Common.Download}")" download>@T.Common.Download</a>
+                                        break;
+                                    default:
+                                        <a class="btn-outline-dark" href="@e.Href"
+                                           aria-label="@($"{e.Title} {T.Common.Download}")">@T.Common.Download</a>
+                                        break;
+                                }
+                            </li>
+                        }
+                    </ul>
+                </article>
             }
-        </ul>
+        </div>
     }
 </section>
 
