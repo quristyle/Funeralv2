@@ -2752,6 +2752,12 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   max-height: var(--commgrd-max-height);
 }
 
+/* 가상 스크롤 표의 위·아래 자리 줄은 판에 다 들어맞으면(no-scroll) 0px 이라 감춘다. 파이어폭스는 표의 남는 높이를
+   그 둘과 빈 줄에 셋으로 나눠 주어 줄이 판 세로 가운데에 뜬다(DevExpress 의 .dxFirefox 규칙이 이 줄들을 뺀다). 크롬은 빈 줄에 다 준다. */
+.dxbl-grid .dxbl-grid-table.dxbl-grid-table-no-scroll > tbody > tr:is([dxbl-top-virtual-spacer-element], [dxbl-bottom-virtual-spacer-element]) {
+  display: none;
+}
+
 /* 자료 영역 안에서는 남은 높이를 정확히 채운다. 모니터 크기와 무관하다 —
    vh 어림값이 아니라 부모가 준 높이를 그대로 쓴다. */
 .commcont__body > .commgrd {
