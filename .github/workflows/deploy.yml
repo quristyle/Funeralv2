@@ -14,10 +14,12 @@
 #   build-android   TWA APK 를 **여기서 빌드한다** (소스가 이 저장소에 있다)
 #   fetch-capture   화면 캡처를 **다른 저장소의 릴리스에서 내려받는다**
 #                   (quristyle/quriCaptures — 빌드하지 않는다)
+#   fetch-record    화면 녹화도 마찬가지다 (quristyle/QuriRecord)
+#                   캡처와 같은 길이고 받을 곳만 적는다
 #   fetch-player    빈소 디스플레이 플레이어 — 이 저장소의 최신 릴리스를 가리킨다
 #                   (release.yml 이 만든다. 여기서는 받을 곳만 적는다)
 #
-# 둘 다 자기 파일을 `<이름>.manifest.json` 조각에 적어 둔다. 다운로드 화면
+# 넷 다 자기 파일을 `<이름>.manifest.json` 조각에 적어 둔다. 다운로드 화면
 # (Downloads.razor.cs)은 그 조각을 모아 읽고, **파일이 실제로 있는지 확인한
 # 뒤에만** 항목을 그린다. 조각만 올라가고 바이너리가 빠지면 조용히 숨는다.
 #
@@ -64,11 +66,13 @@ on:
   # 마지막 단계가 이 이벤트를 보낸다. 이것이 없으면 캡처 새 버전이 사이트의
   # /ko/downloads 에 올라오는 시점이 다음 main 푸시까지 밀린다.
   #
+  # qurirecord-released 는 QuriRecord 저장소가 같은 자리에서 보낸다.
+  #
   # player-released 는 이 저장소의 release.yml 이 플레이어 릴리스를 마치면
   # 보낸다. 태그 푸시는 main 푸시가 아니라서 이것이 없으면 새 플레이어가
   # 자료실에 뜨는 시점이 다음 배포까지 밀린다.
   repository_dispatch:
-    types: [quricapture-released, player-released]
+    types: [quricapture-released, qurirecord-released, player-released]
 
 concurrency:
   group: deploy
@@ -199,6 +203,72 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: capture-site-assets
+          path: dist/
+          # 릴리스가 없으면 dist/site/downloads 가 비어 있다. 그때 경고로
+          # 어지럽히지 않는다 — 위에서 이미 경고를 냈다.
+          if-no-files-found: ignore
+
+  # ── 화면 녹화 프로그램 (GitHub Release 를 가리킨다) ──────────────
+  #
+  # QuriRecord 는 quristyle/QuriRecord 에 있다. 위 캡처와 **똑같은 길**이다 —
+  # 여기서 빌드하지도 내려받지도 않고, 받을 곳(URL)과 크기만 적어 둔다.
+  # 까닭도 같다(다른 저장소 · Windows 러너 · 저쪽 빌드가 깨져도 사이트는 나간다).
+  #
+  # 굽지 않는 이유는 캡처보다 더 분명하다. 녹화본 인코더를 품고 있어 설치본
+  # 하나가 100MB 를 넘는다 — 이미지에 넣으면 녹화와 상관없는 배포에도 그
+  # 레이어가 매번 다시 올라간다.
+  #
+  # 릴리스에는 GPL 의무로 올리는 ffmpeg 소스 압축본도 함께 있다. 그것은
+  # 받는 물건이 아니라 소스 공개용이라 조각에 싣지 않는다
+  # (.github/scripts/record_manifest.py 의 SPECS 가 셋만 본다).
+  #
+  # 릴리스가 하나도 없거나 자산이 모자라면 **빈 손으로 성공한다.** 그러면
+  # 다운로드 화면이 녹화 항목만 띄우지 않는다. 사이트 배포를 막지 않는다 —
+  # 저쪽 저장소가 아직 한 번도 릴리스하지 않은 동안에도 배포는 돌아야 한다.
+  fetch-record:
+    runs-on: ubuntu-latest
+    # 릴리스를 찾았는지 아래 deploy 의 관통 검증이 알아야 한다. 「없으면
+    # 건너뛴다」 로만 두면, 있는데 안 실린 경우까지 조용히 지나간다.
+    outputs:
+      found: ${{ steps.fetch.outputs.found }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 최신 릴리스에서 받을 곳 적어 두기
+        id: fetch
+        env:
+          # 공개 저장소면 GITHUB_TOKEN 으로 충분하다. 비공개로 바뀌면
+          # RECORD_READ_TOKEN(contents:read PAT)을 넣는다.
+          GH_TOKEN: ${{ secrets.RECORD_READ_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: quristyle/QuriRecord
+        run: |
+          mkdir -p dist/site/downloads
+
+          # 바이너리를 받아 오지 않는다. 받을 곳과 크기만 적어 둔다.
+          if ! gh release view --repo "$REPO" \
+                 --json tagName,publishedAt,createdAt,assets > /tmp/record-release.json 2>/dev/null; then
+            echo "::warning::$REPO 에 릴리스가 없다. 녹화 항목 없이 간다."
+            echo "found=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # 세 자산이 다 있어야 싣는다. 하나라도 빠지면 다운로드 화면에
+          # 「Windows 는 있는데 Linux 는 없는」 어중간한 상태가 된다.
+          if ! python3 .github/scripts/record_manifest.py \
+                 /tmp/record-release.json \
+                 dist/site/downloads/qurirecord.manifest.json; then
+            echo "::warning::자산이 모자라 녹화 항목 없이 간다."
+            rm -f dist/site/downloads/qurirecord.manifest.json
+            echo "found=no" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "found=yes" >> "$GITHUB_OUTPUT"
+          cat dist/site/downloads/qurirecord.manifest.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: record-site-assets
           path: dist/
           # 릴리스가 없으면 dist/site/downloads 가 비어 있다. 그때 경고로
           # 어지럽히지 않는다 — 위에서 이미 경고를 냈다.
@@ -424,7 +494,7 @@ jobs:
   #
   # 컨텍스트가 `web` 이다. 저장소 루트가 아닌 이유는 Dockerfile.web 머리말 참조.
   build-web:
-    needs: [build-android, fetch-capture, fetch-player, build-player-web]
+    needs: [build-android, fetch-capture, fetch-record, fetch-player, build-player-web]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -449,6 +519,13 @@ jobs:
         with:
           name: capture-site-assets
           path: /tmp/capture-site-assets
+
+      - uses: actions/download-artifact@v4
+        # 녹화 릴리스가 없으면 이 artifact 자체가 없다. 캡처와 같은 규칙이다.
+        continue-on-error: true
+        with:
+          name: record-site-assets
+          path: /tmp/record-site-assets
 
       - uses: actions/download-artifact@v4
         # 플레이어 릴리스가 없으면 이 artifact 자체가 없다.
@@ -509,6 +586,19 @@ jobs:
                 echo "캡처 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
               fi
 
+              # 화면 녹화. 캡처와 똑같은 규칙이다 — 조각이 있을 때만 넣고,
+              # 넣었는지 그 자리에서 확인한다.
+              rec=/tmp/record-site-assets/site/downloads
+              if [ -f "$rec/qurirecord.manifest.json" ]; then
+                for f in "$rec"/*; do
+                  install -D "$f" "$dst/$(basename "$f")"
+                done
+                test -f "$dst/qurirecord.manifest.json"
+                echo "녹화 설치 파일을 함께 싣는다: $(ls "$rec" | tr '\n' ' ')"
+              else
+                echo "녹화 릴리스 자산이 없다. 이번 이미지에는 넣지 않는다."
+              fi
+
               player=/tmp/player-site-assets/site/downloads/player.manifest.json
               if [ -f "$player" ]; then
                 install -D "$player" "$dst/player.manifest.json"
@@ -566,7 +656,7 @@ jobs:
 
   # ── 배포 ───────────────────────────────────────────────────────
   deploy:
-    needs: [build-backend, build-web, fetch-capture, fetch-player]
+    needs: [build-backend, build-web, fetch-capture, fetch-record, fetch-player]
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, prod]
     steps:
@@ -797,10 +887,48 @@ jobs:
             exit 0
           fi
 
-          curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads -o /tmp/capture-dl.html
-          python3 .github/scripts/check_capture_links.py /tmp/cap.json /tmp/capture-dl.html
+          # **탭은 한 번에 하나만 펼쳐진다**(Downloads.razor 머리말). 주소에
+          # 분류가 없으면 맨 앞 탭(안드로이드 앱)만 그려지므로, 그냥
+          # /ko/downloads 를 받아 보면 캡처 주소는 애초에 거기 없다 —
+          # 「있는데 안 실렸다」와 구분이 안 된다. 분류를 붙여 그 탭을 받는다.
+          # 분류 이름은 조각이 들고 온 것을 그대로 쓴다. 여기 한글로 박아
+          # 두면 capture_manifest.py 가 글자를 고칠 때 조용히 어긋난다.
+          catq=$(python3 -c 'import json,urllib.parse;print(urllib.parse.quote(json.load(open("/tmp/cap.json"))[0]["category"]))')
+          curl -fsSL --max-time 15 "http://127.0.0.1:5556/ko/downloads?category=$catq" -o /tmp/capture-dl.html
+          python3 .github/scripts/check_download_links.py /tmp/cap.json /tmp/capture-dl.html 캡처 3
 
           for url in $(python3 -c 'import json;[print(i["url"]) for i in json.load(open("/tmp/cap.json"))]'); do
+            code=$(curl -sIL -o /dev/null -w "%{http_code}" --max-time 30 "$url" || true)
+            echo "  GitHub $code  $url"
+            [ "$code" = "200" ] || echo "::warning::GitHub 자산에 닿지 못했다($code). 서버에서 막혔을 수 있다 — 사용자 브라우저는 별개다."
+          done
+
+      - name: 관통 검증 — 최신 화면 녹화 설치 파일
+        # 위 캡처와 같은 규칙이다. 녹화도 **없을 수도 있다**(다른 저장소의
+        # 릴리스에 기댄다). 「있으면 제대로 걸렸는지」만 본다 — 없다고
+        # 배포를 실패로 돌리면, 녹화를 아직 한 번도 릴리스하지 않은 상태에서
+        # 사이트 배포가 통째로 막힌다.
+        env:
+          FOUND: ${{ needs.fetch-record.outputs.found }}
+        run: |
+          code=$(curl -s -o /tmp/rec.json -w "%{http_code}" --max-time 15 \
+            http://127.0.0.1:5556/downloads/qurirecord.manifest.json || true)
+          if [ "$code" != "200" ]; then
+            if [ "$FOUND" = "yes" ]; then
+              echo "fetch-record 는 릴리스를 찾았는데 사이트가 조각을 내놓지 않는다 (HTTP $code)." >&2
+              echo "이미지에 넣는 단계를 보라 — 캡처에서 실제로 여기서 한 번 조용히 빠진 적이 있다." >&2
+              exit 1
+            fi
+            echo "녹화 릴리스가 없다 (HTTP $code) — 건너뛴다."
+            exit 0
+          fi
+
+          # 위 캡처와 같다 — 분류를 붙여야 그 탭이 그려진다.
+          catq=$(python3 -c 'import json,urllib.parse;print(urllib.parse.quote(json.load(open("/tmp/rec.json"))[0]["category"]))')
+          curl -fsSL --max-time 15 "http://127.0.0.1:5556/ko/downloads?category=$catq" -o /tmp/record-dl.html
+          python3 .github/scripts/check_download_links.py /tmp/rec.json /tmp/record-dl.html 녹화 3
+
+          for url in $(python3 -c 'import json;[print(i["url"]) for i in json.load(open("/tmp/rec.json"))]'); do
             code=$(curl -sIL -o /dev/null -w "%{http_code}" --max-time 30 "$url" || true)
             echo "  GitHub $code  $url"
             [ "$code" = "200" ] || echo "::warning::GitHub 자산에 닿지 못했다($code). 서버에서 막혔을 수 있다 — 사용자 브라우저는 별개다."
@@ -817,11 +945,20 @@ jobs:
             exit 0
           fi
           curl -fsS --max-time 15 http://127.0.0.1:5556/downloads/player.manifest.json -o /tmp/player.json
+
+          # 캡처·녹화와 같은 까닭으로 분류를 붙여야 하는데(탭은 하나만 그려진다),
+          # 플레이어는 분류 이름이 조각이 아니라 SiteMessages 에 있어 여기서 알 수
+          # 없다. 그래서 **탭 단추를 긁어 전부 받아** 이어 붙인다 — 한글을 워크플로에
+          # 박지 않으면서 「어느 탭에든 걸렸다」를 본다.
           curl -fsSL --max-time 15 http://127.0.0.1:5556/ko/downloads -o /tmp/player-dl.html
           python3 - <<'PY'
-          import html, json
+          import html, json, re, urllib.request
           items = json.load(open("/tmp/player.json"))["assets"]
-          page = html.unescape(open("/tmp/player-dl.html", encoding="utf-8").read())
+          index = open("/tmp/player-dl.html", encoding="utf-8").read()
+          page = html.unescape(index)
+          for href in sorted({h for h in re.findall(r'href="(/ko/downloads\?category=[^"]+)"', index)}):
+              with urllib.request.urlopen("http://127.0.0.1:5556" + html.unescape(href), timeout=15) as r:
+                  page += html.unescape(r.read().decode("utf-8"))
           missing = [i["fileName"] for i in items if i["url"] not in page or i["fileName"] not in page]
           if missing:
               raise SystemExit(f"플레이어 자산이 화면에 없다: {missing}")

@@ -35,7 +35,8 @@ public partial class Downloads
     private string? Picked => string.IsNullOrEmpty(Category) ? _categories.FirstOrDefault() : Category;
 
     /// <summary>
-    /// 탭 차례 — 안드로이드 앱 · 화면 캡처 · 빈소 디스플레이가 앞에 서고 나머지(CMS 분류)는 뒤에 붙는다.
+    /// 탭 차례 — 안드로이드 앱 · 화면 캡처 · 화면 녹화 · 빈소 디스플레이가 앞에 서고
+    /// 나머지(CMS 분류)는 뒤에 붙는다.
     /// 분류 <b>이름</b>을 글자로 박지 않는다. 영문 화면에서는 같은 분류가 다른 글자라(「Android app」)
     /// 박아 두면 그쪽 차례가 조용히 어긋난다 — 조각이 들고 온 key 로 가른다.
     /// </summary>
@@ -53,7 +54,13 @@ public partial class Downloads
             return 1;
         }
 
-        return string.Equals(category, T.Player.Category, StringComparison.Ordinal) ? 2 : 3;
+        // quricapture 와 앞 글자가 겹치지 않는다(quriCapture / QuriRecord) — 섞이지 않는다.
+        if (key.StartsWith("qurirecord", StringComparison.Ordinal))
+        {
+            return 2;
+        }
+
+        return string.Equals(category, T.Player.Category, StringComparison.Ordinal) ? 3 : 4;
     }
 
     /// <summary>그 분류를 들고 온 조각의 key. 조각이 없는 분류(CMS)면 빈 글자다.</summary>
@@ -102,6 +109,7 @@ public partial class Downloads
     //
     //   jsini-portal.png   android-app 적응형 아이콘의 앞면
     //   quricapture.png    quriCaptures/docs/favicon_quri_capture.ico (저쪽 저장소의 정본)
+    //   qurirecord.png     QuriRecord/icons/icons/png/256x256.png (저쪽 저장소의 정본)
     //   player.png         플레이어의 창 아이콘
 
     private const string IconDir = "assets/downloads";
@@ -135,6 +143,7 @@ public partial class Downloads
     private static string IconFileFor(string key) =>
         key.StartsWith("android", StringComparison.Ordinal) ? "jsini-portal.png"
         : key.StartsWith("quricapture", StringComparison.Ordinal) ? "quricapture.png"
+        : key.StartsWith("qurirecord", StringComparison.Ordinal) ? "qurirecord.png"
         : FallbackIcon;
 
     private string? PlayerIcon => IconUrl("player.png");
@@ -175,15 +184,17 @@ public partial class Downloads
     //
     //   wwwroot/downloads/android-app.manifest.json   ← deploy.yml 의 build-android
     //   wwwroot/downloads/capture.manifest.json       ← deploy.yml 의 fetch-capture
+    //   wwwroot/downloads/qurirecord.manifest.json    ← deploy.yml 의 fetch-record
     //
     // 항목은 두 가지다.
     //
     //   file  우리 wwwroot 에 함께 구워 온 것. 있는지 확인한 뒤 그린다.
     //   url   바깥(GitHub Release)에 있는 것. 크기는 조각에 적힌 값을 쓴다.
     //
-    // 화면 캡처는 뒤쪽이다. 설치 파일 셋이 6MB 가 넘어 이미지에 넣으면
-    // 사이트를 배포할 때마다 그 레이어가 다시 올라간다 — 캡처와 상관없는
-    // 배포에도 든다. 대신 받는 사람이 github.com 에 닿을 수 있어야 한다.
+    // 화면 캡처와 화면 녹화는 뒤쪽이다. 캡처는 설치 파일 셋이 6MB 가 넘고
+    // 녹화는 하나가 100MB 를 넘어, 이미지에 넣으면 사이트를 배포할 때마다 그
+    // 레이어가 다시 올라간다 — 그 프로그램과 상관없는 배포에도 든다. 대신
+    // 받는 사람이 github.com 에 닿을 수 있어야 한다.
     //
     // 조각을 나눈 이유는 **만든 쪽이 자기 파일을 적게** 하기 위해서다. 한 파일에
     // 모으면 두 잡이 같은 JSON 을 각자 고쳐야 하고, 파일 이름 규칙을 여기 C# 에
@@ -236,7 +247,7 @@ public partial class Downloads
         var found = new List<BundledItem>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var name in new[] { "android-app.manifest.json", "capture.manifest.json" })
+        foreach (var name in new[] { "android-app.manifest.json", "capture.manifest.json", "qurirecord.manifest.json" })
         {
             foreach (var spec in ReadManifest(name))
             {
