@@ -3291,6 +3291,22 @@ a.fn-device-card__name:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* 삭제 구역. 설치와 섞여 읽히지 않게 선을 긋고, 지우는 명령이라 머리에 경고색을 얹는다. */
+.fn-pd__remove {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--jsini-border);
+}
+
+.fn-pd__remove-title {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+}
+
+.fn-pd__cmd--remove .fn-pd__cmd-title { color: var(--bs-danger, #d63939); }
+
+.fn-pd__remove .fn-pd__cmd { margin-top: 0.6rem; }
+
 /* 카드 높이가 제각각이라 단추를 바닥에 붙인다 — 줄이 맞아야 눈이 쉬어 간다. */
 .fn-pd__foot { margin-top: auto; padding-top: 1rem; }
 

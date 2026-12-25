@@ -69,4 +69,42 @@ public sealed class PlayerInstallScriptTests
         Assert.Equal("curl -fsSL localhost:5557/p.sh | sh -s novideo",
             PlayerDownload.QuickInstallCommand("lowend-arm64-deb", "http://localhost:5557/"));
     }
+
+    [Fact]
+    public void 모든_설치_카드에_삭제_명령과_안내가_있고_짧은_삭제_명령은_스크립트가_받는다()
+    {
+        var sh = PlayerInstallScript.Render(PlayerInstallScript.ShellResource, "https://p");
+        Assert.Matches(@"\buninstall\|", sh);
+        Assert.Contains("apt-get purge -y \"$DEB_PKG\"", sh);
+        Assert.Contains("adb uninstall \"$APK_ID\"", sh);
+
+        foreach (var platform in PlayerDownload.OsTabs.SelectMany(t => t.Platforms))
+        {
+            var removal = PlayerDownload.RemovalFor(platform.Key);
+            Assert.False(string.IsNullOrWhiteSpace(removal.Command), platform.Key);
+            Assert.NotEmpty(removal.Steps);
+
+            var quick = PlayerDownload.QuickUninstallCommand(platform.Key, "https://portal.jsini.co.kr/");
+            Assert.NotNull(quick);
+            Assert.True(quick!.Length <= 60, $"{platform.Key}: {quick}");
+        }
+
+        Assert.Equal("curl -fsSL portal.jsini.co.kr/p.sh | sh -s uninstall",
+            PlayerDownload.QuickUninstallCommand("rpi-deb", "https://portal.jsini.co.kr/"));
+        Assert.Equal("irm portal.jsini.co.kr/u.ps1 | iex",
+            PlayerDownload.QuickUninstallCommand("windows-x64", "https://portal.jsini.co.kr/"));
+        Assert.Contains("purge -y funeralv2-player", PlayerDownload.RemovalFor("ubuntu-arm64-deb").Command);
+        Assert.Equal("adb uninstall com.quristyle.funeralv2_player", PlayerDownload.RemovalFor("android-apk").Command);
+
+        foreach (var target in PlayerDownload.BrowserTargets)
+        {
+            Assert.NotEmpty(PlayerDownload.BrowserRemovalFor(target.Key).Steps);
+        }
+
+        var ps = PlayerInstallScript.Render(PlayerInstallScript.PowerShellUninstallResource, "https://portal.jsini.co.kr");
+        Assert.Contains("$portal = 'https://portal.jsini.co.kr'", ps);
+        Assert.Contains("'funeralv2_player'", ps);
+        Assert.Contains("com.quristyle\\JSINI", ps);
+        Assert.Contains("\r\n", ps);
+    }
 }

@@ -318,6 +318,101 @@ public partial class PlayerDownload : IDisposable
 
     private string? Quick(Platform platform) => QuickInstallCommand(platform.Key, Navigation.BaseUri);
 
+    /// <summary>삭제 안내 한 벌. 명령이 없는 자리(Safari · 기타 브라우저)는 안내만 선다.</summary>
+    internal sealed record Removal(string? Command, string[] Steps);
+
+    // 패키지 이름 · 배치 경로 · 앱 아이디의 정본은 packaging/build_deb.sh · android/app/build.gradle.kts ·
+    // windows/runner/Runner.rc(설정 폴더 = %APPDATA%\회사\제품)다. 셸 Install/ 의 삭제 스크립트도 같은 값을 든다.
+    private const string LinuxDataNote =
+        "장비 설정(장비 코드 등)은 실행 계정의 ~/.local/share/com.quristyle.funeralv2_player 에 남습니다. 다시 쓸 일이 없으면 그 폴더도 지웁니다.";
+
+    /// <summary>
+    /// 설치 카드의 삭제 명령과 안내. 파일과 무관하다 — 이 판에 그 OS 파일이 없어도 예전에 깐 것은 지울 수 있어야 한다.
+    /// </summary>
+    internal static Removal RemovalFor(string platformKey) => platformKey switch
+    {
+        "windows-x64" => new(
+            "Get-Process funeralv2_player -ErrorAction SilentlyContinue | Stop-Process -Force; " +
+            "Remove-Item -Recurse -Force -ErrorAction SilentlyContinue " +
+            "(Join-Path $env:LOCALAPPDATA 'funeralv2_player'), (Join-Path $env:APPDATA 'com.quristyle\\JSINI'); " +
+            "Write-Host '삭제 완료'",
+            ["PowerShell 에 붙여넣으면 실행 중인 플레이어를 끄고 설치 폴더(%LOCALAPPDATA%\\funeralv2_player)와 설정 폴더(%APPDATA%\\com.quristyle\\JSINI)를 지웁니다.",
+             "시작프로그램(shell:startup)에 바로가기를 두었다면 그것도 지웁니다.",
+             "설정 폴더가 함께 지워지므로 다시 설치하면 장비 코드를 새로 넣어야 합니다."]),
+
+        "android-apk" => new(
+            "adb uninstall com.quristyle.funeralv2_player",
+            ["PC 에서 adb connect <기기IP> 로 연결한 뒤 실행하면 앱과 앱 데이터(장비 코드 등)가 함께 지워집니다.",
+             "기기에서 직접 지우려면: 설정 → 앱 → JSINI → 제거"]),
+
+        _ when platformKey.EndsWith("-deb", StringComparison.Ordinal) => new(
+            "sudo apt-get purge -y funeralv2-player && sudo systemctl daemon-reload",
+            [.. new[]
+            {
+                "자동 실행 서비스를 끄고 패키지와 설정(/etc/funeralv2-player · 업데이트 폴더 · sudoers 한 줄)을 함께 지웁니다.",
+                "sudo apt-get autoremove -y  (함께 깔린 cage · libmpv 등 의존 패키지 정리)",
+            },
+            .. platformKey == "ubuntu-amd64-deb"
+                ? new[] { "sudo systemctl set-default graphical.target && sudo systemctl enable gdm3 && sudo reboot  (설치 때 데스크톱 화면을 껐던 경우 되돌리기)" }
+                : [],
+            LinuxDataNote]),
+
+        _ when platformKey.EndsWith("-tar", StringComparison.Ordinal) => new(
+            "sudo systemctl disable --now funeral-player.service; " +
+            "sudo rm -rf /opt/funeralv2-player /etc/systemd/system/funeral-player.service.d /etc/funeralv2-player " +
+            "&& sudo rm -f /usr/bin/funeralv2-player-session /lib/systemd/system/funeral-player.service /etc/default/funeralv2-player " +
+            "&& sudo systemctl daemon-reload",
+            ["자동 실행 서비스를 끄고 /opt/funeralv2-player 와 함께 배치한 실행 스크립트 · 서비스 유닛 · 기본 설정 파일을 지웁니다.",
+             "손으로 설치한 의존 패키지(libmpv · cage 등)는 남습니다. 필요 없으면 sudo apt-get remove 로 지웁니다.",
+             LinuxDataNote]),
+
+        _ => new(null, []),
+    };
+
+    /// <summary>장비 앞에서 손으로 치는 짧은 삭제 명령. 리눅스·Android 는 <c>/p.sh</c> 의 <c>uninstall</c>, Windows 는 <c>/u.ps1</c>.</summary>
+    internal static string? QuickUninstallCommand(string platformKey, string baseUri)
+    {
+        var host = new Uri(baseUri).Authority;
+
+        return platformKey switch
+        {
+            "windows-x64" => $"irm {host}/u.ps1 | iex",
+            "android-apk" => $"curl -fsSL {host}/p.sh | sh -s apk uninstall",
+            _ when platformKey.EndsWith("-deb", StringComparison.Ordinal)
+                || platformKey.EndsWith("-tar", StringComparison.Ordinal) => $"curl -fsSL {host}/p.sh | sh -s uninstall",
+            _ => null,
+        };
+    }
+
+    private string? QuickRemove(Platform platform) => QuickUninstallCommand(platform.Key, Navigation.BaseUri);
+
+    /// <summary>브라우저판은 깐 것이 없다 — 지울 것은 명령이 만든 전용 프로필(장비 코드 · 캐시)과 자동 실행 자리뿐이다.</summary>
+    internal static Removal BrowserRemovalFor(string targetKey) => targetKey switch
+    {
+        "chrome" => new(
+            "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\jsini-player-chrome\"",
+            ["플레이어 창을 Alt+F4 로 닫은 뒤 실행하면 전용 프로필(장비 코드 · 캐시)이 지워집니다. Chrome 자체는 그대로입니다.",
+             "시작프로그램(shell:startup)에 둔 바로가기도 지웁니다."]),
+        "edge" => new(
+            "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\jsini-player-edge\"",
+            ["플레이어 창을 Alt+F4 로 닫은 뒤 실행하면 전용 프로필(장비 코드 · 캐시)이 지워집니다. Edge 자체는 그대로입니다.",
+             "시작프로그램(shell:startup)에 둔 바로가기도 지웁니다."]),
+        "chromium-linux" => new(
+            "rm -rf \"$HOME/.jsini-player-chromium\"",
+            ["플레이어 창을 닫은 뒤 실행하면 전용 프로필(장비 코드 · 캐시)이 지워집니다.",
+             "자동 실행으로 ~/.config/autostart 에 넣은 .desktop 파일도 지웁니다."]),
+        "firefox" => new(
+            "Remove-Item -Recurse -Force \"$env:LOCALAPPDATA\\jsini-player-firefox\"",
+            ["플레이어 창을 Alt+F4 로 닫은 뒤 실행하면 전용 프로필(자동 재생 허용 · 장비 코드)이 지워집니다. Firefox 자체는 그대로입니다.",
+             "시작프로그램(shell:startup)에 둔 바로가기도 지웁니다."]),
+        "safari" => new(null,
+            ["iPad 홈 화면에 추가했다면 아이콘을 길게 눌러 「앱 제거」로 지웁니다.",
+             "Safari 설정 → 웹사이트 → 자동 재생에서 이 사이트의 「모두 허용」을 되돌립니다.",
+             "저장된 장비 코드는 Safari 설정 → 개인정보 보호 → 웹사이트 데이터 관리에서 이 사이트를 지우면 사라집니다."]),
+        _ => new(null,
+            ["브라우저 설정의 사이트 데이터(쿠키 · 저장소)에서 이 주소를 지우면 저장된 장비 코드가 사라집니다."]),
+    };
+
     private PlayerLatest _latest = new();
     private int _tabIndex;
     private string? _copiedKey;

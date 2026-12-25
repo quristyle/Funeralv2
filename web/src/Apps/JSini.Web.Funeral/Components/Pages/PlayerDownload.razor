@@ -124,6 +124,8 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
                                     }
                                 </div>
 
+                                @RemovalBlock(platform.Key, platform.Title, platform.ShellLabel, QuickRemove(platform), RemovalFor(platform.Key))
+
                                 <div class="fn-pd__foot">
                                     @if (asset is not null)
                                     {
@@ -200,6 +202,8 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
                                 }
                             </div>
 
+                            @RemovalBlock(target.Key, target.Title, target.ShellLabel, null, BrowserRemovalFor(target.Key))
+
                             <div class="fn-pd__foot">
                                 <a class="dxbl-btn dxbl-btn-primary fn-pd__download"
                                    href="/player/" target="_blank" rel="noopener">
@@ -214,3 +218,65 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
         </DxTabPage>
     </DxTabs>
 </CommCont>
+
+@code {
+    // 설치 카드와 브라우저 카드가 같은 삭제 구역을 그린다. 파일 유무와 무관하게 선다 — 예전에 깐 것은 이 판에 파일이 없어도 지울 수 있어야 한다.
+    private RenderFragment RemovalBlock(string key, string title, string shellLabel, string? quick, Removal removal) => __builder =>
+    {
+        var quickKey = key + ":remove-quick";
+        var fullKey = key + ":remove";
+
+        <div class="fn-pd__remove">
+            <div class="fn-pd__remove-title">삭제</div>
+
+            @if (quick is not null)
+            {
+                <div class="fn-pd__cmd fn-pd__cmd--quick fn-pd__cmd--remove">
+                    <div class="fn-pd__cmd-head">
+                        <div class="fn-pd__cmd-meta">
+                            <span class="fn-pd__cmd-title">짧은 삭제 명령 · 직접 입력용</span>
+                            <span class="fn-pd__cmd-shell">@shellLabel</span>
+                        </div>
+                        <DxButton Text="@(IsCopied(quickKey) ? "복사됨" : "복사")"
+                                  IconCssClass="@(IsCopied(quickKey) ? "jsini-icon-check" : "jsini-icon-copy")"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  SizeMode="SizeMode.Small"
+                                  CssClass="fn-pd__copy"
+                                  Click="@(() => CopyTextAsync(quickKey, $"{title} 삭제", quick))" />
+                    </div>
+                    <div class="fn-pd__cmd-code" role="region" aria-label="@($"{title} 짧은 삭제 명령")">@quick</div>
+                </div>
+            }
+
+            @if (removal.Command is { } command)
+            {
+                <div class="fn-pd__cmd fn-pd__cmd--remove">
+                    <div class="fn-pd__cmd-head">
+                        <div class="fn-pd__cmd-meta">
+                            <span class="fn-pd__cmd-title">삭제 명령</span>
+                            <span class="fn-pd__cmd-shell">@shellLabel</span>
+                        </div>
+                        <DxButton Text="@(IsCopied(fullKey) ? "복사됨" : "복사")"
+                                  IconCssClass="@(IsCopied(fullKey) ? "jsini-icon-check" : "jsini-icon-copy")"
+                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                  SizeMode="SizeMode.Small"
+                                  CssClass="fn-pd__copy"
+                                  Click="@(() => CopyTextAsync(fullKey, $"{title} 삭제", command))" />
+                    </div>
+                    <div class="fn-pd__cmd-code" role="region" aria-label="@($"{title} 삭제 명령")">@command</div>
+                </div>
+            }
+
+            @if (removal.Steps.Length > 0)
+            {
+                <div class="fn-pd__steps">
+                    <div class="fn-pd__steps-title">삭제 안내</div>
+                    @foreach (var step in removal.Steps)
+                    {
+                        <div class="fn-pd__step">@step</div>
+                    }
+                </div>
+            }
+        </div>
+    };
+}

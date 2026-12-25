@@ -183,6 +183,10 @@ app.MapMethods("/p.sh", ["GET", "HEAD"], (HttpContext context) =>
 app.MapMethods("/p.ps1", ["GET", "HEAD"], (HttpContext context) =>
     JSini.Web.Shell.Install.PlayerInstallScript.Serve(context.Request, JSini.Web.Shell.Install.PlayerInstallScript.PowerShellResource))
     .AllowAnonymous();
+// Windows 는 irm | iex 에 옵션을 넘길 길이 없어 삭제를 주소로 가른다. 리눅스·Android 는 /p.sh 의 uninstall 옵션이다.
+app.MapMethods("/u.ps1", ["GET", "HEAD"], (HttpContext context) =>
+    JSini.Web.Shell.Install.PlayerInstallScript.Serve(context.Request, JSini.Web.Shell.Install.PlayerInstallScript.PowerShellUninstallResource))
+    .AllowAnonymous();
 
 // 플레이어 설치 파일의 짧은 주소. 「플레이어 다운로드」 화면의 설치 명령이 GitHub 주소(110자 남짓) 대신 이것을 싣는다.
 // 이름에 판 번호가 없어 **늘 최신 판**으로 넘긴다 — 같은 명령을 다음 판에도 그대로 쓴다. 바이트는 중계하지 않는다(302).
