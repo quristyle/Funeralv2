@@ -82,6 +82,7 @@ public static class SiteMessages
             Dl = new DownloadsMessages
             {
                 QuickInstall = "짧은 설치 명령",
+                QuickUninstall = "짧은 삭제 명령",
                 Copy = "복사",
                 Copied = "복사됨",
                 Terminal = "터미널",
@@ -192,6 +193,7 @@ public static class SiteMessages
             Dl = new DownloadsMessages
             {
                 QuickInstall = "Quick install",
+                QuickUninstall = "Quick uninstall",
                 Copy = "Copy",
                 Copied = "Copied",
                 Terminal = "Terminal",
@@ -342,6 +344,7 @@ public sealed class PlayerMessages
 public sealed class DownloadsMessages
 {
     public required string QuickInstall { get; init; }
+    public required string QuickUninstall { get; init; }
     public required string Copy { get; init; }
     public required string Copied { get; init; }
 

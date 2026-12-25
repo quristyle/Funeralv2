@@ -115,6 +115,22 @@
                         </div>
                     }
 
+                    @* 삭제 명령은 설치 명령 바로 뒤에 둔다 — 같은 장비 앞에서 같은 손으로 치는 줄이다. 판이 하나뿐이라 영상 있음/없음이 한 줄을 나눠 쓴다. *@
+                    @foreach (var cmd in card.Removes)
+                    {
+                        <div class="cmd cmd--remove">
+                            <div class="cmd__head">
+                                <span class="cmd__title">@T.Dl.QuickUninstall · @cmd.Shell</span>
+                                <button type="button" class="cmd__copy" data-copy data-copied="@T.Dl.Copied">@T.Dl.Copy</button>
+                            </div>
+                            @if (cmd.Label is not null)
+                            {
+                                <p class="cmd__label">@cmd.Label</p>
+                            }
+                            <code class="cmd__code">@cmd.Text</code>
+                        </div>
+                    }
+
                     <ul class="os-card__files">
                         @foreach (var e in card.Entries)
                         {

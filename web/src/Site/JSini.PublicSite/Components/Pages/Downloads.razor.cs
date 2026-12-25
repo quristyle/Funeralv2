@@ -539,12 +539,13 @@ public partial class Downloads
         int? Count,
         string? Href,
         DlLink Link,
-        string? Command);
+        string? Command,
+        string? Uninstall = null);
 
     /// <summary>같은 명령을 쓰는 파일 묶음. 이름표는 한 카드에 명령이 둘 이상일 때만 붙는다.</summary>
     private sealed record DlCommand(string Text, string Shell, string? Label);
 
-    private sealed record OsCard(string Os, string Name, string Icon, List<DlEntry> Entries, List<DlCommand> Commands);
+    private sealed record OsCard(string Os, string Name, string Icon, List<DlEntry> Entries, List<DlCommand> Commands, List<DlCommand> Removes);
 
     private static readonly string[] OsOrder = ["windows", "macos", "ubuntu", "linux", "raspberrypi", "debian", "android", "other"];
 
@@ -635,6 +636,26 @@ public partial class Downloads
         };
     }
 
+    /// <summary>
+    /// 짧은 삭제 명령. 포털 「플레이어 다운로드」 화면(QuickUninstallCommand)과 같은 줄이어야 한다 —
+    /// 리눅스는 .deb · 수동 배치를 스크립트가 스스로 가리므로 영상 있음/없음 판이 같은 명령을 쓴다.
+    /// </summary>
+    internal static string? PlayerQuickUninstallCommand(string key)
+    {
+        var sh = $"curl -fsSL {PortalHost}/p.sh | sh -s";
+
+        return key switch
+        {
+            "windows" => $"irm {PortalHost}/u.ps1 | iex",
+            "raspberrypi" or "ubuntu-x64" or "ubuntu-arm64" or "lowend-arm64-video" or "lowend-arm64" => sh + " uninstall",
+            "android" => sh + " apk uninstall",
+            _ => null,
+        };
+    }
+
+    private string ShellOf(string command) =>
+        command.StartsWith("irm ", StringComparison.Ordinal) ? "PowerShell" : T.Dl.Terminal;
+
     private List<DlEntry> Entries()
     {
         var list = new List<DlEntry>();
@@ -643,7 +664,7 @@ public partial class Downloads
         {
             list.AddRange(p.Assets.Select(a => new DlEntry(
                 PlayerOs(a.Key), PlayerLabel(a), PlayerDesc(a), a.FileName, a.Size, null, null,
-                a.Url, DlLink.External, PlayerQuickCommand(a.Key))));
+                a.Url, DlLink.External, PlayerQuickCommand(a.Key), PlayerQuickUninstallCommand(a.Key))));
         }
 
         list.AddRange(ShownBundled.Select(b => new DlEntry(
@@ -668,9 +689,14 @@ public partial class Downloads
                 var groups = entries.Where(e => e.Command is not null).GroupBy(e => e.Command!).ToList();
                 var commands = groups.Select(c => new DlCommand(
                     c.Key,
-                    c.Key.StartsWith("irm ", StringComparison.Ordinal) ? "PowerShell" : T.Dl.Terminal,
+                    ShellOf(c.Key),
                     groups.Count > 1 ? string.Join(" · ", c.Select(e => e.Title)) : null)).ToList();
-                return new OsCard(g.Key, OsName(g.Key), OsIcon(g.Key), entries, commands);
+                var removeGroups = entries.Where(e => e.Uninstall is not null).GroupBy(e => e.Uninstall!).ToList();
+                var removes = removeGroups.Select(c => new DlCommand(
+                    c.Key,
+                    ShellOf(c.Key),
+                    removeGroups.Count > 1 ? string.Join(" · ", c.Select(e => e.Title)) : null)).ToList();
+                return new OsCard(g.Key, OsName(g.Key), OsIcon(g.Key), entries, commands, removes);
             })];
     }
 
