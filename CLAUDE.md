@@ -100,6 +100,9 @@
     `IPortalModule` 로 등록한다. 게이트웨이는 각 모듈이 직접 부른다(BFF).
   - **회사 소개 사이트** (:5556, `src/Site/JSini.PublicSite`) — 정적 SSR 전용.
     포털과 무관하고 인증도 없다. 공유 프로젝트를 하나도 참조하지 않는다.
+    자료실의 화면 캡처·화면 녹화는 `curl -fsSL jsini.co.kr/capture.sh | sh`(삭제 `… | sh -s uninstall`) ·
+    `irm jsini.co.kr/capture.ps1 | iex`(삭제 `capture-uninstall.ps1`) 로 깔고 지운다(녹화는 `record`). 판·주소는
+    스크립트가 자료실 조각(`/downloads/*.manifest.json`)에서 읽는다 — 정본은 `web/src/Site/JSini.PublicSite/Install/`.
   - 화면은 옮기는 중이다. 아직 안 옮긴 메뉴는 404 가 아니라 "준비 중" 안내가 뜬다.
   세부 규칙은 [web/CLAUDE.md](web/CLAUDE.md) 참고 — 특히 **`@page` 가 DB 메뉴 경로와
   같아야 한다**는 것과 **라우팅 소유권이 DB 에서 `@page` 로 뒤집힌 것**.

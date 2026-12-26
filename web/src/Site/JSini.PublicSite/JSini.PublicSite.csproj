@@ -20,4 +20,12 @@
     <UserSecretsId>jsini-public-site</UserSecretsId>
   </PropertyGroup>
 
+  <!-- 자료실 화면 캡처 · 화면 녹화의 설치·삭제 스크립트(/capture.sh 등). Install/SiteInstallScript.cs 가 주소를 채워 내준다. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Install\capture-install.sh" LogicalName="capture-install.sh" />
+    <EmbeddedResource Include="Install\capture-install.ps1" LogicalName="capture-install.ps1" />
+    <EmbeddedResource Include="Install\record-install.sh" LogicalName="record-install.sh" />
+    <EmbeddedResource Include="Install\record-install.ps1" LogicalName="record-install.ps1" />
+  </ItemGroup>
+
 </Project>

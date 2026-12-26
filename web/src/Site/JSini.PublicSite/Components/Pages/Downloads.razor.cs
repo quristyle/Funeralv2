@@ -653,6 +653,33 @@ public partial class Downloads
         };
     }
 
+    /// <summary>화면 캡처 · 화면 녹화 스크립트를 내주는 이 사이트의 주소. 정본은 Install/ 의 스크립트와 SiteInstallScript.Routes 다.</summary>
+    private const string SiteHost = "jsini.co.kr";
+
+    /// <summary>
+    /// 구워 온 설치 파일(조각의 key)마다의 짧은 설치 명령. 같은 명령을 쓰는 파일끼리 카드에서 한 줄로 묶인다.
+    /// 무설치 zip 처럼 명령이 맞지 않는 것은 비워 둔다(그 카드는 다른 파일의 명령만 선다).
+    /// </summary>
+    internal static string? BundledQuickCommand(string key) => key switch
+    {
+        "quricapture-win" => $"irm {SiteHost}/capture.ps1 | iex",
+        "quricapture-deb" => $"curl -fsSL {SiteHost}/capture.sh | sh",
+        "quricapture-tgz" => $"curl -fsSL {SiteHost}/capture.sh | sh -s tar",
+        "qurirecord-win" => $"irm {SiteHost}/record.ps1 | iex",
+        "qurirecord-linux" => $"curl -fsSL {SiteHost}/record.sh | sh",
+        _ => null,
+    };
+
+    /// <summary>짧은 삭제 명령. 리눅스 캡처는 .deb · 홈 설치를 스크립트가 가리므로 두 파일이 한 줄을 나눠 쓴다.</summary>
+    internal static string? BundledQuickUninstallCommand(string key) => key switch
+    {
+        "quricapture-win" => $"irm {SiteHost}/capture-uninstall.ps1 | iex",
+        "quricapture-deb" or "quricapture-tgz" => $"curl -fsSL {SiteHost}/capture.sh | sh -s uninstall",
+        "qurirecord-win" => $"irm {SiteHost}/record-uninstall.ps1 | iex",
+        "qurirecord-linux" => $"curl -fsSL {SiteHost}/record.sh | sh -s uninstall",
+        _ => null,
+    };
+
     private string ShellOf(string command) =>
         command.StartsWith("irm ", StringComparison.Ordinal) ? "PowerShell" : T.Dl.Terminal;
 
@@ -669,7 +696,8 @@ public partial class Downloads
 
         list.AddRange(ShownBundled.Select(b => new DlEntry(
             GuessOs(b.Spec.Key, b.Name, b.Spec.Title), b.Title(L), b.Desc(L), b.Name, b.Size, b.Date, null,
-            b.Href, b.External ? DlLink.External : DlLink.Local, null)));
+            b.Href, b.External ? DlLink.External : DlLink.Local,
+            BundledQuickCommand(b.Spec.Key), BundledQuickUninstallCommand(b.Spec.Key))));
 
         list.AddRange(Shown.Select(d => new DlEntry(
             GuessOs(d.FileName, d.Title), d.Title, d.Description, d.FileName, d.FileSize ?? 0, d.CreatedAt, d.DownloadCount,

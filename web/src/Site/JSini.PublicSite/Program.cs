@@ -101,6 +101,13 @@ app.MapGet("/_captcha", async (SiteApi api, HttpContext http) =>
         : Results.Json(new { token = c.Token, image = c.Image });
 });
 
+// 자료실의 짧은 설치·삭제 명령(`curl -fsSL jsini.co.kr/capture.sh | sh` · `irm jsini.co.kr/capture.ps1 | iex`)이 받는 스크립트. 확장자가 있어 언어 붙이기를 건너뛴다.
+foreach (var (route, (resource, action)) in JSini.PublicSite.Install.SiteInstallScript.Routes)
+{
+    app.MapMethods(route, ["GET", "HEAD"], (HttpContext context) =>
+        JSini.PublicSite.Install.SiteInstallScript.Serve(context, resource, action));
+}
+
 // 언어 없이 들어오면 /ko 로 보낸다. 302 다. 301 이면 브라우저가 영구 캐시해 나중에 Accept-Language 로 고르는 변경이 먹지 않는다.
 app.MapGet("/", () => Results.Redirect("/ko"));
 
