@@ -105,7 +105,8 @@
                         <div class="cmd">
                             <div class="cmd__head">
                                 <span class="cmd__title">@T.Dl.QuickInstall · @cmd.Shell</span>
-                                <button type="button" class="cmd__copy" data-copy data-copied="@T.Dl.Copied">@T.Dl.Copy</button>
+                                <button type="button" class="cmd__copy" data-copy
+                                        data-copied="@T.Dl.Copied" title="@T.Dl.Copy" aria-label="@T.Dl.Copy">@CopyIcon</button>
                             </div>
                             @if (cmd.Label is not null)
                             {
@@ -121,7 +122,8 @@
                         <div class="cmd cmd--remove">
                             <div class="cmd__head">
                                 <span class="cmd__title">@T.Dl.QuickUninstall · @cmd.Shell</span>
-                                <button type="button" class="cmd__copy" data-copy data-copied="@T.Dl.Copied">@T.Dl.Copy</button>
+                                <button type="button" class="cmd__copy" data-copy
+                                        data-copied="@T.Dl.Copied" title="@T.Dl.Copy" aria-label="@T.Dl.Copy">@CopyIcon</button>
                             </div>
                             @if (cmd.Label is not null)
                             {
@@ -167,17 +169,17 @@
                                 @switch (e.Link)
                                 {
                                     case DlLink.External:
-                                        <a class="btn-outline-dark" href="@e.Href"
-                                           aria-label="@($"{e.Title} {T.Common.Download}")"
-                                           target="_blank" rel="noopener noreferrer">@T.Common.Download</a>
+                                        <a class="btn-outline-dark btn-icon" href="@e.Href"
+                                           title="@T.Common.Download" aria-label="@($"{e.Title} {T.Common.Download}")"
+                                           target="_blank" rel="noopener noreferrer">@DownloadIcon</a>
                                         break;
                                     case DlLink.Local:
-                                        <a class="btn-outline-dark" href="@e.Href"
-                                           aria-label="@($"{e.Title} {T.Common.Download}")" download>@T.Common.Download</a>
+                                        <a class="btn-outline-dark btn-icon" href="@e.Href"
+                                           title="@T.Common.Download" aria-label="@($"{e.Title} {T.Common.Download}")" download>@DownloadIcon</a>
                                         break;
                                     default:
-                                        <a class="btn-outline-dark" href="@e.Href"
-                                           aria-label="@($"{e.Title} {T.Common.Download}")">@T.Common.Download</a>
+                                        <a class="btn-outline-dark btn-icon" href="@e.Href"
+                                           title="@T.Common.Download" aria-label="@($"{e.Title} {T.Common.Download}")">@DownloadIcon</a>
                                         break;
                                 }
                             </li>
@@ -190,6 +192,29 @@
 </section>
 
 @code {
+    @*
+        복사 단추의 그림 둘. 누른 뒤 글자를 갈아 끼우던 자리라, 그림을 하나만 두면 스크립트가 그것을 지운다 — 둘을 겹쳐 두고 CSS 가 고른다(copy-command.js 는 클래스만 건드린다).
+    *@
+    private static readonly RenderFragment CopyIcon = __builder =>
+    {
+        <svg class="ic ic--copy" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="9" width="11" height="11" rx="2" />
+            <path d="M5 15V5a2 2 0 0 1 2-2h8" />
+        </svg>
+        <svg class="ic ic--done" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+    };
+
+    private static readonly RenderFragment DownloadIcon = __builder =>
+    {
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12" />
+            <path d="m7 11 5 5 5-5" />
+            <path d="M4 20h16" />
+        </svg>
+    };
+
     @* 자료 줄 왼쪽의 아이콘 한 장. 그림이 없으면 빈 자리만 남긴다 — 그 줄만 글이 왼쪽으로 당겨져 목록이 어긋나지 않게. *@
     private RenderFragment IconBox(string? url) => __builder =>
     {

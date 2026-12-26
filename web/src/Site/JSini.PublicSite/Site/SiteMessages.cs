@@ -81,8 +81,8 @@ public static class SiteMessages
             },
             Dl = new DownloadsMessages
             {
-                QuickInstall = "짧은 설치 명령",
-                QuickUninstall = "짧은 삭제 명령",
+                QuickInstall = "설치 명령",
+                QuickUninstall = "삭제 명령",
                 Copy = "복사",
                 Copied = "복사됨",
                 Terminal = "터미널",
@@ -192,8 +192,8 @@ public static class SiteMessages
             },
             Dl = new DownloadsMessages
             {
-                QuickInstall = "Quick install",
-                QuickUninstall = "Quick uninstall",
+                QuickInstall = "Install command",
+                QuickUninstall = "Uninstall command",
                 Copy = "Copy",
                 Copied = "Copied",
                 Terminal = "Terminal",
@@ -340,7 +340,7 @@ public sealed class PlayerMessages
     public required string AndroidDesc { get; init; }
 }
 
-/// <summary>자료실의 OS 카드 이름과 짧은 설치 명령 칸.</summary>
+/// <summary>자료실의 OS 카드 이름과 설치 명령 칸.</summary>
 public sealed class DownloadsMessages
 {
     public required string QuickInstall { get; init; }
@@ -348,7 +348,7 @@ public sealed class DownloadsMessages
     public required string Copy { get; init; }
     public required string Copied { get; init; }
 
-    /// <summary>짧은 설치 명령을 어디에 붙여넣는지. Windows 는 PowerShell 이라 이름을 그대로 적는다.</summary>
+    /// <summary>설치 명령을 어디에 붙여넣는지. Windows 는 PowerShell 이라 이름을 그대로 적는다.</summary>
     public required string Terminal { get; init; }
     public required string Windows { get; init; }
     public required string MacOs { get; init; }

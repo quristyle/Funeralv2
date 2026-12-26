@@ -417,6 +417,27 @@ a {
 
 .btn-outline-dark--lg { padding: 0.75rem 2rem; font-size: 0.875rem; }
 
+/* 글자 대신 그림만 세우는 단추. 네모로 둔다 — 글자가 빠진 알약은 가로가 쪼그라들어 곁의 줄과 안 맞는다. */
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+}
+
+/* 선으로만 그린 그림. 색은 글자색을 따라가므로 단추의 상태 전환이 그대로 먹는다. */
+.ic {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 .link-quiet {
   font-size: 0.875rem;
   color: var(--steel);
@@ -784,7 +805,7 @@ a {
 
 .os-file .btn-outline-dark { flex-shrink: 0; }
 
-/* 짧은 설치 명령. 고정폭 글꼴로 한 글자씩 옮겨 치기 쉽게 하고, 길면 줄을 바꾼다(가로로 굴리면 휴대폰에서 끝이 안 보인다). */
+/* 설치 명령. 고정폭 글꼴로 한 글자씩 옮겨 치기 쉽게 하고, 길면 줄을 바꾼다(가로로 굴리면 휴대폰에서 끝이 안 보인다). */
 .cmd {
   padding: 0.75rem;
   background: #f5f5f7;
@@ -814,14 +835,19 @@ a {
 
 .cmd__copy {
   flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
   border: 1px solid var(--mist);
   background: var(--paper);
   color: var(--ink);
-  padding: 0.25rem 0.625rem;
-  font: inherit;
-  font-size: 0.6875rem;
+  padding: 0;
   cursor: pointer;
 }
+
+.cmd__copy .ic { width: 0.875rem; height: 0.875rem; }
 
 .cmd__copy:hover { border-color: var(--ink); }
 
@@ -830,6 +856,11 @@ a {
   background: var(--ink);
   color: var(--paper);
 }
+
+/* 복사한 뒤에는 체크 하나로 갈아 끼운다. */
+.cmd__copy .ic--done { display: none; }
+.cmd__copy--done .ic--copy { display: none; }
+.cmd__copy--done .ic--done { display: block; }
 
 .cmd__code {
   display: block;
