@@ -1,5 +1,5 @@
 # QuriRecord(화면 녹화) 설치·삭제 (Windows) — 소개 사이트가 내준다.
-#   irm jsini.co.kr/record.ps1 | iex             설치본을 조용히(/S) 깐다. 다시 치면 새 판으로 바꾼다
+#   irm jsini.co.kr/record.ps1 | iex             설치본을 조용히(/S) 깔고 바로 띄운다. 다시 치면 새 판으로 바꾼다
 #   irm jsini.co.kr/record-uninstall.ps1 | iex   삭제(설치본의 제거 프로그램을 조용히 부른다)
 # irm | iex 에는 옵션을 넘길 길이 없어 서버가 주소에 따라 아래 __ACTION__ 을 채운다.
 # 설치본은 electron-builder NSIS 다(QuriRecord 저장소 electron-builder.json5) — /S 면 이 사용자에게만 깔린다.
@@ -18,8 +18,27 @@ function Get-QuriRecordEntry {
     Get-ChildItem $r -ErrorAction SilentlyContinue |
       ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
       Where-Object { $_.DisplayName -like 'QuriRecord*' -and $_.UninstallString } |
-      ForEach-Object { [pscustomobject]@{ Hive = $r.Substring(0, 4); Name = $_.DisplayName; Path = $_.PSPath; Command = $(if ($_.QuietUninstallString) { $_.QuietUninstallString } else { "$($_.UninstallString) /S" }) } }
+      ForEach-Object { [pscustomobject]@{ Hive = $r.Substring(0, 4); Name = $_.DisplayName; Path = $_.PSPath; Location = $_.InstallLocation; Icon = $_.DisplayIcon; Command = $(if ($_.QuietUninstallString) { $_.QuietUninstallString } else { "$($_.UninstallString) /S" }) } }
   }
+}
+
+# 깐 실행 파일. 설치 자리는 사용자가 바꿀 수 있어(allowToChangeInstallationDirectory) 등록부를 먼저 믿고, 없으면 기본 자리를 본다.
+function Get-QuriRecordExe {
+  foreach ($e in @(Get-QuriRecordEntry)) {
+    if ($e.Location) {
+      $exe = Join-Path $e.Location 'QuriRecord.exe'
+      if (Test-Path -LiteralPath $exe) { return $exe }
+    }
+    if ($e.Icon) {
+      $icon = ($e.Icon -replace ',\d+$', '').Trim('"')
+      if ($icon -like '*.exe' -and (Test-Path -LiteralPath $icon)) { return $icon }
+    }
+  }
+  foreach ($d in @("$env:LOCALAPPDATA\Programs\QuriRecord", "$env:ProgramFiles\QuriRecord", "${env:ProgramFiles(x86)}\QuriRecord")) {
+    $exe = Join-Path $d 'QuriRecord.exe'
+    if (Test-Path -LiteralPath $exe) { return $exe }
+  }
+  return $null
 }
 
 if ($action -eq 'uninstall') {
@@ -58,6 +77,26 @@ Write-Host '==> 설치(/S)'
 $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
 Remove-Item $setup -Force -ErrorAction SilentlyContinue
 if ($p.ExitCode -ne 0) { throw "설치가 실패했습니다(종료 코드 $($p.ExitCode))." }
-Write-Host "설치 완료 (v$($item.version)) — 시작 메뉴 · 바탕화면의 QuriRecord 로 엽니다."
+Write-Host "설치 완료 (v$($item.version))"
+
+# 조용히(/S) 깔면 마침 화면이 없어 아무것도 뜨지 않는다 — 깐 자리를 찾아 직접 띄운다.
+$exe = Get-QuriRecordExe
+if ($exe) {
+  Write-Host '==> 실행'
+  try {
+    Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe)
+    Start-Sleep -Seconds 3
+    if (Get-Process QuriRecord -ErrorAction SilentlyContinue) {
+      Write-Host 'QuriRecord 가 떴습니다 — 다음부터는 시작 메뉴 · 바탕화면에서 엽니다.'
+    } else {
+      Write-Host "⚠ 바로 뜨지 않았습니다. 시작 메뉴의 QuriRecord 로 열어 보십시오($exe)."
+    }
+  } catch {
+    Write-Host "⚠ 띄우지 못했습니다($($_.Exception.Message)) — 시작 메뉴 · 바탕화면의 QuriRecord 로 엽니다."
+  }
+} else {
+  Write-Host '깐 자리를 찾지 못해 띄우지 않았습니다 — 시작 메뉴 · 바탕화면의 QuriRecord 로 엽니다.'
+}
+
 Write-Host "지우려면: irm $short/record-uninstall.ps1 | iex"
 }

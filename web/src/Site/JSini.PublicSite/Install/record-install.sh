@@ -1,7 +1,8 @@
 #!/bin/sh
 # QuriRecord(화면 녹화) 설치·삭제 — 소개 사이트 /record.sh 가 내준다.
 #
-#   curl -fsSL jsini.co.kr/record.sh | sh                AppImage 를 홈(~/.local)에 넣고 앱 목록에 올린다 — sudo 가 필요 없다
+#   curl -fsSL jsini.co.kr/record.sh | sh                AppImage 를 홈(~/.local)에 넣고 앱 목록에 올린 뒤 바로 띄운다 — sudo 가 필요 없다
+#   curl -fsSL jsini.co.kr/record.sh | sh -s norun       띄우지는 않는다
 #   curl -fsSL jsini.co.kr/record.sh | sh -s uninstall   그것을 지운다
 #
 # 받을 파일은 사이트의 /downloads/qurirecord.manifest.json(자료실 화면이 읽는 그 조각)에서 고른다.
@@ -10,11 +11,13 @@ set -eu
 SITE='__SITE__'
 
 uninstall=
+norun=
 for a in "$@"; do
   case "$a" in
     uninstall|remove) uninstall=1 ;;
-    -h|--help|help) echo "옵션: uninstall(삭제)"; exit 0 ;;
-    *) echo "알 수 없는 옵션: $a (uninstall)" >&2; exit 2 ;;
+    norun|no-run|--no-run) norun=1 ;;
+    -h|--help|help) echo "옵션: uninstall(삭제) · norun(설치만 하고 띄우지 않는다)"; exit 0 ;;
+    *) echo "알 수 없는 옵션: $a (uninstall, norun)" >&2; exit 2 ;;
   esac
 done
 
@@ -24,6 +27,13 @@ die() { printf '중단: %s\n' "$*" >&2; exit 1; }
 APP="$HOME/.local/bin/QuriRecord.AppImage"
 DESKTOP="$HOME/.local/share/applications/qurirecord.desktop"
 ICON="$HOME/.local/share/icons/qurirecord.png"
+
+# AppImage 는 FUSE 2 로 자신을 마운트한다. 우분투 22.04 부터는 기본으로 없다(판에 따라 없어도 뜨므로, 못 떴을 때만 알린다).
+fuse_hint() {
+  if command -v ldconfig >/dev/null 2>&1 && ! ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; then
+    echo "⚠ libfuse2 가 없습니다. 실행이 안 되면: sudo apt install libfuse2t64  (22.04 는 libfuse2)"
+  fi
+}
 
 stop_running() {
   if command -v pkill >/dev/null 2>&1 && pkill -f "$APP" 2>/dev/null; then
@@ -103,10 +113,38 @@ command -v update-desktop-database >/dev/null 2>&1 &&
   update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 say "앱 목록에 올렸습니다: $DESKTOP"
 
-# AppImage 는 FUSE 2 가 있어야 뜬다. 우분투 22.04 부터는 기본으로 없다.
-if command -v ldconfig >/dev/null 2>&1 && ! ldconfig -p 2>/dev/null | grep -q 'libfuse\.so\.2'; then
-  echo "⚠ libfuse2 가 없습니다. 실행이 안 되면: sudo apt install libfuse2t64  (22.04 는 libfuse2)"
+say "설치 완료"
+
+# 설치한 자리에서 바로 띄운다. curl | sh 로 들어와 stdin 이 파이프이고 터미널은 이 스크립트가 끝나기를
+# 기다리므로, 세션에서 끊고(setsid) 입출력을 돌려놓지 않으면 터미널이 앱과 함께 묶인다.
+alive() {
+  if command -v pgrep >/dev/null 2>&1; then
+    pgrep -f "$APP" >/dev/null 2>&1
+  else
+    ps -eo args 2>/dev/null | grep -F "$APP" | grep -qv grep
+  fi
+}
+
+if [ -n "$norun" ]; then
+  echo "띄우지 않았습니다 — 앱 목록의 QuriRecord 나 $APP 로 엽니다."
+  fuse_hint
+elif [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  echo "화면이 없는 자리(SSH 등)라 띄우지 않았습니다 — 화면 앞에서: $APP"
+  fuse_hint
+else
+  say "실행"
+  if command -v setsid >/dev/null 2>&1; then
+    setsid "$APP" </dev/null >/dev/null 2>&1 &
+  else
+    nohup "$APP" </dev/null >/dev/null 2>&1 &
+  fi
+  sleep 3
+  if alive; then
+    echo "QuriRecord 가 떴습니다 — 다음부터는 앱 목록에서 엽니다."
+  else
+    echo "⚠ 바로 뜨지 않았습니다. 까닭을 보려면 터미널에서: $APP"
+    fuse_hint
+  fi
 fi
 
-say "설치 완료 — 앱 목록에서 QuriRecord 를 엽니다."
 echo "지우려면: curl -fsSL $(echo "$SITE" | sed 's#^https\{0,1\}://##')/record.sh | sh -s uninstall"
