@@ -81,6 +81,8 @@ public static class SiteMessages
             },
             Dl = new DownloadsMessages
             {
+                Lead = "쓰는 장비에 맞는 설치 파일을 고르십시오. 장비 앞에서 그대로 칠 수 있는 한 줄짜리 설치 명령도 함께 둡니다.",
+                ThisComputer = "이 컴퓨터",
                 QuickInstall = "설치 명령",
                 QuickUninstall = "삭제 명령",
                 Copy = "복사",
@@ -192,6 +194,8 @@ public static class SiteMessages
             },
             Dl = new DownloadsMessages
             {
+                Lead = "Pick the build that fits your machine. Each card also carries a one-line install command you can paste at the device.",
+                ThisComputer = "this computer",
                 QuickInstall = "Install command",
                 QuickUninstall = "Uninstall command",
                 Copy = "Copy",
@@ -343,6 +347,11 @@ public sealed class PlayerMessages
 /// <summary>자료실의 OS 카드 이름과 설치 명령 칸.</summary>
 public sealed class DownloadsMessages
 {
+    /// <summary>제목 아래 한 줄. 무엇을 고르면 되는지를 먼저 말한다.</summary>
+    public required string Lead { get; init; }
+
+    /// <summary>User-Agent 로 가린 OS 카드에 붙는 이름표.</summary>
+    public required string ThisComputer { get; init; }
     public required string QuickInstall { get; init; }
     public required string QuickUninstall { get; init; }
     public required string Copy { get; init; }

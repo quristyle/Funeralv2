@@ -736,12 +736,11 @@ a {
   border-bottom: 1px solid var(--mist);
 }
 
-/* OS 카드. 좁은 화면에서는 한 줄에 하나, 넓으면 둘씩 선다. */
+/* OS 카드. 넓은 화면에서 셋이 한 줄에 서고, 좁아지면 둘 · 하나로 접힌다. */
 .os-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
   gap: 1.25rem;
-  align-items: start;
 }
 
 .os-card {
@@ -749,9 +748,12 @@ a {
   flex-direction: column;
   gap: 1rem;
   min-width: 0;
-  padding: 1.25rem;
+  padding: 1.5rem;
   border: 1px solid var(--mist);
 }
+
+/* 보는 사람의 장비에 맞는 카드. 브랜드에 액센트 색이 없으므로 대비로만 가른다 — 테두리를 진하게 하고 이름표를 하나 붙인다. */
+.os-card--mine { border-color: var(--ink); }
 
 .os-card__head {
   display: flex;
@@ -768,46 +770,85 @@ a {
 
 .os-card__name {
   margin: 0;
+  flex: 1;
+  min-width: 0;
   font-size: 1rem;
   font-weight: 700;
 }
 
+.os-card__mine {
+  flex-shrink: 0;
+  border: 1px solid var(--ink);
+  padding: 0.125rem 0.5rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .os-card__files {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.os-file {
+/* 내려받기 블록. 줄 전체가 단추라 손가락이 빗나가지 않고, 테두리가 「여기를 누른다」를 그린다. */
+.os-dl {
   display: flex;
   align-items: center;
   gap: 1rem;
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--mist);
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--mist);
+  color: var(--ink);
+  transition: border-color 0.2s, background-color 0.2s, color 0.2s;
 }
 
-.os-file__body { min-width: 0; flex: 1; }
+.os-dl:hover { border-color: var(--ink); }
 
-.os-file__title {
-  margin: 0;
+.os-dl__body { min-width: 0; flex: 1; }
+
+.os-dl__title {
+  display: block;
   font-size: 0.8125rem;
   font-weight: 700;
 }
 
-.os-file__desc {
-  margin: 0.25rem 0 0;
+.os-dl__desc {
+  display: block;
+  margin-top: 0.25rem;
   font-size: 0.75rem;
   color: var(--steel);
   overflow-wrap: anywhere;
 }
 
-.os-file .dl-item__meta { overflow-wrap: anywhere; }
+.os-dl__meta {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #8e8e93;
+  overflow-wrap: anywhere;
+}
 
-.os-file .btn-outline-dark { flex-shrink: 0; }
+.os-dl .ic { flex-shrink: 0; }
+
+/* 그 장비에 맞는 카드의 첫 줄만 면으로 채운다 — 고를 것이 여럿일 때 어디를 누르면 되는지 한 번에 보인다. */
+.os-dl--pick {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* 채운 줄 안에서는 옅은 글자를 쓸 수 없다. 흰색을 깎아 단만 남긴다. */
+.os-dl--pick .os-dl__desc,
+.os-dl--pick .os-dl__meta { color: rgba(255, 255, 255, 0.72); }
+
+.os-dl--pick:hover { background: var(--graphite); }
 
 /* 설치 명령. 고정폭 글꼴로 한 글자씩 옮겨 치기 쉽게 하고, 길면 줄을 바꾼다(가로로 굴리면 휴대폰에서 끝이 안 보인다). */
 .cmd {
-  padding: 0.75rem;
+  padding: 0.75rem 0.875rem;
   background: #f5f5f7;
 }
 

@@ -11,6 +11,7 @@ public partial class Downloads
     [Inject] private SiteApi Api { get; set; } = default!;
     [Inject] private IWebHostEnvironment Environment { get; set; } = default!;
     [Inject] private ILogger<Downloads> Log { get; set; } = default!;
+    [Inject] private IHttpContextAccessor Http { get; set; } = default!;
 
     [Parameter] public string? Locale { get; set; }
 
@@ -177,6 +178,7 @@ public partial class Downloads
         _player = LoadPlayer();
         _categories = BuildCategories();
         _cards = BuildCards();
+        _mineOs = ResolveMine(GuessClientOs(Http.HttpContext?.Request.Headers.UserAgent.ToString()));
         Api.RecordVisit($"/{L}/downloads", L);
     }
 
@@ -729,6 +731,78 @@ public partial class Downloads
     }
 
     private List<OsCard> _cards = [];
+
+    // -----------------------------------------------------------------------
+    // 쓰는 장비 가리기
+    // -----------------------------------------------------------------------
+    //
+    // 고르는 수고를 한 번 덜어 준다 — 맞는 카드에 이름표를 붙이고 그 카드의 첫 파일을
+    // 면으로 채운다. 읽는 것은 **User-Agent 한 줄이 전부**라 왕복도 스크립트도 늘지 않는다.
+    // 틀려도 잃는 것이 없다 — 카드도 파일도 전부 그대로 서 있고 이름표만 엉뚱한 데 붙는다.
+
+    /// <summary>이름표를 붙일 카드의 OS. 못 가렸거나 그 카드가 없으면 null 이다.</summary>
+    private string? _mineOs;
+
+    private bool IsMine(OsCard card) => card.Os == _mineOs;
+
+    /// <summary>User-Agent 로 가린 OS. 아이폰·아이패드는 맞는 카드가 없으므로 가리지 않는다.</summary>
+    internal static string? GuessClientOs(string? userAgent)
+    {
+        var ua = userAgent ?? string.Empty;
+
+        // 차례가 중요하다 — 안드로이드 User-Agent 에는 Linux 가, 아이폰에는 Mac OS X 가 함께 들어 있다.
+        if (Has(ua, "iPhone") || Has(ua, "iPad") || Has(ua, "iPod"))
+        {
+            return null;
+        }
+
+        if (Has(ua, "Android"))
+        {
+            return "android";
+        }
+
+        if (Has(ua, "Windows"))
+        {
+            return "windows";
+        }
+
+        if (Has(ua, "Macintosh") || Has(ua, "Mac OS X"))
+        {
+            return "macos";
+        }
+
+        if (Has(ua, "Ubuntu"))
+        {
+            return "ubuntu";
+        }
+
+        return Has(ua, "Linux") || Has(ua, "X11") ? "linux" : null;
+
+        static bool Has(string s, string part) => s.Contains(part, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>가린 OS 의 카드가 없으면 리눅스 갈래끼리 한 번 양보한다 — 데스크톱 크롬은 「X11; Linux」 밖에 안 적어서, 우분투 카드만 있는 분류에서는 아무 데도 안 붙는다. 그 .deb 가 그 장비의 것이 맞다.</summary>
+    private string? ResolveMine(string? os)
+    {
+        if (os is null || _cards.Count == 0)
+        {
+            return null;
+        }
+
+        if (_cards.Any(c => string.Equals(c.Os, os, StringComparison.Ordinal)))
+        {
+            return os;
+        }
+
+        if (os is not ("linux" or "ubuntu" or "debian"))
+        {
+            return null;
+        }
+
+        // 라즈베리파이는 넣지 않는다 — 책상 리눅스에 보드용 꾸러미를 「이 컴퓨터」라고 가리키게 된다.
+        return new[] { "linux", "ubuntu", "debian" }
+            .FirstOrDefault(alt => _cards.Any(c => string.Equals(c.Os, alt, StringComparison.Ordinal)));
+    }
 
     /// <summary>탭 머리에 세울 판 번호와 날짜. 구워 온 설치 파일의 첫 항목에서 읽는다(한 분류는 한 판이다).</summary>
     private BundledItem? Lead => ShownBundled.FirstOrDefault();
