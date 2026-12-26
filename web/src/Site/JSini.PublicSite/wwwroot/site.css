@@ -815,14 +815,6 @@ a {
   font-weight: 700;
 }
 
-.os-dl__desc {
-  display: block;
-  margin-top: 0.25rem;
-  font-size: 0.75rem;
-  color: var(--steel);
-  overflow-wrap: anywhere;
-}
-
 .os-dl__meta {
   display: block;
   margin-top: 0.25rem;
@@ -841,7 +833,6 @@ a {
 }
 
 /* 채운 줄 안에서는 옅은 글자를 쓸 수 없다. 흰색을 깎아 단만 남긴다. */
-.os-dl--pick .os-dl__desc,
 .os-dl--pick .os-dl__meta { color: rgba(255, 255, 255, 0.72); }
 
 .os-dl--pick:hover { background: var(--graphite); }
@@ -889,9 +880,10 @@ a {
   color: #c0392b;
 }
 
-.cmd-fold__arrow { color: var(--steel); }
+.fold-arrow { color: var(--steel); }
 
-.cmd-fold[open] .cmd-fold__arrow { transform: rotate(180deg); }
+.cmd-fold[open] .fold-arrow,
+.all-dl[open] .fold-arrow { transform: rotate(180deg); }
 
 /* 펼친 명령이 여럿이면 줄로 가른다 — 카드의 간격은 바깥 자식에게만 걸린다. */
 .cmd-fold .cmd { border-top: 1px solid var(--mist); }
@@ -1203,4 +1195,134 @@ a {
   width: 1px;
   height: 1px;
   overflow: hidden;
+}
+
+/* 대표 단추 아래 한 줄. 그 파일을 받기 전에 알아야 하는 것(설치 뒤 재부팅 따위)이 여기 선다. */
+.os-card__note {
+  margin: -0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+
+/* 그 OS 에 더 있는 파일. 이름만 걸고 이름 · 크기 · 날짜는 아래 전체 목록이 든다. */
+.os-more {
+  margin: -0.25rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.8;
+  color: #8e8e93;
+  overflow-wrap: anywhere;
+}
+
+.os-more__label {
+  margin-right: 0.5rem;
+  font-weight: 700;
+  color: var(--steel);
+}
+
+.os-more__link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 접어 둔 전체 목록. 카드가 대표 하나만 세우므로 **모든 파일이 다 있는 자리는 여기 하나다.** */
+.all-dl {
+  margin-top: 1.25rem;
+  border: 1px solid var(--mist);
+}
+
+.all-dl__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.all-dl__head::-webkit-details-marker { display: none; }
+
+.all-dl__head:hover { background: #f5f5f7; }
+
+.all-dl__title {
+  font-size: 0.875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.all-dl__lead {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--steel);
+}
+
+.all-dl__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem 2rem;
+  padding: 1.25rem;
+  border-top: 1px solid var(--mist);
+}
+
+.all-dl__os { min-width: 0; }
+
+.all-dl__osname {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.all-dl__logo {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  object-fit: contain;
+}
+
+.all-dl__files {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.all-dl__row {
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--mist);
+}
+
+.all-dl__link {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.all-dl__desc {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
+  color: var(--steel);
+  overflow-wrap: anywhere;
+}
+
+.all-dl__meta {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.75rem;
+  color: #8e8e93;
+  overflow-wrap: anywhere;
+}
+
+/* 좁은 화면에서는 머리의 한 줄 설명을 걷는다 — 두면 제목과 꺾쇠를 양쪽으로 밀어낸다. */
+@media (width < 40rem) {
+  .all-dl__lead { display: none; }
 }

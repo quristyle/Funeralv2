@@ -732,6 +732,39 @@ public partial class Downloads
 
     private List<OsCard> _cards = [];
 
+    /// <summary>카드의 대표 단추 아래 한 줄 — 「무엇을 받는가」다. VS Code 의 「x64 · User Installer」 자리.</summary>
+    private string Variant(DlEntry e) =>
+        e.Size > 0 ? $"{e.Title} · {FormatSize(e.Size)}" : e.Title;
+
+    /// <summary>
+    /// 자료 한 건의 링크 속성. 바깥(GitHub Release) 주소에 download 를 붙이지 않는다 — 다른 오리진이면
+    /// 브라우저가 무시하고 그냥 연다. 새 탭으로 띄우고 rel 로 opener 를 끊는다. CMS 자료는 서버를 한 번
+    /// 거친다(그쪽이 횟수를 세고 FileServer 로 302 로 넘긴다).
+    /// 같은 자료가 카드 · 다른 파일 · 전체 목록 세 자리에 서므로 규칙을 한 곳에 둔다.
+    /// </summary>
+    private static Dictionary<string, object> LinkAttrs(DlEntry e)
+    {
+        var attrs = new Dictionary<string, object>(StringComparer.Ordinal);
+
+        if (e.Href is { } href)
+        {
+            attrs["href"] = href;
+        }
+
+        switch (e.Link)
+        {
+            case DlLink.External:
+                attrs["target"] = "_blank";
+                attrs["rel"] = "noopener noreferrer";
+                break;
+            case DlLink.Local:
+                attrs["download"] = string.Empty;
+                break;
+        }
+
+        return attrs;
+    }
+
     // -----------------------------------------------------------------------
     // 쓰는 장비 가리기
     // -----------------------------------------------------------------------

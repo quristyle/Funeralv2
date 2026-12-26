@@ -83,6 +83,9 @@ public static class SiteMessages
             {
                 Lead = "쓰는 장비에 맞는 설치 파일을 고르십시오. 장비 앞에서 그대로 칠 수 있는 한 줄짜리 설치 명령도 함께 둡니다.",
                 ThisComputer = "이 컴퓨터",
+                OtherFiles = "다른 파일",
+                AllDownloads = "모든 내려받기",
+                AllDownloadsLead = "OS 별 전체 파일 — 이름 · 크기 · 올린 날짜",
                 QuickInstall = "설치 명령",
                 QuickUninstall = "삭제 명령",
                 Copy = "복사",
@@ -196,6 +199,9 @@ public static class SiteMessages
             {
                 Lead = "Pick the build that fits your machine. Each card also carries a one-line install command you can paste at the device.",
                 ThisComputer = "this computer",
+                OtherFiles = "Other builds",
+                AllDownloads = "All downloads",
+                AllDownloadsLead = "Every build by platform — file name, size and date",
                 QuickInstall = "Install command",
                 QuickUninstall = "Uninstall command",
                 Copy = "Copy",
@@ -352,6 +358,13 @@ public sealed class DownloadsMessages
 
     /// <summary>User-Agent 로 가린 OS 카드에 붙는 이름표.</summary>
     public required string ThisComputer { get; init; }
+
+    /// <summary>카드가 대표로 세운 것 말고 그 OS 에 더 있는 파일.</summary>
+    public required string OtherFiles { get; init; }
+
+    /// <summary>카드 아래 접어 둔 전체 목록의 머리와 그 곁에 적는 한 줄.</summary>
+    public required string AllDownloads { get; init; }
+    public required string AllDownloadsLead { get; init; }
     public required string QuickInstall { get; init; }
     public required string QuickUninstall { get; init; }
     public required string Copy { get; init; }

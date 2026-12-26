@@ -92,6 +92,12 @@
             </div>
         }
 
+        @*
+            카드는 그 OS 의 **대표 파일 하나**만 세운다. 나머지는 이름만 줄줄이 걸고,
+            이름 · 크기 · 올린 날짜 · 설명까지 갖춘 전체 목록은 아래 「모든 내려받기」가 든다.
+            전에는 카드가 그 OS 의 파일을 전부 펴고 있어서, 고를 것이 셋인 카드와 하나인 카드가
+            한 줄에 서면 키가 세 배씩 벌어졌다.
+        *@
         <div class="os-grid">
             @foreach (var card in _cards)
             {
@@ -105,7 +111,38 @@
                         }
                     </header>
 
-                    @* 짧은 명령은 파일 목록보다 앞에 둔다 — 장비 앞에서 손으로 치는 사람이 찾는 것이 이것이다. *@
+                    @if (card.Entries.FirstOrDefault() is { } top)
+                    {
+                        <a class="os-dl @(IsMine(card) ? "os-dl--pick" : null)"
+                           @attributes="@LinkAttrs(top)"
+                           aria-label="@($"{top.Title} {T.Common.Download}")">
+                            <span class="os-dl__body">
+                                <span class="os-dl__title">@T.Common.Download</span>
+                                <span class="os-dl__meta">@Variant(top)</span>
+                            </span>
+                            @DownloadIcon
+                        </a>
+
+                        @if (!string.IsNullOrWhiteSpace(top.Desc))
+                        {
+                            <p class="os-card__note">@top.Desc</p>
+                        }
+
+                        @* 나머지 파일은 이름만 건다 — 자세한 것은 아래 전체 목록이 든다. *@
+                        @if (card.Entries.Count > 1)
+                        {
+                            <p class="os-more">
+                                <span class="os-more__label">@T.Dl.OtherFiles</span>
+                                @foreach (var (e, i) in card.Entries.Skip(1).Select((x, i) => (x, i)))
+                                {
+                                    @(i > 0 ? " · " : null)
+                                    <a class="os-more__link" @attributes="@LinkAttrs(e)">@e.Title</a>
+                                }
+                            </p>
+                        }
+                    }
+
+                    @* 짧은 명령은 파일보다 뒤에 두지 않는다 — 장비 앞에서 손으로 치는 사람이 찾는 것이 이것이다. *@
                     @foreach (var cmd in card.Commands)
                     {
                         <div class="cmd">
@@ -124,7 +161,7 @@
 
                     @*
                         삭제 명령은 설치 명령 바로 뒤에 접어 둔다 — 같은 장비 앞에서 같은 손으로 치는 줄이지만
-                        깔러 온 사람이 열에 아홉이라, 펴 두면 설치 명령과 파일 목록 사이를 늘 벌린다.
+                        깔러 온 사람이 열에 아홉이라, 펴 두면 카드가 그만큼 길어진다.
                         <details> 라 회로 없이 브라우저가 여닫는다.
                     *@
                     @if (card.Removes.Count > 0)
@@ -151,59 +188,64 @@
                             }
                         </details>
                     }
-
-                    @*
-                        파일 한 줄이 통째로 단추다. 작은 아이콘만 누르게 두면 휴대폰에서 손가락이 자주 빗나가고,
-                        고를 것이 여럿인 카드에서 어디를 눌러야 받는지가 한눈에 안 들어온다.
-                    *@
-                    <ul class="os-card__files">
-                        @foreach (var (e, i) in card.Entries.Select((x, i) => (x, i)))
-                        {
-                            <li>
-                                @*
-                                    바깥(GitHub Release) 링크에는 download 를 붙이지 않는다 — 다른 오리진이면 브라우저가 무시하고 그냥 연다. 새 탭으로 띄우고 rel 로 opener 를 끊는다.
-                                    CMS 자료는 서버를 한 번 거친다. 그쪽이 횟수를 세고 FileServer 로 302 로 넘긴다.
-                                    값이 null 인 속성은 Blazor 가 아예 그리지 않으므로 갈래 셋을 줄 하나로 둔다.
-                                *@
-                                <a class="os-dl @(IsMine(card) && i == 0 ? "os-dl--pick" : null)"
-                                   href="@e.Href"
-                                   aria-label="@($"{e.Title} {T.Common.Download}")"
-                                   target="@(e.Link == DlLink.External ? "_blank" : null)"
-                                   rel="@(e.Link == DlLink.External ? "noopener noreferrer" : null)"
-                                   download="@(e.Link == DlLink.Local ? "" : null)">
-                                    <span class="os-dl__body">
-                                        <span class="os-dl__title">@e.Title</span>
-                                        @if (!string.IsNullOrWhiteSpace(e.Desc))
-                                        {
-                                            <span class="os-dl__desc">@e.Desc</span>
-                                        }
-                                        <span class="os-dl__meta">
-                                            @if (!string.IsNullOrWhiteSpace(e.FileName))
-                                            {
-                                                <span>@e.FileName</span>
-                                            }
-                                            @if (e.Size > 0)
-                                            {
-                                                <span> · @FormatSize(e.Size)</span>
-                                            }
-                                            @if (e.Date is { } ed)
-                                            {
-                                                <span> · @SiteTime.KoreaDate(ed)</span>
-                                            }
-                                            @if (e.Count is { } n)
-                                            {
-                                                <span> · @n</span>
-                                            }
-                                        </span>
-                                    </span>
-                                    @DownloadIcon
-                                </a>
-                            </li>
-                        }
-                    </ul>
                 </article>
             }
         </div>
+
+        @*
+            전체 목록. 카드가 대표 하나만 세우므로 **여기가 모든 파일이 다 있는 유일한 자리**다 —
+            파일 이름 · 크기 · 올린 날짜 · 설명 · 내려받은 횟수가 여기 있다. 접어 두는 까닭은
+            찾아온 사람 열에 아홉이 대표 파일 하나를 받고 떠나기 때문이다.
+        *@
+        <details class="all-dl">
+            <summary class="all-dl__head">
+                <span class="all-dl__title">@T.Dl.AllDownloads</span>
+                <span class="all-dl__lead">@T.Dl.AllDownloadsLead</span>
+                @ChevronIcon
+            </summary>
+            <div class="all-dl__body">
+                @foreach (var card in _cards)
+                {
+                    <section class="all-dl__os">
+                        <h3 class="all-dl__osname">
+                            <img class="all-dl__logo" src="@card.Icon" alt="" width="20" height="20" loading="lazy" />
+                            @card.Name
+                        </h3>
+                        <ul class="all-dl__files">
+                            @foreach (var e in card.Entries)
+                            {
+                                <li class="all-dl__row">
+                                    <a class="all-dl__link" @attributes="@LinkAttrs(e)"
+                                       aria-label="@($"{e.Title} {T.Common.Download}")">@e.Title</a>
+                                    @if (!string.IsNullOrWhiteSpace(e.Desc))
+                                    {
+                                        <span class="all-dl__desc">@e.Desc</span>
+                                    }
+                                    <span class="all-dl__meta">
+                                        @if (!string.IsNullOrWhiteSpace(e.FileName))
+                                        {
+                                            <span>@e.FileName</span>
+                                        }
+                                        @if (e.Size > 0)
+                                        {
+                                            <span> · @FormatSize(e.Size)</span>
+                                        }
+                                        @if (e.Date is { } ed)
+                                        {
+                                            <span> · @SiteTime.KoreaDate(ed)</span>
+                                        }
+                                        @if (e.Count is { } n)
+                                        {
+                                            <span> · @n</span>
+                                        }
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    </section>
+                }
+            </div>
+        </details>
     }
 </section>
 
@@ -222,10 +264,10 @@
         </svg>
     };
 
-    @* 접힌 칸의 꺾쇠. 펴면 CSS 가 돌린다. *@
+    @* 접힌 칸의 꺾쇠. 설치 명령 칸과 전체 목록이 함께 쓴다 — 펴면 CSS 가 돌린다. *@
     private static readonly RenderFragment ChevronIcon = __builder =>
     {
-        <svg class="ic cmd-fold__arrow" viewBox="0 0 24 24" aria-hidden="true">
+        <svg class="ic fold-arrow" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m7 10 5 5 5-5" />
         </svg>
     };
