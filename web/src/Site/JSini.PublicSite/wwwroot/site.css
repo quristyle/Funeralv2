@@ -824,8 +824,36 @@ a {
   color: var(--steel);
 }
 
+/* 접은 삭제 명령. 머리줄만 늘 서 있고, 눌러야 명령이 펴진다 — 설치하러 온 사람의 눈길이 파일 목록까지 곧장 가게. */
+.cmd-fold { border: 1px solid var(--mist); }
+
+.cmd-fold__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.cmd-fold__head::-webkit-details-marker { display: none; }
+
+.cmd-fold__head:hover { background: #f5f5f7; }
+
 /* 삭제 명령은 설치와 섞여 읽히지 않게 머리에 경고색을 얹는다. */
-.cmd--remove .cmd__title { color: #c0392b; }
+.cmd-fold__title {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #c0392b;
+}
+
+.cmd-fold__arrow { color: var(--steel); }
+
+.cmd-fold[open] .cmd-fold__arrow { transform: rotate(180deg); }
+
+/* 펼친 명령이 여럿이면 줄로 가른다 — 카드의 간격은 바깥 자식에게만 걸린다. */
+.cmd-fold .cmd { border-top: 1px solid var(--mist); }
 
 .cmd__label {
   margin: 0.375rem 0 0;

@@ -116,21 +116,34 @@
                         </div>
                     }
 
-                    @* 삭제 명령은 설치 명령 바로 뒤에 둔다 — 같은 장비 앞에서 같은 손으로 치는 줄이다. 판이 하나뿐이라 영상 있음/없음이 한 줄을 나눠 쓴다. *@
-                    @foreach (var cmd in card.Removes)
+                    @*
+                        삭제 명령은 설치 명령 바로 뒤에 접어 둔다 — 같은 장비 앞에서 같은 손으로 치는 줄이지만
+                        깔러 온 사람이 열에 아홉이라, 펴 두면 설치 명령과 파일 목록 사이를 늘 벌린다.
+                        <details> 라 회로 없이 브라우저가 여닫는다.
+                    *@
+                    @if (card.Removes.Count > 0)
                     {
-                        <div class="cmd cmd--remove">
-                            <div class="cmd__head">
-                                <span class="cmd__title">@T.Dl.QuickUninstall · @cmd.Shell</span>
-                                <button type="button" class="cmd__copy" data-copy
-                                        data-copied="@T.Dl.Copied" title="@T.Dl.Copy" aria-label="@T.Dl.Copy">@CopyIcon</button>
-                            </div>
-                            @if (cmd.Label is not null)
+                        <details class="cmd-fold">
+                            <summary class="cmd-fold__head">
+                                <span class="cmd-fold__title">@T.Dl.QuickUninstall</span>
+                                @ChevronIcon
+                            </summary>
+                            @foreach (var cmd in card.Removes)
                             {
-                                <p class="cmd__label">@cmd.Label</p>
+                                <div class="cmd cmd--remove">
+                                    <div class="cmd__head">
+                                        <span class="cmd__title">@cmd.Shell</span>
+                                        <button type="button" class="cmd__copy" data-copy
+                                                data-copied="@T.Dl.Copied" title="@T.Dl.Copy" aria-label="@T.Dl.Copy">@CopyIcon</button>
+                                    </div>
+                                    @if (cmd.Label is not null)
+                                    {
+                                        <p class="cmd__label">@cmd.Label</p>
+                                    }
+                                    <code class="cmd__code">@cmd.Text</code>
+                                </div>
                             }
-                            <code class="cmd__code">@cmd.Text</code>
-                        </div>
+                        </details>
                     }
 
                     <ul class="os-card__files">
@@ -203,6 +216,14 @@
         </svg>
         <svg class="ic ic--done" viewBox="0 0 24 24" aria-hidden="true">
             <path d="m5 12.5 4.5 4.5L19 7.5" />
+        </svg>
+    };
+
+    @* 접힌 칸의 꺾쇠. 펴면 CSS 가 돌린다. *@
+    private static readonly RenderFragment ChevronIcon = __builder =>
+    {
+        <svg class="ic cmd-fold__arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m7 10 5 5 5-5" />
         </svg>
     };
 
