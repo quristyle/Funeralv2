@@ -812,7 +812,11 @@ jobs:
           import json, os, sys
 
           payload = json.loads(os.environ["AI_PROVIDERS_JSON"])
-          providers = (payload.get("data") or {}).get("providers") or []
+          # 공통 응답 봉투는 data.result 배열 안에 한 겹 더 들어 있다. 옛 모양(data.providers)도
+          # 받아 두는 것은 봉투가 바뀌어도 이 검증이 「공급자가 없다」로 오판하지 않게 하려는 것이다.
+          data = payload.get("data") or {}
+          result = data.get("result") or []
+          providers = (result[0] if result else {}).get("providers") or data.get("providers") or []
           summary = ", ".join(
               f'{p.get("key")}={"configured" if p.get("configured") else "unconfigured"}'
               for p in providers
