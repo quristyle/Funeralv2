@@ -1,13 +1,19 @@
 package com.quristyle.funeralv2_player
 
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.core.content.FileProvider
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -41,6 +47,38 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        hideSystemBars()
+    }
+
+    // 휴대폰·태블릿에서 상태바·내비게이션 바가 사이니지 위에 얹히지 않게 몰입 모드로 숨긴다.
+    // 키보드·알림 창·앱 전환이 바를 되살리므로 창이 초점을 되찾을 때마다 다시 숨긴다.
+    // TV 는 원래 바가 없어 아무 변화가 없다.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    private fun hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // 노치·펀치홀 쪽까지 그린다 — 안 그러면 바를 숨긴 자리에 검은 띠가 남는다.
+            window.attributes = window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            hide(WindowInsetsCompat.Type.systemBars())
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    /** 리모컨으로 쓰는 TV 인지. 휴대폰·태블릿이면 설정 화면을 손가락·작은 화면에 맞춘다. */
+    private fun isTelevision(): Boolean {
+        val uiMode = getSystemService(UI_MODE_SERVICE) as? UiModeManager
+        if (uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) return true
+        return packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -58,6 +96,7 @@ class MainActivity : FlutterActivity() {
                 "getCpuTemperature" -> {
                     result.success(readCpuTemperatureCelsius())
                 }
+                "isTelevision" -> result.success(isTelevision())
                 else -> result.notImplemented()
             }
         }

@@ -14,6 +14,7 @@ import '../services/display/window_mode_service.dart';
 import '../services/network/device_mac_service.dart';
 import '../services/network/link_probe.dart';
 import '../services/platform/browser_host.dart';
+import '../services/platform/device_form.dart';
 import '../services/player/player_build.dart';
 import '../services/update/update_service.dart';
 import '../widgets/signage_viewport.dart';
@@ -427,6 +428,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return SettingsContent(
       formKey: _formKey,
       rotationTurns: _screenRotationTurns,
+      compact: DeviceForm.isHandheld,
       serverController: _serverController,
       codeController: _codeController,
       deviceTokenController: _deviceTokenController,
@@ -489,6 +491,13 @@ class SettingsContent extends StatelessWidget {
 
   final GlobalKey<FormState> formKey;
   final int rotationTurns;
+
+  /// 휴대폰·태블릿용 배치. 기준 캔버스를 실제 화면 크기에서 잡아(고정 1920×1080 이 아니라)
+  /// 글자가 [compactScale] 배로 보이게 하고, 가로·세로 배치를 실제 화면 모양으로 고르며,
+  /// TV 거리에 맞춘 넓은 여백을 줄인다.
+  final bool compact;
+  static const double compactScale = 0.75;
+
   final TextEditingController serverController;
   final TextEditingController codeController;
   final TextEditingController deviceTokenController;
@@ -526,6 +535,7 @@ class SettingsContent extends StatelessWidget {
     super.key,
     required this.formKey,
     required this.rotationTurns,
+    this.compact = false,
     required this.serverController,
     required this.codeController,
     required this.deviceTokenController,
@@ -1356,7 +1366,7 @@ class SettingsContent extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(width: 40),
+        SizedBox(width: compact ? 24 : 40),
         // 오른쪽 열: 글꼴·debug 표시·창 모드 설정
         Expanded(
           child: Column(
@@ -1427,21 +1437,38 @@ class SettingsContent extends StatelessWidget {
     );
   }
 
+  /// 휴대폰용 기준 캔버스: 실제 화면을 [compactScale] 로 나눈 크기. 고정 1920×1080 을
+  /// 손바닥만 한 화면에 맞추면 글자가 0.4배쯤으로 줄고, 세로로 든 휴대폰에 가로 캔버스를
+  /// 맞추면 위아래가 통째로 빈다.
+  static Size? _compactDesignSize(Size area) {
+    if (!area.width.isFinite || !area.height.isFinite || area.width <= 0 || area.height <= 0) {
+      return null;
+    }
+    return Size(area.width / compactScale, area.height / compactScale);
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color statusColor = connectionStatus == 'SUCCESS'
         ? Colors.greenAccent
         : (connectionStatus == 'FAIL' ? Colors.redAccent : Colors.orangeAccent);
 
-    // 홀수 턴(90도, 270도)은 세로형 캔버스(1080×1920), 짝수 턴(0도, 180도)은 가로형 캔버스(1920×1080)
-    final bool isPortrait = rotationTurns % 2 == 1;
+    // 홀수 턴(90도, 270도)은 세로형 캔버스(1080×1920), 짝수 턴(0도, 180도)은 가로형 캔버스(1920×1080).
+    // 휴대폰은 손에 든 방향이 곧 화면 모양이라 회전 뒤의 실제 크기로 고른다 — 키보드가 높이를
+    // 먹어도 배치가 뒤집히지 않게 키보드를 뺀 창 크기(MediaQuery.size)로 본다.
+    final Size screen = MediaQuery.sizeOf(context);
+    final bool isPortrait = compact
+        ? (rotationTurns.isOdd ? screen.width > screen.height : screen.height > screen.width)
+        : rotationTurns % 2 == 1;
 
     return Scaffold(
       backgroundColor: Colors.black,
       body: RotatedBox(
         quarterTurns: rotationTurns,
-        child: SignageViewport(
+        child: LayoutBuilder(
+          builder: (context, area) => SignageViewport(
           isPortrait: isPortrait,
+          designSize: compact ? _compactDesignSize(area.biggest) : null,
           followScreenScale: false,
           child: Scaffold(
             backgroundColor: Colors.black,
@@ -1452,14 +1479,14 @@ class SettingsContent extends StatelessWidget {
               title: Text(
                 '환경 설정',
                 style: TextStyle(
-                  fontSize: isPortrait ? 32 : 30,
+                  fontSize: compact ? 26 : (isPortrait ? 32 : 30),
                   fontWeight: FontWeight.bold,
                 ),
               ),
               centerTitle: true,
               backgroundColor: Colors.black,
               elevation: 0,
-              toolbarHeight: isPortrait ? 88 : 76,
+              toolbarHeight: compact ? 64 : (isPortrait ? 88 : 76),
               actions: [
                 // 새 버전 확인 버튼. 새 버전이 있으면 아이콘 오른쪽 위에 점이 찍힌다.
                 IconButton(
@@ -1504,7 +1531,7 @@ class SettingsContent extends StatelessWidget {
                   tooltip: '화면 회전',
                   onPressed: onRotate,
                 ),
-                SizedBox(width: isPortrait ? 24 : 28),
+                SizedBox(width: compact ? 8 : (isPortrait ? 24 : 28)),
               ],
             ),
             body: Stack(
@@ -1517,16 +1544,20 @@ class SettingsContent extends StatelessWidget {
                         constraints: BoxConstraints(minHeight: constraints.maxHeight),
                         child: Center(
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(40, 12, 40, 48),
+                            padding: compact
+                                ? const EdgeInsets.fromLTRB(12, 4, 12, 16)
+                                : const EdgeInsets.fromLTRB(40, 12, 40, 48),
                             child: Container(
                               key: const ValueKey('settings_card'),
                               constraints: BoxConstraints(
                                 maxWidth: isPortrait ? 940 : 1580,
                               ),
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 36,
-                                vertical: isPortrait ? 32 : 28,
-                              ),
+                              padding: compact
+                                  ? const EdgeInsets.symmetric(horizontal: 18, vertical: 16)
+                                  : EdgeInsets.symmetric(
+                                      horizontal: 36,
+                                      vertical: isPortrait ? 32 : 28,
+                                    ),
                               decoration: BoxDecoration(
                                 border: Border.all(
                                   color: _gold.withValues(alpha: 0.25),
@@ -1543,14 +1574,14 @@ class SettingsContent extends StatelessWidget {
                                     _buildStatusBar(statusColor, isPortrait: isPortrait),
                                     SizedBox(height: isPortrait ? 14 : 12),
                                     _buildLinkSection(isPortrait: isPortrait),
-                                    const SizedBox(height: 24),
+                                    SizedBox(height: compact ? 16 : 24),
                                     if (isPortrait)
                                       _buildPortraitFormBody()
                                     else
                                       _buildLandscapeFormBody(),
-                                    const SizedBox(height: 28),
+                                    SizedBox(height: compact ? 18 : 28),
                                     const Divider(color: Colors.white12, height: 1),
-                                    const SizedBox(height: 24),
+                                    SizedBox(height: compact ? 16 : 24),
                                     _buildActionButtons(isPortrait: isPortrait),
                                   ],
                                 ),
@@ -1600,6 +1631,7 @@ class SettingsContent extends StatelessWidget {
               ],
             ),
           ),
+        ),
         ),
       ),
     );

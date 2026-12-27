@@ -1082,6 +1082,76 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('환경설정(SettingsContent) 휴대폰 배치는 화면을 가득 채우고 글자를 0.75배로 그린다', (tester) async {
+    final controllers = List.generate(6, (_) => TextEditingController(text: 'x'));
+    addTearDown(() {
+      for (final c in controllers) {
+        c.dispose();
+      }
+    });
+    addTearDown(tester.view.reset);
+
+    Widget build({required bool compact}) => MaterialApp(
+          theme: ThemeData(brightness: Brightness.dark, scaffoldBackgroundColor: Colors.black),
+          home: SettingsContent(
+            formKey: GlobalKey<FormState>(),
+            rotationTurns: 0,
+            compact: compact,
+            serverController: controllers[0],
+            codeController: controllers[1],
+            deviceTokenController: controllers[2],
+            ipController: controllers[3],
+            macController: controllers[4],
+            publicIpController: controllers[5],
+            connectionStatus: 'SUCCESS',
+            statusMessage: '연결됨',
+            showWindowModeSection: false,
+            windowFreeMove: false,
+            applyingWindowMode: false,
+            versionText: '1.0.18 · Android Release',
+            macSource: DeviceMacSource.androidId,
+            onRotate: () {},
+            onServerChanged: () {},
+            onTestConnection: () {},
+            onRecheckLinks: () {},
+            onOpenUpdateDialog: () {},
+            onSelectFont: (_) {},
+            onToggleDebugOverlay: (_) {},
+            onToggleWindowFreeMove: (_) {},
+            onCancel: () {},
+            onSave: () {},
+          ),
+        );
+
+    double titleHeight() => tester.getRect(find.text('환경 설정')).height;
+
+    // 세로로 든 휴대폰(논리 392×850). 옛 배치는 1920 폭 가로 캔버스를 392 에 맞춰
+    // 글자가 0.2배로 줄고 위아래가 빈다.
+    tester.view.physicalSize = const Size(392 * 2.75, 850 * 2.75);
+    tester.view.devicePixelRatio = 2.75;
+
+    await tester.pumpWidget(build(compact: false));
+    expect(tester.takeException(), isNull);
+    final tvTitle = titleHeight();
+
+    await tester.pumpWidget(build(compact: true));
+    expect(tester.takeException(), isNull);
+    final card = tester.getRect(find.byKey(const ValueKey('settings_card')));
+    expect(card.width, greaterThan(392 * 0.9), reason: '카드가 화면 폭을 거의 채운다');
+    expect(card.top, lessThan(80), reason: '카드가 화면 가운데로 밀려 내려가지 않는다');
+    expect(titleHeight(), greaterThan(tvTitle * 3), reason: '글자가 TV 배치보다 훨씬 크다');
+    // 세로 배치: 서버 주소 칸이 화면 폭 대부분을 쓴다(두 단으로 갈리지 않는다).
+    final serverField = tester.getRect(find.byType(TextFormField).first);
+    expect(serverField.width, greaterThan(392 * 0.7));
+
+    // 가로로 든 휴대폰(850×392)은 두 단 배치로, 넘치지 않는다.
+    tester.view.physicalSize = const Size(850 * 2.75, 392 * 2.75);
+    await tester.pumpWidget(build(compact: true));
+    expect(tester.takeException(), isNull);
+    final landField = tester.getRect(find.byType(TextFormField).first);
+    expect(landField.width, lessThan(850 * 0.6));
+  });
+
   testWidgets('환경설정(SettingsContent) 세로 회전·긴 문구·검증 오류·OS 글자 배율에서도 비율을 유지하고 넘치지 않는다', (tester) async {
     final formKey = GlobalKey<FormState>();
     final serverController = TextEditingController(text: 'https://portal.jsini.co.kr');

@@ -15,6 +15,7 @@ import 'services/display/debug_overlay_service.dart';
 import 'services/display/player_font_service.dart';
 import 'services/display/screen_scale_service.dart';
 import 'services/network/device_mac_service.dart';
+import 'services/platform/device_form.dart';
 import 'services/player/media_player_service.dart';
 import 'package:http/http.dart' as http;
 
@@ -45,6 +46,8 @@ Future<void> runPlayerApp() async {
   await PlayerFontService.load();
   await DebugOverlayService.load();
   await ScreenScaleService.load();
+  await DeviceForm.load();
+  await DeviceForm.enterImmersive();
 
   if (WindowModeService.isSupported) {
     try {

@@ -2,6 +2,9 @@
 <resources>
     <!-- Theme applied to the Android Window while the process is starting when the OS's Dark Mode setting is off -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <!-- 첫 그림이 뜨기 전에도 상태바가 비치지 않게. 본 테마에는 두지 않는다 — 창 전체화면 깃발이
+             안드로이드 10 이하에서 키보드가 창을 줄이지 못하게 막는다(설정 화면 입력칸이 가려진다). -->
+        <item name="android:windowFullscreen">true</item>
         <!-- Show a splash screen on the activity. Automatically removed when
              the Flutter engine draws its first frame -->
         <item name="android:windowBackground">@drawable/launch_background</item>
