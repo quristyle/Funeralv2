@@ -19,6 +19,7 @@ public partial class RoomStatus
         _name,
         SchSummary.On(_onlyInUse, "사용 중만"),
         SchSummary.On(_onlyAlert, "장비 이상만"),
+        SchSummary.On(_onlyConnected, "연결된 장비만"),
         _showDates ? SchSummary.Period(_coffinFrom, _coffinTo) : null,
         _showDates ? SchSummary.Period(_burialFrom, _burialTo) : null);
 
@@ -26,6 +27,7 @@ public partial class RoomStatus
     private string? _floorId;
     private bool _onlyInUse;
     private bool _onlyAlert;
+    private bool _onlyConnected;
 
     private string? _name;
     private bool _showDates;
@@ -291,6 +293,17 @@ public partial class RoomStatus
             .ThenBy(d => d.Name, StringComparer.Ordinal)];
     }
 
+    /// <summary>호실 카드 안에 그릴 장비. 연결된 장비만 조건이면 온라인 장비만 남긴다(머리의 숫자는 전체 기준 그대로).</summary>
+    internal IReadOnlyList<Device> ShownRoomDevices(FuneralStatus room)
+    {
+        var devices = RoomDevicesOf(room);
+        return _onlyConnected ? [.. devices.Where(IsDeviceOnline)] : devices;
+    }
+
+    /// <summary>온라인 장비가 하나라도 붙은 호실인가. 서버가 센 숫자가 없으면 장비 목록으로 센다.</summary>
+    internal static bool HasConnectedDevice(FuneralStatus room)
+        => OnlineDeviceCountOf(room) > 0 || (room.Devices?.Any(IsDeviceOnline) ?? false);
+
     internal static string DeviceDisplayName(Device device)
     {
         if (!string.IsNullOrWhiteSpace(device.Name))
@@ -424,6 +437,11 @@ public partial class RoomStatus
                 rows = rows.Where(r => DeviceCountOf(r) is var count && count > 0 && OnlineDeviceCountOf(r) < count);
             }
 
+            if (_onlyConnected)
+            {
+                rows = rows.Where(HasConnectedDevice);
+            }
+
             return [.. rows];
         }
     }
@@ -451,6 +469,11 @@ public partial class RoomStatus
         if (_onlyAlert)
         {
             devices = devices.Where(d => !IsDeviceOnline(d));
+        }
+
+        if (_onlyConnected)
+        {
+            devices = devices.Where(IsDeviceOnline);
         }
 
         if (_onlyInUse)

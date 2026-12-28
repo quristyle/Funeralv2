@@ -28,6 +28,10 @@
             <DxCheckBox @bind-Checked="_onlyAlert">장비 이상만</DxCheckBox>
         </CommSchItem>
 
+        <CommSchItem>
+            <DxCheckBox @bind-Checked="_onlyConnected">연결된 장비만</DxCheckBox>
+        </CommSchItem>
+
         @* 기간 둘은 접는다. 조건줄이 두 줄이 되는 것이 아깝고, 펼쳐도 같은 판 안에 들어온다. *@
         @if (_showDates)
         {
@@ -224,7 +228,7 @@
                                     <div class="fn-board" aria-label="@($"{building.Name} 빈소 카드 목록")">
                                 @foreach (var room in building.Rooms)
                                 {
-                                    var roomDevices = RoomDevicesOf(room);
+                                    var roomDevices = ShownRoomDevices(room);
                                     var deviceCount = DeviceCountOf(room);
                                     var onlineDeviceCount = OnlineDeviceCountOf(room);
                                     var hasDeviceAlert = deviceCount > 0 && onlineDeviceCount < deviceCount;
