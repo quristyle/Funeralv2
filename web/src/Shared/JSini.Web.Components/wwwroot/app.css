@@ -2522,6 +2522,20 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   text-align: center;
 }
 
+/* 칸 안에 편집기가 서도(고른 줄을 그 자리에서 고치는 표) 글자는 칸의 정렬을 따른다. 입력칸은 칸의 text-align 을 물려받지 않아 그냥 두면 고른 줄만 왼쪽으로 붙는다.
+   가운데 규칙을 뒤에 둔다 — 자료형을 보고 DevExpress 가 붙인 정렬 클래스와 우리 기본값이 한 칸에 함께 붙으면 우리 값이 이겨야 한다. */
+.commgrd .dxbl-grid-table > tbody > tr > td.dxbl-align-right .dxbl-text-edit-input {
+  text-align: right;
+}
+
+.commgrd .dxbl-grid-table > tbody > tr > td.dxbl-align-left .dxbl-text-edit-input {
+  text-align: left;
+}
+
+.commgrd .dxbl-grid-table > tbody > tr > td.commgrd__cell--center .dxbl-text-edit-input {
+  text-align: center;
+}
+
 /* 순번은 자리 표시라 옅게 가운데로 둔다. 등폭 숫자로 자릿수가 늘어도 칸이 밀리지 않는다. */
 .commgrd__no {
   display: block;

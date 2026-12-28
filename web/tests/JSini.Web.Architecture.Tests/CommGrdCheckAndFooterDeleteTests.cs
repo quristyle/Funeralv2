@@ -123,6 +123,44 @@ public sealed class CommGrdCheckAndFooterDeleteTests
         Assert.Contains("IconCssClass=\"@RetryIcon(kind)\"", actions);
     }
 
+    [Fact]
+    public async Task 칸_안의_편집기_글자는_칸의_정렬을_따른다()
+    {
+        // 고른 줄을 그 자리에서 고치는 표(일정표)는 그 줄에만 입력칸이 선다. 입력칸은 칸의 text-align 을 물려받지 않아
+        // CSS 가 따로 맞춰 주지 않으면 고른 줄만 왼쪽으로 붙는다 — 칸 클래스와 입력칸 클래스가 그 규칙이 겨누는 그대로인지 센다.
+        static RenderFragment Column(GridTextAlignment align) => b =>
+        {
+            b.OpenComponent<DxGridDataColumn>(0);
+            b.AddAttribute(1, nameof(DxGridDataColumn.FieldName), nameof(Row.Name));
+            b.AddAttribute(2, nameof(DxGridDataColumn.TextAlignment), align);
+            b.AddAttribute(3, nameof(DxGridDataColumn.CellDisplayTemplate), (RenderFragment<GridDataColumnCellDisplayTemplateContext>)(cell => e =>
+            {
+                e.OpenComponent<DxTextBox>(0);
+                e.AddAttribute(1, nameof(DxTextBox.Text), ((Row)cell.DataItem).Name);
+                e.CloseComponent();
+            }));
+            b.CloseComponent();
+        };
+
+        var html = await RenderAsync(new()
+        {
+            [nameof(CommGrd<Row>.Columns)] = (RenderFragment)(b =>
+            {
+                b.AddContent(0, Column(GridTextAlignment.Auto));
+                b.AddContent(1, Column(GridTextAlignment.Right));
+            }),
+        });
+
+        Assert.Matches(new System.Text.RegularExpressions.Regex("<td[^>]*class=\"[^\"]*commgrd__cell--center[^\"]*\"[^>]*>(?:(?!</td>).)*dxbl-text-edit-input", System.Text.RegularExpressions.RegexOptions.Singleline), html);
+        Assert.Matches(new System.Text.RegularExpressions.Regex("<td[^>]*class=\"[^\"]*dxbl-align-right[^\"]*\"[^>]*>(?:(?!</td>).)*dxbl-text-edit-input", System.Text.RegularExpressions.RegexOptions.Singleline), html);
+
+        var css = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..",
+            "src", "Shared", "JSini.Web.Components", "wwwroot", "app.css"));
+        var right = css.IndexOf("td.dxbl-align-right .dxbl-text-edit-input", StringComparison.Ordinal);
+        var center = css.IndexOf("td.commgrd__cell--center .dxbl-text-edit-input", StringComparison.Ordinal);
+        Assert.True(right >= 0 && center > right, "가운데 규칙이 자료형 정렬 규칙보다 뒤에 있어야 한다");
+    }
+
     private static int Count(string text, string part) =>
         (text.Length - text.Replace(part, "", StringComparison.Ordinal).Length) / part.Length;
 
