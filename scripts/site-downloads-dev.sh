@@ -21,7 +21,7 @@ dir=$root/web/src/Site/JSini.PublicSite/wwwroot/downloads
 mkdir -p "$dir"
 echo "조각을 받습니다: $host → $dir"
 
-for name in capture qurirecord player; do
+for name in capture qurirecord qurilandchat player; do
     if curl -fsSL "$host/downloads/$name.manifest.json" -o "$dir/$name.manifest.json"; then
         echo "  ✓ $name.manifest.json"
     else

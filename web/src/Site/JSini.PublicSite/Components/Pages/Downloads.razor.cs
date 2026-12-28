@@ -194,6 +194,7 @@ public partial class Downloads
     //   wwwroot/downloads/android-app.manifest.json   ← deploy.yml 의 build-android
     //   wwwroot/downloads/capture.manifest.json       ← deploy.yml 의 fetch-capture
     //   wwwroot/downloads/qurirecord.manifest.json    ← deploy.yml 의 fetch-record
+    //   wwwroot/downloads/qurilandchat.manifest.json  ← deploy.yml 의 fetch-landchat
     //
     // 항목은 두 가지다.
     //
@@ -256,7 +257,17 @@ public partial class Downloads
         var found = new List<BundledItem>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var name in new[] { "android-app.manifest.json", "capture.manifest.json", "qurirecord.manifest.json" })
+        // 조각을 하나 더 만들었으면 **여기에도 적어야** 화면에 뜬다. 적는 것을 잊으면
+        // deploy.yml 이 조각을 wwwroot 까지 실어 놓고도 목록이 비는데, 어디서도 틀렸다고
+        // 하지 않는다 — 메신저(qurilandchat)가 실제로 그렇게 조용히 빠져 있었다.
+        // DownloadManifestTests 가 deploy.yml 이 쓰는 이름과 이 배열을 맞대어 본다.
+        foreach (var name in new[]
+                 {
+                     "android-app.manifest.json",
+                     "capture.manifest.json",
+                     "qurirecord.manifest.json",
+                     "qurilandchat.manifest.json",
+                 })
         {
             foreach (var spec in ReadManifest(name))
             {

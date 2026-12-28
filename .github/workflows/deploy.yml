@@ -715,7 +715,7 @@ jobs:
 
   # ── 배포 ───────────────────────────────────────────────────────
   deploy:
-    needs: [build-backend, build-web, fetch-capture, fetch-record, fetch-player]
+    needs: [build-backend, build-web, fetch-capture, fetch-record, fetch-landchat, fetch-player]
     if: github.event_name != 'pull_request'
     runs-on: [self-hosted, prod]
     steps:
@@ -992,6 +992,36 @@ jobs:
           python3 .github/scripts/check_download_links.py /tmp/rec.json /tmp/record-dl.html 녹화 3
 
           for url in $(python3 -c 'import json;[print(i["url"]) for i in json.load(open("/tmp/rec.json"))]'); do
+            code=$(curl -sIL -o /dev/null -w "%{http_code}" --max-time 30 "$url" || true)
+            echo "  GitHub $code  $url"
+            [ "$code" = "200" ] || echo "::warning::GitHub 자산에 닿지 못했다($code). 서버에서 막혔을 수 있다 — 사용자 브라우저는 별개다."
+          done
+
+      - name: 관통 검증 — 최신 로컬 메신저 설치 파일
+        # 캡처·녹화와 같은 규칙이다. 메신저도 **없을 수도 있다**(다른 저장소의
+        # 릴리스에 기댄다). 「있으면 제대로 걸렸는지」만 본다 — 없다고 배포를
+        # 실패로 돌리면 메신저를 아직 릴리스하지 않은 상태에서 사이트 배포가 막힌다.
+        env:
+          FOUND: ${{ needs.fetch-landchat.outputs.found }}
+        run: |
+          code=$(curl -s -o /tmp/land.json -w "%{http_code}" --max-time 15 \
+            http://127.0.0.1:5556/downloads/qurilandchat.manifest.json || true)
+          if [ "$code" != "200" ]; then
+            if [ "$FOUND" = "yes" ]; then
+              echo "fetch-landchat 는 릴리스를 찾았는데 사이트가 조각을 내놓지 않는다 (HTTP $code)." >&2
+              echo "이미지에 넣는 단계를 보라 — 캡처에서 실제로 여기서 한 번 조용히 빠진 적이 있다." >&2
+              exit 1
+            fi
+            echo "메신저 릴리스가 없다 (HTTP $code) — 건너뛴다."
+            exit 0
+          fi
+
+          # 위 캡처와 같다 — 분류를 붙여야 그 탭이 그려진다.
+          catq=$(python3 -c 'import json,urllib.parse;print(urllib.parse.quote(json.load(open("/tmp/land.json"))[0]["category"]))')
+          curl -fsSL --max-time 15 "http://127.0.0.1:5556/ko/downloads?category=$catq" -o /tmp/landchat-dl.html
+          python3 .github/scripts/check_download_links.py /tmp/land.json /tmp/landchat-dl.html 메신저 3
+
+          for url in $(python3 -c 'import json;[print(i["url"]) for i in json.load(open("/tmp/land.json"))]'); do
             code=$(curl -sIL -o /dev/null -w "%{http_code}" --max-time 30 "$url" || true)
             echo "  GitHub $code  $url"
             [ "$code" = "200" ] || echo "::warning::GitHub 자산에 닿지 못했다($code). 서버에서 막혔을 수 있다 — 사용자 브라우저는 별개다."
