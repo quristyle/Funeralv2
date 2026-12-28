@@ -641,7 +641,8 @@
                                                 <div class="@DayCss(day)">
                                                     <button type="button" class="pm-gc-day__fill"
                                                             aria-label="@DayLabel(day)"
-                                                            @onclick="@(() => OnDayClickAsync(here.Date))"></button>
+                                                            @onclick="@(() => OnDayClickAsync(here.Date))"
+                                                            @ondblclick="@(() => OnDayDoubleClick(here.Date))"></button>
 
                                                     <button type="button" class="pm-gc-day__num"
                                                             aria-label="@($"{here.Date.Month}월 {here.Date.Day}일 보기")"

@@ -1468,6 +1468,17 @@ public partial class ProjectScheduler : IAsyncDisposable
         return Task.CompletedTask;
     }
 
+    /// <summary>칸의 빈 자리를 두 번 눌렀다. 그 날 하루짜리 새 일정 창을 연다.</summary>
+    private void OnDayDoubleClick(DateOnly day)
+    {
+        _selected = day;
+
+        if (_canCreate)
+        {
+            StartNew(day, day);
+        }
+    }
+
     /// <summary>날짜 숫자를 눌렀다. 구글처럼 그 날 보기로 들어가며, 휴대폰은 보기를 바꾸지 않고 그 날을 편다.</summary>
     private Task OnDayNumberAsync(DateOnly day)
     {

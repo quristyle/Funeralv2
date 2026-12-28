@@ -5419,7 +5419,7 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
   border: 2px solid var(--pm-gc-accent);
 }
 
-/* 칸의 빈 자리 전체가 단추다 — 구글에서 빈 곳을 누르면 새 일정이 열린다. */
+/* 칸의 빈 자리 전체가 단추다 — 한 번 누르면 그 날을 고르고, 두 번 누르면 새 일정 창이 열린다. */
 .pm-gc-day__fill {
   position: absolute;
   inset: 0;
