@@ -66,10 +66,10 @@
 /* 간격·모서리·그림자 사다리. 자리마다 다른 여백이 박히면 나란한 판이 1~2px 씩 어긋나므로 DevExpress 기본 토큰(--dxds-*)을 따른다. 두 번째 값은 토큰이 없는 Classic·Bootstrap 용이다. */
 
 :root {
-/* 셸 본문의 바깥 여백. 위·아래·좌우가 따로 다르고 폭에 따라 갈린다. 눈금을 쓰지 않는 것은 좌우 2px 이 눈금 밖이라서다. 쓰는 곳은 .jsini-shell__content 뿐이다. */
-  --jsini-shell-pad-top: 1rem;
-  --jsini-shell-pad-bottom: 1rem;
-  --jsini-shell-pad-inline: 0.5rem;
+/* 셸 본문의 바깥 여백. 넓은 화면은 사방 2px 이다 — 안쪽 판(.commcont 등)이 제 테두리와 안쪽 여백을 이미 가지므로 바깥에서 한 겹 더 비우면 자리만 먹는다. 휴대폰 값은 아래 미디어 쿼리. 2px 은 눈금 밖이라 토큰을 쓰지 않는다. */
+  --jsini-shell-pad-top: 2px;
+  --jsini-shell-pad-bottom: 2px;
+  --jsini-shell-pad-inline: 2px;
 
 /* 업무 화면 바닥 단추 줄의 높이. 휴대폰에서 떠다니는 단추가 그 위로 올라서는 거리로 쓰인다. 3.5rem 은 재어 나온 값이다. */
   --jsini-actbar-height: 3.5rem;
@@ -1311,7 +1311,7 @@ body.jsini-drawer-resizing {
   cursor: col-resize !important;
 }
 
-/* 본문 여백은 3px 다. 넓은 화면과 좁은 화면이 같다. 읽는 데 필요한 틈은 안쪽 판이 이미 주므로 바깥에서 한 겹 더 두지 않는다. 휴대폰에서 아래쪽만 하단 띠 높이만큼 비운다(여백이 아니라 자리 비킴이다). */
+/* 본문 여백은 --jsini-shell-pad-* 토큰이 정한다. 휴대폰에서는 아래쪽에 하단 띠 높이만큼 더 비운다(여백이 아니라 자리 비킴이다). */
 .jsini-shell__content {
   flex: 1;
   padding: var(--jsini-shell-pad-top) var(--jsini-shell-pad-inline)
