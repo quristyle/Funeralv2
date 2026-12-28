@@ -163,25 +163,25 @@
                                 <span class="fn-building-section__name">@building.Name</span>
                             </span>
                             <span class="fn-building-section__stats" aria-label="@($"{building.Name} 호실 요약")">
-                                <span class="fn-building-pill fn-building-pill--total">전체 @building.TotalCount</span>
-                                <span class="fn-building-pill fn-building-pill--in-use">사용 중 @building.UsingCount</span>
-                                <span class="fn-building-pill fn-building-pill--empty">빈 호실 @building.EmptyCount</span>
+                                <span class="fn-building-pill fn-building-pill--total">전체<b class="fn-building-pill__count">@building.TotalCount</b></span>
+                                <span class="fn-building-pill fn-building-pill--in-use">사용 중<b class="fn-building-pill__count">@building.UsingCount</b></span>
+                                <span class="fn-building-pill fn-building-pill--empty">빈 호실<b class="fn-building-pill__count">@building.EmptyCount</b></span>
                                 @if (building.OtherDeviceCount > 0)
                                 {
-                                    <span class="fn-building-pill fn-building-pill--other-device">그외 장비 @building.OtherDeviceCount</span>
+                                    <span class="fn-building-pill fn-building-pill--other-device">그외 장비<b class="fn-building-pill__count">@building.OtherDeviceCount</b></span>
                                 }
                                 @if (building.OfflineRoomCount > 0)
                                 {
                                     <span class="fn-building-pill fn-building-pill--alert">
                                         <span class="jsini-icon-close-circle" aria-hidden="true"></span>
-                                        장비 이상 @building.OfflineRoomCount
+                                        장비 이상<b class="fn-building-pill__count">@building.OfflineRoomCount</b>
                                     </span>
                                 }
                                 @if (building.OfflineOtherDeviceCount > 0)
                                 {
                                     <span class="fn-building-pill fn-building-pill--alert">
                                         <span class="jsini-icon-close-circle" aria-hidden="true"></span>
-                                        그외 이상 @building.OfflineOtherDeviceCount
+                                        그외 이상<b class="fn-building-pill__count">@building.OfflineOtherDeviceCount</b>
                                     </span>
                                 }
                             </span>

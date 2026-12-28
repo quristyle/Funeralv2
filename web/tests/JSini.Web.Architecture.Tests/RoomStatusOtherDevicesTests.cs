@@ -170,8 +170,8 @@ public sealed class RoomStatusOtherDevicesTests
         var annexSection = html[annexIdx..];
 
         // 본관 헤더 요약: 그외 장비 2, 그외 이상 1
-        Assert.Contains("그외 장비 2", mainSection);
-        Assert.Contains("그외 이상 1", mainSection);
+        Assert.Contains("그외 장비<b class=\"fn-building-pill__count\">2</b>", mainSection);
+        Assert.Contains("그외 이상<b class=\"fn-building-pill__count\">1</b>", mainSection);
 
         // 본관 내부 순서: 호실별 묶음 → 그외 장비 묶음
         var mainRoomsGroupIdx = mainSection.IndexOf("fn-building-group--rooms", StringComparison.Ordinal);
@@ -230,7 +230,7 @@ public sealed class RoomStatusOtherDevicesTests
         var mainSection = html[mainIdx..annexIdx];
 
         Assert.Contains("aria-expanded=\"false\"", mainSection);
-        Assert.Contains("그외 장비 2", mainSection);
+        Assert.Contains("그외 장비<b class=\"fn-building-pill__count\">2</b>", mainSection);
         Assert.DoesNotContain("fn-building-group--rooms", mainSection);
         Assert.DoesNotContain("fn-building-group--other", mainSection);
         Assert.DoesNotContain("로비 입구 안내", mainSection);

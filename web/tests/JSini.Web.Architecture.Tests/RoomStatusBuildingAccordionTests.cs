@@ -124,18 +124,18 @@ public sealed class RoomStatusBuildingAccordionTests
         var annexSection = html[annexIdx..];
 
         Assert.Contains("aria-expanded=\"true\"", mainSection);
-        Assert.Contains("전체 2", mainSection);
-        Assert.Contains("사용 중 1", mainSection);
-        Assert.Contains("빈 호실 1", mainSection);
-        Assert.Contains("장비 이상 1", mainSection);
+        Assert.Contains("전체<b class=\"fn-building-pill__count\">2</b>", mainSection);
+        Assert.Contains("사용 중<b class=\"fn-building-pill__count\">1</b>", mainSection);
+        Assert.Contains("빈 호실<b class=\"fn-building-pill__count\">1</b>", mainSection);
+        Assert.Contains("장비 이상<b class=\"fn-building-pill__count\">1</b>", mainSection);
         Assert.Contains("특1호실", mainSection);
         Assert.Contains("특2호실", mainSection);
         Assert.DoesNotContain("신관 101호", mainSection);
 
         Assert.Contains("aria-expanded=\"true\"", annexSection);
-        Assert.Contains("전체 1", annexSection);
-        Assert.Contains("사용 중 1", annexSection);
-        Assert.Contains("빈 호실 0", annexSection);
+        Assert.Contains("전체<b class=\"fn-building-pill__count\">1</b>", annexSection);
+        Assert.Contains("사용 중<b class=\"fn-building-pill__count\">1</b>", annexSection);
+        Assert.Contains("빈 호실<b class=\"fn-building-pill__count\">0</b>", annexSection);
         Assert.Contains("신관 101호", annexSection);
         Assert.Contains("故 김철수", annexSection);
         Assert.DoesNotContain("특1호실", annexSection);
@@ -157,7 +157,7 @@ public sealed class RoomStatusBuildingAccordionTests
 
         // 본관은 접혀 있으므로 헤더 요약은 보이되 호실 카드는 렌더되지 않는다.
         Assert.Contains("aria-expanded=\"false\"", mainSection);
-        Assert.Contains("전체 2", mainSection);
+        Assert.Contains("전체<b class=\"fn-building-pill__count\">2</b>", mainSection);
         Assert.DoesNotContain("특1호실", mainSection);
         Assert.DoesNotContain("故 홍길동", mainSection);
         Assert.DoesNotContain("특2호실", mainSection);
