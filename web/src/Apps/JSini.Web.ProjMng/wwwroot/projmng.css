@@ -975,7 +975,8 @@
 }
 
 /* 떠 있는 라벨 폼(`WbsEditForm Compact`). 라벨을 입력칸 위 테두리 왼쪽에 걸쳐 세워 한 칸에 한 줄씩 아낀다.
-   tabler.css 가 라벨을 칸 위로 세우는 규칙(클래스 넷)보다 하나 더 겹쳐 적어야 이긴다 — 그 파일이 맨 마지막에 실린다. */
+   tabler.css 가 라벨을 칸 위로 세우는 규칙(클래스 넷)보다 하나 더 겹쳐 적어야 이긴다 — 그 파일이 맨 마지막에 실린다.
+   라벨 바탕은 위 절반(테두리 선까지)만 칠한다 — 통째로 칠하면 아래 절반이 입력칸 안의 값을 가린다. */
 .dxbl-fl.pm-editform--float {
   --dxbl-fl-item-spacing-y: 0.5rem;
   --dxbl-fl-item-spacing-x: 0.625rem;
@@ -1005,8 +1006,9 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: var(--jsini-field-label-bg, var(--jsini-surface-raised));
-  border-radius: 3px;
+  background: linear-gradient(to bottom,
+    var(--jsini-field-label-bg, var(--jsini-surface-raised)) calc(50% + 1px),
+    transparent calc(50% + 1px));
   pointer-events: none;
 }
 
@@ -4897,8 +4899,9 @@ li:hover > * > .pm-aipick__item .pm-aipick__head .jsini-badge:not([class*='jsini
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    background: var(--jsini-field-label-bg, var(--jsini-surface-raised));
-    border-radius: 3px;
+    background: linear-gradient(to bottom,
+      var(--jsini-field-label-bg, var(--jsini-surface-raised)) calc(50% + 1px),
+      transparent calc(50% + 1px));
     pointer-events: none;
   }
 
