@@ -28,8 +28,6 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fn-card:hover { border-color: var(--jsini-accent); box-shadow: 0 4px 14px rgb(20 35 55 / 11%); }
-
 /* 색은 빠른 훑기를 돕고, 아이콘·문구가 상태를 함께 전달한다. */
 .fn-card--in-use { border-top: 3px solid var(--jsini-accent); }
 .fn-card--empty { border-top: 3px solid var(--jsini-border); }
@@ -486,11 +484,6 @@
   background: var(--jsini-surface-raised, var(--jsini-surface));
   box-shadow: 0 1px 2px rgb(20 35 55 / 7%);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.fn-other-device-card:hover {
-  border-color: var(--jsini-accent);
-  box-shadow: 0 4px 14px rgb(20 35 55 / 11%);
 }
 
 .fn-other-device-card--online {
@@ -1332,6 +1325,44 @@ a.fn-device-card__name:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--jsini-accent) 55%, transparent);
   outline-offset: 2px;
   border-radius: 0.2rem;
+}
+
+/* 온도는 장비명 아래 둘째 줄. 머리줄 키는 온도 딱지가 있던 때(1.2rem)로 묶고,
+   남는 줄은 아래 간격으로 흘려 장비 칸이 커지지 않게 한다. */
+.fn-device-card__head--temp {
+  align-items: flex-start;
+  height: max(1.2rem, calc(var(--jsini-fs-xs) * 1.1));
+}
+
+.fn-device-card__head--temp .fn-device-card__identity {
+  align-items: flex-start;
+}
+
+.fn-device-card__head--temp .fn-dev-led {
+  margin-top: calc((var(--jsini-fs-xs) * 1.1 - 0.5rem) / 2);
+}
+
+.fn-device-card__head--temp .fn-device-card__meta {
+  align-self: center;
+}
+
+.fn-device-card__title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fn-device-card__head--temp .fn-device-card__name {
+  line-height: 1.1;
+}
+
+.fn-device-card__temp.fn-device-temp {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-size: 0.625rem;
+  line-height: 1;
 }
 
 .fn-device-card__meta {
@@ -6313,11 +6344,6 @@ a.fn-device-card__name:focus-visible {
   border-color: var(--fn-rs-line);
   box-shadow: none;
   transition: none;
-}
-.fn-rs .fn-card:hover,
-.fn-rs .fn-other-device-card:hover {
-  border-color: var(--jsini-accent);
-  box-shadow: inset 0 0 0 1px var(--jsini-accent);
 }
 .fn-rs .fn-card--device-alert,
 .fn-rs .fn-other-device-card--offline {

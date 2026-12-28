@@ -756,37 +756,36 @@
                     var hasMusic = !string.IsNullOrWhiteSpace(musicAbbr);
 
                     <section class="fn-device-card" @key="device.Id" aria-label="@($"{deviceName} 기기 카드")">
-                        <header class="fn-device-card__head">
+                        <header class="fn-device-card__head @(cpuTempText is not null ? "fn-device-card__head--temp" : null)">
                             <span class="fn-device-card__identity">
                                 <DeviceLed Status="@device.Status" LastSeenAt="@device.LastSeenAt" />
-                                @if (deviceDetailHref is not null)
-                                {
-                                    <a class="fn-device-card__name fn-device-card__name-link"
-                                       href="@deviceDetailHref"
-                                       title="@DeviceDetailTitle(device, deviceName)">
-                                        @deviceName
-                                    </a>
-                                }
-                                else
-                                {
-                                    <span class="fn-device-card__name">@deviceName</span>
-                                }
-                            </span>
-                            @if (cpuTempText is not null || !string.IsNullOrWhiteSpace(typeLabel))
-                            {
-                                <span class="fn-device-card__meta">
+                                <span class="fn-device-card__title">
+                                    @if (deviceDetailHref is not null)
+                                    {
+                                        <a class="fn-device-card__name fn-device-card__name-link"
+                                           href="@deviceDetailHref"
+                                           title="@DeviceDetailTitle(device, deviceName)">
+                                            @deviceName
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <span class="fn-device-card__name">@deviceName</span>
+                                    }
                                     @if (cpuTempText is not null)
                                     {
-                                        <span class="fn-device-temp @cpuTempCss"
+                                        <span class="fn-device-temp @cpuTempCss fn-device-card__temp"
                                               title="@DeviceCpuTempTitle(device, cpuTempText)"
                                               aria-label="@($"CPU 온도 {cpuTempText}")">
                                             @cpuTempText
                                         </span>
                                     }
-                                    @if (!string.IsNullOrWhiteSpace(typeLabel))
-                                    {
-                                        <span class="fn-device-card__type">@typeLabel</span>
-                                    }
+                                </span>
+                            </span>
+                            @if (!string.IsNullOrWhiteSpace(typeLabel))
+                            {
+                                <span class="fn-device-card__meta">
+                                    <span class="fn-device-card__type">@typeLabel</span>
                                 </span>
                             }
                         </header>
