@@ -17,6 +17,9 @@ public partial class MailSendPage
 
     [Inject] private IJSRuntime JS { get; set; } = default!;
 
+    /// <summary>템플릿의 {{sender}} · {{signature}} 를 채울 보내는 사람 이름.</summary>
+    [Inject] private CurrentUser Me { get; set; } = default!;
+
     // ── 화면이 둘이다 ──────────────────────────────────────
     // 새 메일과 보낸 메일함을 한 화면의 탭으로 둔다 — 보낸함이 고쳐 다시 보내는 되돌아오는 자리이고, 최근 주소도 거기서 나온다.
 
@@ -156,7 +159,9 @@ public partial class MailSendPage
 
     /// <summary>최근 주소를 미리 읽어 둔다. 프리렌더에서는 안 읽는다 — 첫 진입마다 화면이 두 번 만들어져 왕복도 두 번이 된다.</summary>
     protected override Task OnInitializedAsync() =>
-        RendererInfo.IsInteractive ? LoadRecentAsync() : Task.CompletedTask;
+        RendererInfo.IsInteractive
+            ? Task.WhenAll(LoadRecentAsync(), LoadMailTemplatesAsync())
+            : Task.CompletedTask;
 
     /// <summary>받는 사람으로 미리 넣을 주소(<c>?to=</c>). 아바타 카드의 「이메일 쓰기」가 준다.</summary>
     [SupplyParameterFromQuery(Name = "to")] public string? ToQuery { get; set; }
@@ -292,6 +297,89 @@ public partial class MailSendPage
     /// <summary>HTML 에 그대로 실릴 글자를 안전하게 바꾼다.</summary>
     private static string Escape(string text) =>
         text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
+
+    // ── 메일 템플릿 ────────────────────────────────────────
+    // 프로젝트관리 > 메일 템플릿(/projmng/proj/mail-template)에서 「사용」으로 둔 것을 골라 본문에 깐다.
+
+    private IReadOnlyList<MailTemplateItem> _mailTemplates = [];
+    private MailTemplateItem? _mailTemplate;
+
+    private async Task LoadMailTemplatesAsync()
+    {
+        try
+        {
+            _mailTemplates = await Mails.GetTemplatesAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // 템플릿을 못 읽어도 메일은 쓸 수 있다 — 고르개만 빈다.
+            _mailTemplates = [];
+        }
+    }
+
+    /// <summary>고른 템플릿을 본문에 덮어쓴다. 제목 틀이 있고 제목이 비어 있으면 제목도 채운다.
+    /// 날짜·보내는 사람처럼 이 화면이 아는 치환자만 채우고, 일정 자료가 있어야 하는 것({{timeline}} 등)은 그대로 두고 알린다.</summary>
+    private void ApplyMailTemplate()
+    {
+        if (_mailTemplate is not { } tpl) return;
+
+        if (string.IsNullOrWhiteSpace(tpl.BodyHtml))
+        {
+            Say("고른 템플릿에 본문이 없습니다.", NoticeTone.Warning);
+            return;
+        }
+
+        var values = TemplateValues();
+        var body = FillTemplate(tpl.BodyHtml, values, html: true);
+
+        if (string.IsNullOrWhiteSpace(_subject) && !string.IsNullOrWhiteSpace(tpl.Subject))
+        {
+            _subject = FillTemplate(tpl.Subject, values, html: false);
+        }
+
+        ReplaceBody(body);
+
+        var left = Placeholder.Matches(body).Select(m => m.Value).Distinct().ToList();
+
+        if (left.Count > 0)
+        {
+            Say($"「{tpl.TplNm}」을 본문에 넣었습니다. 채우지 못한 자리 {string.Join(" ", left)} 를 직접 고치십시오.", NoticeTone.Warning);
+        }
+        else
+        {
+            Say($"「{tpl.TplNm}」을 본문에 넣었습니다.");
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex Placeholder =
+        new(@"\{\{\s*([A-Za-z]+)\s*\}\}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>이 화면이 아는 치환값. 이름과 모양은 프로젝트관리 ScheduleMailBody 와 맞춘다.</summary>
+    private Dictionary<string, string> TemplateValues()
+    {
+        var today = AppTime.Today;
+        var dow = System.Globalization.CultureInfo.GetCultureInfo("ko-KR").DateTimeFormat.GetAbbreviatedDayName(today.DayOfWeek);
+        var sender = (Me.DisplayName ?? Me.Username ?? string.Empty).Trim();
+
+        return new(StringComparer.Ordinal)
+        {
+            ["today"] = $"{today:yyyy.MM.dd}({dow})",
+            ["sender"] = sender,
+            ["signature"] = sender.Length == 0 ? string.Empty : $"{sender} 드림",
+        };
+    }
+
+    /// <summary>{{key}} 를 갈아 끼운다. 모르는 이름은 그대로 둔다 — 지우면 빈칸으로 숨어 못 찾는다.</summary>
+    private static string FillTemplate(string template, IReadOnlyDictionary<string, string> values, bool html) =>
+        Placeholder.Replace(template, m =>
+        {
+            if (!values.TryGetValue(m.Groups[1].Value, out var v)) return m.Value;
+            if (!html) return v;
+
+            return m.Groups[1].Value == "signature" && v.Length > 0
+                ? $"<div style=\"margin-top:14px;font-weight:700;\">{Escape(v)}</div>"
+                : Escape(v);
+        });
 
     // ── AI 요약 ────────────────────────────────────────────
 

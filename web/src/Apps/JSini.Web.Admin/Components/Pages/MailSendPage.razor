@@ -84,6 +84,34 @@
                 </div>
             </div>
 
+            @* 프로젝트관리 > 메일 템플릿에서 「사용」으로 둔 틀을 골라 본문에 깐다. 날짜·보내는 사람 치환자는 채우고, 일정 자료가 있어야 하는 자리는 그대로 남긴다. *@
+            <div class="ad-field ad-mailsend__o-tpl">
+                <label class="ad-field__label">메일 템플릿</label>
+
+                <div class="jsini-inline">
+                    <DxComboBox Data="@_mailTemplates"
+                                TData="MailTemplateItem"
+                                TValue="MailTemplateItem"
+                                @bind-Value="_mailTemplate"
+                                TextFieldName="@nameof(MailTemplateItem.TplNm)"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                ValidationEnabled="false"
+                                Enabled="@(_mailTemplates.Count > 0)"
+                                CssClass="ad-mailsend__tplpick" />
+
+                    <DxButton Text="본문에 적용"
+                              RenderStyle="ButtonRenderStyle.Secondary"
+                              Enabled="@(_mailTemplate is not null)"
+                              Click="@ApplyMailTemplate" />
+                </div>
+
+                @if (_mailTemplate?.TplDesc is { Length: > 0 } desc)
+                {
+                    <div class="jsini-hint">@desc</div>
+                }
+                <div class="jsini-hint">본문에 글이 있으면 <b>덮어씁니다.</b></div>
+            </div>
+
             @* 서식 편집기 앞에 두는 디딤돌이다 — 편집기를 열면 빈 칸이라 메일을 자주 안 쓰는 사람은 거기서 멈춘다. 칸 셋으로 나눠 물으면 채우기만 하면 된다. 넣고 나면 편집기가 정본이다. *@
             <div class="ad-tpl ad-mailsend__o-tpl">
                 <button type="button" class="ad-tpl__head" @onclick="@(() => _tplOpen = !_tplOpen)">

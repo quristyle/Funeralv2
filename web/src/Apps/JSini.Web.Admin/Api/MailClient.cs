@@ -11,6 +11,12 @@ public sealed class MailClient(GatewayClient gateway)
     public Task<MailSendResult?> SendAsync(MailComposeRequest request, CancellationToken ct = default)
         => gateway.PostAsync<MailSendResult>("notification/mails", request, ct);
 
+    // ── 메일 템플릿 ────────────────────────────────────────
+
+    /// <summary>「사용」인 메일 템플릿 전부(갈래 무관). 관리는 프로젝트관리 > 메일 템플릿 화면이 하고, 읽기는 로그인한 누구나 된다.</summary>
+    public Task<IReadOnlyList<MailTemplateItem>> GetTemplatesAsync(CancellationToken ct = default)
+        => gateway.GetListAsync<MailTemplateItem>("projmng/mail-templates?usableOnly=true", ct);
+
     // ── 보낸 메일함 ────────────────────────────────────────
 
     /// <summary>내가 보낸 메일 목록. 서버가 신원으로 거르므로 누구인지 안 넘긴다.</summary>

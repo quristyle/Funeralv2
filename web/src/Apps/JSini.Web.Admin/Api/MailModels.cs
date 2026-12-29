@@ -74,3 +74,18 @@ public sealed class MailAddressUse
     public int UseCount { get; set; }
     public DateTime LastUsedAt { get; set; }
 }
+
+/// <summary>프로젝트관리의 메일 템플릿 한 건(<c>projmng.mail_template</c>) — 「메일 보내기」가 본문 틀로 불러 쓴다.
+/// 관리 화면은 프로젝트관리 모듈에 있어 그쪽 DTO 를 쓸 수 없다(모듈끼리 참조 금지). 읽는 칸만 둔다.</summary>
+public sealed class MailTemplateItem
+{
+    public long TplId { get; set; }
+    public string? TplKind { get; set; }
+    public string? TplNm { get; set; }
+    public string? TplDesc { get; set; }
+
+    /// <summary>제목 틀. 비어 있으면 제목은 건드리지 않는다.</summary>
+    public string? Subject { get; set; }
+
+    public string? BodyHtml { get; set; }
+}

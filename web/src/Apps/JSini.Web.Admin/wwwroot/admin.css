@@ -5084,6 +5084,9 @@
 .ad-mailsend__o-files { order: 5; }
 .ad-mailsend__o-send  { order: 6; }
 
+/* 템플릿 고르개는 단추 옆 남은 폭을 채운다. min-width: 0 이 없으면 DevExpress 편집기가 줄어들지 않고 단추를 다음 줄로 민다. */
+.ad-mailsend__tplpick { flex: 1 1 12rem; min-width: 0; }
+
 @media (min-width: 1200px) {
   .ad-mailsend {
     display: grid;
