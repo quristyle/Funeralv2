@@ -2108,6 +2108,43 @@ a.fn-device-card__name:focus-visible {
   color: var(--jsini-text-muted);
 }
 
+/* 최근 수신 — 같은 알약 모양. 붙어 있는데 소식이 늦으면 주의색, 오프라인·기록 없음은 흐리게. */
+.fn-devseen {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 999px;
+  font-size: var(--jsini-fs-sm);
+  line-height: 1.4;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fn-devseen__label {
+  opacity: 0.8;
+}
+
+.fn-devseen__value {
+  font-weight: 600;
+}
+
+.fn-devseen__ago {
+  font-size: 0.85em;
+  opacity: 0.75;
+}
+
+.fn-devseen--stale {
+  border-color: var(--bs-warning, #f59f00);
+  color: var(--bs-warning-text-emphasis, #9a6200);
+}
+
+.fn-devseen--offline,
+.fn-devseen--none {
+  color: var(--jsini-text-muted);
+}
+
 .fn-devhead__type-text {
   color: var(--jsini-text-muted);
   font-size: var(--jsini-fs-sm);

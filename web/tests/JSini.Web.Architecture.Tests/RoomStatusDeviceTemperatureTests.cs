@@ -217,7 +217,73 @@ public sealed class RoomStatusDeviceTemperatureTests
             "Components", "Shared", "DeviceDetailPanel.razor"));
         var title = panel[panel.IndexOf("<TitleTemplate>", StringComparison.Ordinal)..panel.IndexOf("</TitleTemplate>", StringComparison.Ordinal)];
 
-        Assert.Contains("<DeviceTemperature Device=\"@device\" />", title);
+        Assert.Contains("<DeviceTemperature Device=\"@device\"", title);
+        Assert.Contains("<DeviceLastSeen Device=\"@device\" />", title);
+    }
+
+    [Fact]
+    public void 최근_수신_시각은_접속_온도_실행정보_보고_중_가장_늦은_것이다()
+    {
+        var device = new Device
+        {
+            LastSeenAt = new DateTime(2026, 12, 29, 1, 0, 0, DateTimeKind.Utc),
+            CpuTemperatureReportedAt = new DateTime(2026, 12, 29, 5, 30, 15, DateTimeKind.Utc),
+            PlayerReportedAt = new DateTime(2026, 12, 29, 3, 0, 0, DateTimeKind.Utc),
+        };
+
+        Assert.Equal(device.CpuTemperatureReportedAt, DeviceLastSeen.LastReceived(device));
+        Assert.Null(DeviceLastSeen.LastReceived(new Device()));
+        Assert.Equal("방금 전", DeviceLastSeen.Ago(TimeSpan.FromSeconds(20)));
+        Assert.Equal("3분 전", DeviceLastSeen.Ago(TimeSpan.FromMinutes(3.5)));
+        Assert.Equal("2시간 전", DeviceLastSeen.Ago(TimeSpan.FromHours(2.2)));
+        Assert.Equal("4일 전", DeviceLastSeen.Ago(TimeSpan.FromDays(4.1)));
+    }
+
+    [Theory]
+    [InlineData("ONLINE", 0, "최근 수신", "fn-devseen--online")]
+    [InlineData("ONLINE", 10, "최근 수신", "fn-devseen--stale")]
+    [InlineData("OFFLINE", 600, "마지막 수신", "fn-devseen--offline")]
+    public async Task 기기_상세_머리줄에_최근_수신_일시가_한국_시각으로_선다(
+        string status, int minutesAgo, string label, string css)
+    {
+        var at = AppTime.UtcNow.AddMinutes(-minutesAgo);
+        var device = new Device { Id = "dev-1", Name = "영정 1", Code = "MAIN-01-0001", Status = status, LastSeenAt = at };
+
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<DeviceLastSeen>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Device"] = device }));
+            await root.QuiescenceTask;
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains($"fn-devseen {css}", html);
+        Assert.Contains($"<span class=\"fn-devseen__label\">{label}</span>", html);
+        Assert.Contains($"<span class=\"fn-devseen__value\">{at.Kst("yyyy-MM-dd HH:mm:ss")}</span>", html);
+    }
+
+    [Fact]
+    public async Task 수신_기록이_없으면_기록_없음으로_선다()
+    {
+        var device = new Device { Id = "dev-1", Name = "영정 1", Code = "MAIN-01-0001", Status = "UNKNOWN" };
+
+        await using var provider = CreateServices();
+        await using var renderer = new HtmlRenderer(provider, provider.GetRequiredService<ILoggerFactory>());
+
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            var root = await renderer.RenderComponentAsync<DeviceLastSeen>(
+                ParameterView.FromDictionary(new Dictionary<string, object?> { ["Device"] = device }));
+            await root.QuiescenceTask;
+            return WebUtility.HtmlDecode(root.ToHtmlString());
+        });
+
+        Assert.Contains("fn-devseen fn-devseen--none", html);
+        Assert.Contains("<span class=\"fn-devseen__value\">기록 없음</span>", html);
+        Assert.DoesNotContain("fn-devseen__ago", html);
     }
 
     [Fact]

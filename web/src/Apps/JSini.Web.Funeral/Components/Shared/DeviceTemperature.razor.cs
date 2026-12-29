@@ -19,6 +19,9 @@ public partial class DeviceTemperature : IDisposable
     /// <summary>보여 줄 장비. 다시 읽은 온도는 이 객체의 칸에 그대로 적는다 — 판이 든 줄과 같은 값을 보게.</summary>
     [Parameter, EditorRequired] public Device Device { get; set; } = default!;
 
+    /// <summary>다시 읽은 값을 적은 뒤 부른다 — 같은 장비 객체를 보는 이웃 부품(최근 수신)이 판과 함께 다시 그려지게.</summary>
+    [Parameter] public EventCallback Refreshed { get; set; }
+
     private readonly CancellationTokenSource _cts = new();
 
     protected override void OnInitialized() => _ = WatchAsync(_cts.Token);
@@ -53,8 +56,14 @@ public partial class DeviceTemperature : IDisposable
 
                     device.CpuTemperature = fresh.CpuTemperature;
                     device.CpuTemperatureReportedAt = fresh.CpuTemperatureReportedAt;
+                    device.LastSeenAt = fresh.LastSeenAt ?? device.LastSeenAt;
+                    device.PlayerReportedAt = fresh.PlayerReportedAt ?? device.PlayerReportedAt;
 
-                    await InvokeAsync(StateHasChanged);
+                    await InvokeAsync(async () =>
+                    {
+                        StateHasChanged();
+                        await Refreshed.InvokeAsync();
+                    });
                 }
                 catch (ApiException)
                 {

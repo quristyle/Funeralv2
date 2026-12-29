@@ -1,0 +1,12 @@
+@* [최근 수신] — 기기 상세 판 머리줄에서 장비가 서버에 마지막으로 소식을 보낸 때를 보인다.
+허브 접속 시각(LastSeenAt)은 붙을 때만 바뀌고, 붙어 있는 동안의 소식은 1분마다 오는 온도 보고다 — 셋 중 가장 늦은 것을 적는다.
+다시 읽는 일은 옆의 DeviceTemperature 가 1분마다 하고, 판이 다시 그려 이 부품도 따라온다. *@
+
+<span class="fn-devseen @StateCss" title="@Title" aria-label="@Title" role="status">
+    <span class="fn-devseen__label">@Label</span>
+    <span class="fn-devseen__value">@ValueText</span>
+    @if (AgoText is { } ago)
+    {
+        <span class="fn-devseen__ago">@ago</span>
+    }
+</span>
