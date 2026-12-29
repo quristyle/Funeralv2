@@ -1,0 +1,108 @@
+@page "/admin/mail/phrase"
+@attribute [RouteKey("admin.mail.phrase")]
+
+@*
+    [메일 추천 문구] 메일 보내기(/admin/mail/send)의 「추천 문구」 칸에 뜨는 글을 다룬다. 사용을 끄면 지우지 않고 그 칸에서만 내린다.
+    문구는 평문이다 — 넣는 쪽이 줄마다 문단으로 바꾼다. (자료명)처럼 괄호로 둔 자리는 보내는 사람이 고쳐 쓰는 빈칸이다.
+*@
+
+@inherits DataPage
+
+<PageTitle>메일 추천 문구</PageTitle>
+
+<CommSch OnSearch="@ReloadAsync" OnReset="@ResetAsync" MobileSummary="@ConditionSummary">
+    <Fields>
+        <CommSchItem Label="갈래">
+            <DxComboBox Data="@_categories" @bind-Value="_category" Style="width: 160px"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </CommSchItem>
+
+        <CommSchItem Label="검색어">
+            <DxTextBox @bind-Text="_keyword" Style="width: 240px"
+                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </CommSchItem>
+
+        <CommSchItem>
+            <DxCheckBox @bind-Checked="_onlyActive">사용하는 것만</DxCheckBox>
+        </CommSchItem>
+    </Fields>
+</CommSch>
+
+<CommCont>
+    <CommGrd TItem="MailPhraseItem" Data="@Shown" PageSize="30"
+             StateKey="admin/mail/phrase"
+             EditFormTitle="메일 추천 문구"
+             ExportName="메일 추천 문구"
+             OnNew="@FillNew"
+             OnSave="@SaveAsync"
+             OnDelete="@DeleteAsync"
+             DeleteConfirm="@DeleteMessage"
+             Reload="@ReloadAsync">
+        <Columns>
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.Category)" Caption="갈래" Width="120" />
+
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.SortOrder)" Caption="차례" Width="70" />
+
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.Title)" Caption="이름" Width="220"
+                              TextAlignment="GridTextAlignment.Left" />
+
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.Body)" Caption="문구" MinWidth="320"
+                              TextAlignment="GridTextAlignment.Left">
+                <CellDisplayTemplate Context="cell">
+                    @{ var row = (MailPhraseItem)cell.DataItem; }
+                    <span class="ad-phrase__cell" title="@row.Body">@row.Body</span>
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.IsActive)" Caption="사용" Width="80">
+                <CellDisplayTemplate Context="cell">
+                    @if (((MailPhraseItem)cell.DataItem).IsActive)
+                    {
+                        <span class="jsini-badge">사용</span>
+                    }
+                    else
+                    {
+                        <span class="jsini-badge jsini-badge--off">내림</span>
+                    }
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+
+            <DxGridDataColumn FieldName="@nameof(MailPhraseItem.UpdatedAt)" Caption="고친 때" Width="140">
+                <CellDisplayTemplate Context="cell">
+                    @(((MailPhraseItem)cell.DataItem).UpdatedAt?.Kst("yyyy-MM-dd HH:mm"))
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
+        </Columns>
+
+        @* 지역 변수로 받아 bind 를 건다(식에 형변환을 끼우면 팝업이 말없이 안 열린다). *@
+        <EditFormTemplate Context="edit">
+            @{
+                var row = (MailPhraseItem)edit.EditModel;
+            }
+            <DxFormLayout CssClass="ad-editform">
+                <DxFormLayoutItem Caption="갈래" ColSpanMd="5">
+                    <DxComboBox Data="@_categories" @bind-Value="row.Category"
+                                AllowUserInput="true"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="차례" ColSpanMd="3">
+                    <DxSpinEdit @bind-Value="row.SortOrder" MinValue="0" MaxValue="9999" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="사용" ColSpanMd="4">
+                    <DxCheckBox @bind-Checked="row.IsActive">메일 보내기에 보인다</DxCheckBox>
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="이름" ColSpanMd="12">
+                    <DxTextBox @bind-Text="row.Title" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="문구" ColSpanMd="12">
+                    <DxMemo @bind-Text="row.Body" Rows="10" />
+                </DxFormLayoutItem>
+            </DxFormLayout>
+            <div class="jsini-hint">줄마다 문단이 됩니다. (자료명)처럼 괄호로 둔 자리는 보내는 사람이 고쳐 씁니다.</div>
+        </EditFormTemplate>
+    </CommGrd>
+</CommCont>

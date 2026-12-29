@@ -33,6 +33,9 @@ public class AppDbContext : DbContext
     /// <summary>사람이 손으로 써 보낸 메일 한 통. 발송 기록은 미리보기뿐이라 보낸 글 전문은 이쪽에 둔다.</summary>
     public DbSet<PortalMail> PortalMails { get; set; } = null!;
 
+    /// <summary>메일 보내기의 추천 문구.</summary>
+    public DbSet<MailPhrase> MailPhrases { get; set; } = null!;
+
     /// <summary>지나온 자리. 설정 표의 좌표는 지금 위치라 덮어쓰고, 이쪽은 잴 때마다 쌓는다.</summary>
     public DbSet<LocationTrack> LocationTracks { get; set; } = null!;
 

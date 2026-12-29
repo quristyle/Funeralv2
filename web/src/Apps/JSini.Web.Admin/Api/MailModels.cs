@@ -89,3 +89,22 @@ public sealed class MailTemplateItem
 
     public string? BodyHtml { get; set; }
 }
+
+/// <summary>메일 추천 문구 한 줄. NotificationServer 의 <c>MailPhraseDto</c> 와 칸을 맞춘다. 편집 창이 매개변수 없는 생성자로 만들므로 class 다.</summary>
+public sealed class MailPhraseItem
+{
+    public string? Id { get; set; }
+
+    public string Category { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>평문. 줄바꿈 그대로 — 본문에 넣을 때 문단으로 바꾼다.</summary>
+    public string Body { get; set; } = string.Empty;
+
+    public int SortOrder { get; set; }
+
+    public bool IsActive { get; set; } = true;
+
+    public DateTime? UpdatedAt { get; set; }
+}

@@ -160,7 +160,7 @@ public partial class MailSendPage
     /// <summary>최근 주소를 미리 읽어 둔다. 프리렌더에서는 안 읽는다 — 첫 진입마다 화면이 두 번 만들어져 왕복도 두 번이 된다.</summary>
     protected override Task OnInitializedAsync() =>
         RendererInfo.IsInteractive
-            ? Task.WhenAll(LoadRecentAsync(), LoadMailTemplatesAsync())
+            ? Task.WhenAll(LoadRecentAsync(), LoadMailTemplatesAsync(), LoadPhrasesAsync())
             : Task.CompletedTask;
 
     /// <summary>받는 사람으로 미리 넣을 주소(<c>?to=</c>). 아바타 카드의 「이메일 쓰기」가 준다.</summary>
@@ -349,6 +349,100 @@ public partial class MailSendPage
         {
             Say($"「{tpl.TplNm}」을 본문에 넣었습니다.");
         }
+    }
+
+    // ── 추천 문구 ──────────────────────────────────────────
+    // 포털관리 › 메일 추천 문구(/admin/mail/phrase)에서 「사용」으로 둔 것.
+
+    private IReadOnlyList<MailPhraseItem> _phrases = [];
+    private bool _phraseOpen = true;
+    private string? _phraseCategory;
+    private MailPhraseItem? _phrasePicked;
+
+    private IEnumerable<string> PhraseCategories =>
+        _phrases.Select(p => p.Category).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private IEnumerable<MailPhraseItem> ShownPhrases =>
+        _phraseCategory is null
+            ? _phrases
+            : _phrases.Where(p => string.Equals(p.Category, _phraseCategory, StringComparison.OrdinalIgnoreCase));
+
+    private async Task LoadPhrasesAsync()
+    {
+        try
+        {
+            _phrases = await Mails.GetPhrasesAsync();
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // 못 읽어도 메일은 쓸 수 있다 — 칸만 빈다.
+            _phrases = [];
+        }
+    }
+
+    private void PickPhraseCategory(string? category)
+    {
+        _phraseCategory = category;
+        _phrasePicked = null;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+
+        // 커서 자리를 적는 손이 모듈을 불러올 때 걸리므로 미리 불러 둔다.
+        if (firstRender)
+        {
+            try
+            {
+                _editorJs ??= await JS.InvokeAsync<IJSObjectReference>(
+                    "import", "./_content/JSini.Web.Admin/js/mail-editor.js");
+            }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException or JSDisconnectedException)
+            {
+                // 못 불러오면 「넣기」가 늘 끝에 붙인다.
+            }
+        }
+    }
+
+    /// <summary>문구를 서식 본문의 커서 자리에 넣는다. 커서를 모르거나 HTML 원문을 고치는 중이면 본문 끝에 문단으로 붙인다.</summary>
+    private async Task InsertPhraseAsync(MailPhraseItem phrase)
+    {
+        if (!_htmlMode && _editorJs is not null)
+        {
+            try
+            {
+                var markup = await _editorJs.InvokeAsync<string?>(
+                    "insertAtCaret", ".ad-mailsend-editor", phrase.Body);
+
+                if (markup is not null)
+                {
+                    _body = markup;
+                    Say($"「{phrase.Title}」을 커서 자리에 넣었습니다.");
+                    return;
+                }
+            }
+            catch (Exception ex) when (ex is JSException or InvalidOperationException)
+            {
+                // 끝에 붙이는 길로 간다.
+            }
+        }
+
+        await FlushBodyAsync();
+
+        var html = Paragraphs(phrase.Body);
+        var empty = string.IsNullOrWhiteSpace(PlainText(_body));
+
+        if (_htmlMode)
+        {
+            _body = empty ? html : _body + "\n" + html;
+        }
+        else
+        {
+            ReplaceBody(empty ? html : _body + html);
+        }
+
+        Say(empty ? $"「{phrase.Title}」을 본문에 넣었습니다." : $"「{phrase.Title}」을 본문 끝에 붙였습니다.");
     }
 
     private static readonly System.Text.RegularExpressions.Regex Placeholder =

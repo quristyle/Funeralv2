@@ -112,6 +112,76 @@
                 <div class="jsini-hint">본문에 글이 있으면 <b>덮어씁니다.</b></div>
             </div>
 
+            @* 추천 문구 — 갈래로 좁혀 훑고, 누르면 전문을 보고, 「넣기」로 본문 커서 자리에 넣는다(커서가 없으면 끝에 붙인다). 문구는 포털관리 › 메일 추천 문구가 관리한다. *@
+            <div class="ad-tpl ad-phrase ad-mailsend__o-tpl">
+                <button type="button" class="ad-tpl__head" @onclick="@(() => _phraseOpen = !_phraseOpen)">
+                    <span class="ad-tpl__title">추천 문구 <span class="jsini-text-muted">@_phrases.Count</span></span>
+                    <span class="@(_phraseOpen ? "jsini-icon-fold" : "jsini-icon-unfold")"></span>
+                </button>
+
+                @if (_phraseOpen)
+                {
+                    <div class="ad-tpl__body">
+                        @if (_phrases.Count == 0)
+                        {
+                            <div class="jsini-text-muted">등록된 추천 문구가 없습니다.</div>
+                        }
+                        else
+                        {
+                            <div class="ad-phrase__cats" role="tablist">
+                                <button type="button" role="tab"
+                                        class="ad-phrase__cat @(_phraseCategory is null ? "is-on" : null)"
+                                        aria-selected="@(_phraseCategory is null ? "true" : "false")"
+                                        @onclick="@(() => PickPhraseCategory(null))">전체</button>
+                                @foreach (var cat in PhraseCategories)
+                                {
+                                    <button type="button" role="tab"
+                                            class="ad-phrase__cat @(cat == _phraseCategory ? "is-on" : null)"
+                                            aria-selected="@(cat == _phraseCategory ? "true" : "false")"
+                                            @onclick="@(() => PickPhraseCategory(cat))">@cat</button>
+                                }
+                            </div>
+
+                            <ul class="ad-phrase__list">
+                                @foreach (var p in ShownPhrases)
+                                {
+                                    var on = p.Id == _phrasePicked?.Id;
+                                    <li @key="p.Id" class="ad-phrase__item @(on ? "is-on" : null)">
+                                        <button type="button" class="ad-phrase__pick"
+                                                title="눌러서 전문 보기 · 두 번 눌러 넣기"
+                                                @onclick="@(() => _phrasePicked = on ? null : p)"
+                                                @ondblclick="@(() => InsertPhraseAsync(p))">
+                                            <span class="ad-phrase__name">
+                                                @if (_phraseCategory is null)
+                                                {
+                                                    <span class="jsini-badge jsini-badge--off">@p.Category</span>
+                                                }
+                                                @p.Title
+                                            </span>
+                                            @if (!on)
+                                            {
+                                                <span class="ad-phrase__peek">@p.Body</span>
+                                            }
+                                        </button>
+                                        <button type="button" class="ad-phrase__put" title="본문에 넣기"
+                                                @onclick="@(() => InsertPhraseAsync(p))">넣기</button>
+
+                                        @if (on)
+                                        {
+                                            <div class="ad-phrase__full">@p.Body</div>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        <PermissionView Path="/admin/mail/phrase">
+                            <div class="jsini-hint"><a href="/admin/mail/phrase">추천 문구 관리</a></div>
+                        </PermissionView>
+                    </div>
+                }
+            </div>
+
             @* 서식 편집기 앞에 두는 디딤돌이다 — 편집기를 열면 빈 칸이라 메일을 자주 안 쓰는 사람은 거기서 멈춘다. 칸 셋으로 나눠 물으면 채우기만 하면 된다. 넣고 나면 편집기가 정본이다. *@
             <div class="ad-tpl ad-mailsend__o-tpl">
                 <button type="button" class="ad-tpl__head" @onclick="@(() => _tplOpen = !_tplOpen)">

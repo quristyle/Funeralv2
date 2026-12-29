@@ -17,6 +17,21 @@ public sealed class MailClient(GatewayClient gateway)
     public Task<IReadOnlyList<MailTemplateItem>> GetTemplatesAsync(CancellationToken ct = default)
         => gateway.GetListAsync<MailTemplateItem>("projmng/mail-templates?usableOnly=true", ct);
 
+    // ── 추천 문구 ──────────────────────────────────────────
+
+    /// <summary>추천 문구. <paramref name="all"/> 이 참이면 내려 둔 것까지(관리 화면), 아니면 쓰는 것만(메일 보내기).</summary>
+    public Task<IReadOnlyList<MailPhraseItem>> GetPhrasesAsync(bool all = false, CancellationToken ct = default)
+        => gateway.GetListAsync<MailPhraseItem>("notification/mail-phrases" + (all ? "?all=true" : ""), ct);
+
+    public Task CreatePhraseAsync(MailPhraseItem item, CancellationToken ct = default)
+        => gateway.PostAsync("notification/mail-phrases", item, ct);
+
+    public Task UpdatePhraseAsync(string id, MailPhraseItem item, CancellationToken ct = default)
+        => gateway.PutAsync($"notification/mail-phrases/{Uri.EscapeDataString(id)}", item, ct);
+
+    public Task DeletePhraseAsync(string id, CancellationToken ct = default)
+        => gateway.DeleteAsync($"notification/mail-phrases/{Uri.EscapeDataString(id)}", ct);
+
     // ── 보낸 메일함 ────────────────────────────────────────
 
     /// <summary>내가 보낸 메일 목록. 서버가 신원으로 거르므로 누구인지 안 넘긴다.</summary>

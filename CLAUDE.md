@@ -242,7 +242,8 @@ nginx 설정 정본은 [deploy/nginx/](deploy/nginx/) 에 있다 — Blazor 회�
 - [docs/note-delivery.md](docs/note-delivery.md) — 쪽지: 빠른 대상 선택 · 휴대폰
   전체화면 · 푸시가 안 닿았을 때 메일로 전환하는 길
 - [docs/mail-send.md](docs/mail-send.md) — 메일 보내기: 「메시지 발송」과 무엇이
-  다른가 · 받는 사람을 채우는 길 셋 · AI 요약 · 보낸 메일함과 발송 기록의 갈래
+  다른가 · 받는 사람을 채우는 길 셋 · AI 요약 · **추천 문구(커서 자리에 넣기 · 관리 화면)** ·
+  보낸 메일함과 발송 기록의 갈래
 - [docs/notify-policy.md](docs/notify-policy.md) — 알림관리: 알림이 나가는 자리
   열여섯의 조사표와, 역할·이벤트·길을 매는 규칙(정책 → 본인 설정 → 구독)
 - [docs/helpdesk-status-notify.md](docs/helpdesk-status-notify.md) — 요청글
