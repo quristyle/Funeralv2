@@ -135,7 +135,8 @@
                             MaxBytes="15728640"
                             MaxTotalBytes="15728640"
                             Hint="다섯 개까지 · 모두 합쳐 15MB 까지"
-                            FilesChanged="@(files => _files = files)" />
+                            FilesChanged="@(files => _files = files)"
+                            ReceivingChanged="@(state => (_filesPending, _filesFailed) = state)" />
             </div>
 
           </div>
@@ -228,10 +229,10 @@
 
             <div class="jsini-toolbar ad-mailsend__o-send">
                 <PermissionView Action="MenuAction.Create">
-                    <DxButton Text="@($"{ToAddresses.Count}곳으로 보내기")"
+                    <DxButton Text="@(_filesPending > 0 ? $"첨부 {_filesPending}개 받는 중…" : $"{ToAddresses.Count}곳으로 보내기")"
                               RenderStyle="ButtonRenderStyle.Primary"
                               IconCssClass="jsini-icon-mail"
-                              Enabled="@(ToAddresses.Count > 0 && !_sending)"
+                              Enabled="@(ToAddresses.Count > 0 && !_sending && _filesPending == 0)"
                               Click="@SendAsync" />
                 </PermissionView>
 

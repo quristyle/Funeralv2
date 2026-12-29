@@ -38,6 +38,10 @@ public partial class FilePicker
     /// <summary>브라우저에서 고른 파일 이름. 바이트를 받기 전의 선택 상태도 화면에 알린다.</summary>
     [Parameter] public EventCallback<IReadOnlyList<string>> SelectionChanged { get; set; }
 
+    /// <summary>받는 중인 것과 못 받은 것의 수가 바뀔 때마다. 저장 단추가 기다려야 하는 자리에서 맨다 —
+    /// <see cref="FilesChanged"/> 는 <b>다 받은 것만</b> 알려서, 받는 도중에 저장하면 그 파일은 조용히 빠진다.</summary>
+    [Parameter] public EventCallback<(int Pending, int Failed)> ReceivingChanged { get; set; }
+
     /// <summary>아이콘 단추에 걸 설명. 글자가 없으니 이것이 이름 노릇을 한다.</summary>
     [Parameter] public string SelectTitle { get; set; } = "파일 고르기";
 
@@ -60,6 +64,18 @@ public partial class FilePicker
 
     /// <summary>총량을 넘겨 우리가 빼는 중인가. RemoveFiles 가 OnSelectedFilesChangedAsync 를 다시 부르므로 막지 않으면 자기가 부른 것을 또 처리하며 맴돈다.</summary>
     private bool _trimming;
+
+    /// <summary>목록에 올라 있고 받아야 할 것(넘쳐 뺀 것 · DevExpress 가 막을 것 제외).</summary>
+    private readonly HashSet<string> _expected = new(StringComparer.Ordinal);
+
+    /// <summary>받다가 실패했거나 취소된 것. 목록에서 빼면 함께 빠진다.</summary>
+    private readonly HashSet<string> _failed = new(StringComparer.Ordinal);
+
+    /// <summary>골랐지만 아직 다 받지 못한 수.</summary>
+    public int PendingCount => _expected.Count(g => !_byGuid.ContainsKey(g) && !_failed.Contains(g));
+
+    /// <summary>골랐지만 받지 못한 수(실패 · 취소).</summary>
+    public int FailedCount => _expected.Count(g => _failed.Contains(g));
 
     /// <summary>지금 들고 있는 것. 고른 순서를 지킨다.</summary>
     private IReadOnlyList<PickedFile> Files => [.. _byGuid.Values];
@@ -167,9 +183,39 @@ public partial class FilePicker
             }
         }
 
+        _expected.Clear();
+        foreach (var file in list.Where(f => !removedGuids.Contains(f.Guid) && WillUpload(f)).Take(MaxFiles))
+        {
+            _expected.Add(file.Guid);
+        }
+        _failed.IntersectWith(_expected);
+
         await SelectionChanged.InvokeAsync(
             [.. list.Where(file => !removedGuids.Contains(file.Guid)).Select(file => file.Name)]);
         await FilesChanged.InvokeAsync(Files);
+        await ReceivingChanged.InvokeAsync((PendingCount, FailedCount));
+    }
+
+    /// <summary>DevExpress 가 받아 올 파일인가. 크기·형식이 어긋난 것은 표시만 붙고 오지 않으므로 기다리지 않는다.</summary>
+    private bool WillUpload(UploadFileInfo file)
+    {
+        if (!Unlimited && (long)file.Size > MaxBytes)
+        {
+            return false;
+        }
+
+        if (AcceptedTypes is not { Count: > 0 } accepted)
+        {
+            return true;
+        }
+
+        var type = file.Type ?? string.Empty;
+        return accepted.Any(a =>
+            a.StartsWith('.')
+                ? file.Name.EndsWith(a, StringComparison.OrdinalIgnoreCase)
+                : a.EndsWith("/*", StringComparison.Ordinal)
+                    ? type.StartsWith(a[..^1], StringComparison.OrdinalIgnoreCase)
+                    : string.Equals(type, a, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>파일이 서버로 넘어온다. 임시 파일로 받아 둔다. 올릴 주소가 없다 — DxFileInput 은 바이트를 우리 회로로 넘겨 줄 뿐이고 그 다음은 전부 서버 코드다.</summary>
@@ -192,17 +238,20 @@ public partial class FilePicker
             catch (OperationCanceledException)
             {
                 // 사람이 취소 단추를 눌렀다. DevExpress 가 목록에서 표시한다.
+                _failed.Add(file.Guid);
             }
             catch (Exception ex)
             {
                 // 브라우저가 파일을 못 읽는 경우(고른 뒤 원본을 지웠다 등)가 있다.
                 // 화면 전체를 죽이지 않고 이 자리에서 말한다.
                 Toasts.Show($"{file.Name} 을(를) 받지 못했습니다 — {ex.Message}", NoticeTone.Warning);
+                _failed.Add(file.Guid);
             }
         }
 
         await SelectionChanged.InvokeAsync([.. Files.Select(file => file.Name)]);
         await FilesChanged.InvokeAsync(Files);
+        await ReceivingChanged.InvokeAsync((PendingCount, FailedCount));
     }
 
     /// <summary>파일 하나를 임시 파일로 받는다.</summary>
@@ -261,6 +310,8 @@ public partial class FilePicker
         }
 
         _byGuid.Clear();
+        _expected.Clear();
+        _failed.Clear();
 
         // 목록도 비운다. 안 비우면 저장이 끝났는데 첨부가 붙어 있는 것처럼 보이고,
         // 다음에 저장하면 같은 파일이 또 올라간다.
@@ -280,6 +331,7 @@ public partial class FilePicker
 
         await SelectionChanged.InvokeAsync([]);
         await FilesChanged.InvokeAsync(Files);
+        await ReceivingChanged.InvokeAsync((0, 0));
     }
 
     private static void Delete(string path)

@@ -34,6 +34,12 @@ public partial class MailSendPage
 
     private IReadOnlyList<PickedFile> _files = [];
 
+    /// <summary>골랐지만 아직 회로로 다 넘어오지 않은 첨부 수. 0 이 아니면 보내지 않는다 — <c>_files</c> 에는 다 받은 것만 있어서 그대로 보내면 그 파일은 빠진 채 「보냈습니다」가 뜬다.</summary>
+    private int _filesPending;
+
+    /// <summary>골랐지만 받지 못한 첨부 수(실패 · 취소).</summary>
+    private int _filesFailed;
+
     private bool _sending;
 
     /// <summary>서식 편집기를 다시 세우는 열쇠. DxHtmlEditor 는 글을 제 안에 들고 있어 코드가 본문을 갈아 끼워도 따라오지 않으므로, 값이 바뀌면 부품을 새로 만든다.
@@ -49,8 +55,8 @@ public partial class MailSendPage
     private string _tplBody = string.Empty;
     private string _tplClosing = string.Empty;
 
-    /// <summary>틀 판을 펴 두었나. 처음에는 펴 둔다 — 안 보이면 쓰지 않는다.</summary>
-    private bool _tplOpen = true;
+    /// <summary>틀 판을 펴 두었나. 처음에는 접어 둔다 — 받는 사람과 첨부가 먼저 보여야 한다.</summary>
+    private bool _tplOpen;
 
     // ── AI 요약 ────────────────────────────────────────────
 
@@ -436,6 +442,18 @@ public partial class MailSendPage
     {
         if (_sending) return;
 
+        if (_filesPending > 0)
+        {
+            Say($"첨부 {_filesPending}개를 아직 받는 중입니다. 다 올라간 뒤 보내십시오.", NoticeTone.Warning);
+            return;
+        }
+
+        if (_filesFailed > 0)
+        {
+            Say($"받지 못한 첨부 {_filesFailed}개가 있습니다. 목록에서 빼거나 다시 고르십시오.", NoticeTone.Warning);
+            return;
+        }
+
         var bad = BadAddresses;
 
         if (bad.Count > 0)
@@ -566,6 +584,8 @@ public partial class MailSendPage
         _summary = null;
         _summaryInserted = false;
         _files = [];
+        _filesPending = 0;
+        _filesFailed = 0;
         _filePickerKey++;
 
         ReplaceBody(string.Empty);
