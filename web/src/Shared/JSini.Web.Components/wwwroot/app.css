@@ -3233,6 +3233,37 @@ button.jsini-crumbs__item:hover { opacity: 1; }
 
 .jsini-login__input::placeholder { color: var(--jsini-auth-placeholder); }
 
+/* 비밀번호 칸의 눈 단추. 칸 안 오른쪽에 얹고, 글자가 단추 밑으로 들어가지 않게 칸 오른쪽 여백을 늘린다. */
+.jsini-login__pw {
+  position: relative;
+}
+
+.jsini-login__pw .jsini-login__input { padding-right: 2.75rem; }
+
+/* 브라우저(엣지)가 따로 그리는 보기 단추는 감춘다 — 눈이 둘이 된다. */
+.jsini-login__pw .jsini-login__input::-ms-reveal { display: none; }
+
+.jsini-login__reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsini-auth-muted);
+  cursor: pointer;
+}
+
+.jsini-login__reveal:hover,
+.jsini-login__reveal:focus-visible { color: var(--jsini-auth-ink); }
+
+.jsini-login__reveal [class*='jsini-icon-'] { width: 1.125rem; height: 1.125rem; }
+
 /* 아이디 기억하기. 네모는 브라우저가 그린다 — 우리가 다시 그리지 않는다. */
 .jsini-login__remember {
   display: flex;

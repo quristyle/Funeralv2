@@ -51,8 +51,16 @@
 
             <div class="jsini-login__field">
                 <label class="jsini-login__label" for="password">비밀번호</label>
-                <InputText id="password" type="password" class="jsini-login__input"
-                           @bind-Value="Input!.Password" autocomplete="current-password" />
+                @* 눈 단추는 회로 없이 theme.js(jsiniPasswordReveal)가 칸의 type 만 바꾼다. 제출하지 않게 type="button". *@
+                <div class="jsini-login__pw">
+                    <InputText id="password" type="password" class="jsini-login__input"
+                               @bind-Value="Input!.Password" autocomplete="current-password" />
+                    <button type="button" class="jsini-login__reveal" data-pw-toggle="password"
+                            aria-controls="password" aria-pressed="false"
+                            aria-label="비밀번호 보기" title="비밀번호 보기">
+                        <span class="jsini-icon-eye" aria-hidden="true"></span>
+                    </button>
+                </div>
                 <ValidationMessage For="@(() => Input!.Password)" />
             </div>
 
@@ -151,8 +159,15 @@
 
                 <div class="jsini-login__field">
                     <label class="jsini-login__label" for="imp-pw">시스템관리자 비밀번호</label>
-                    <InputText id="imp-pw" type="password" class="jsini-login__input"
-                               @bind-Value="Impersonate!.AdminPassword" autocomplete="off" />
+                    <div class="jsini-login__pw">
+                        <InputText id="imp-pw" type="password" class="jsini-login__input"
+                                   @bind-Value="Impersonate!.AdminPassword" autocomplete="off" />
+                        <button type="button" class="jsini-login__reveal" data-pw-toggle="imp-pw"
+                                aria-controls="imp-pw" aria-pressed="false"
+                                aria-label="비밀번호 보기" title="비밀번호 보기">
+                            <span class="jsini-icon-eye" aria-hidden="true"></span>
+                        </button>
+                    </div>
                     <ValidationMessage For="@(() => Impersonate!.AdminPassword)" />
                 </div>
 

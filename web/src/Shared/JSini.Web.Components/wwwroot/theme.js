@@ -1970,6 +1970,44 @@
     }
   }
 
+  // ── 비밀번호 칸의 눈 단추(`[data-pw-toggle="칸 id"]`) ──────────
+  //
+  // 로그인 화면에는 회로가 없어 순수 JS 로 받는다. 문서에 한 번만 걸어 두므로
+  // 향상된 이동으로 마크업이 갈려도 다시 걸 일이 없다.
+  // 제출할 때는 칸을 password 로 되돌린다 — text 인 채로 나가면 브라우저가
+  // 비밀번호로 알아보지 못해 저장 제안을 건너뛴다.
+  (function () {
+    function setShown(button, input, shown) {
+      input.type = shown ? 'text' : 'password';
+      button.setAttribute('aria-pressed', shown ? 'true' : 'false');
+      var label = shown ? '비밀번호 숨기기' : '비밀번호 보기';
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      var icon = button.querySelector('[class*="jsini-icon-"]');
+      if (icon) icon.className = shown ? 'jsini-icon-eye-off' : 'jsini-icon-eye';
+    }
+
+    document.addEventListener('click', function (e) {
+      var button = e.target && e.target.closest ? e.target.closest('[data-pw-toggle]') : null;
+      if (!button) return;
+      var input = document.getElementById(button.getAttribute('data-pw-toggle'));
+      if (!input) return;
+      e.preventDefault();
+      setShown(button, input, input.type === 'password');
+      // 칸에 초점을 돌려 이어서 칠 수 있게 하고, 커서는 끝에 둔다.
+      input.focus();
+      try { var n = input.value.length; input.setSelectionRange(n, n); } catch (_) { }
+    });
+
+    document.addEventListener('submit', function (e) {
+      var buttons = e.target.querySelectorAll ? e.target.querySelectorAll('[data-pw-toggle]') : [];
+      for (var i = 0; i < buttons.length; i++) {
+        var input = document.getElementById(buttons[i].getAttribute('data-pw-toggle'));
+        if (input && input.type !== 'password') setShown(buttons[i], input, false);
+      }
+    }, true);
+  })();
+
   // ── 로그인 화면의 「아이디 기억하기」 ──────────────────────
   //
   // [왜 여기 순수 JS 인가]
