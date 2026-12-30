@@ -1524,3 +1524,45 @@ a { color: var(--tb-primary); }
     box-shadow: var(--tb-shadow-dropdown) !important;
   }
 }
+
+/* ── 초점 테두리를 그리지 않는다 ─────────────────────────────
+   포털 전체에서 초점 링(outline · 둘레 그림자 · 표 칸의 초점 틀)을 걷는다. 화면 곳곳에 따로 적힌 초점 규칙과
+   Bootstrap · DevExpress 기본값을 하나씩 고치지 않고 맨 마지막에 실리는 이 파일에서 !important 로 한 번에 덮는다.
+   초점 자체(자판 이동 · 낭독기)는 그대로고, 입력칸 테두리 색이 바뀌는 것은 남긴다. */
+:focus,
+:focus-visible,
+:focus-within,
+.fn-thumb-btn:focus-visible .fn-thumb {
+  outline: none !important;
+}
+
+:focus-visible,
+.form-control:focus,
+.form-select:focus,
+.form-check-input:focus,
+.btn:focus,
+.btn-check:focus + .btn,
+.btn-check:focus-visible + .btn,
+.fn-padbox__stepper:focus-within,
+.pm-ask__text:focus-within,
+.pm-inline-edit:focus-within {
+  box-shadow: none !important;
+}
+
+/* DevExpress · Bootstrap 은 초점 그림자를 부품마다 변수로 다시 정의하므로 :root 가 아니라 모든 요소에서 덮는다. */
+* {
+  --jsini-focus: transparent !important;
+  --bs-focus-ring-color: transparent !important;
+  --bs-focus-ring-width: 0 !important;
+  --dxbl-btn-focus-shadow-spread: 0 !important;
+  --dxbl-btn-focus-shadow-blur: 0 !important;
+  --dxbl-text-edit-focus-shadow-spread: 0 !important;
+  --dxbl-text-edit-focus-shadow-blur: 0 !important;
+  --dxbl-checkbox-checked-focus-shadow-spread: 0 !important;
+  --dxbl-checkbox-checked-focus-shadow-blur: 0 !important;
+  --dxbl-checkbox-unchecked-focus-shadow-spread: 0 !important;
+  --dxbl-checkbox-unchecked-focus-shadow-blur: 0 !important;
+  --dxbl-grid-focus-frame-color: transparent !important;
+  --dxbl-grid-column-chooser-focus-frame-color: transparent !important;
+  --dxbl-list-box-focus-frame-color: transparent !important;
+}

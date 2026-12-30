@@ -1326,3 +1326,10 @@ a {
 @media (width < 40rem) {
   .all-dl__lead { display: none; }
 }
+
+/* 초점 테두리를 그리지 않는다 — 업무 포털(tabler.css 끝)과 같다. 입력칸은 위 `.field input:focus` 의 테두리 색으로 초점을 보인다. */
+:focus,
+:focus-visible,
+:focus-within {
+  outline: none !important;
+}
