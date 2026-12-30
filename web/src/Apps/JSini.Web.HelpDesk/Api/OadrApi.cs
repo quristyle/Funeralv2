@@ -68,11 +68,52 @@ public sealed class OadrApi(HttpClient http)
         if (!response.IsSuccessStatusCode)
         {
             var status = response.StatusCode;
+            var reason = await ReadErrorAsync(response, ct);
             response.Dispose();
-            throw new ApiException($"OADR 요청이 실패했습니다. ({(int)status})", status);
+            throw new ApiException(
+                reason is null
+                    ? $"OADR 요청이 실패했습니다. ({(int)status})"
+                    : $"OADR 요청이 실패했습니다. ({(int)status}) {reason}",
+                status);
         }
 
         return response;
+    }
+
+    /// <summary>OADR 이 실패 본문에 실어 준 까닭(<c>{"error":"허용되지 않은 프로시저입니다."}</c>).
+    /// 저편은 허용 목록에 없는 프로시저를 403 으로 막는데, 상태 번호만으로는 그것이 우리 권한 문제처럼 읽힌다.</summary>
+    private static async Task<string?> ReadErrorAsync(HttpResponseMessage response, CancellationToken ct)
+    {
+        try
+        {
+            var text = await response.Content.ReadAsStringAsync(ct);
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return null;
+            }
+
+            using var doc = JsonDocument.Parse(text);
+
+            if (doc.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var key in new[] { "error", "message" })
+                {
+                    if (doc.RootElement.TryGetProperty(key, out var value)
+                        && value.ValueKind == JsonValueKind.String
+                        && value.GetString() is { Length: > 0 } reason)
+                    {
+                        return reason.Length > 200 ? reason[..200] : reason;
+                    }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or IOException)
+        {
+            // 까닭을 못 읽어도 상태 번호만으로 알린다.
+        }
+
+        return null;
     }
 
     private static async Task<T?> ReadAsync<T>(HttpResponseMessage response, string path, CancellationToken ct)
