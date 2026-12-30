@@ -80,6 +80,9 @@ const TILE = 256;
 const MIN_ZOOM = 3;
 const MAX_ZOOM = 18;
 
+/* * 처음 열 때의 확대 단계 — 내 점을 가운데에 둘 때도 이 단계로 연다. */
+const DEFAULT_ZOOM = 12;
+
 /* * 점이 하나뿐일 때 쓰는 확대 단계 — 동네 이름이 읽히는 정도. */
 const SINGLE_ZOOM = 15;
 
@@ -113,7 +116,7 @@ function latToY(lat, worldSize) {
 export function create(host, dotnet, options) {
     const levelLabel = options?.level ?? null;
 
-    let zoom = 11;
+    let zoom = DEFAULT_ZOOM;
 
     // 가운데의 세상 픽셀 좌표. — 점이 오면 `fit` 이 곧바로 옮긴다.
     let worldSize = TILE * Math.pow(2, zoom);
@@ -573,12 +576,12 @@ export function create(host, dotnet, options) {
             }
         }
 
-        zoom = clamp(best, MIN_ZOOM, MAX_ZOOM);
-        worldSize = TILE * Math.pow(2, zoom);
-
-        // 가운데에 둘 점이 있으면 확대 단계는 맞춘 그대로 두고 그 점으로 옮긴다(처음 열 때 나를 가운데에).
+        // 가운데에 둘 점이 있으면 기본 확대 단계로 그 점에 선다(처음 열 때 나를 가운데에).
         const center = pendingCenter && markers.find(m => m.key === pendingCenter);
         pendingCenter = null;
+
+        zoom = center ? DEFAULT_ZOOM : clamp(best, MIN_ZOOM, MAX_ZOOM);
+        worldSize = TILE * Math.pow(2, zoom);
 
         if (center) {
             cx = lonToX(center.lon, worldSize);
