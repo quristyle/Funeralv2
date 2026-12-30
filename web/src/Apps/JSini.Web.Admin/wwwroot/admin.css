@@ -3482,6 +3482,24 @@
   --jsini-icon-size: 0.85rem;
 }
 
+/* 확대 단계. 두 단추 사이에 단추 폭으로 선다 — 지도 위라 바탕을 깐다. */
+.ad-geomap__level {
+  width: 1.75rem;
+  padding: 0.1rem 0;
+  border-radius: var(--jsini-radius-sm);
+  background: color-mix(in srgb, var(--jsini-bg) 85%, transparent);
+  color: var(--jsini-text);
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-geomap__level:empty {
+  display: none;
+}
+
 /* 타일을 내주는 쪽이 요구하는 표시. 오른쪽 아래에 작게. */
 .ad-geomap__credit {
   position: absolute;

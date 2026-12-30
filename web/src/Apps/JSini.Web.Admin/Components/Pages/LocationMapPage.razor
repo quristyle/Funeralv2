@@ -184,17 +184,16 @@
                           IconCssClass="jsini-icon-plus"
                           Title="확대" aria-label="확대"
                           Click="@(() => ZoomAsync(1))" />
+
+                @* 확대 단계. 휠·손가락으로도 바뀌므로 글자는 JS 가 적는다 — 회로로 받으면 굴릴 때마다 왕복한다. *@
+                <span class="ad-geomap__level" @ref="_level"
+                      title="확대 단계" aria-live="polite"></span>
+
                 <DxButton RenderStyle="ButtonRenderStyle.Secondary"
                           SizeMode="SizeMode.Small"
                           IconCssClass="jsini-icon-subtract"
                           Title="축소" aria-label="축소"
                           Click="@(() => ZoomAsync(-1))" />
-            </div>
-
-            @* 타일을 내주는 쪽이 요구하는 표시다. 지도 위에 얹어 자리를 안 먹는다. *@
-            <div class="ad-geomap__credit">
-                <a href="https://www.openstreetmap.org/copyright"
-                   target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
             </div>
 
             @* 고른 사람은 지도 위에 얹는다 — 아래에 두면 점을 누를 때마다 눈이 지도 밖으로 내려갔다 올라온다. *@

@@ -109,8 +109,10 @@ function latToY(lat, worldSize) {
 }
 
 /* 지도를 붙인다. @param host 타일과 점이 들어갈 상자. `position: relative; overflow: hidden` 이어야 한다. @param
-   dotnet 점을 눌렀을 때 부를 .NET 쪽 손잡이 (`PickMarker(key)`). */
-export function create(host, dotnet) {
+   dotnet 점을 눌렀을 때 부를 .NET 쪽 손잡이 (`PickMarker(key)`). @param options `{ level }` — 확대 단계를 적을 요소(없으면 안 적는다). */
+export function create(host, dotnet, options) {
+    const levelLabel = options?.level ?? null;
+
     let zoom = 11;
 
     // 가운데의 세상 픽셀 좌표. — 점이 오면 `fit` 이 곧바로 옮긴다.
@@ -128,6 +130,9 @@ export function create(host, dotnet) {
 
     /* * 지금 고른 점의 열쇠. 목록에서 고른 것도 여기로 온다. */
     let picked = null;
+
+    /* 맞춘 뒤 가운데에 둘 점의 열쇠. 맞추기가 미뤄지면 이것도 함께 미뤄진다. */
+    let pendingCenter = null;
 
     /* 자리가 없어 미뤄 둔 맞추기. 판이 감춰진 동안 「전부 보기」가 불리면 여기에 적어 두었다가 판이 다시 설 때 셈한다(머리말). */
     let pendingFit = false;
@@ -223,6 +228,8 @@ export function create(host, dotnet) {
 
         renderTrail(left, top, w, h);
         renderPins(left, top);
+
+        if (levelLabel) levelLabel.textContent = String(zoom);
     }
 
     /* 점들을 잇는 선을 다시 놓는다. 선이 없으면 판을 숨긴다 — 「위치 지도」는 이 자리를 쓰지 않는다. */
@@ -442,8 +449,9 @@ export function create(host, dotnet) {
     return {
         /* 찍을 점을 갈아 끼운다. `fit` 이 참이면 전부 보이게 맞춘다. **맞추는 것은 자료가 바뀔 때만이다.** 걸러 보기만 해도 매번 맞추면 사람이 손으로 옮겨 둔 자리가
            조건을 만질 때마다 되돌아간다. */
-        setMarkers(items, fit) {
+        setMarkers(items, fit, centerKey) {
             markers = items ?? [];
+            if (fit && centerKey) pendingCenter = centerKey;
 
             // 사라진 사람을 고른 채로 두지 않는다 — 그 점은 이제 없다.
             if (picked !== null && !markers.some(m => m.key === picked)) {
@@ -567,8 +575,19 @@ export function create(host, dotnet) {
 
         zoom = clamp(best, MIN_ZOOM, MAX_ZOOM);
         worldSize = TILE * Math.pow(2, zoom);
-        cx = lonToX((minLon + maxLon) / 2, worldSize);
-        cy = latToY((minLat + maxLat) / 2, worldSize);
+
+        // 가운데에 둘 점이 있으면 확대 단계는 맞춘 그대로 두고 그 점으로 옮긴다(처음 열 때 나를 가운데에).
+        const center = pendingCenter && markers.find(m => m.key === pendingCenter);
+        pendingCenter = null;
+
+        if (center) {
+            cx = lonToX(center.lon, worldSize);
+            cy = latToY(center.lat, worldSize);
+        } else {
+            cx = lonToX((minLon + maxLon) / 2, worldSize);
+            cy = latToY((minLat + maxLat) / 2, worldSize);
+        }
+
         render();
     }
 }

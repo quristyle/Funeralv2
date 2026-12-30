@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.JSInterop;
 using JSini.Web.Models;
 using JSini.Web.Components.Data;
@@ -10,12 +11,22 @@ public partial class LocationMapPage
 {
     [Inject] private AdminClient Api { get; set; } = default!;
     [Inject] private IJSRuntime Js { get; set; } = default!;
+    [Inject] private AuthenticationStateProvider AuthState { get; set; } = default!;
 
     /// <summary>「목록 전체에게」로 한 번에 보낼 수 있는 사람 수. 서버의 받는 사람 상한(NoteRecipientResolver.MaxRecipients)과 같아야 한다 — 크면 넘은 만큼이 조용히 잘린다.</summary>
     private const int MaxBulk = 30;
 
     /// <summary>지도 판. JS 가 여기에 타일과 점을 붙인다.</summary>
     private ElementReference _stage;
+
+    /// <summary>확대 단계를 적는 자리. 글자는 JS 가 채운다.</summary>
+    private ElementReference _level;
+
+    /// <summary>로그인한 사람의 아이디. 처음 열 때 지도 가운데에 둔다.</summary>
+    private string? _me;
+
+    /// <summary>처음 맞추기에서 아직 나를 가운데에 두지 않았나. 한 번 두고 나면 다시 읽어도 사람이 옮겨 둔 자리를 안 빼앗는다.</summary>
+    private bool _centerMe = true;
 
     private IJSObjectReference? _module;
     private IJSObjectReference? _map;
@@ -98,7 +109,13 @@ public partial class LocationMapPage
         _ => "목록에 있는 사람 모두에게 같은 쪽지를 보냅니다.",
     };
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
+    protected override async Task OnInitializedAsync()
+    {
+        var state = await AuthState.GetAuthenticationStateAsync();
+        _me = state.User.Identity?.Name?.Trim();
+
+        await ReloadAsync();
+    }
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
@@ -177,7 +194,8 @@ public partial class LocationMapPage
             _module = await Js.InvokeAsync<IJSObjectReference>(
                 "import", "./_content/JSini.Web.Admin/js/geo-map.js");
 
-            _map = await _module.InvokeAsync<IJSObjectReference>("create", _stage, _self);
+            _map = await _module.InvokeAsync<IJSObjectReference>(
+                "create", _stage, _self, new { level = _level });
 
             // 판이 방금 생겼다. 조회가 먼저 끝났으면 그 점들이 아직 안 실렸다.
             _dirty = true;
@@ -189,7 +207,17 @@ public partial class LocationMapPage
             _dirty = false;
             _refit = false;
 
-            await _map.InvokeVoidAsync("setMarkers", Shown.Select(Pin), refit);
+            // 처음 맞출 때만 나를 가운데에 둔다. 내 점이 목록에 없으면(위치를 안 줬거나 걸러졌으면) 평소처럼 전부 보이게 맞춘다.
+            string? center = null;
+
+            if (refit && _centerMe && _me is { Length: > 0 } me
+                && Shown.Any(p => string.Equals(p.LoginId, me, StringComparison.OrdinalIgnoreCase)))
+            {
+                center = Shown.First(p => string.Equals(p.LoginId, me, StringComparison.OrdinalIgnoreCase)).LoginId;
+                _centerMe = false;
+            }
+
+            await _map.InvokeVoidAsync("setMarkers", Shown.Select(Pin), refit, center);
         }
 
         // 감춰져 있던 판이 방금 섰다. `setMarkers` 다음이어야 한다 — 점을
