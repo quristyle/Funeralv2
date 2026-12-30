@@ -211,8 +211,9 @@
             <b class="hd-rcp__count-value">@count</b>
         </a>;
 
+    @* 대기는 아직 아무도 안 받은 요청이라 담당자 칸이 비어 있고, 서버도 카드마다 같은 전체 미배정 수를 준다 — 담당자로 거르면 늘 0 건이 열린다. *@
     private RenderFragment AdminCount(string label, int count, string tone, AdminRow admin, string statuses) =>
-        @<a class="hd-rcp__n" href="@ManageHref(statuses, adminId: admin.AdminId)">
+        @<a class="hd-rcp__n" href="@ManageHref(statuses, adminId: statuses == PendingStatuses ? null : admin.AdminId)">
             <b class="hd-rcp__n-value @tone">@count</b>
             <span class="hd-rcp__n-label">@label</span>
         </a>;
