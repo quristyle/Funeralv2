@@ -45,7 +45,10 @@ public partial class DeviceLastSeen
 
     private string Label => Online ? "최근 수신" : "마지막 수신";
 
-    private string ValueText => Last is { } at ? at.Kst("yyyy-MM-dd HH:mm:ss") : "기록 없음";
+    /// <summary>머리줄에 서는 수신 시각의 꼴 — 좁은 머리줄에 들어가게 해를 두 자리로, 초는 뺀다. 초까지는 풍선 도움말에 있다.</summary>
+    internal const string ValueFormat = "yy-MM-dd HH:mm";
+
+    private string ValueText => Last is { } at ? at.Kst(ValueFormat) : "기록 없음";
 
     private string? AgoText => Last is { } at ? Ago(AppTime.UtcNow - at) : null;
 

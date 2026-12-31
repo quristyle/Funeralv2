@@ -46,10 +46,10 @@ public sealed class DeviceRuntimeTests
     }
 
     [Theory]
-    [InlineData("ONLINE", "windows", "fn-devrt--online", "Windows 앱 · v1.0.7", "로 실행 중")]
-    [InlineData("OFFLINE", "windows", "fn-devrt--offline", "Windows 앱 · v1.0.7", "마지막 실행")]
-    [InlineData("ONLINE", null, "fn-devrt--none", "정보 없음", "보고한 적이 없습니다")]
-    public async Task 머리줄_딱지가_연결_상태별로_갈린다(string status, string? platform, string css, string value, string title)
+    [InlineData("ONLINE", "windows", "fn-devrt--online", "v1.0.7", "Windows 앱 · v1.0.7 로 실행 중", "windows")]
+    [InlineData("OFFLINE", "windows", "fn-devrt--offline", "v1.0.7", "마지막 실행: Windows 앱 · v1.0.7", "windows")]
+    [InlineData("ONLINE", null, "fn-devrt--none", "정보 없음", "보고한 적이 없습니다", "none")]
+    public async Task 머리줄_딱지가_연결_상태별로_갈린다(string status, string? platform, string css, string value, string title, string icon)
     {
         var device = new Device
         {
@@ -77,12 +77,42 @@ public sealed class DeviceRuntimeTests
         });
 
         Assert.Contains($"fn-devrt {css}", html);
-        Assert.Contains("<span class=\"fn-devrt__label\">프로그램</span>", html);
+        // 프로그램은 글자가 아니라 그림으로 선다 — 이름은 풍선 도움말(title)에 남는다.
+        Assert.DoesNotContain("fn-devrt__label", html);
+        Assert.Contains($"<span class=\"fn-devrt__icon jsini-icon-os-{icon}\" aria-hidden=\"true\"></span>", html);
         Assert.Contains($"<span class=\"fn-devrt__value\">{value}</span>", html);
         Assert.Contains(title, html);
         if (platform is not null)
         {
             Assert.Contains("보고 2026-12-22 10:00:00", html);
+        }
+    }
+
+    [Theory]
+    [InlineData("windows", DartUa, "windows")]
+    [InlineData("android", DartUa, "android")]
+    [InlineData("linux", null, "linux")]
+    [InlineData("macos", null, "apple")]
+    [InlineData("ios", null, "apple")]
+    [InlineData("web", ChromeUa, "browser")]
+    [InlineData("WEB", null, "browser")]
+    [InlineData("tizen", null, "app")]
+    [InlineData(null, DartUa, "app")]
+    [InlineData(null, null, "none")]
+    public void 실행_프로그램의_그림_갈래를_고른다(string? platform, string? agent, string expected)
+    {
+        var device = new Device { PlayerPlatform = platform, PlayerAgent = agent };
+        Assert.Equal(expected, DeviceRuntime.IconKind(device));
+    }
+
+    [Fact]
+    public void 그림마다_모양이_정의되어_있다()
+    {
+        // 정의가 없으면 오류 없이 빈 네모가 선다.
+        var css = File.ReadAllText(Path.Combine(RepoRoot(), "web", "src", "Apps", "JSini.Web.Funeral", "wwwroot", "funeral.css"));
+        foreach (var kind in new[] { "windows", "android", "linux", "apple", "browser", "app", "none" })
+        {
+            Assert.Contains($".jsini-icon-os-{kind} {{", css);
         }
     }
 

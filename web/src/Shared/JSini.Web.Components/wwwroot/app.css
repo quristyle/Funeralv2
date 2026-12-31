@@ -1847,6 +1847,12 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 2A1.5 1.5 0 0 0 2 3.5v9A1.5 1.5 0 0 0 3.5 14h9a1.5 1.5 0 0 0 1.5-1.5V8.5a.5.5 0 0 0-1 0V12.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H7.5a.5.5 0 0 0 0-1H3.5zM9.5 2a.5.5 0 0 0 0 1h2.793L6.146 9.146a.5.5 0 1 0 .708.708L13 3.707V6.5a.5.5 0 0 0 1 0V2.5A.5.5 0 0 0 13.5 2H9.5z'/%3E%3C/svg%3E");
 }
 
+/* 저장 — 디스켓. 글자 없이 그림만 세우는 저장 단추에 쓴다. */
+.jsini-icon-save {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M2.5 1h9.3l3.2 3.2v9.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 13.5v-11A1.5 1.5 0 0 1 2.5 1m0 1a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5H4V9.5A1.5 1.5 0 0 1 5.5 8h5A1.5 1.5 0 0 1 12 9.5V14h1.5a.5.5 0 0 0 .5-.5V4.6L11.4 2H11v2.5A1.5 1.5 0 0 1 9.5 6h-3A1.5 1.5 0 0 1 5 4.5V2zM6 2v2.5a.5.5 0 0 0 .5.5h3a.5.5 0 0 0 .5-.5V2zm5 12V9.5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0-.5.5V14z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M2.5 1h9.3l3.2 3.2v9.3a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 1 13.5v-11A1.5 1.5 0 0 1 2.5 1m0 1a.5.5 0 0 0-.5.5v11a.5.5 0 0 0 .5.5H4V9.5A1.5 1.5 0 0 1 5.5 8h5A1.5 1.5 0 0 1 12 9.5V14h1.5a.5.5 0 0 0 .5-.5V4.6L11.4 2H11v2.5A1.5 1.5 0 0 1 9.5 6h-3A1.5 1.5 0 0 1 5 4.5V2zM6 2v2.5a.5.5 0 0 0 .5.5h3a.5.5 0 0 0 .5-.5V2zm5 12V9.5a.5.5 0 0 0-.5-.5h-5a.5.5 0 0 0-.5.5V14z'/%3E%3C/svg%3E");
+}
+
 /* 계정 결합 (link). Bootstrap Icons(MIT) 의 `link-45deg` 다. 이 규칙이 없으면
    묶음의 `background-color` 만 남아 **꽉 찬 네모**로 그려진다. */
 .jsini-icon-link {

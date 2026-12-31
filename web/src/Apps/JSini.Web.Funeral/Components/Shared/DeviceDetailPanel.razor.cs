@@ -528,19 +528,6 @@ public partial class DeviceDetailPanel : IDisposable
         return 1;
     }
 
-    /// <summary>머리줄의 종류 고르개. 탭 밖이라 어느 탭에서든 바꿀 수 있고, 화면 표시 묶음 탭의 갈림이 이 값으로 정해진다.</summary>
-    private Task PickTypeAsync(string? code)
-    {
-        if (_form is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        _form.DeviceType = code ?? string.Empty;
-
-        return CommitInfoAsync();
-    }
-
     // ── 화면 표시 설정 ──────────────────────────────────────
 
     /// <summary>화면 표시 설정을 서버 값으로 다시 읽는다. 저장 직후 쓴다 — 「기기 정보」 탭에서 고치던 것은 건드리지 않는다.</summary>

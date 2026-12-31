@@ -2,7 +2,7 @@
 (/funeral/building/device/{id})의 본문이다. 장비 id 하나만 받아 스스로 읽고 고친다.
 유형에 맞는 속성 묶음은 앞에 두고 나머지는 뒤로 내리되 숨기지는 않는다.
 권한은 MenuPath(목록 화면)로 따진다 — 상세 화면 주소는 권한표에 없어 비워 두면 저장 단추가 통째로 사라진다.
-탭은 한 단이다 — 「기기 정보」 · 화면 표시 묶음(종류마다 다르다) · 「동작」 · 「장식」 · 「편집」 · 「고인」 · 「쓰지 않는 항목」. 항목은 확정될 때마다 그 자리에서 저장한다. 종류는 탭이 아니라 머리줄에 선다 — 어느 탭에서든 보여야 하고 묶음 탭의 갈림이 이 값으로 정해진다.
+탭은 한 단이다 — 「기기 정보」 · 화면 표시 묶음(종류마다 다르다) · 「동작」 · 「장식」 · 「편집」 · 「고인」 · 「쓰지 않는 항목」. 항목은 확정될 때마다 그 자리에서 저장한다. 종류는 「기기 정보」 탭에서 고르고 머리줄에는 이름만 선다 — 묶음 탭의 갈림이 이 값으로 정해진다.
 머리줄의 상태 등은 DeviceStatusRelay 가 허브에서 받는 방송을 따라간다 — 목록이 이미 그렇게 하고 있어, 안 따라가면 같은 화면에서 표의 등과 머리줄의 등이 어긋난다. *@
 
 @inherits DataPage
@@ -21,19 +21,8 @@
         <DeviceRuntime Device="@device" />
         <DeviceLastSeen Device="@device" />
 
-        @* 종류는 탭 밖이다 — 어느 탭에서든 보이고, 고르는 순간 저장된다. *@
-        <PermissionView Action="MenuAction.Update" Path="@MenuPath">
-            <NotAllowed>
-                <span class="fn-devhead__type-text">@TypeName(device.DeviceType)</span>
-            </NotAllowed>
-            <ChildContent>
-                <DxComboBox CssClass="fn-devhead__type" Data="@TypeOptions"
-                            TextFieldName="@nameof(TypeOption.Name)" ValueFieldName="@nameof(TypeOption.Code)"
-                            Value="@_form?.DeviceType"
-                            ValueChanged="@((string? v) => PickTypeAsync(v))"
-                            Enabled="@(_form is not null)" />
-            </ChildContent>
-        </PermissionView>
+        @* 종류는 이름표로만 선다 — 어느 탭에서든 보이고, 바꾸는 것은 「기기 정보」 탭이다. *@
+        <span class="fn-devhead__type-text">@TypeName(device.DeviceType)</span>
 
         @if (SaveNote is { } note)
         {
@@ -47,19 +36,19 @@
         @if (_tabKey == TabInfo)
         {
             <PermissionView Action="MenuAction.Update" Path="@MenuPath">
-                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveInfoAsync" />
+                <DxButton IconCssClass="jsini-icon-save" Title="저장" aria-label="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveInfoAsync" />
             </PermissionView>
         }
         else if (IsDisplayTab)
         {
             <PermissionView Action="MenuAction.Update" Path="@MenuPath">
-                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAttributeAsync" />
+                <DxButton IconCssClass="jsini-icon-save" Title="저장" aria-label="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveAttributeAsync" />
             </PermissionView>
         }
         else if (_tabKey == TabEdit)
         {
             <PermissionView Action="MenuAction.Update" Path="@MenuPath">
-                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveEditAsync" />
+                <DxButton IconCssClass="jsini-icon-save" Title="저장" aria-label="저장" RenderStyle="ButtonRenderStyle.Success" Click="@SaveEditAsync" />
             </PermissionView>
         }
         else if (_tabKey == TabDeceased)

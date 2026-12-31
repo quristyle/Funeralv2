@@ -262,7 +262,7 @@ public sealed class RoomStatusDeviceTemperatureTests
 
         Assert.Contains($"fn-devseen {css}", html);
         Assert.Contains($"<span class=\"fn-devseen__label\">{label}</span>", html);
-        Assert.Contains($"<span class=\"fn-devseen__value\">{at.Kst("yyyy-MM-dd HH:mm:ss")}</span>", html);
+        Assert.Contains($"<span class=\"fn-devseen__value\">{at.Kst("yy-MM-dd HH:mm")}</span>", html);
     }
 
     [Fact]

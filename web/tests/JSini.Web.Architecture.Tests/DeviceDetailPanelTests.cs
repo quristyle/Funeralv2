@@ -77,19 +77,30 @@ public sealed class DeviceDetailPanelTests
     }
 
     [Fact]
-    public void 머리줄은_이름과_코드를_보이고_종류를_거기서_바꾼다()
+    public void 머리줄은_이름과_코드와_종류를_보이고_종류는_기기정보_탭에서_바꾼다()
     {
-        // 종류는 「기기 정보」 탭 밖이다 — 어느 탭에서든 보이고 고치는 순간 저장된다.
+        // 머리줄에는 종류 이름만 선다 — 고르개는 「기기 정보」 탭(DeviceInfoForm)에 있고 고르는 순간 저장된다.
         var razor = File.ReadAllText(PanelRazor);
         Assert.Contains("<h2 class=\"commcont__title\">@device.Name</h2>", razor);
         Assert.Contains("fn-devhead__code\">@device.Code", razor);
-        Assert.Contains("Data=\"@TypeOptions\"", razor);
-        Assert.Contains("PickTypeAsync(v)", razor);
-
-        // 권한이 없으면 고르개 대신 글자만 선다.
         Assert.Contains("TypeName(device.DeviceType)", razor);
+        var title = razor[razor.IndexOf("<TitleTemplate>", StringComparison.Ordinal)..razor.IndexOf("</TitleTemplate>", StringComparison.Ordinal)];
+        Assert.DoesNotContain("<DxComboBox", title);
+
+        var form = File.ReadAllText(InfoFormRazor);
+        var typeField = form[form.IndexOf("<DeviceField Label=\"종류\">", StringComparison.Ordinal)..];
+        typeField = typeField[..typeField.IndexOf("</DeviceField>", StringComparison.Ordinal)];
+        Assert.Contains("ValueChanged=\"@((string? v) => SetAsync(t => Form.DeviceType", typeField);
 
         Assert.DoesNotContain("HeaderHint", razor);
+    }
+
+    [Fact]
+    public void 머리줄의_저장은_아이콘_단추다()
+    {
+        var razor = File.ReadAllText(PanelRazor);
+        Assert.DoesNotContain("Text=\"저장\"", razor);
+        Assert.Equal(3, Regex.Matches(razor, "IconCssClass=\"jsini-icon-save\" Title=\"저장\"").Count);
     }
 
     [Fact]
@@ -598,7 +609,8 @@ public sealed class DeviceDetailPanelTests
 
         Assert.Contains("<HeaderActions>", razor);
         Assert.Contains("/funeral/building/device/{selected.Id}", razor);
-        Assert.Contains("새 탭으로 보기", razor);
+        Assert.Contains("title=\"새 탭으로 보기\"", razor);
+        Assert.Contains("jsini-icon-open-in-new", razor);
 
         // 브라우저 탭이 아니라 포털 탭이다. target 을 주면 셸 밖으로 나가 탭 줄에 서지 않는다.
         Assert.DoesNotContain("target=\"_blank\"", razor);

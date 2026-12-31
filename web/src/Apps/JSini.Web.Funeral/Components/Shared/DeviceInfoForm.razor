@@ -1,5 +1,5 @@
 @* [기기 정보 칸] — 등록 창(DeviceEditor)과 기기 관리의 「기기 정보」 탭이 같은 칸을 쓴다. 두 벌로 두면 칸 하나를 더할 때 한쪽만 고쳐진다.
-코드와 종류는 등록할 때만 여기서 받는다 — 코드는 원격 명령의 열쇠라 뒤에 바꾸면 명령이 닿지 않고, 종류는 등록한 뒤로는 상세 판 머리줄에서 바꾼다.
+코드는 등록할 때만 받는다 — 원격 명령의 열쇠라 뒤에 바꾸면 명령이 닿지 않는다. 종류는 등록한 뒤에도 여기서 바꾼다.
 건물 → 층 → 호실은 차례로 좁히고, 위를 바꾸면 아래 선택을 푼다.
 저장은 부르는 쪽이 한다. OnCommit 을 받으면 칸이 확정될 때마다 알린다 — 글칸은 포커스가 빠질 때 한 번이다(한 자마다 보내면 치는 동안 계속 나간다). *@
 
@@ -36,15 +36,14 @@ else
                        TextChanged="@((string? v) => SetAsync(t => Form.ShortName = t, v))" />
         </DeviceField>
 
-        @if (IsNew)
-        {
-            <DeviceField Label="종류">
-                <DxComboBox Data="@DeviceDetailPanel.TypeOptions"
-                            TextFieldName="@nameof(DeviceDetailPanel.TypeOption.Name)"
-                            ValueFieldName="@nameof(DeviceDetailPanel.TypeOption.Code)"
-                            @bind-Value="Form.DeviceType" />
-            </DeviceField>
-        }
+        @* 종류를 고르면 화면 표시 묶음 탭이 그 종류의 것으로 갈린다 — 등록한 뒤에도 여기서 바꾸고 그 자리에서 저장한다. *@
+        <DeviceField Label="종류">
+            <DxComboBox Data="@DeviceDetailPanel.TypeOptions"
+                        TextFieldName="@nameof(DeviceDetailPanel.TypeOption.Name)"
+                        ValueFieldName="@nameof(DeviceDetailPanel.TypeOption.Code)"
+                        Value="@Form.DeviceType"
+                        ValueChanged="@((string? v) => SetAsync(t => Form.DeviceType = t ?? string.Empty, v))" />
+        </DeviceField>
 
         @* 설치 위치는 차례로 좁히는 한 묶음이라 카드 하나로 떼어 한 줄을 다 쓴다. *@
         <div class="fn-devcard fn-devcard--wide" role="group" aria-label="설치 위치">

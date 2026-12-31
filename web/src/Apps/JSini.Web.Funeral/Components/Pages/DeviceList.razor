@@ -145,8 +145,8 @@
                        OnDeviceSaved="@OnDeviceSavedAsync">
         <HeaderActions>
             @* 같은 판을 제 주소로 연다. 브라우저 탭이 아니라 포털 탭이다 — 상세 화면이 스스로 탭을 연다(DeviceDetailPage). *@
-            <a class="fn-roomdev-link"
-               href="@($"/funeral/building/device/{selected.Id}")">새 탭으로 보기</a>
+            <a class="fn-devhead__iconlink" title="새 탭으로 보기" aria-label="새 탭으로 보기"
+               href="@($"/funeral/building/device/{selected.Id}")"><span class="jsini-icon-open-in-new" aria-hidden="true"></span></a>
         </HeaderActions>
     </DeviceDetailPanel>
 }

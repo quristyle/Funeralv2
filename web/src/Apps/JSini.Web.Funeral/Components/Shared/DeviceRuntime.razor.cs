@@ -65,12 +65,38 @@ public partial class DeviceRuntime
         };
     }
 
+    /// <summary>
+    /// 머리줄 그림의 갈래 — <c>jsini-icon-os-{갈래}</c>. 브라우저판은 OS 보다 「브라우저」가 먼저다(같은 PC 라도 도는 길이 다르다).
+    /// 플랫폼을 안 보낸 옛 설치본은 OS 를 모르므로 「설치형 앱」, 보고가 아예 없으면 「none」.
+    /// </summary>
+    internal static string IconKind(Device? device)
+    {
+        if (device is null) return "none";
+
+        var platform = device.PlayerPlatform?.Trim().ToLowerInvariant();
+        return platform switch
+        {
+            "web" => "browser",
+            "windows" => "windows",
+            "android" => "android",
+            "linux" => "linux",
+            "macos" or "ios" => "apple",
+            null or "" => IsNativeAgent(device.PlayerAgent) ? "app"
+                : string.IsNullOrWhiteSpace(device.PlayerVersion) ? "none" : "app",
+            _ => "app",
+        };
+    }
+
+    /// <summary>그림 옆에 서는 글자 — 버전뿐이다. 프로그램 이름은 그림이 말하고 전체는 풍선 도움말에 있다.</summary>
+    internal static string? VersionText(Device? device) =>
+        string.IsNullOrWhiteSpace(device?.PlayerVersion) ? null : $"v{device.PlayerVersion.Trim().TrimStart('v', 'V')}";
+
     private static bool IsOnline(string? status) =>
         string.Equals(status, "ONLINE", StringComparison.OrdinalIgnoreCase);
 
     private string? Text => Describe(Device);
 
-    private string ValueText => Text ?? "정보 없음";
+    private string? ValueText => Text is null ? "정보 없음" : VersionText(Device);
 
     private string StateCss => Text is null ? "fn-devrt--none"
         : IsOnline(Device?.Status) ? "fn-devrt--online"

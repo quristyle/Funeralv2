@@ -1,7 +1,11 @@
-@* [실행 프로그램] — 기기 상세 판 머리줄에서 이 장비가 무엇으로 돌고 있는지(「Windows 앱 · v1.0.7」 · 「브라우저(Chrome 159 / Windows) · v1.0.7」)를 보인다.
+@* [실행 프로그램] — 기기 상세 판 머리줄에서 이 장비가 무엇으로 돌고 있는지를 그림 하나(Windows · Android · Linux · Apple · 브라우저 · 설치형 앱)와 버전으로 보인다.
+이름(「브라우저(Chrome 159 / Windows)」)은 풍선 도움말과 낭독기에 남는다.
 값은 플레이어 보고와 허브 접속 UA 로 장비 줄에 남긴 것이라, 오프라인이어도 마지막으로 돌던 모습이 흐리게 남는다. *@
 
 <span class="fn-devrt @StateCss" title="@Title" aria-label="@Title" role="status">
-    <span class="fn-devrt__label">프로그램</span>
-    <span class="fn-devrt__value">@ValueText</span>
+    <span class="fn-devrt__icon jsini-icon-os-@IconKind(Device)" aria-hidden="true"></span>
+    @if (ValueText is { } value)
+    {
+        <span class="fn-devrt__value">@value</span>
+    }
 </span>
