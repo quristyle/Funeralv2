@@ -24,9 +24,11 @@
         {
             <span class="jsini-badge">@_mappings.Count(m => m.Mapped) / @_mappings.Count</span>
 
-            <DxButton Text="전체 선택" RenderStyle="ButtonRenderStyle.Secondary"
+            <DxButton IconCssClass="jsini-icon-check-circle" RenderStyle="ButtonRenderStyle.Secondary"
+                      Title="전체 선택" aria-label="전체 선택"
                       Click="@(() => ToggleAll(true))" />
-            <DxButton Text="전체 해제" RenderStyle="ButtonRenderStyle.Secondary"
+            <DxButton IconCssClass="jsini-icon-close-circle" RenderStyle="ButtonRenderStyle.Secondary"
+                      Title="전체 해제" aria-label="전체 해제"
                       Click="@(() => ToggleAll(false))" />
         }
 
