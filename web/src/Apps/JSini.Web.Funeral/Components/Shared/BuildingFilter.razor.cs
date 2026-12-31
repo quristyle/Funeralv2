@@ -29,6 +29,12 @@ public partial class BuildingFilter
     /// <summary>조회 단추를 눌렀을 때.</summary>
     [Parameter] public EventCallback Search { get; set; }
 
+    /// <summary>건물이 여럿이어도 비운 칸(「전체」) 대신 첫 건물을 골라 둔다. 화면이 켜는 것이다 — 기본은 그대로 「전체」.</summary>
+    [Parameter] public bool SelectFirstBuilding { get; set; }
+
+    /// <summary>건물 목록을 읽고 첫 건물까지 골라 둔 뒤. 처음 조회를 여기에 걸어야 골라 둔 건물로 조회된다 — 화면의 OnInitializedAsync 에서 부르면 건물을 읽기 전이라 「전체」로 나간다.</summary>
+    [Parameter] public EventCallback Ready { get; set; }
+
     /// <summary>휴대폰에서 접혔을 때 머리줄에 더 적을 글. 건물·층·호실은 이 판이 적고, 화면이 더한 조건은 RenderFragment 라 여기서 받는다.</summary>
     [Parameter] public string? SummaryExtra { get; set; }
 
@@ -70,6 +76,13 @@ public partial class BuildingFilter
             BuildingId = _buildings[0].Id;
             await BuildingIdChanged.InvokeAsync(BuildingId);
         }
+        else if (SelectFirstBuilding && string.IsNullOrEmpty(BuildingId) && _buildings.Count > 1)
+        {
+            BuildingId = _buildings[0].Id;
+            await BuildingIdChanged.InvokeAsync(BuildingId);
+        }
+
+        await Ready.InvokeAsync();
     }
 
     /// <summary>고를 것이 하나뿐인 사용자. 콤보를 잠근다 — 비우면 빈 칸만 남는다.</summary>

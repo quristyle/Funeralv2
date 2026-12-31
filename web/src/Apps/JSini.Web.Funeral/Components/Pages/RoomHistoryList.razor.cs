@@ -23,8 +23,6 @@ public partial class RoomHistoryList
 
     private IReadOnlyList<RoomHistory> _rows = [];
 
-    protected override Task OnInitializedAsync() => ReloadAsync();
-
     private Task ReloadAsync() => LoadAsync(async () =>
     {
         _rows = await Api.GetRoomHistoriesAsync(

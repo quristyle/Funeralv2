@@ -7,7 +7,7 @@
 
 <PageTitle>호실 사용 이력 · 장례식장</PageTitle>
 
-<BuildingFilter @bind-BuildingId="_buildingId" @bind-RoomId="_roomId" ShowRoom="true" Search="@ReloadAsync" SummaryExtra="@ConditionSummary">
+<BuildingFilter @bind-BuildingId="_buildingId" @bind-RoomId="_roomId" ShowRoom="true" SelectFirstBuilding="true" Ready="@ReloadAsync" Search="@ReloadAsync" SummaryExtra="@ConditionSummary">
     <DxTextBox @bind-Text="_keyword" NullText="고인명 검색" Style="width: 180px"
                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
     <DxDateEdit @bind-Date="_from" NullText="시작일" Style="width: 150px" Mask="yyyy-MM-dd" DisplayFormat="yyyy-MM-dd" Format="yyyy-MM-dd" AllowUpDownArrowKeys="true" />
