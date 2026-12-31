@@ -120,7 +120,7 @@ public sealed class PlayerLatest
     public DateTime? PublishedAt { get; set; }
     public string? HtmlUrl { get; set; }
 
-    /// <summary>릴리스 목록 화면. 「전체 버전 보기」가 연다.</summary>
+    /// <summary>릴리스 목록 화면 주소.</summary>
     public string ReleasesUrl { get; set; } = string.Empty;
 
     public List<PlayerAsset> Assets { get; set; } = [];
