@@ -16,7 +16,7 @@
 </BuildingFilter>
 
 <CommCont>
-    <CommGrd TItem="RoomHistory" Data="@_rows" PageSize="20" CssClass="fn-thumb-grid"
+    <CommGrd TItem="RoomHistory" Data="@_rows" PageSize="20" CssClass="fn-thumb-grid" ShowCheckColumn="false"
              ExportImageColumn="thumb" ExportImageUrl="@PhotoOf">
         <Columns>
             <DxGridDataColumn FieldName="@nameof(RoomHistory.BuildingName)" Caption="건물" Width="140" />
