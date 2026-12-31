@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
+using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
 
 namespace JSini.Web.Funeral.Components.Pages;
@@ -7,6 +8,7 @@ namespace JSini.Web.Funeral.Components.Pages;
 public partial class BuildingUserMapping
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
+    [Inject] private CurrentUser Me { get; set; } = default!;
 
     /// <summary>건물-사용자 배정 대상이 되는 권한 역할 카테고리.</summary>
     public const string TargetRoleCategory = "장례식장";
@@ -70,6 +72,9 @@ public partial class BuildingUserMapping
     }
 
     private AssignAxis _axis = AssignAxis.Building;
+
+    /// <summary>모든 건물·모든 사용자를 보는 관리자인지. 서버의 건물 범위 판정(SeesAllBuildings)과 같은 두 역할이다.</summary>
+    private bool _seesAll;
     private AssignFilter _filter = AssignFilter.All;
 
     private IReadOnlyList<Building> _buildings = [];
@@ -102,7 +107,11 @@ public partial class BuildingUserMapping
     private string LeftSearchHint => ByBuilding ? "건물명 · 약칭 · 주소" : "이름 · 아이디 · 소속";
     private string LeftCountCaption => ByBuilding ? "사용자" : "건물";
     private string LeftUnit => ByBuilding ? "곳" : "명";
-    private string LeftEmptyText => ByBuilding ? "등록된 건물이 없습니다." : "장례식장 권한 역할이 부여된 사용자가 없습니다.";
+    private string LeftEmptyText => ByBuilding
+        ? (_seesAll ? "등록된 건물이 없습니다." : "관리할 수 있는 건물이 없습니다.")
+        : NoAccountText;
+
+    private string NoAccountText => _seesAll ? "사용자가 없습니다." : "장례식장 권한 역할이 부여된 사용자가 없습니다.";
 
     private string RightEmptyTitle => ByBuilding ? "배정 사용자" : "배정 건물";
     private string RightEmptyPrompt => ByBuilding ? "목록에서 건물을 고르세요." : "목록에서 사용자를 고르세요.";
@@ -125,7 +134,7 @@ public partial class BuildingUserMapping
     private string RightSearchHint => ByBuilding ? "이름 · 아이디 · 소속" : "건물명 · 약칭 · 주소";
     private string RightUnit => ByBuilding ? "명" : "곳";
     private string RightEmptyText => ByBuilding
-        ? (_accounts.Count == 0 ? "장례식장 권한 역할이 부여된 사용자가 없습니다." : "조건에 맞는 사용자가 없습니다.")
+        ? (_accounts.Count == 0 ? NoAccountText : "조건에 맞는 사용자가 없습니다.")
         : "조건에 맞는 건물이 없습니다.";
     private string OtherCountCaption => ByBuilding ? "배정 건물" : "배정 사용자";
 
@@ -165,8 +174,16 @@ public partial class BuildingUserMapping
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        var buildingsTask = Api.GetBuildingsAsync();
-        var accountsTask = Api.GetPortalAccountsAsync(TargetRoleCategory);
+        if (!Me.IsLoaded)
+        {
+            await Me.ReloadAsync();
+        }
+
+        _seesAll = Me.IsAdmin;
+
+        // 건물은 서버가 범위를 정한다(관리자는 전체, 그 밖은 배정된 건물). 사용자는 관리자만 역할 카테고리로 거르지 않는다.
+        var buildingsTask = Api.GetMyBuildingsAsync();
+        var accountsTask = Api.GetPortalAccountsAsync(_seesAll ? null : TargetRoleCategory);
         var linksTask = Api.GetBuildingUsersAsync();
 
         await Task.WhenAll(buildingsTask, accountsTask, linksTask);
@@ -182,7 +199,7 @@ public partial class BuildingUserMapping
             }
         }
 
-        _accounts = FilterEligibleAccounts(accountsTask.Result, assignedUserIds);
+        _accounts = FilterEligibleAccounts(accountsTask.Result, assignedUserIds, _seesAll ? null : TargetRoleCategory);
 
         // 화면에 보이는 건물·사용자 범위의 배정만 집계해 배정 수 배지와 체크 목록이 어긋나지 않게 한다.
         var visibleBuildings = _buildings
@@ -206,16 +223,17 @@ public partial class BuildingUserMapping
     }, "건물 또는 사용자 목록이 비어 있습니다.", "건물-사용자 배정 정보를 읽지 못했습니다");
 
     /// <summary>
-    /// 장례식장 카테고리 권한 역할을 보유한 계정 중 배정 대상 사용자만 추린다.
+    /// 배정 대상 사용자만 추린다. <paramref name="roleCategory"/> 가 있으면 그 카테고리의 권한 역할을 가진 계정만이고, null 이면(관리자) 역할과 무관하다.
     /// 활성 계정을 기본 대상으로 삼되, 이미 건물에 배정된 비활성 계정도 해제할 수 있게 남겨 둔다.
     /// </summary>
     internal static List<PortalAccount> FilterEligibleAccounts(
         IEnumerable<PortalAccount> accounts,
-        IReadOnlySet<string> assignedUserIds)
+        IReadOnlySet<string> assignedUserIds,
+        string? roleCategory = TargetRoleCategory)
     {
         return accounts
             .Where(a => !string.IsNullOrWhiteSpace(a.LoginId)
-                        && HasRoleCategory(a, TargetRoleCategory)
+                        && (roleCategory is null || HasRoleCategory(a, roleCategory))
                         && (string.Equals(a.Status, "ACTIVE", StringComparison.OrdinalIgnoreCase)
                             || assignedUserIds.Contains(a.LoginId)))
             .GroupBy(a => a.LoginId, StringComparer.Ordinal)

@@ -13,12 +13,25 @@ public static class BuildingUserEndpoints
     {
         var group = app.MapGroup("/building/user").WithTags("BuildingUsers").AddApiResponseWrapper();
 
-        // 전체 활성 건물-사용자 배정 목록
+        // 활성 건물-사용자 배정 목록. 관리자는 전체, 그 밖은 자기가 다루는 건물의 배정만이다.
         group.MapGet("/list", async (
+            UserContext? user,
             [FromServices] IBuildingUserService service,
             CancellationToken ct) =>
         {
-            return await service.GetAllAsync(ct);
+            if (user is null)
+            {
+                return Results.Unauthorized();
+            }
+
+            var all = await service.GetAllAsync(ct);
+            if (user.SeesAllBuildings)
+            {
+                return Results.Ok(all);
+            }
+
+            var scope = (await service.GetBuildingIdsInScopeAsync(user, ct)).ToHashSet(StringComparer.Ordinal);
+            return Results.Ok(all.Where(link => scope.Contains(link.BuildingId)).ToList());
         })
         .WithName("GetBuildingUsers");
 
@@ -61,6 +74,11 @@ public static class BuildingUserEndpoints
                 return Results.Unauthorized();
             }
 
+            if (!await InScopeAsync(user, [buildingId], service, ct))
+            {
+                return OutOfScope<List<BuildingUserMappingDto>>();
+            }
+
             var result = await service.SaveUsersForBuildingAsync(user.UserId, buildingId, dto.UserIds, ct);
             if (result is null)
             {
@@ -99,6 +117,12 @@ public static class BuildingUserEndpoints
                 return Results.BadRequest(ApiResponse<List<BuildingUserMappingDto>>.Fail("사용자 아이디가 비어 있습니다."));
             }
 
+            // 통째로 갈아 끼우는 길이라 범위 밖 건물의 배정까지 지운다 — 모든 건물을 보는 관리자만 쓴다.
+            if (!user.SeesAllBuildings)
+            {
+                return OutOfScope<List<BuildingUserMappingDto>>();
+            }
+
             var result = await service.SaveBuildingsForUserAsync(user.UserId, userId, dto.BuildingIds, ct);
             return Results.Ok(result);
         })
@@ -114,6 +138,14 @@ public static class BuildingUserEndpoints
             if (user is null)
             {
                 return Results.Unauthorized();
+            }
+
+            var touched = !string.IsNullOrWhiteSpace(dto.BuildingId)
+                ? new[] { dto.BuildingId! }
+                : (dto.Add ?? []).Concat(dto.Remove ?? []);
+            if (!await InScopeAsync(user, touched, service, ct))
+            {
+                return OutOfScope<BuildingUserBatchResultDto>();
             }
 
             try
@@ -132,4 +164,30 @@ public static class BuildingUserEndpoints
         })
         .WithName("ApplyBuildingUserBatch");
     }
+
+    /// <summary>건드리려는 건물이 모두 이 사람이 다루는 범위 안인가. 관리자는 언제나 참이다.</summary>
+    private static async Task<bool> InScopeAsync(
+        UserContext user, IEnumerable<string> buildingIds, IBuildingUserService service, CancellationToken ct)
+    {
+        if (user.SeesAllBuildings)
+        {
+            return true;
+        }
+
+        var wanted = buildingIds
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Select(id => id.Trim())
+            .ToList();
+        if (wanted.Count == 0)
+        {
+            return true;
+        }
+
+        var scope = (await service.GetBuildingIdsInScopeAsync(user, ct)).ToHashSet(StringComparer.Ordinal);
+        return wanted.All(scope.Contains);
+    }
+
+    private static IResult OutOfScope<T>() => Results.Json(
+        ApiResponse<T>.Fail("관리하는 건물만 배정할 수 있습니다.", "ERR_FORBIDDEN"),
+        statusCode: StatusCodes.Status403Forbidden);
 }

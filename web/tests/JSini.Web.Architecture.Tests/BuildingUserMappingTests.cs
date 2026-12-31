@@ -60,13 +60,16 @@ public sealed class BuildingUserMappingTests
     }
 
     [Fact]
-    public void 건물별_사용자_코드비하인드는_장례식장_카테고리_사용자만_조회하고_증분_저장한다()
+    public void 건물별_사용자_코드비하인드는_관리할_건물만_읽고_관리자는_모든_사용자를_본다()
     {
         var cs = File.ReadAllText(PageCodeBehindPath);
 
         Assert.Equal("장례식장", BuildingUserMapping.TargetRoleCategory);
-        Assert.Contains("Api.GetBuildingsAsync()", cs, StringComparison.Ordinal);
-        Assert.Contains("Api.GetPortalAccountsAsync(TargetRoleCategory)", cs, StringComparison.Ordinal);
+        // 건물은 서버의 「내 건물」 범위(관리자는 전체)를 따른다 — 전체 목록을 직접 읽지 않는다.
+        Assert.Contains("Api.GetMyBuildingsAsync()", cs, StringComparison.Ordinal);
+        Assert.DoesNotContain("Api.GetBuildingsAsync()", cs, StringComparison.Ordinal);
+        Assert.Contains("_seesAll = Me.IsAdmin", cs, StringComparison.Ordinal);
+        Assert.Contains("Api.GetPortalAccountsAsync(_seesAll ? null : TargetRoleCategory)", cs, StringComparison.Ordinal);
         Assert.Contains("Api.GetBuildingUsersAsync()", cs, StringComparison.Ordinal);
         Assert.Contains("Api.ApplyBuildingUsersAsync(", cs, StringComparison.Ordinal);
     }
@@ -92,6 +95,23 @@ public sealed class BuildingUserMappingTests
         var filtered = BuildingUserMapping.FilterEligibleAccounts(accounts, assigned);
 
         Assert.Equal(["f_multi", "f_active", "f_inactive_assigned"], filtered.Select(a => a.LoginId));
+    }
+
+    [Fact]
+    public void FilterEligibleAccounts는_카테고리가_없으면_역할과_무관하게_추린다()
+    {
+        var accounts = new List<PortalAccount>
+        {
+            new() { LoginId = "f_active", UserName = "나장례", Status = "ACTIVE", RoleCategories = ["장례식장"] },
+            new() { LoginId = "sys_admin", UserName = "관리자", Status = "ACTIVE", RoleCategories = ["시스템"] },
+            new() { LoginId = "no_cat", UserName = "무분류", Status = "ACTIVE", RoleCategories = [] },
+            new() { LoginId = "gone", UserName = "퇴사", Status = "INACTIVE", RoleCategories = [] },
+        };
+
+        var filtered = BuildingUserMapping.FilterEligibleAccounts(
+            accounts, new HashSet<string>(StringComparer.Ordinal), roleCategory: null);
+
+        Assert.Equal(["sys_admin", "f_active", "no_cat"], filtered.Select(a => a.LoginId));
     }
 
     [Fact]
