@@ -18,72 +18,189 @@
     </CommSchItem>
 </BuildingFilter>
 
-<div class="fn-preview">
-    @foreach (var p in _rows)
-    {
-        var dev = p.ToDevice();
-        var portrait = string.Equals(p.Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
+@* 빈소현황과 같은 짜임이다 — 건물(회사)마다 접히는 칸 하나, 그 안을 호실에 매인 장비와 그외 장비(입구 안내·키오스크)로 가른다.
+   호실 없는 장비가 호실 모형 사이에 섞이면 어느 건물의 안내판인지 이름표를 하나씩 읽어야 한다. *@
+@if (_sections.Count > 0)
+{
+    <div class="fn-board-bar" aria-label="미리보기 요약">
+        <div class="fn-board-bar__stats">
+            <span class="fn-board-bar__result" role="status" aria-live="polite">
+                <strong>@_rows.Count</strong>대 장비
+                <span>· 호실 <strong>@_rows.Count(p => IsRoomDevice(p))</strong>대</span>
+                <span>· 그외 <strong>@_rows.Count(p => !IsRoomDevice(p))</strong>대</span>
+                @if (_sections.Count > 1)
+                {
+                    <span>· @(_sections.Count)개 건물</span>
+                }
+            </span>
+        </div>
+        @if (_sections.Count > 1)
+        {
+            var allCollapsed = AllCollapsed;
+            <button type="button" class="fn-board-bar__fold"
+                    aria-label="@(allCollapsed ? "건물 모두 펼치기" : "건물 모두 접기")"
+                    @onclick="@(() => { if (allCollapsed) ExpandAll(); else CollapseAll(); })">
+                <span class="@(allCollapsed ? "jsini-icon-unfold" : "jsini-icon-fold")" aria-hidden="true"></span>
+                <span>@(allCollapsed ? "모두 펼치기" : "모두 접기")</span>
+            </button>
+        }
+    </div>
 
-        <figure class="fn-preview__item">
-            @* 모형을 누르면 그 장비의 상세로 간다. 브라우저 탭이 아니라 포털 탭이다 —
-               상세 화면이 스스로 탭을 연다(DeviceDetailPage). 기기 목록의 「새 탭으로 보기」와 같은 길이다.
-               권한이 없으면 링크 자체를 걷는다. 눌렀다가 막히는 것보다 낫다. *@
-            <PermissionView Action="MenuAction.View" Path="@DeviceDetailPanel.MenuPath">
-                <ChildContent>
-                    <a class="fn-preview__shot fn-preview__shot--link"
-                       href="@($"/funeral/building/device/{p.Id}")"
-                       title="@($"{p.Name} 기기 관리")">
-                        @Shot(p, portrait, dev)
-                        @* 손가락에는 마우스 올림이 없다. 늘 보이게 두되 모퉁이에 작게 앉힌다. *@
-                        <span class="fn-preview__open">기기 관리</span>
-                    </a>
-                </ChildContent>
-                <NotAllowed>
-                    <div class="fn-preview__shot">@Shot(p, portrait, dev)</div>
-                </NotAllowed>
-            </PermissionView>
+    <div class="fn-building-sections" aria-label="건물별 미리보기">
+        @for (var sectionIndex = 0; sectionIndex < _sections.Count; sectionIndex++)
+        {
+            var building = _sections[sectionIndex];
+            var buildingKey = building.Key;
+            var collapsed = _collapsed.Contains(buildingKey);
+            var panelId = $"fn-preview-panel-{sectionIndex}";
 
-            @* 장비명·코드·최근 접속도 함께 본다. 그림만 있으면 호실 없는 장비(입구 안내·키오스크)가 어느 것인지 알 수 없다.
-               종류는 딱지로 올린다 — 모형의 생김새가 종류마다 다르므로 그림과 이름을 맞춰 보는 열쇠다. *@
-            <figcaption class="fn-preview__caption">
-                <span class="fn-preview__who">@(string.IsNullOrWhiteSpace(p.RoomName) ? p.Name : p.RoomName)</span>
-                <span class="fn-preview__tags">
-                    <span class="jsini-badge jsini-badge--info">@TypeName(p.DeviceType)</span>
-                    <span class="jsini-badge @(p.IsOnline ? "jsini-badge--on" : "jsini-badge--off")">
-                        @(p.IsOnline ? "온라인" : "오프라인")
-                    </span>
-                </span>
-            </figcaption>
+            <section class="fn-building-section @(collapsed ? "is-collapsed" : "is-expanded")"
+                     @key="buildingKey"
+                     aria-label="@($"{building.Name} 미리보기")">
+                <header class="fn-building-section__head">
+                    <button type="button"
+                            class="fn-building-section__toggle"
+                            aria-expanded="@(collapsed ? "false" : "true")"
+                            aria-controls="@panelId"
+                            @onclick="@(() => Toggle(buildingKey))">
+                        <span class="fn-building-section__title">
+                            <span class="fn-building-section__chevron jsini-icon-chevron-down" aria-hidden="true"></span>
+                            <span class="fn-building-section__icon jsini-icon-home" aria-hidden="true"></span>
+                            <span class="fn-building-section__name">@building.Name</span>
+                        </span>
+                        <span class="fn-building-section__stats" aria-label="@($"{building.Name} 장비 요약")">
+                            <span class="fn-building-pill fn-building-pill--total">전체<b class="fn-building-pill__count">@building.TotalCount</b></span>
+                            <span class="fn-building-pill fn-building-pill--in-use">호실<b class="fn-building-pill__count">@building.Rooms.Count</b></span>
+                            @if (building.Others.Count > 0)
+                            {
+                                <span class="fn-building-pill fn-building-pill--other-device">그외 장비<b class="fn-building-pill__count">@building.Others.Count</b></span>
+                            }
+                            @if (building.OfflineCount > 0)
+                            {
+                                <span class="fn-building-pill fn-building-pill--alert">
+                                    <span class="jsini-icon-close-circle" aria-hidden="true"></span>
+                                    오프라인<b class="fn-building-pill__count">@building.OfflineCount</b>
+                                </span>
+                            }
+                        </span>
+                    </button>
+                </header>
 
-            <div class="fn-preview__meta">
-                <span>@p.Name</span>
-                <span>@(p.DeviceCode ?? "코드 없음")</span>
-                <span>최근 @(p.LastConnectedAt?.Kst("MM-dd HH:mm") ?? "-")</span>
-            </div>
+                @if (!collapsed)
+                {
+                    <div id="@panelId" class="fn-building-section__body">
+                        @* 호실 장비가 없는 건물(안내판만 둔 곳)은 빈 「호실별」 머리를 세우지 않는다. *@
+                        @if (building.Rooms.Count > 0)
+                        {
+                            <div class="fn-building-group fn-building-group--rooms" aria-label="@($"{building.Name} 호실별 묶음")">
+                                <div class="fn-building-group__head">
+                                    <h3 class="fn-building-group__title">
+                                        <span class="jsini-icon-home" aria-hidden="true"></span>
+                                        <span>호실별</span>
+                                        <span class="fn-building-group__count">@($"{building.Rooms.Count}대")</span>
+                                    </h3>
+                                    <span class="fn-building-group__summary">
+                                        온라인 @building.Rooms.Count(p => p.IsOnline)/@building.Rooms.Count
+                                    </span>
+                                </div>
+                                @Cards(building.Rooms)
+                            </div>
+                        }
 
-            @* 무엇이 걸려 있는지 — 안 걸린 것은 흐리게 두고 걷지 않는다. 칸이 없어지면 장비끼리 줄이 어긋난다. *@
-            <div class="fn-preview__uses">
-                <span class="fn-preview__use @(string.IsNullOrWhiteSpace(p.MusicShortName) ? "is-off" : string.Empty)"
-                      title="@(p.MusicShortName is null ? "음원 없음" : $"음원 · {p.MusicShortName}")">
-                    <span class="jsini-icon-music" aria-hidden="true"></span>
-                    <span>@(p.MusicShortName ?? "음원 없음")</span>
-                </span>
-                <span class="fn-preview__use @(string.IsNullOrWhiteSpace(p.VideoShortName) ? "is-off" : string.Empty)"
-                      title="@(p.VideoShortName is null ? "영상 없음" : $"영상 · {p.VideoShortName}")">
-                    <span class="jsini-icon-video" aria-hidden="true"></span>
-                    <span>@(p.VideoShortName ?? "영상 없음")</span>
-                </span>
-                <span class="fn-preview__use @(HasPhoto(p) ? string.Empty : "is-off")"
-                      title="@(HasPhoto(p) ? "영정사진 있음" : "영정사진 없음")">
-                    <span class="jsini-icon-image" aria-hidden="true"></span>
-                    <span>@(HasPhoto(p) ? "사진" : "사진 없음")</span>
-                </span>
-            </div>
-        </figure>
-    }
-</div>
+                        @if (building.Others.Count > 0)
+                        {
+                            <div class="fn-building-group @(building.Rooms.Count > 0 ? "fn-building-group--other" : string.Empty)"
+                                 aria-label="@($"{building.Name} 그외 장비 묶음")">
+                                <div class="fn-building-group__head">
+                                    <h3 class="fn-building-group__title">
+                                        <span class="jsini-icon-image" aria-hidden="true"></span>
+                                        <span>그외 장비</span>
+                                        <span class="fn-building-group__count">@($"{building.Others.Count}대")</span>
+                                    </h3>
+                                    <span class="fn-building-group__summary">
+                                        온라인 @building.Others.Count(p => p.IsOnline)/@building.Others.Count
+                                    </span>
+                                </div>
+                                @Cards(building.Others)
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        }
+    </div>
+}
 
 @code {
+    /// <summary>장비 카드 묶음. 호실별·그외 장비가 같은 카드를 쓴다.</summary>
+    private RenderFragment Cards(IReadOnlyList<DevicePreview> rows) => __builder =>
+    {
+        <div class="fn-preview">
+            @foreach (var p in rows)
+            {
+                var dev = p.ToDevice();
+                var portrait = string.Equals(p.Attribute?.DisplayOrientation, "PORTRAIT", StringComparison.OrdinalIgnoreCase);
+
+                <figure class="fn-preview__item">
+                    @* 모형을 누르면 그 장비의 상세로 간다. 브라우저 탭이 아니라 포털 탭이다 —
+                       상세 화면이 스스로 탭을 연다(DeviceDetailPage). 기기 목록의 「새 탭으로 보기」와 같은 길이다.
+                       권한이 없으면 링크 자체를 걷는다. 눌렀다가 막히는 것보다 낫다. *@
+                    <PermissionView Action="MenuAction.View" Path="@DeviceDetailPanel.MenuPath">
+                        <ChildContent>
+                            <a class="fn-preview__shot fn-preview__shot--link"
+                               href="@($"/funeral/building/device/{p.Id}")"
+                               title="@($"{p.Name} 기기 관리")">
+                                @Shot(p, portrait, dev)
+                                @* 손가락에는 마우스 올림이 없다. 늘 보이게 두되 모퉁이에 작게 앉힌다. *@
+                                <span class="fn-preview__open">기기 관리</span>
+                            </a>
+                        </ChildContent>
+                        <NotAllowed>
+                            <div class="fn-preview__shot">@Shot(p, portrait, dev)</div>
+                        </NotAllowed>
+                    </PermissionView>
+
+                    @* 장비명·코드·최근 접속도 함께 본다. 그림만 있으면 호실 없는 장비(입구 안내·키오스크)가 어느 것인지 알 수 없다.
+                       종류는 딱지로 올린다 — 모형의 생김새가 종류마다 다르므로 그림과 이름을 맞춰 보는 열쇠다. *@
+                    <figcaption class="fn-preview__caption">
+                        <span class="fn-preview__who">@(string.IsNullOrWhiteSpace(p.RoomName) ? p.Name : p.RoomName)</span>
+                        <span class="fn-preview__tags">
+                            <span class="jsini-badge jsini-badge--info">@TypeName(p.DeviceType)</span>
+                            <span class="jsini-badge @(p.IsOnline ? "jsini-badge--on" : "jsini-badge--off")">
+                                @(p.IsOnline ? "온라인" : "오프라인")
+                            </span>
+                        </span>
+                    </figcaption>
+
+                    <div class="fn-preview__meta">
+                        <span>@p.Name</span>
+                        <span>@(p.DeviceCode ?? "코드 없음")</span>
+                        <span>최근 @(p.LastConnectedAt?.Kst("MM-dd HH:mm") ?? "-")</span>
+                    </div>
+
+                    @* 무엇이 걸려 있는지 — 안 걸린 것은 흐리게 두고 걷지 않는다. 칸이 없어지면 장비끼리 줄이 어긋난다. *@
+                    <div class="fn-preview__uses">
+                        <span class="fn-preview__use @(string.IsNullOrWhiteSpace(p.MusicShortName) ? "is-off" : string.Empty)"
+                              title="@(p.MusicShortName is null ? "음원 없음" : $"음원 · {p.MusicShortName}")">
+                            <span class="jsini-icon-music" aria-hidden="true"></span>
+                            <span>@(p.MusicShortName ?? "음원 없음")</span>
+                        </span>
+                        <span class="fn-preview__use @(string.IsNullOrWhiteSpace(p.VideoShortName) ? "is-off" : string.Empty)"
+                              title="@(p.VideoShortName is null ? "영상 없음" : $"영상 · {p.VideoShortName}")">
+                            <span class="jsini-icon-video" aria-hidden="true"></span>
+                            <span>@(p.VideoShortName ?? "영상 없음")</span>
+                        </span>
+                        <span class="fn-preview__use @(HasPhoto(p) ? string.Empty : "is-off")"
+                              title="@(HasPhoto(p) ? "영정사진 있음" : "영정사진 없음")">
+                            <span class="jsini-icon-image" aria-hidden="true"></span>
+                            <span>@(HasPhoto(p) ? "사진" : "사진 없음")</span>
+                        </span>
+                    </div>
+                </figure>
+            }
+        </div>
+    };
+
     /// <summary>모형 알맹이. 1920×1080(세로는 1080×1920) 그대로 그리고 카드 폭에 맞춰 통째로 줄인다 —
     /// 치수를 다시 재지 않으므로 편집 탭에서 맞춘 자리가 여기서도 그 비율 그대로 선다.</summary>
     private RenderFragment Shot(DevicePreview p, bool portrait, Device dev) => __builder =>
