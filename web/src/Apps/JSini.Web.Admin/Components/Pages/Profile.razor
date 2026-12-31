@@ -138,883 +138,898 @@
                         ActiveTabIndexChanged="@OnTabIndexChanged"
                         class="ad-profile__tabs">
 
-                    @* ── 기본 설정 ─────────────────────────── *@
+                    @* ── 기본 설정 ───────────────────────────
+                       고칠 수 있는 것만 둔다. 역할은 「계정 정보」가 보여 준다 — 같은 딱지가 두 탭에 서면 어느 쪽이 고치는 자리인지 흐려진다. *@
                     <DxTabPage Text="@TabText(Tab.Basic)">
-                        <DxFormLayout CssClass="ad-editform">
-                            <DxFormLayoutItem Caption="이름" ColSpanMd="6">
-                                <DxTextBox @bind-Text="_edit.RealName" />
-                            </DxFormLayoutItem>
+                        <div class="ad-pf-pane">
+                            <DxFormLayout CssClass="ad-editform ad-pf-form">
 
-                            @* 로그인 아이디는 바꾸는 길을 두지 않는다 — 즐겨찾기·권한·감사 기록이 가리키는 대상이 흔들린다. *@
-                            <DxFormLayoutItem Caption="사용자명" ColSpanMd="6">
-                                @* 딱지가 줄지 않아야 한다 — 좁은 화면에서 글상자와 폭을 나눠 가지면 딱지가 먼저 찌그러진다. *@
-                                <div class="ad-fieldrow">
-                                    <DxTextBox Text="@(_info.Username ?? _info.UserId)" ReadOnly="true" />
-                                    @if (_info.IsSocialMerged)
-                                    {
-                                        <span class="jsini-badge jsini-badge--info ad-fieldrow__tag" title="@($"소셜 가입신청 결합 계정 ({_info.SocialProviderText})")">소셜결합</span>
-                                    }
-                                    else if (_info.IsSocialLinked)
-                                    {
-                                        <span class="jsini-badge jsini-badge--muted ad-fieldrow__tag" title="@($"소셜 연동 계정 ({_info.SocialProviderText})")">소셜연동</span>
-                                    }
-                                </div>
-                            </DxFormLayoutItem>
+                                <DxFormLayoutGroup Caption="기본 정보" ColSpanMd="12">
+                                    <DxFormLayoutItem Caption="이름" ColSpanMd="6">
+                                        <DxTextBox @bind-Text="_edit.RealName" />
+                                    </DxFormLayoutItem>
 
-                            @* ── 이메일 (인증 필수) ── *@
-                            <DxFormLayoutItem Caption="이메일" ColSpanMd="12">
-                                @* 생김새는 전부 admin.css 의 .ad-mailbox 다. 색은 우리 토큰(--jsini-*)으로 둔다. *@
-                                <div class="ad-mailbox">
-                                    @* 지금 등록된 주소 *@
-                                    <div class="ad-mailbox__now">
-                                        @if (!string.IsNullOrWhiteSpace(_edit.Email))
-                                        {
-                                            <div class="ad-mailbox__chip">
-                                                <span class="jsini-badge jsini-badge--info">대표</span>
-                                                @* 주소가 줄 수 있는 유일한 것이라 min-width: 0 이 여기 걸린다. 없으면 긴 주소가 딱지를 밀어낸다. *@
-                                                <span class="ad-mailbox__addr ad-desc__mono">@_edit.Email</span>
-                                                @if (_emailVerified)
+                                    @* 로그인 아이디는 바꾸는 길을 두지 않는다 — 즐겨찾기·권한·감사 기록이 가리키는 대상이 흔들린다. *@
+                                    <DxFormLayoutItem Caption="사용자명" ColSpanMd="6">
+                                        @* 딱지가 줄지 않아야 한다 — 좁은 화면에서 글상자와 폭을 나눠 가지면 딱지가 먼저 찌그러진다. *@
+                                        <div class="ad-fieldrow">
+                                            <DxTextBox Text="@(_info.Username ?? _info.UserId)" ReadOnly="true" />
+                                            @if (_info.IsSocialMerged)
+                                            {
+                                                <span class="jsini-badge jsini-badge--info ad-fieldrow__tag" title="@($"소셜 가입신청 결합 계정 ({_info.SocialProviderText})")">소셜결합</span>
+                                            }
+                                            else if (_info.IsSocialLinked)
+                                            {
+                                                <span class="jsini-badge jsini-badge--muted ad-fieldrow__tag" title="@($"소셜 연동 계정 ({_info.SocialProviderText})")">소셜연동</span>
+                                            }
+                                        </div>
+                                    </DxFormLayoutItem>
+
+                                    @* 날짜와 음력 여부는 한 값이라 한 칸에 나란히 둔다. *@
+                                    <DxFormLayoutItem Caption="생년월일" ColSpanMd="6">
+                                        <div class="ad-birth">
+                                            <DxDateEdit Date="@_birthDate"
+                                                        DateChanged="@((DateTime? d) => { _birthDate = d; })"
+                                                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                                        Mask="yyyy-MM-dd"
+                                                        DisplayFormat="yyyy-MM-dd"
+                                                        Format="yyyy-MM-dd"
+                                                        AllowUpDownArrowKeys="true"
+                                                        CssClass="ad-birth__date" />
+                                            <DxCheckBox @bind-Checked="_isLunar" CssClass="ad-birth__lunar">음력</DxCheckBox>
+                                        </div>
+                                        <p class="jsini-hint">비워 두면 생활과환경의 「생일 목록」에 나오지 않습니다.</p>
+                                    </DxFormLayoutItem>
+
+                                    @if (_info.IsSocialLinked || _info.IsSocialMerged)
+                                    {
+                                        <DxFormLayoutItem Caption="소셜 연동" ColSpanMd="6">
+                                            <div class="ad-sociallite">
+                                                @if (_info.IsSocialMerged)
                                                 {
-                                                    <span class="jsini-badge jsini-badge--success">인증완료</span>
+                                                    <span class="jsini-badge jsini-badge--info">소셜결합</span>
+                                                }
+                                                @if (_info.SocialProviders is { Count: > 0 })
+                                                {
+                                                    @foreach (var provider in _info.SocialProviders)
+                                                    {
+                                                        <span class="jsini-badge @SocialBadgeClass(provider)">@SocialProviderName(provider)</span>
+                                                    }
+                                                }
+                                            </div>
+                                        </DxFormLayoutItem>
+                                    }
+
+                                    <DxFormLayoutItem Caption="자기소개" ColSpanMd="12">
+                                        <DxMemo @bind-Text="_edit.Introduction" Rows="3" />
+                                    </DxFormLayoutItem>
+                                </DxFormLayoutGroup>
+
+                                <DxFormLayoutGroup Caption="연락처" ColSpanMd="12">
+                                    @* ── 이메일 (인증 필수) ── *@
+                                    <DxFormLayoutItem Caption="이메일" ColSpanMd="12">
+                                        @* 생김새는 전부 admin.css 의 .ad-mailbox 다. 색은 우리 토큰(--jsini-*)으로 둔다. *@
+                                        <div class="ad-mailbox">
+                                            <div class="ad-mailbox__now">
+                                                @if (!string.IsNullOrWhiteSpace(_edit.Email))
+                                                {
+                                                    <div class="ad-mailbox__chip">
+                                                        <span class="jsini-badge jsini-badge--info">대표</span>
+                                                        @* 주소가 줄 수 있는 유일한 것이라 min-width: 0 이 여기 걸린다. 없으면 긴 주소가 딱지를 밀어낸다. *@
+                                                        <span class="ad-mailbox__addr ad-desc__mono">@_edit.Email</span>
+                                                        @if (_emailVerified)
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--success">인증완료</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--muted">등록됨</span>
+                                                        }
+                                                    </div>
                                                 }
                                                 else
                                                 {
-                                                    <span class="jsini-badge jsini-badge--muted">등록됨</span>
+                                                    <span class="jsini-text-muted">등록된 이메일이 없습니다.</span>
                                                 }
-                                            </div>
-                                        }
-                                        else
-                                        {
-                                            <span class="jsini-text-muted">등록된 이메일이 없습니다.</span>
-                                        }
 
-                                        @if (!_showEmailChange)
-                                        {
-                                            <DxButton Text="이메일 변경"
-                                                      CssClass="ad-mailbox__open"
-                                                      RenderStyle="ButtonRenderStyle.Secondary"
-                                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                      Click="@ToggleEmailChange" />
-                                        }
-                                    </div>
-
-                                    @* 이메일 변경 및 인증 패널 *@
-                                    @if (_showEmailChange)
-                                    {
-                                        <div class="ad-mailbox__panel">
-                                            <div class="ad-mailbox__title">
-                                                새 이메일 인증 및 변경
-                                            </div>
-                                            <div class="ad-mailbox__line">
-                                                @* 휴대폰에서 이 칸은 한 줄을 통째로 갖는다 — min-width 를 못 박으면 360px 에서 칸이 폼보다 넓어진다. *@
-                                                <div class="ad-mailbox__input">
-                                                    <DxTextBox @bind-Text="_newEmail"
-                                                               NullText="새 이메일 주소 입력"
-                                                               ReadOnly="@_emailVerified" />
-                                                </div>
-                                                <DxButton Text="@(_emailCodeSent ? "인증번호 재발송" : "인증번호 발송")"
-                                                          RenderStyle="ButtonRenderStyle.Primary"
-                                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                          Enabled="@(!_isEmailSending && !_emailVerified)"
-                                                          Click="@SendEmailCodeAsync" />
-                                                <DxButton Text="취소"
-                                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                          Click="@CancelEmailChange" />
-                                            </div>
-
-                                            @if (_emailCodeSent && !_emailVerified)
-                                            {
-                                                <div class="ad-mailbox__line">
-                                                    <div class="ad-mailbox__code">
-                                                        <DxTextBox @bind-Text="_emailVerificationCode"
-                                                                   NullText="6자리 인증번호"
-                                                                   MaxLength="6" />
-                                                    </div>
-                                                    <DxButton Text="인증 확인"
-                                                              RenderStyle="ButtonRenderStyle.Success"
-                                                              Enabled="@(!_isEmailVerifying && !string.IsNullOrWhiteSpace(_emailVerificationCode))"
-                                                              Click="@VerifyEmailCodeAsync" />
-                                                    <span class="jsini-text-muted ad-mailbox__ttl">(유효시간 5분)</span>
-                                                </div>
-                                            }
-
-                                            @if (!string.IsNullOrWhiteSpace(_emailVerifyMessage))
-                                            {
-                                                <div class="ad-mailbox__msg @(_emailVerifySuccess ? "ad-mailbox__msg--ok" : "ad-mailbox__msg--err")">
-                                                    @_emailVerifyMessage
-                                                </div>
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            </DxFormLayoutItem>
-
-                            @* ── 전화번호 (보여지고 직접 수정 및 추가) ── *@
-                            <DxFormLayoutItem Caption="전화번호" ColSpanMd="12">
-                                @* 한 줄에 넷(딱지 · 번호 · 대표로 · 삭제). 휴대폰에서는 단추 줄을 아래로 내린다(admin.css 의 .ad-phone). *@
-                                <div class="ad-phones">
-                                    @for (var i = 0; i < _phoneEntries.Count; i++)
-                                    {
-                                        var index = i;
-                                        var item = _phoneEntries[index];
-                                        <div class="ad-phone">
-                                            @if (index == 0)
-                                            {
-                                                <span class="jsini-badge jsini-badge--info ad-phone__tag">대표</span>
-                                            }
-                                            else
-                                            {
-                                                <span class="jsini-badge jsini-badge--muted ad-phone__tag">보조</span>
-                                            }
-
-                                            <div class="ad-phone__input">
-                                                <DxTextBox @bind-Text="item.Number"
-                                                           NullText="전화번호 입력 (예: 010-1234-5678)" />
-                                            </div>
-
-                                            <div class="ad-phone__acts">
-                                                @if (index > 0)
+                                                @if (!_showEmailChange)
                                                 {
-                                                    <DxButton Text="대표로"
+                                                    <DxButton Text="이메일 변경"
+                                                              CssClass="ad-mailbox__open"
                                                               RenderStyle="ButtonRenderStyle.Secondary"
                                                               RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                              title="이 번호를 대표 번호로 설정"
-                                                              Click="@(() => SetPrimaryPhone(item))" />
+                                                              Click="@ToggleEmailChange" />
                                                 }
+                                            </div>
 
-                                                <DxButton Text="삭제"
-                                                          RenderStyle="ButtonRenderStyle.Danger"
+                                            @if (_showEmailChange)
+                                            {
+                                                <div class="ad-mailbox__panel">
+                                                    <div class="ad-mailbox__title">새 이메일 인증 및 변경</div>
+                                                    <div class="ad-mailbox__line">
+                                                        @* 휴대폰에서 이 칸은 한 줄을 통째로 갖는다 — min-width 를 못 박으면 360px 에서 칸이 폼보다 넓어진다. *@
+                                                        <div class="ad-mailbox__input">
+                                                            <DxTextBox @bind-Text="_newEmail"
+                                                                       NullText="새 이메일 주소 입력"
+                                                                       ReadOnly="@_emailVerified" />
+                                                        </div>
+                                                        <DxButton Text="@(_emailCodeSent ? "인증번호 재발송" : "인증번호 발송")"
+                                                                  RenderStyle="ButtonRenderStyle.Primary"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  Enabled="@(!_isEmailSending && !_emailVerified)"
+                                                                  Click="@SendEmailCodeAsync" />
+                                                        <DxButton Text="취소"
+                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  Click="@CancelEmailChange" />
+                                                    </div>
+
+                                                    @if (_emailCodeSent && !_emailVerified)
+                                                    {
+                                                        <div class="ad-mailbox__line">
+                                                            <div class="ad-mailbox__code">
+                                                                <DxTextBox @bind-Text="_emailVerificationCode"
+                                                                           NullText="6자리 인증번호"
+                                                                           MaxLength="6" />
+                                                            </div>
+                                                            <DxButton Text="인증 확인"
+                                                                      RenderStyle="ButtonRenderStyle.Success"
+                                                                      Enabled="@(!_isEmailVerifying && !string.IsNullOrWhiteSpace(_emailVerificationCode))"
+                                                                      Click="@VerifyEmailCodeAsync" />
+                                                            <span class="jsini-text-muted ad-mailbox__ttl">(유효시간 5분)</span>
+                                                        </div>
+                                                    }
+
+                                                    @if (!string.IsNullOrWhiteSpace(_emailVerifyMessage))
+                                                    {
+                                                        <div class="ad-mailbox__msg @(_emailVerifySuccess ? "ad-mailbox__msg--ok" : "ad-mailbox__msg--err")">
+                                                            @_emailVerifyMessage
+                                                        </div>
+                                                    }
+                                                </div>
+                                            }
+                                        </div>
+                                    </DxFormLayoutItem>
+
+                                    @* ── 전화번호 ── 한 줄에 넷(딱지 · 번호 · 대표로 · 삭제). 휴대폰에서는 단추 줄을 아래로 내린다(admin.css 의 .ad-phone). *@
+                                    <DxFormLayoutItem Caption="전화번호" ColSpanMd="12">
+                                        <div class="ad-phones">
+                                            @for (var i = 0; i < _phoneEntries.Count; i++)
+                                            {
+                                                var index = i;
+                                                var item = _phoneEntries[index];
+                                                <div class="ad-phone">
+                                                    @if (index == 0)
+                                                    {
+                                                        <span class="jsini-badge jsini-badge--info ad-phone__tag">대표</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span class="jsini-badge jsini-badge--muted ad-phone__tag">보조</span>
+                                                    }
+
+                                                    <div class="ad-phone__input">
+                                                        <DxTextBox @bind-Text="item.Number"
+                                                                   NullText="전화번호 입력 (예: 010-1234-5678)" />
+                                                    </div>
+
+                                                    <div class="ad-phone__acts">
+                                                        @if (index > 0)
+                                                        {
+                                                            <DxButton Text="대표로"
+                                                                      RenderStyle="ButtonRenderStyle.Secondary"
+                                                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                      title="이 번호를 대표 번호로 설정"
+                                                                      Click="@(() => SetPrimaryPhone(item))" />
+                                                        }
+
+                                                        <DxButton Text="삭제"
+                                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  title="전화번호 삭제"
+                                                                  Click="@(() => RemovePhoneEntry(item))" />
+                                                    </div>
+                                                </div>
+                                            }
+
+                                            <div class="ad-phones__add">
+                                                <DxButton Text="+ 전화번호 추가"
+                                                          RenderStyle="ButtonRenderStyle.Secondary"
                                                           RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                          title="전화번호 삭제"
-                                                          Click="@(() => RemovePhoneEntry(item))" />
+                                                          Click="@AddPhoneEntry" />
                                             </div>
                                         </div>
-                                    }
+                                    </DxFormLayoutItem>
+                                </DxFormLayoutGroup>
+                            </DxFormLayout>
 
-                                    <div class="ad-phones__add">
-                                        <DxButton Text="+ 전화번호 추가"
-                                                  RenderStyle="ButtonRenderStyle.Secondary"
-                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
-                                                  Click="@AddPhoneEntry" />
-                                    </div>
-                                </div>
-                            </DxFormLayoutItem>
-
-                            @if (_info.IsSocialLinked || _info.IsSocialMerged)
-                            {
-                                <DxFormLayoutItem Caption="소셜 연동" ColSpanMd="6">
-                                    <div class="ad-sociallite">
-                                        @if (_info.IsSocialMerged)
-                                        {
-                                            <span class="jsini-badge jsini-badge--info">소셜결합</span>
-                                        }
-                                        @if (_info.SocialProviders is { Count: > 0 })
-                                        {
-                                            @foreach (var provider in _info.SocialProviders)
-                                            {
-                                                <span class="jsini-badge @SocialBadgeClass(provider)">@SocialProviderName(provider)</span>
-                                            }
-                                        }
-                                    </div>
-                                </DxFormLayoutItem>
-                            }
-
-                            <DxFormLayoutItem Caption="생년월일" ColSpanMd="4">
-                                <DxDateEdit Date="@_birthDate"
-                                            DateChanged="@((DateTime? d) => { _birthDate = d; })"
-                                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
-                                            Mask="yyyy-MM-dd"
-                                            DisplayFormat="yyyy-MM-dd"
-                                            Format="yyyy-MM-dd"
-                                            AllowUpDownArrowKeys="true" />
-                            </DxFormLayoutItem>
-
-                            <DxFormLayoutItem Caption="음력" ColSpanMd="2">
-                                <DxCheckBox @bind-Checked="_isLunar">음력 생일입니다</DxCheckBox>
-                            </DxFormLayoutItem>
-
-                            <DxFormLayoutItem Caption="역할" ColSpanMd="6">
-                                @* 딱지로 둔다 — DxTagBox 는 입력기라 잠가 두면 「바꿀 수 있는 값」으로 읽힌다. *@
-                                @if (_info.RoleLabels.Count > 0)
-                                {
-                                    <div class="jsini-tags">
-                                        @foreach (var role in _info.RoleLabels)
-                                        {
-                                            <span class="jsini-badge">@role</span>
-                                        }
-                                    </div>
-                                }
-                                else
-                                {
-                                    <span class="jsini-text-muted">배정된 역할이 없습니다.</span>
-                                }
-                            </DxFormLayoutItem>
-
-                            <DxFormLayoutItem Caption="자기소개" ColSpanMd="12">
-                                <DxMemo @bind-Text="_edit.Introduction" Rows="3" />
-                            </DxFormLayoutItem>
-                        </DxFormLayout>
-
-                        <div class="jsini-toolbar">
-                            <div class="jsini-toolbar__spacer"></div>
-                            <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary"
-                                      Click="@SaveBasicAsync" />
-                            <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary"
-                                      Click="@Revert" />
+                            @* 저장은 맨 오른쪽 — 앞으로 가는 단추가 끝에 선다. *@
+                            <div class="jsini-toolbar ad-pf-actions">
+                                <div class="jsini-toolbar__spacer"></div>
+                                <DxButton Text="되돌리기" RenderStyle="ButtonRenderStyle.Secondary"
+                                          RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                          Click="@Revert" />
+                                <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary"
+                                          Click="@SaveBasicAsync" />
+                            </div>
                         </div>
-
-                        <p class="jsini-hint">생년월일을 비워 두면 생활과환경의 「생일 목록」에 나오지 않습니다.</p>
                     </DxTabPage>
 
                     @* ── 계정 정보 ─────────────────────────── *@
                     <DxTabPage Text="@TabText(Tab.Account)">
-                        @if (_info.PasswordExpired)
-                        {
-                            <PageNotice Tone="NoticeTone.Error"
-                                        Text="비밀번호 사용 기간이 지났습니다. 바꾸기 전까지 다른 화면을 쓸 수 없습니다." />
-                        }
+                        <div class="ad-pf-pane">
+                            @if (_info.PasswordExpired)
+                            {
+                                <PageNotice Tone="NoticeTone.Error"
+                                            Text="비밀번호 사용 기간이 지났습니다. 바꾸기 전까지 다른 화면을 쓸 수 없습니다." />
+                            }
 
-                        @* 최근 30일 안에 실패가 있으면 알린다. *@
-                        @if (_activity is { RecentFailCount: > 0 })
-                        {
-                            <PageNotice Tone="NoticeTone.Warning" Text="@FailNotice" />
-                        }
+                            @* 최근 30일 안에 실패가 있으면 알린다. *@
+                            @if (_activity is { RecentFailCount: > 0 })
+                            {
+                                <PageNotice Tone="NoticeTone.Warning" Text="@FailNotice" />
+                            }
 
-                        @* 읽기 전용이라 입력기를 두지 않는다. *@
-                        <DxFormLayout CssClass="ad-editform">
+                            @* 읽기 전용이라 입력기를 두지 않는다. 이름은 왼쪽, 값은 오른쪽(ad-readform)이고 묶음 넷은 넓은 화면에서 두 칸으로 선다.
+                               비밀번호 변경일·만료는 「비밀번호 변경」 탭이 들고 있어 여기 두지 않는다. *@
+                            <DxFormLayout CssClass="ad-editform ad-pf-form ad-readform">
 
-                            <DxFormLayoutGroup Caption="계정" ColSpanMd="12" Decoration="FormLayoutGroupDecoration.Card">
-                                <DxFormLayoutItem Caption="가입일" ColSpanMd="12">
-                                    <span class="ad-desc__value">
-                                        @Dt(_info.CreatedAt)
-                                        @if (_activity is not null)
-                                        {
-                                            <span class="jsini-text-muted">(@(_activity.AccountAgeDays)일째)</span>
-                                        }
-                                    </span>
-                                </DxFormLayoutItem>
-
-                                <DxFormLayoutItem Caption="역할" ColSpanMd="12">
-                                    @if (_info.RoleLabels.Count > 0)
-                                    {
-                                        <div class="jsini-tags">
-                                            @foreach (var role in _info.RoleLabels)
-                                            {
-                                                <span class="jsini-badge">@role</span>
-                                            }
-                                        </div>
-                                    }
-                                    else
-                                    {
-                                        <span class="jsini-text-muted">배정된 역할이 없습니다.</span>
-                                    }
-                                </DxFormLayoutItem>
-
-                                <DxFormLayoutItem Caption="이메일" ColSpanMd="12">
-                                    @{
-                                        var emails = _info.Emails is { Count: > 0 }
-                                            ? _info.Emails.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
-                                            : (!string.IsNullOrWhiteSpace(_info.Email) ? [_info.Email] : new List<string>());
-                                    }
-                                    @if (emails.Count == 0)
-                                    {
-                                        <span class="jsini-text-muted">등록된 이메일 없음</span>
-                                    }
-                                    else
-                                    {
-                                        <div class="ad-contacts">
-                                            @for (var i = 0; i < emails.Count; i++)
-                                            {
-                                                var em = emails[i];
-                                                <div class="ad-contact">
-                                                    <span class="ad-contact__value ad-desc__mono">@em</span>
-                                                    @if (i == 0)
-                                                    {
-                                                        <span class="jsini-badge jsini-badge--info">대표</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="jsini-badge jsini-badge--muted">보조</span>
-                                                    }
-                                                </div>
-                                            }
-                                        </div>
-                                    }
-                                </DxFormLayoutItem>
-
-                                <DxFormLayoutItem Caption="연락처" ColSpanMd="12">
-                                    @{
-                                        var phones = _info.Phones is { Count: > 0 }
-                                            ? _info.Phones.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToList()
-                                            : (!string.IsNullOrWhiteSpace(_info.Phone) ? [_info.Phone] : new List<string>());
-                                    }
-                                    @if (phones.Count == 0)
-                                    {
-                                        <span class="jsini-text-muted">등록된 연락처 없음</span>
-                                    }
-                                    else
-                                    {
-                                        <div class="ad-contacts">
-                                            @for (var i = 0; i < phones.Count; i++)
-                                            {
-                                                var ph = phones[i];
-                                                <div class="ad-contact">
-                                                    <span class="ad-contact__value ad-desc__mono">@ph</span>
-                                                    @if (i == 0)
-                                                    {
-                                                        <span class="jsini-badge jsini-badge--info">대표</span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="jsini-badge jsini-badge--muted">보조</span>
-                                                    }
-                                                </div>
-                                            }
-                                        </div>
-                                    }
-                                </DxFormLayoutItem>
-
-                                @* 이관 계정만 값이 있다. 저쪽 시스템의 어느 레코드에서 왔는지다. *@
-                                @if (_info.MsaSource is { Length: > 0 } source)
-                                {
-                                    <DxFormLayoutItem Caption="이관 출처" ColSpanMd="12">
-                                        <span class="ad-desc__mono">@source</span>
-                                    </DxFormLayoutItem>
-                                }
-                            </DxFormLayoutGroup>
-
-                            @* ── 소셜 계정 결합 정보 ─────────────────── *@
-                            <DxFormLayoutGroup Caption="소셜 계정 결합" ColSpanMd="12" Decoration="FormLayoutGroupDecoration.Card">
-                                <DxFormLayoutItem Caption="소셜 상태" ColSpanMd="12">
-                                    <div class="ad-sociallite">
-                                        @if (_info.IsSocialMerged)
-                                        {
-                                            <span class="jsini-badge jsini-badge--info">소셜 가입 결합 계정</span>
-                                        }
-                                        else if (_info.IsSocialLinked)
-                                        {
-                                            <span class="jsini-badge jsini-badge--muted">소셜 로그인 연동 계정</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="jsini-text-muted">연동된 소셜 계정이 없습니다.</span>
-                                        }
-
-                                        @if (_info.SocialProviders is { Count: > 0 })
-                                        {
-                                            @foreach (var provider in _info.SocialProviders)
-                                            {
-                                                <span class="jsini-badge @SocialBadgeClass(provider)">@SocialProviderName(provider)</span>
-                                            }
-                                        }
-                                    </div>
-                                </DxFormLayoutItem>
-
-                                @if (_info.MergedSocialAccounts is { Count: > 0 })
-                                {
-                                    <DxFormLayoutItem Caption="결합 목록" ColSpanMd="12">
-                                        @* 공급자 딱지는 줄지 않고(--provider) 글은 남는 폭에서 접힌다. *@
-                                        <ul class="ad-sociallist">
-                                            @foreach (var socialAcc in _info.MergedSocialAccounts)
-                                            {
-                                                <li class="ad-sociallist__item">
-                                                    <span class="jsini-badge @SocialBadgeClass(socialAcc.Provider) ad-sociallist__provider">@SocialProviderName(socialAcc.Provider)</span>
-                                                    <div class="ad-sociallist__who">
-                                                        <div class="ad-sociallist__name">
-                                                            <span>@(string.IsNullOrWhiteSpace(socialAcc.DisplayName) ? SocialProviderName(socialAcc.Provider) : socialAcc.DisplayName)</span>
-                                                            @if (socialAcc.IsMerged)
-                                                            {
-                                                                <span class="jsini-badge jsini-badge--info">가입결합</span>
-                                                            }
-                                                            else
-                                                            {
-                                                                <span class="jsini-badge jsini-badge--muted">연동</span>
-                                                            }
-                                                        </div>
-                                                        <div class="ad-sociallist__meta">
-                                                            @if (!string.IsNullOrWhiteSpace(socialAcc.Email))
-                                                            {
-                                                                <span>@socialAcc.Email · </span>
-                                                            }
-                                                            @if (!string.IsNullOrWhiteSpace(socialAcc.MergedLoginId))
-                                                            {
-                                                                <span>신청ID: @socialAcc.MergedLoginId · </span>
-                                                            }
-                                                            <span>연동 @Dt(socialAcc.LinkedAt)</span>
-                                                            @if (socialAcc.LastLoginAt is not null)
-                                                            {
-                                                                <span> · 최근로그인 @LastUsedText(socialAcc.LastLoginAt)</span>
-                                                            }
-                                                        </div>
-                                                    </div>
-                                                </li>
-                                            }
-                                        </ul>
-                                    </DxFormLayoutItem>
-                                }
-                                else if (_socialLinks.Count > 0)
-                                {
-                                    <DxFormLayoutItem Caption="연결 목록" ColSpanMd="12">
-                                        <ul class="ad-sociallist">
-                                            @foreach (var link in _socialLinks)
-                                            {
-                                                <li class="ad-sociallist__item">
-                                                    <span class="jsini-badge @SocialBadgeClass(link.Provider) ad-sociallist__provider">@link.DisplayName</span>
-                                                    <div class="ad-sociallist__who">
-                                                        <div class="ad-sociallist__name">
-                                                            <span>@SocialWho(link)</span>
-                                                            @if (_info.IsSocialMerged)
-                                                            {
-                                                                <span class="jsini-badge jsini-badge--info">소셜결합</span>
-                                                            }
-                                                        </div>
-                                                        <div class="ad-sociallist__meta">
-                                                            연결 @Dt(link.LinkedAt) · @LastUsedText(link.LastLoginAt)
-                                                        </div>
-                                                    </div>
-                                                </li>
-                                            }
-                                        </ul>
-                                    </DxFormLayoutItem>
-                                }
-                            </DxFormLayoutGroup>
-
-                            <DxFormLayoutGroup Caption="접속" ColSpanMd="12" Decoration="FormLayoutGroupDecoration.Card">
-                                <DxFormLayoutItem Caption="최근 로그인" ColSpanMd="12">
-                                    <span class="ad-desc__value">
-                                        @Dt(_info.LastLoginAt)
-                                        <span class="ad-desc__mono jsini-text-muted">@_info.LastLoginIp</span>
-                                    </span>
-                                </DxFormLayoutItem>
-
-                                @* 지난번 접속. 낯선 시각·주소가 보이면 남이 들어온 것이다 — 지금 접속과 나란히 둔다. *@
-                                <DxFormLayoutItem Caption="이전 접속" ColSpanMd="12">
-                                    <span class="ad-desc__value">
-                                        @if (_activity?.PreviousLogin is { } prev)
-                                        {
-                                            @Dt(prev.At)
-                                            <span class="ad-desc__mono jsini-text-muted">@prev.Ip</span>
-                                            @if (prev.Device is { Length: > 0 } device)
-                                            {
-                                                <span class="jsini-text-muted">· @device</span>
-                                            }
-                                        }
-                                        else
-                                        {
-                                            <span class="jsini-text-muted">기록 없음</span>
-                                        }
-                                    </span>
-                                </DxFormLayoutItem>
-
-                                <DxFormLayoutItem Caption="로그인 횟수" ColSpanMd="12">
-                                    <span class="ad-desc__value">
-                                        @if (_activity is not null)
-                                        {
-                                            @($"{_activity.LoginCount:N0}회")
-                                            <span class="jsini-text-muted">(기록을 남기기 시작한 뒤)</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="jsini-text-muted">기록 없음</span>
-                                        }
-                                    </span>
-                                </DxFormLayoutItem>
-                            </DxFormLayoutGroup>
-
-                            <DxFormLayoutGroup Caption="비밀번호" ColSpanMd="12" Decoration="FormLayoutGroupDecoration.Card">
-                                <DxFormLayoutItem Caption="변경일" ColSpanMd="12">
-                                    <span class="ad-desc__value">@Dt(_info.PasswordChangedAt)</span>
-                                </DxFormLayoutItem>
-
-                                @* 만료 정책이 꺼져 있으면(설정 0) 남은 일수 칸 자체가 뜻이 없다. *@
-                                @if (_info.PasswordPolicyOn)
-                                {
-                                    <DxFormLayoutItem Caption="만료" ColSpanMd="12">
+                                <DxFormLayoutGroup Caption="계정" ColSpanMd="12" ColSpanLg="6">
+                                    <DxFormLayoutItem Caption="가입일" ColSpanMd="12">
                                         <span class="ad-desc__value">
-                                            <span class="jsini-badge @RemainBadge">@RemainText</span>
-                                            <span class="jsini-text-muted">
-                                                @Dt(_info.PasswordExpiresAt) 까지 (@(_info.PasswordExpiryDays)일 주기)
-                                            </span>
+                                            @Dt(_info.CreatedAt)
+                                            @if (_activity is not null)
+                                            {
+                                                <span class="jsini-text-muted">(@(_activity.AccountAgeDays)일째)</span>
+                                            }
                                         </span>
                                     </DxFormLayoutItem>
-                                }
-                            </DxFormLayoutGroup>
 
-                        </DxFormLayout>
+                                    <DxFormLayoutItem Caption="역할" ColSpanMd="12">
+                                        @* 딱지로 둔다 — DxTagBox 는 입력기라 잠가 두면 「바꿀 수 있는 값」으로 읽힌다. 역할은 사람롤에서만 바꾼다. *@
+                                        @if (_info.RoleLabels.Count > 0)
+                                        {
+                                            <div class="jsini-tags ad-desc__value">
+                                                @foreach (var role in _info.RoleLabels)
+                                                {
+                                                    <span class="jsini-badge">@role</span>
+                                                }
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="ad-desc__value jsini-text-muted">배정된 역할이 없습니다.</span>
+                                        }
+                                    </DxFormLayoutItem>
 
-                        @* CommCont 로 감싸지 않는다 — 그 판은 본문 높이를 다 먹어 위에 폼 묶음이 쌓인 탭에서 표가 잘린다. *@
-                        <h2 class="ad-section">최근 접속 기록</h2>
+                                    @* 이관 계정만 값이 있다. 저쪽 시스템의 어느 레코드에서 왔는지다. *@
+                                    @if (_info.MsaSource is { Length: > 0 } source)
+                                    {
+                                        <DxFormLayoutItem Caption="이관 출처" ColSpanMd="12">
+                                            <span class="ad-desc__value ad-desc__mono">@source</span>
+                                        </DxFormLayoutItem>
+                                    }
+                                </DxFormLayoutGroup>
 
-                        @* 휴대폰에서는 기기 칸을 접는다 — 네 칸이 620px 를 요구해 표가 가로로 구르게 된다. 시각·결과·주소는 남긴다. *@
-                        <CommGrd TItem="LoginLogDto" Data="@Recent" PageSize="10"
-                                 ShowExcelExport="false" ExportName="접속기록"
-                                 EmptyText="접속 기록이 없습니다.">
-                            <Columns>
-                                    @* 그리드는 시간대를 옮겨 주지 않으므로 At 대신 AtLocal 을 건다 — 그대로 걸면 아홉 시간 뒤처져 보인다. *@
-                                    <DxGridDataColumn FieldName="@nameof(LoginLogDto.AtLocal)" Caption="시각"
-                                                      Width="@(_isPhone ? null : "160")"
-                                                      DisplayFormat="@(_isPhone ? "MM-dd HH:mm" : "yyyy-MM-dd HH:mm")" />
-                                    <DxGridDataColumn FieldName="@nameof(LoginLogDto.ResultLabel)" Caption="결과"
-                                                      Width="@(_isPhone ? null : "120")" />
-                                    <DxGridDataColumn FieldName="@nameof(LoginLogDto.Ip)" Caption="접속 IP"
-                                                      Width="@(_isPhone ? null : "140")" />
+                                <DxFormLayoutGroup Caption="접속" ColSpanMd="12" ColSpanLg="6">
+                                    <DxFormLayoutItem Caption="최근 로그인" ColSpanMd="12">
+                                        <span class="ad-desc__value">
+                                            @Dt(_info.LastLoginAt)
+                                            <span class="ad-desc__mono jsini-text-muted">@_info.LastLoginIp</span>
+                                        </span>
+                                    </DxFormLayoutItem>
 
-                                    @* 줄인 이름을 보여 주고 원문은 얹어 본다 — 원문(UserAgent)은
-                                       길어서 그대로 두면 표가 무너진다. *@
-                                    <DxGridDataColumn FieldName="@nameof(LoginLogDto.DeviceLabel)" Caption="기기"
-                                                      MinWidth="200" Visible="@(!_isPhone)"
-                                                      TextAlignment="GridTextAlignment.Left">
-                                        <CellDisplayTemplate>
-                                            @{
-                                                var row = (LoginLogDto)context.DataItem;
+                                    @* 지난번 접속. 낯선 시각·주소가 보이면 남이 들어온 것이다 — 지금 접속과 나란히 둔다. *@
+                                    <DxFormLayoutItem Caption="이전 접속" ColSpanMd="12">
+                                        <span class="ad-desc__value">
+                                            @if (_activity?.PreviousLogin is { } prev)
+                                            {
+                                                @Dt(prev.At)
+                                                <span class="ad-desc__mono jsini-text-muted">@prev.Ip</span>
+                                                @if (prev.Device is { Length: > 0 } device)
+                                                {
+                                                    <span class="jsini-text-muted">· @device</span>
+                                                }
                                             }
-                                            <span title="@row.UserAgent">@row.DeviceLabel</span>
-                                        </CellDisplayTemplate>
-                                    </DxGridDataColumn>
-                            </Columns>
-                        </CommGrd>
+                                            else
+                                            {
+                                                <span class="jsini-text-muted">기록 없음</span>
+                                            }
+                                        </span>
+                                    </DxFormLayoutItem>
 
+                                    <DxFormLayoutItem Caption="로그인 횟수" ColSpanMd="12">
+                                        <span class="ad-desc__value">
+                                            @if (_activity is not null)
+                                            {
+                                                @($"{_activity.LoginCount:N0}회")
+                                                <span class="jsini-text-muted">(기록을 남기기 시작한 뒤)</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="jsini-text-muted">기록 없음</span>
+                                            }
+                                        </span>
+                                    </DxFormLayoutItem>
+                                </DxFormLayoutGroup>
+
+                                <DxFormLayoutGroup Caption="연락처" ColSpanMd="12" ColSpanLg="6">
+                                    <DxFormLayoutItem Caption="이메일" ColSpanMd="12">
+                                        @{
+                                            var emails = _info.Emails is { Count: > 0 }
+                                                ? _info.Emails.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct(StringComparer.OrdinalIgnoreCase).ToList()
+                                                : (!string.IsNullOrWhiteSpace(_info.Email) ? [_info.Email] : new List<string>());
+                                        }
+                                        @if (emails.Count == 0)
+                                        {
+                                            <span class="ad-desc__value jsini-text-muted">등록된 이메일 없음</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="ad-contacts">
+                                                @for (var i = 0; i < emails.Count; i++)
+                                                {
+                                                    var em = emails[i];
+                                                    <div class="ad-contact">
+                                                        @if (i == 0)
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--info">대표</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--muted">보조</span>
+                                                        }
+                                                        <span class="ad-contact__value ad-desc__mono">@em</span>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </DxFormLayoutItem>
+
+                                    <DxFormLayoutItem Caption="전화번호" ColSpanMd="12">
+                                        @{
+                                            var phones = _info.Phones is { Count: > 0 }
+                                                ? _info.Phones.Where(p => !string.IsNullOrWhiteSpace(p)).Distinct().ToList()
+                                                : (!string.IsNullOrWhiteSpace(_info.Phone) ? [_info.Phone] : new List<string>());
+                                        }
+                                        @if (phones.Count == 0)
+                                        {
+                                            <span class="ad-desc__value jsini-text-muted">등록된 연락처 없음</span>
+                                        }
+                                        else
+                                        {
+                                            <div class="ad-contacts">
+                                                @for (var i = 0; i < phones.Count; i++)
+                                                {
+                                                    var ph = phones[i];
+                                                    <div class="ad-contact">
+                                                        @if (i == 0)
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--info">대표</span>
+                                                        }
+                                                        else
+                                                        {
+                                                            <span class="jsini-badge jsini-badge--muted">보조</span>
+                                                        }
+                                                        <span class="ad-contact__value ad-desc__mono">@ph</span>
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </DxFormLayoutItem>
+                                </DxFormLayoutGroup>
+
+                                @* ── 소셜 계정 결합 정보 ─────────────────── *@
+                                <DxFormLayoutGroup Caption="소셜 계정 결합" ColSpanMd="12" ColSpanLg="6">
+                                    <DxFormLayoutItem Caption="소셜 상태" ColSpanMd="12">
+                                        <div class="ad-sociallite">
+                                            @if (_info.IsSocialMerged)
+                                            {
+                                                <span class="jsini-badge jsini-badge--info">소셜 가입 결합 계정</span>
+                                            }
+                                            else if (_info.IsSocialLinked)
+                                            {
+                                                <span class="jsini-badge jsini-badge--muted">소셜 로그인 연동 계정</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="jsini-text-muted">연동된 소셜 계정이 없습니다.</span>
+                                            }
+
+                                            @if (_info.SocialProviders is { Count: > 0 })
+                                            {
+                                                @foreach (var provider in _info.SocialProviders)
+                                                {
+                                                    <span class="jsini-badge @SocialBadgeClass(provider)">@SocialProviderName(provider)</span>
+                                                }
+                                            }
+                                        </div>
+                                    </DxFormLayoutItem>
+
+                                    @if (_info.MergedSocialAccounts is { Count: > 0 })
+                                    {
+                                        <DxFormLayoutItem Caption="결합 목록" ColSpanMd="12">
+                                            @* 공급자 딱지는 줄지 않고(--provider) 글은 남는 폭에서 접힌다. *@
+                                            <ul class="ad-sociallist">
+                                                @foreach (var socialAcc in _info.MergedSocialAccounts)
+                                                {
+                                                    <li class="ad-sociallist__item">
+                                                        <span class="jsini-badge @SocialBadgeClass(socialAcc.Provider) ad-sociallist__provider">@SocialProviderName(socialAcc.Provider)</span>
+                                                        <div class="ad-sociallist__who">
+                                                            <div class="ad-sociallist__name">
+                                                                <span>@(string.IsNullOrWhiteSpace(socialAcc.DisplayName) ? SocialProviderName(socialAcc.Provider) : socialAcc.DisplayName)</span>
+                                                                @if (socialAcc.IsMerged)
+                                                                {
+                                                                    <span class="jsini-badge jsini-badge--info">가입결합</span>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <span class="jsini-badge jsini-badge--muted">연동</span>
+                                                                }
+                                                            </div>
+                                                            <div class="ad-sociallist__meta">
+                                                                @if (!string.IsNullOrWhiteSpace(socialAcc.Email))
+                                                                {
+                                                                    <span>@socialAcc.Email · </span>
+                                                                }
+                                                                @if (!string.IsNullOrWhiteSpace(socialAcc.MergedLoginId))
+                                                                {
+                                                                    <span>신청ID: @socialAcc.MergedLoginId · </span>
+                                                                }
+                                                                <span>연동 @Dt(socialAcc.LinkedAt)</span>
+                                                                @if (socialAcc.LastLoginAt is not null)
+                                                                {
+                                                                    <span> · 최근로그인 @LastUsedText(socialAcc.LastLoginAt)</span>
+                                                                }
+                                                            </div>
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </DxFormLayoutItem>
+                                    }
+                                    else if (_socialLinks.Count > 0)
+                                    {
+                                        <DxFormLayoutItem Caption="연결 목록" ColSpanMd="12">
+                                            <ul class="ad-sociallist">
+                                                @foreach (var link in _socialLinks)
+                                                {
+                                                    <li class="ad-sociallist__item">
+                                                        <span class="jsini-badge @SocialBadgeClass(link.Provider) ad-sociallist__provider">@link.DisplayName</span>
+                                                        <div class="ad-sociallist__who">
+                                                            <div class="ad-sociallist__name">
+                                                                <span>@SocialWho(link)</span>
+                                                                @if (_info.IsSocialMerged)
+                                                                {
+                                                                    <span class="jsini-badge jsini-badge--info">소셜결합</span>
+                                                                }
+                                                            </div>
+                                                            <div class="ad-sociallist__meta">
+                                                                연결 @Dt(link.LinkedAt) · @LastUsedText(link.LastLoginAt)
+                                                            </div>
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </DxFormLayoutItem>
+                                    }
+                                </DxFormLayoutGroup>
+
+                            </DxFormLayout>
+
+                            @* CommCont 로 감싸지 않는다 — 그 판은 본문 높이를 다 먹어 위에 폼 묶음이 쌓인 탭에서 표가 잘린다. *@
+                            <div class="ad-pf-title">최근 접속 기록</div>
+
+                            @* 휴대폰에서는 기기 칸을 접는다 — 네 칸이 620px 를 요구해 표가 가로로 구르게 된다. 시각·결과·주소는 남긴다. *@
+                            <CommGrd TItem="LoginLogDto" Data="@Recent" PageSize="10"
+                                     ShowExcelExport="false" ExportName="접속기록"
+                                     EmptyText="접속 기록이 없습니다.">
+                                <Columns>
+                                        @* 그리드는 시간대를 옮겨 주지 않으므로 At 대신 AtLocal 을 건다 — 그대로 걸면 아홉 시간 뒤처져 보인다. *@
+                                        <DxGridDataColumn FieldName="@nameof(LoginLogDto.AtLocal)" Caption="시각"
+                                                          Width="@(_isPhone ? null : "160")"
+                                                          DisplayFormat="@(_isPhone ? "MM-dd HH:mm" : "yyyy-MM-dd HH:mm")" />
+                                        <DxGridDataColumn FieldName="@nameof(LoginLogDto.ResultLabel)" Caption="결과"
+                                                          Width="@(_isPhone ? null : "120")" />
+                                        <DxGridDataColumn FieldName="@nameof(LoginLogDto.Ip)" Caption="접속 IP"
+                                                          Width="@(_isPhone ? null : "140")" />
+
+                                        @* 줄인 이름을 보여 주고 원문은 얹어 본다 — 원문(UserAgent)은
+                                           길어서 그대로 두면 표가 무너진다. *@
+                                        <DxGridDataColumn FieldName="@nameof(LoginLogDto.DeviceLabel)" Caption="기기"
+                                                          MinWidth="200" Visible="@(!_isPhone)"
+                                                          TextAlignment="GridTextAlignment.Left">
+                                            <CellDisplayTemplate>
+                                                @{
+                                                    var row = (LoginLogDto)context.DataItem;
+                                                }
+                                                <span title="@row.UserAgent">@row.DeviceLabel</span>
+                                            </CellDisplayTemplate>
+                                        </DxGridDataColumn>
+                                </Columns>
+                            </CommGrd>
+
+                        </div>
                     </DxTabPage>
 
                     @* ── 고정탭 관리 ───────────────────────── *@
                     <DxTabPage Text="@TabText(Tab.FixedTabs)">
+                        <div class="ad-pf-pane">
+                            <div class="ad-pin">
 
-                        <div class="ad-pin">
+                                @* 고정된 메뉴. 순서가 뜻을 가지므로 검색 칸을 두지 않는다 — 걸러 놓고 ↑·↓ 를 누르면 화면에 안 보이는 이웃과 자리를
+                                   바꾸게 되어 무엇이 일어났는지 알 수 없다. *@
+                                <section class="ad-pin__pane">
+                                    <div class="ad-pin__head">
+                                        <span class="ad-pin__title">고정된 메뉴</span>
+                                        <span class="jsini-badge jsini-badge--muted">@Pinned.Count 개</span>
+                                    </div>
 
-                            @* 고정된 메뉴. 순서가 뜻을 가지므로 검색 칸을 두지 않는다 —
-                               걸러 놓고 ↑·↓ 를 누르면 화면에 안 보이는 이웃과 자리를
-                               바꾸게 되어 무엇이 일어났는지 알 수 없다. *@
-                            <div class="ad-pin__pane">
-                                <div class="ad-pin__head">
-                                    <span class="ad-pin__title">고정된 메뉴</span>
-                                    <span class="jsini-text-muted">@Pinned.Count 개</span>
-                                </div>
+                                    <DxListBox TData="MenuFavorite" TValue="MenuFavorite"
+                                               Data="@Pinned"
+                                               Values="@_pickedPinsSource"
+                                               ValuesChanged="@((IEnumerable<MenuFavorite> v) => PickPins(v))"
+                                               TextFieldName="@nameof(MenuFavorite.Label)"
+                                               SelectionMode="ListBoxSelectionMode.Multiple"
+                                               ShowCheckboxes="true"
+                                               CssClass="ad-pin__list">
+                                        <EmptyDataAreaTemplate>
+                                            고정된 메뉴가 없습니다.
+                                        </EmptyDataAreaTemplate>
+                                    </DxListBox>
 
-                                <DxListBox TData="MenuFavorite" TValue="MenuFavorite"
-                                           Data="@Pinned"
-                                           Values="@_pickedPinsSource"
-                                           ValuesChanged="@((IEnumerable<MenuFavorite> v) => PickPins(v))"
-                                           TextFieldName="@nameof(MenuFavorite.Label)"
-                                           SelectionMode="ListBoxSelectionMode.Multiple"
-                                           ShowCheckboxes="true"
-                                           CssClass="ad-pin__list">
-                                    <EmptyDataAreaTemplate>
-                                        고정된 메뉴가 없습니다.
-                                    </EmptyDataAreaTemplate>
-                                </DxListBox>
+                                    <div class="jsini-actions ad-pin__acts">
+                                        <DxButton Text="↑ 위로" RenderStyle="ButtonRenderStyle.Secondary"
+                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Enabled="@CanMoveUp" Click="@(() => MoveAsync(-1))" />
+                                        <DxButton Text="↓ 아래로" RenderStyle="ButtonRenderStyle.Secondary"
+                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Enabled="@CanMoveDown" Click="@(() => MoveAsync(1))" />
+                                        <DxButton Text="@(_isPinsStacked ? "해제 ↓" : "해제 →")"
+                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                  Enabled="@(_pickedPins.Count > 0)" Click="@UnpinAsync" />
+                                    </div>
+                                </section>
 
-                                <div class="jsini-actions">
-                                    <DxButton Text="↑ 위로" RenderStyle="ButtonRenderStyle.Secondary"
-                                              Enabled="@CanMoveUp" Click="@(() => MoveAsync(-1))" />
-                                    <DxButton Text="↓ 아래로" RenderStyle="ButtonRenderStyle.Secondary"
-                                              Enabled="@CanMoveDown" Click="@(() => MoveAsync(1))" />
-                                    <DxButton Text="@(_isPinsStacked ? "해제 ↓" : "해제 →")"
-                                              RenderStyle="ButtonRenderStyle.Secondary"
-                                              Enabled="@(_pickedPins.Count > 0)" Click="@UnpinAsync" />
-                                </div>
+                                @* 고정되지 않은 메뉴. 138건이라 **검색 칸이 있어야 쓸 수 있다.** *@
+                                <section class="ad-pin__pane">
+                                    <div class="ad-pin__head">
+                                        <span class="ad-pin__title">고정되지 않은 메뉴</span>
+                                        <span class="jsini-badge jsini-badge--muted">@Unpinned.Count 개</span>
+                                    </div>
+
+                                    <DxListBox TData="MenuNode" TValue="MenuNode"
+                                               Data="@Unpinned"
+                                               Values="@_pickedMenusSource"
+                                               ValuesChanged="@((IEnumerable<MenuNode> v) => PickMenus(v))"
+                                               TextFieldName="@nameof(MenuNode.Title)"
+                                               SelectionMode="ListBoxSelectionMode.Multiple"
+                                               ShowCheckboxes="true"
+                                               ShowSearchBox="true"
+                                               SearchBoxNullText="메뉴 찾기"
+                                               CssClass="ad-pin__list">
+                                        <EmptyDataAreaTemplate>
+                                            모든 메뉴가 고정되어 있습니다.
+                                        </EmptyDataAreaTemplate>
+                                    </DxListBox>
+
+                                    <div class="jsini-actions ad-pin__acts">
+                                        <DxButton Text="@(_isPinsStacked ? "↑ 고정" : "← 고정")"
+                                                  RenderStyle="ButtonRenderStyle.Primary"
+                                                  Enabled="@(_pickedMenus.Count > 0)" Click="@PinAsync" />
+                                    </div>
+                                </section>
                             </div>
 
-                            @* 고정되지 않은 메뉴. 138건이라 **검색 칸이 있어야 쓸 수 있다.** *@
-                            <div class="ad-pin__pane">
-                                <div class="ad-pin__head">
-                                    <span class="ad-pin__title">고정되지 않은 메뉴</span>
-                                    <span class="jsini-text-muted">@Unpinned.Count 개</span>
-                                </div>
-
-                                <DxListBox TData="MenuNode" TValue="MenuNode"
-                                           Data="@Unpinned"
-                                           Values="@_pickedMenusSource"
-                                           ValuesChanged="@((IEnumerable<MenuNode> v) => PickMenus(v))"
-                                           TextFieldName="@nameof(MenuNode.Title)"
-                                           SelectionMode="ListBoxSelectionMode.Multiple"
-                                           ShowCheckboxes="true"
-                                           ShowSearchBox="true"
-                                           SearchBoxNullText="메뉴 찾기"
-                                           CssClass="ad-pin__list">
-                                    <EmptyDataAreaTemplate>
-                                        모든 메뉴가 고정되어 있습니다.
-                                    </EmptyDataAreaTemplate>
-                                </DxListBox>
-
-                                <div class="jsini-actions">
-                                    <DxButton Text="@(_isPinsStacked ? "↑ 고정" : "← 고정")"
-                                              RenderStyle="ButtonRenderStyle.Primary"
-                                              Enabled="@(_pickedMenus.Count > 0)" Click="@PinAsync" />
-                                </div>
-                            </div>
+                            @if (_hiddenPins > 0)
+                            {
+                                @* 담아 둔 경로가 지금 내 메뉴에 없을 수 있다 — 권한이 바뀌었거나 메뉴가 지워진 경우다. 조용히 빼면 「해제했는데도
+                                   남아 있다」로 보인다. *@
+                                <p class="jsini-hint">
+                                    담아 둔 @_hiddenPins 개는 지금 내 메뉴에 없어 위 목록에 나오지 않습니다. 사이드바에도 보이지 않습니다.
+                                </p>
+                            }
                         </div>
-
-                        @if (_hiddenPins > 0)
-                        {
-                            @* 담아 둔 경로가 지금 내 메뉴에 없을 수 있다 — 권한이 바뀌었거나
-                               메뉴가 지워진 경우다. 조용히 빼면 「해제했는데도 남아 있다」로
-                               보인다. *@
-                            <p class="jsini-hint">
-                                담아 둔 @_hiddenPins 개는 지금 내 메뉴에 없어 위 목록에 나오지
-                                않습니다. 사이드바에도 보이지 않습니다.
-                            </p>
-                        }
                     </DxTabPage>
 
-                    @* ── 보안 설정 ─────────────────────────── *@
+                    @* ── 보안 설정 ───────────────────────────
+                       묶음 셋 — 들어오는 길(비밀번호 · 지문 · 소셜), 로그인 화면이 먼저 묻는 것, 켬·끔. 줄마다 왼쪽에 이름과 지금 값, 오른쪽에 조작. *@
                     <DxTabPage Text="@TabText(Tab.Security)">
-                        <section class="ad-settings">
-                            @* 첫 줄은 켬·끔이 아니다. Vue 는 여기에 「현재 비밀번호 강도:
-                               강함」이라는 **고정된 글자**를 박아 두었는데, 서버는 강도를
-                               재지도 저장하지도 않는다 — 아무 근거 없는 글자였다. 실제로
-                               아는 값(마지막 변경일)을 보여 주고 바꾸는 길을 준다. *@
-                            <div class="ad-setting">
-                                <div>
-                                    <div class="ad-setting__name">계정 비밀번호</div>
-                                    <div class="ad-setting__desc">@PasswordSummary</div>
-                                </div>
-                                <DxButton Text="바꾸기" RenderStyle="ButtonRenderStyle.Secondary"
-                                          Click="@(() => Navigation.NavigateTo("/password/change"))" />
-                            </div>
+                        <div class="ad-pf-pane">
+                            <section>
+                                <div class="ad-pf-title">로그인 수단</div>
+                                <div class="ad-settings">
+                                    @* 서버는 비밀번호 강도를 재지도 저장하지도 않는다 — 아는 값(마지막 변경일)을 보여 주고 바꾸는 길을 준다. *@
+                                    <div class="ad-setting">
+                                        <div>
+                                            <div class="ad-setting__name">계정 비밀번호</div>
+                                            <div class="ad-setting__desc">@PasswordSummary</div>
+                                        </div>
+                                        <DxButton Text="바꾸기" RenderStyle="ButtonRenderStyle.Secondary"
+                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Click="@(() => Navigation.NavigateTo("/password/change"))" />
+                                    </div>
 
-                            @* 지문 · 얼굴로 로그인(패스키). 이 브라우저가 못 하면 단추를 잠가 까닭을 적는다 — 로그인 화면과 달리 여기는 찾아 들어온 사람이 「왜 안 되는지」를 듣는 자리다. *@
-                            <div class="ad-setting">
-                                <div>
-                                    <div class="ad-setting__name">지문 · 얼굴로 로그인</div>
-                                    <div class="ad-setting__desc">@PasskeySummary</div>
-                                </div>
-                                <DxButton Text="이 기기 등록"
-                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                          Enabled="@(_browser.Supported && !_passkeyBusy)"
-                                          Click="@RegisterPasskeyAsync" />
-                            </div>
+                                    @* 지문 · 얼굴로 로그인(패스키). 이 브라우저가 못 하면 단추를 잠가 까닭을 적는다 — 여기는 찾아 들어온 사람이 「왜 안 되는지」를 듣는 자리다. *@
+                                    <div class="ad-setting">
+                                        <div>
+                                            <div class="ad-setting__name">지문 · 얼굴로 로그인</div>
+                                            <div class="ad-setting__desc">@PasskeySummary</div>
+                                        </div>
+                                        <DxButton Text="이 기기 등록"
+                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                  Enabled="@(_browser.Supported && !_passkeyBusy)"
+                                                  Click="@RegisterPasskeyAsync" />
+                                    </div>
 
-                            @if (_passkeys.Count > 0)
-                            {
-                                @* 기기 목록. **표가 아니라 줄로 그린다** — 칸이
-                                   넷뿐이고 정렬·검색할 것이 없는데 그리드를 세우면
-                                   휴대폰에서 옆으로 구른다(이 화면의 접속 기록 표가
-                                   이미 그 문제를 겪었다). *@
-                                <ul class="ad-passkeys">
-                                    @foreach (var key in _passkeys)
+                                    @if (_passkeys.Count > 0)
                                     {
-                                        <li class="ad-passkey">
-                                            <div class="ad-passkey__who">
-                                                <div class="ad-passkey__name">
-                                                    @(string.IsNullOrWhiteSpace(key.Label) ? "이름 없는 기기" : key.Label)
-                                                </div>
-                                                <div class="ad-passkey__meta">
-                                                    @AttachmentText(key.Attachment)
-                                                    · 등록 @Dt(key.CreatedAt)
-                                                    · @LastUsedText(key.LastUsedAt)
-                                                </div>
-                                            </div>
-                                            <div class="ad-passkey__acts">
-                                                <DxButton Text="이름"
-                                                          RenderStyle="ButtonRenderStyle.Secondary"
-                                                          Click="@(() => OpenRename(key))" />
-                                                <DxButton Text="지우기"
-                                                          RenderStyle="ButtonRenderStyle.Danger"
-                                                          Click="@(() => DeletePasskeyAsync(key))" />
-                                            </div>
-                                        </li>
+                                        @* 기기 목록. 표가 아니라 줄로 그린다 — 칸이 넷뿐이고 정렬·검색할 것이 없는데 그리드를 세우면 휴대폰에서 옆으로 구른다. *@
+                                        <ul class="ad-passkeys">
+                                            @foreach (var key in _passkeys)
+                                            {
+                                                <li class="ad-passkey">
+                                                    <div class="ad-passkey__who">
+                                                        <div class="ad-passkey__name">
+                                                            @(string.IsNullOrWhiteSpace(key.Label) ? "이름 없는 기기" : key.Label)
+                                                        </div>
+                                                        <div class="ad-passkey__meta">
+                                                            @AttachmentText(key.Attachment)
+                                                            · 등록 @Dt(key.CreatedAt)
+                                                            · @LastUsedText(key.LastUsedAt)
+                                                        </div>
+                                                    </div>
+                                                    <div class="ad-passkey__acts">
+                                                        <DxButton Text="이름"
+                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  Click="@(() => OpenRename(key))" />
+                                                        <DxButton Text="지우기"
+                                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  Click="@(() => DeletePasskeyAsync(key))" />
+                                                    </div>
+                                                </li>
+                                            }
+                                        </ul>
                                     }
-                                </ul>
-                            }
 
-                            @* 연결된 소셜 계정. 붙여 두면 로그인 화면의 그 단추로 아이디 없이 들어온다. 이 자리가 없으면 이미 계정이 있는 사람이 소셜로 들어와 승인 대기 계정이 새로 생기므로, 「이미 들어와 있는 내가 붙인다」가 정상 경로다. 붙이기는 공급자에 다녀오는 이동이다(SocialLoginFlow). *@
-                            @if (_socialProviders.Count > 0)
-                            {
-                                <div class="ad-setting">
-                                    <div>
-                                        <div class="ad-setting__name">소셜 계정으로 로그인</div>
-                                        <div class="ad-setting__desc">@SocialSummary</div>
-                                    </div>
-                                </div>
+                                    @* 연결된 소셜 계정. 이 자리가 없으면 이미 계정이 있는 사람이 소셜로 들어와 승인 대기 계정이 새로 생기므로, 「이미 들어와 있는 내가 붙인다」가
+                                       정상 경로다. 붙이기는 공급자에 다녀오는 이동이다(SocialLoginFlow). *@
+                                    @if (_socialProviders.Count > 0)
+                                    {
+                                        <div class="ad-setting">
+                                            <div>
+                                                <div class="ad-setting__name">소셜 계정으로 로그인</div>
+                                                <div class="ad-setting__desc">@SocialSummary</div>
+                                            </div>
+                                        </div>
 
-                                @if (_socialLinks.Count > 0)
-                                {
-                                    @* 패스키 목록과 같은 모양이다 — 둘 다 「다른
-                                       길로 들어오는 수단」이라 나란히 읽혀야 한다. *@
-                                    <ul class="ad-passkeys">
-                                        @foreach (var link in _socialLinks)
+                                        @if (_socialLinks.Count > 0)
                                         {
-                                            <li class="ad-passkey">
-                                                <div class="ad-passkey__who">
-                                                    <div class="ad-passkey__name ad-passkey__name--tagged">
-                                                        <span>@link.DisplayName</span>
-                                                        @if (_info?.IsSocialMerged == true)
-                                                        {
-                                                            <span class="jsini-badge jsini-badge--info">소셜결합</span>
-                                                        }
-                                                    </div>
-                                                    <div class="ad-passkey__meta">
-                                                        @SocialWho(link)
-                                                        · 연결 @Dt(link.LinkedAt)
-                                                        · @LastUsedText(link.LastLoginAt)
-                                                    </div>
-                                                </div>
-                                                <div class="ad-passkey__acts">
-                                                    <DxButton Text="끊기"
-                                                              RenderStyle="ButtonRenderStyle.Danger"
-                                                              Click="@(() => UnlinkSocialAsync(link))" />
-                                                </div>
-                                            </li>
+                                            @* 패스키 목록과 같은 모양이다 — 둘 다 「다른 길로 들어오는 수단」이라 나란히 읽혀야 한다. *@
+                                            <ul class="ad-passkeys">
+                                                @foreach (var link in _socialLinks)
+                                                {
+                                                    <li class="ad-passkey">
+                                                        <div class="ad-passkey__who">
+                                                            <div class="ad-passkey__name ad-passkey__name--tagged">
+                                                                <span>@link.DisplayName</span>
+                                                                @if (_info?.IsSocialMerged == true)
+                                                                {
+                                                                    <span class="jsini-badge jsini-badge--info">소셜결합</span>
+                                                                }
+                                                            </div>
+                                                            <div class="ad-passkey__meta">
+                                                                @SocialWho(link)
+                                                                · 연결 @Dt(link.LinkedAt)
+                                                                · @LastUsedText(link.LastLoginAt)
+                                                            </div>
+                                                        </div>
+                                                        <div class="ad-passkey__acts">
+                                                            <DxButton Text="끊기"
+                                                                      RenderStyle="ButtonRenderStyle.Danger"
+                                                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                      Click="@(() => UnlinkSocialAsync(link))" />
+                                                        </div>
+                                                    </li>
+                                                }
+                                            </ul>
                                         }
-                                    </ul>
-                                }
 
-                                @if (UnlinkedProviders.Count > 0)
-                                {
-                                    <div class="ad-social-add">
-                                        @foreach (var provider in UnlinkedProviders)
+                                        @if (UnlinkedProviders.Count > 0)
                                         {
-                                            <DxButton Text="@($"{provider.DisplayName} 연결")"
-                                                      RenderStyle="ButtonRenderStyle.Secondary"
-                                                      Click="@(() => StartSocialLink(provider))" />
+                                            <div class="ad-social-add">
+                                                @foreach (var provider in UnlinkedProviders)
+                                                {
+                                                    <DxButton Text="@($"{provider.DisplayName} 연결")"
+                                                              RenderStyle="ButtonRenderStyle.Secondary"
+                                                              RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                              Click="@(() => StartSocialLink(provider))" />
+                                                }
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            </section>
+
+                            <section>
+                                <div class="ad-pf-title">로그인 화면</div>
+                                <div class="ad-settings">
+                                    @* 로그인 화면이 무엇을 먼저 묻는지 정한다 — 이 기기에만 적는다(로그인 전이라 서버는 누구인지 모르고, 패스키는 기기마다 따로다). *@
+                                    <div class="ad-setting">
+                                        <div>
+                                            <div class="ad-setting__name">로그인 방식 우선순위</div>
+                                            <div class="ad-setting__desc">@AuthPrioritySummary</div>
+                                        </div>
+                                        <DxComboBox Data="@AuthPriorityOptions"
+                                                    TextFieldName="@nameof(AuthPriorityOption.Text)"
+                                                    ValueFieldName="@nameof(AuthPriorityOption.Value)"
+                                                    Value="@_browser.Priority"
+                                                    ValueChanged="@((string? v) => SetAuthPriorityAsync(v))"
+                                                    Enabled="@CanPickAuthPriority"
+                                                    CssClass="ad-setting__pick" />
+                                    </div>
+                                </div>
+                            </section>
+
+                            @if (SecurityRows.Count > 0)
+                            {
+                                <section>
+                                    <div class="ad-pf-title">보안 옵션</div>
+                                    <div class="ad-settings">
+                                        @foreach (var row in SecurityRows)
+                                        {
+                                            <div class="ad-setting">
+                                                <div>
+                                                    <div class="ad-setting__name">@row.Name</div>
+                                                </div>
+                                                @* `DxSwitch` 는 DevExpress 에 없다. 켬·끔은 이것뿐이다. *@
+                                                <DxCheckBox Checked="@row.Value"
+                                                            CheckedChanged="@((bool v) => ToggleSettingAsync(row.Field, v))" />
+                                            </div>
                                         }
                                     </div>
-                                }
+                                    <p class="jsini-hint">위 켬·끔은 계정에 기록만 됩니다. 2차 인증은 아직 연결되지 않았습니다.</p>
+                                </section>
                             }
-
-                            @* 로그인 방식 우선순위. 로그인 화면이 무엇을 먼저 묻는지 정한다 — 이 기기에만 적는다(로그인 전이라 서버는 누구인지 모르고, 패스키는 기기마다 따로다). *@
-                            <div class="ad-setting">
-                                <div>
-                                    <div class="ad-setting__name">로그인 방식 우선순위</div>
-                                    <div class="ad-setting__desc">@AuthPrioritySummary</div>
-                                </div>
-                                <DxComboBox Data="@AuthPriorityOptions"
-                                            TextFieldName="@nameof(AuthPriorityOption.Text)"
-                                            ValueFieldName="@nameof(AuthPriorityOption.Value)"
-                                            Value="@_browser.Priority"
-                                            ValueChanged="@((string? v) => SetAuthPriorityAsync(v))"
-                                            Enabled="@CanPickAuthPriority"
-                                            CssClass="ad-setting__pick" />
-                            </div>
-
-                            @foreach (var row in SecurityRows)
-                            {
-                                <div class="ad-setting">
-                                    <div>
-                                        <div class="ad-setting__name">@row.Name</div>
-                                    </div>
-                                    @* `DxSwitch` 는 DevExpress 에 없다. 켬·끔은 이것뿐이다. *@
-                                    <DxCheckBox Checked="@row.Value"
-                                                CheckedChanged="@((bool v) => ToggleSettingAsync(row.Field, v))" />
-                                </div>
-                            }
-                        </section>
-
-                        <p class="jsini-hint">위 켬·끔은 계정에 기록만 됩니다. 2차 인증은 아직 연결되지 않았습니다.</p>
+                        </div>
                     </DxTabPage>
 
                     @* ── 비밀번호 변경 ─────────────────────── *@
                     <DxTabPage Text="@TabText(Tab.Password)">
-                        <PageNotice Text="@ExpiryText" Tone="@ExpiryTone" />
+                        <div class="ad-pf-pane">
+                            <PageNotice Text="@ExpiryText" Tone="@ExpiryTone" />
 
-                        <DxFormLayout CssClass="ad-editform">
-                            <DxFormLayoutItem Caption="변경일" ColSpanMd="12">
-                                <span class="ad-desc__value">@Dt(_info.PasswordChangedAt)</span>
-                            </DxFormLayoutItem>
+                            <DxFormLayout CssClass="ad-editform ad-pf-form ad-readform">
+                                <DxFormLayoutGroup Caption="비밀번호" ColSpanMd="12" ColSpanLg="6">
+                                    <DxFormLayoutItem Caption="변경일" ColSpanMd="12">
+                                        <span class="ad-desc__value">@Dt(_info.PasswordChangedAt)</span>
+                                    </DxFormLayoutItem>
 
-                            @if (_info.PasswordPolicyOn)
-                            {
-                                <DxFormLayoutItem Caption="만료" ColSpanMd="12">
-                                    <span class="ad-desc__value">
-                                        <span class="jsini-badge @RemainBadge">@RemainText</span>
-                                        <span class="jsini-text-muted">
-                                            @Dt(_info.PasswordExpiresAt) 까지 (@(_info.PasswordExpiryDays)일 주기)
-                                        </span>
-                                    </span>
-                                </DxFormLayoutItem>
-                            }
-                        </DxFormLayout>
+                                    @* 만료 정책이 꺼져 있으면(설정 0) 남은 일수 칸 자체가 뜻이 없다. *@
+                                    @if (_info.PasswordPolicyOn)
+                                    {
+                                        <DxFormLayoutItem Caption="만료" ColSpanMd="12">
+                                            <span class="ad-desc__value">
+                                                <span class="jsini-badge @RemainBadge">@RemainText</span>
+                                                <span class="jsini-text-muted">
+                                                    @Dt(_info.PasswordExpiresAt) 까지 (@(_info.PasswordExpiryDays)일 주기)
+                                                </span>
+                                            </span>
+                                        </DxFormLayoutItem>
+                                    }
+                                </DxFormLayoutGroup>
+                            </DxFormLayout>
 
-                        <div class="jsini-toolbar">
-                            <div class="jsini-toolbar__spacer"></div>
-                            <DxButton Text="비밀번호 변경 화면으로" RenderStyle="ButtonRenderStyle.Primary"
-                                      Click="@(() => Navigation.NavigateTo("/password/change"))" />
+                            <div class="jsini-toolbar ad-pf-actions">
+                                <div class="jsini-toolbar__spacer"></div>
+                                <DxButton Text="비밀번호 변경 화면으로" RenderStyle="ButtonRenderStyle.Primary"
+                                          Click="@(() => Navigation.NavigateTo("/password/change"))" />
+                            </div>
                         </div>
                     </DxTabPage>
 
                     @* ── 새 메시지 알림 ─────────────────────── *@
                     <DxTabPage Text="@TabText(Tab.Notice)">
-                        <section class="ad-settings">
-                            @foreach (var row in NoticeRows)
-                            {
-                                <div class="ad-setting">
-                                    <div>
-                                        <div class="ad-setting__name">@row.Name</div>
-                                    </div>
-                                    <DxCheckBox Checked="@row.Value"
-                                                CheckedChanged="@((bool v) => ToggleSettingAsync(row.Field, v))" />
+                        <div class="ad-pf-pane">
+                            <section>
+                                <div class="ad-pf-title">새 메시지 알림</div>
+                                <div class="ad-settings">
+                                    @foreach (var row in NoticeRows)
+                                    {
+                                        <div class="ad-setting">
+                                            <div>
+                                                <div class="ad-setting__name">@row.Name</div>
+                                            </div>
+                                            <DxCheckBox Checked="@row.Value"
+                                                        CheckedChanged="@((bool v) => ToggleSettingAsync(row.Field, v))" />
+                                        </div>
+                                    }
                                 </div>
-                            }
-                        </section>
-
+                            </section>
+                        </div>
                     </DxTabPage>
 
                     @* ── 프로필 사진 관리 ───────────────────── *@
                     <DxTabPage Text="@TabText(Tab.Avatar)">
+                        <div class="ad-pf-pane">
+                            <section>
+                                <div class="ad-pf-title">사진 올리기</div>
+                                @* DxUpload. 우리 오리진으로 올려야 인증 쿠키가 실려 셸이 게이트웨이로 넘긴다 — 게이트웨이로 바로 주면 토큰이 없어 401 이다. 올린 뒤
+                                   그룹 아이디 저장은 그 중계가 하고, 화면은 다시 읽기만 한다. *@
+                                <DxUpload Name="files"
+                                          UploadUrl="@ProfilePhotoUpload.Path"
+                                          UploadMode="UploadMode.OnButtonClick"
+                                          AllowMultiFileUpload="true"
+                                          AllowCancel="true"
+                                          MaxFileCount="@PhotoLimit"
+                                          MaxFileSize="10485760"
+                                          AcceptedFileTypes="@(new List<string> { "image/*" })"
+                                          SelectButtonText="사진 고르기"
+                                          FileUploaded="@OnPhotoUploadedAsync"
+                                          CssClass="ad-pf-upload" />
+                            </section>
 
-                        @* DxUpload. 우리 오리진으로 올려야 인증 쿠키가 실려 셸이 게이트웨이로 넘긴다 — 게이트웨이로 바로 주면 토큰이 없어 401 이다. 올린 뒤 그룹 아이디 저장은 그 중계가 하고, 화면은 다시 읽기만 한다. *@
-                        <DxUpload Name="files"
-                                  UploadUrl="@ProfilePhotoUpload.Path"
-                                  UploadMode="UploadMode.OnButtonClick"
-                                  AllowMultiFileUpload="true"
-                                  AllowCancel="true"
-                                  MaxFileCount="@PhotoLimit"
-                                  MaxFileSize="10485760"
-                                  AcceptedFileTypes="@(new List<string> { "image/*" })"
-                                  SelectButtonText="사진 고르기"
-                                  FileUploaded="@OnPhotoUploadedAsync" />
+                            <section>
+                                <div class="ad-pf-title">
+                                    올린 사진
+                                    @if (_photos.Count > 0)
+                                    {
+                                        <span class="jsini-badge jsini-badge--muted">@_photos.Count 장</span>
+                                    }
+                                </div>
 
-                        @if (_photos.Count == 0)
-                        {
-                            <p class="jsini-hint">올려 둔 사진이 없습니다.</p>
-                        }
-                        else
-                        {
-                            @* 격자 카드. DevExpress 에 이미지 갤러리가 없어 우리가 그린다. 색과 글자는 전부 --jsini-* 변수로만 만들어 테마를 따라가고, 조작 단추는 얹었을 때 뜨는 판에 모은다(손가락용으로 focus-within 도 건다). *@
-                            <ul class="ad-photos">
-                                @foreach (var photo in _photos)
+                                @if (_photos.Count == 0)
                                 {
-                                    var id = photo.Id ?? string.Empty;
-                                    var url = FileDownload.UrlFor(id, photo.OriginalName);
-                                    var isRep = photo.IsRepresentative;
-
-                                    <li class="ad-photo @(isRep ? "is-rep" : "")" @key="id">
-                                        <img class="ad-photo__img" src="@url" alt="@photo.OriginalName" />
-
-                                        @if (isRep)
-                                        {
-                                            <span class="ad-photo__rep">대표</span>
-                                        }
-
-                                        <div class="ad-photo__veil">
-                                            <span class="ad-photo__name" title="@photo.OriginalName">
-                                                @photo.OriginalName
-                                            </span>
-
-                                            @* 아이콘 단추다. 글자 셋을 나란히 두면 좁은
-                                               카드에서 줄이 넘어가 카드 키가 들쭉날쭉해진다.
-                                               무엇인지는 `Title`(얹으면 뜨는 설명)이 말한다. *@
-                                            <span class="ad-photo__acts">
-                                                <DxButton RenderStyle="ButtonRenderStyle.Link"
-                                                          IconCssClass="jsini-icon-eye" Title="크게 보기"
-                                                          Click="@(() => Preview(photo))" />
-                                                @if (!isRep)
-                                                {
-                                                    <DxButton RenderStyle="ButtonRenderStyle.Link"
-                                                              IconCssClass="jsini-icon-check" Title="대표로 지정"
-                                                              Click="@(() => SetRepresentativeAsync(photo))" />
-                                                }
-                                                <DxButton RenderStyle="ButtonRenderStyle.Link"
-                                                          IconCssClass="jsini-icon-trash" Title="삭제"
-                                                          Click="@(() => DeletePhotoAsync(photo))" />
-                                            </span>
-                                        </div>
-                                    </li>
+                                    <p class="ad-pf-empty">올려 둔 사진이 없습니다.</p>
                                 }
-                            </ul>
-                        }
+                                else
+                                {
+                                    @* 격자 카드. DevExpress 에 이미지 갤러리가 없어 우리가 그린다. 색과 글자는 전부 --jsini-* 변수로만 만들어 테마를 따라간다. *@
+                                    <ul class="ad-photos">
+                                        @foreach (var photo in _photos)
+                                        {
+                                            var id = photo.Id ?? string.Empty;
+                                            var url = FileDownload.UrlFor(id, photo.OriginalName);
+                                            var isRep = photo.IsRepresentative;
 
+                                            <li class="ad-photo @(isRep ? "is-rep" : "")" @key="id">
+                                                <img class="ad-photo__img" src="@url" alt="@photo.OriginalName" />
+
+                                                @if (isRep)
+                                                {
+                                                    <span class="ad-photo__rep">대표</span>
+                                                }
+
+                                                <div class="ad-photo__veil">
+                                                    <span class="ad-photo__name" title="@photo.OriginalName">
+                                                        @photo.OriginalName
+                                                    </span>
+
+                                                    @* 아이콘 단추다. 글자 셋을 나란히 두면 좁은 카드에서 줄이 넘어가 카드 키가 들쭉날쭉해진다. 무엇인지는 `Title` 이 말한다. *@
+                                                    <span class="ad-photo__acts">
+                                                        <DxButton RenderStyle="ButtonRenderStyle.Link"
+                                                                  IconCssClass="jsini-icon-eye" Title="크게 보기"
+                                                                  Click="@(() => Preview(photo))" />
+                                                        @if (!isRep)
+                                                        {
+                                                            <DxButton RenderStyle="ButtonRenderStyle.Link"
+                                                                      IconCssClass="jsini-icon-check" Title="대표로 지정"
+                                                                      Click="@(() => SetRepresentativeAsync(photo))" />
+                                                        }
+                                                        <DxButton RenderStyle="ButtonRenderStyle.Link"
+                                                                  IconCssClass="jsini-icon-trash" Title="삭제"
+                                                                  Click="@(() => DeletePhotoAsync(photo))" />
+                                                    </span>
+                                                </div>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </section>
+                        </div>
                     </DxTabPage>
 
                 </DxTabs>
