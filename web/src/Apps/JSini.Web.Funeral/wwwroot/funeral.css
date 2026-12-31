@@ -5827,6 +5827,192 @@ a.fn-device-card__name:focus-visible {
   }
 }
 
+/* 오른쪽 판: 「배정됨」 · 「배정 가능」 두 목록. 줄을 반대 목록으로 끌어 놓는다(assign-drag.js). 넓은 화면은 나란히, 좁으면 위아래로 쌓는다. */
+.fn-bu-dual {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0.75rem;
+  padding: 0.5rem;
+}
+
+.fn-bu-list {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.5rem;
+  background: var(--jsini-bg);
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+
+.fn-bu-list--on {
+  border-top: 3px solid var(--jsini-accent);
+}
+
+.fn-bu-list--over {
+  border-color: var(--jsini-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--jsini-accent) 25%, transparent);
+  background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-bg));
+}
+
+.fn-bu-list__head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--jsini-border);
+}
+
+.fn-bu-list__title {
+  font-weight: 600;
+  font-size: var(--jsini-fs-sm);
+}
+
+.fn-bu-list__tools {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.fn-bu-list__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.fn-bu-list__empty {
+  margin: auto;
+  padding: 1.5rem 0.5rem;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-sm);
+  text-align: center;
+}
+
+.fn-bu-item {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.4rem 0.3rem 0.5rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.375rem;
+  background: var(--jsini-surface, var(--jsini-bg));
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.fn-bu-item--movable {
+  cursor: grab;
+}
+
+.fn-bu-item--movable:hover {
+  border-color: color-mix(in srgb, var(--jsini-accent) 50%, var(--jsini-border));
+}
+
+.fn-bu-item--picked {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 12%, var(--jsini-bg));
+}
+
+.fn-bu-item--saving {
+  opacity: 0.55;
+}
+
+.fn-bu-item--dragging {
+  opacity: 0.35;
+}
+
+.fn-bu-item__grip {
+  flex: none;
+  width: 0.875rem;
+  height: 0.875rem;
+  opacity: 0.4;
+}
+
+.fn-bu-item__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.fn-bu-item__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fn-bu-item__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.fn-bu-item__sub:empty {
+  display: none;
+}
+
+/* 끄는 동안 손가락을 따라오는 사본. 문서 끝에 붙으므로 판의 규칙을 못 받아 여기서 모양을 다 준다. */
+.fn-bu-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 3000;
+  pointer-events: none;
+  opacity: 0.92;
+  cursor: grabbing;
+  border-color: var(--jsini-accent);
+  box-shadow: 0 0.5rem 1.25rem rgb(0 0 0 / 0.25);
+}
+
+.fn-bu-ghost[data-count]::after {
+  content: attr(data-count);
+  position: absolute;
+  top: -0.55rem;
+  right: -0.55rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--jsini-accent);
+  color: #fff;
+  font-size: var(--jsini-fs-xs);
+  font-weight: 700;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+html.fn-bu-dragging,
+html.fn-bu-dragging * {
+  cursor: grabbing !important;
+}
+
+@media (max-width: 991px) {
+  .fn-bu-dual {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 좁은 화면은 판이 높이를 안 받아 쪽이 구른다. 목록마다 높이를 묶어야 두 목록이 한 화면에 함께 들어와 끌어 놓을 수 있다. */
+  .fn-bu-list__body {
+    min-height: 8rem;
+    max-height: 38vh;
+  }
+}
+
 /* 고인 등록·수정 팝업의 분류 탭. 탭마다 높이를 묶어 탭을 옮겨도 창 키가 들썩이지 않고, 넘치는 것(상주·시설이 많을 때)은 탭 안에서만 구른다. */
 .fn-decedit-tabs__body {
   height: min(60vh, 30rem);

@@ -60,6 +60,38 @@ public sealed class BuildingUserMappingTests
     }
 
     [Fact]
+    public void 오른쪽_판은_배정된_목록과_배정가능_목록_사이를_끌어놓아_배정한다()
+    {
+        var razor = RazorSource.Read(PageRazorPath);
+        var cs = File.ReadAllText(PageCodeBehindPath);
+        var js = File.ReadAllText(Path.Combine(
+            WebRoot(), "src", "Apps", "JSini.Web.Funeral", "wwwroot", "js", "assign-drag.js"));
+
+        // 체크박스 대신 두 목록이다 — 놓는 자리 둘과 끄는 줄.
+        Assert.DoesNotContain("<DxCheckBox", razor, StringComparison.Ordinal);
+        Assert.Contains("@AssignList(true)", razor, StringComparison.Ordinal);
+        Assert.Contains("@AssignList(false)", razor, StringComparison.Ordinal);
+        Assert.Contains("data-bu-drop=", razor, StringComparison.Ordinal);
+        Assert.Contains("data-bu-drag=", razor, StringComparison.Ordinal);
+
+        // JS 와 C# 이 글자로 맞잡은 자리 — 어긋나면 오류 없이 놓아도 아무 일이 없다.
+        Assert.Contains("\"./_content/JSini.Web.Funeral/js/assign-drag.js\"", cs, StringComparison.Ordinal);
+        Assert.Contains("[JSInvokable]", cs, StringComparison.Ordinal);
+        Assert.Contains("public async Task DropFromJs(string key, string target)", cs, StringComparison.Ordinal);
+        Assert.Contains("'DropFromJs'", js, StringComparison.Ordinal);
+        Assert.Contains("private const string DropOn = \"on\";", cs, StringComparison.Ordinal);
+        Assert.Contains("private const string DropOff = \"off\";", cs, StringComparison.Ordinal);
+        Assert.Contains("data-bu-drop", js, StringComparison.Ordinal);
+        Assert.Contains("data-bu-drag", js, StringComparison.Ordinal);
+        Assert.Contains("fn-bu-item--picked", js, StringComparison.Ordinal);
+        Assert.Contains("fn-bu-item--picked", razor, StringComparison.Ordinal);
+
+        // 크롬에서만 도는 HTML5 끌기를 쓰지 않는다.
+        Assert.DoesNotContain("draggable", razor, StringComparison.Ordinal);
+        Assert.Contains("pointerdown", js, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void 건물별_사용자_코드비하인드는_관리할_건물만_읽고_관리자는_모든_사용자를_본다()
     {
         var cs = File.ReadAllText(PageCodeBehindPath);

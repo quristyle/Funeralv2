@@ -1,14 +1,24 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using JSini.Web.Abstractions;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
 using JSini.Web.Funeral.Api;
 
 namespace JSini.Web.Funeral.Components.Pages;
 
-public partial class BuildingUserMapping
+public partial class BuildingUserMapping : IAsyncDisposable
 {
     [Inject] private FuneralApi Api { get; set; } = default!;
     [Inject] private CurrentUser Me { get; set; } = default!;
+    [Inject] private IJSRuntime Js { get; set; } = default!;
+
+    private const string JsModulePath = "./_content/JSini.Web.Funeral/js/assign-drag.js";
+
+    /// <summary>놓는 자리 값(<c>data-bu-drop</c>). assign-drag.js 가 그대로 돌려준다.</summary>
+    private const string DropOn = "on";
+
+    private const string DropOff = "off";
 
     /// <summary>건물-사용자 배정 대상이 되는 권한 역할 카테고리.</summary>
     public const string TargetRoleCategory = "장례식장";
@@ -21,14 +31,6 @@ public partial class BuildingUserMapping
 
         /// <summary>왼쪽이 사용자, 오른쪽이 건물.</summary>
         User,
-    }
-
-    /// <summary>오른쪽 목록의 배정 여부 필터.</summary>
-    public enum AssignFilter
-    {
-        All,
-        Assigned,
-        Unassigned,
     }
 
     /// <summary>좌우 그리드 공용 한 줄. 축을 뒤집으면 같은 자료가 반대편으로 이동한다.</summary>
@@ -75,7 +77,6 @@ public partial class BuildingUserMapping
 
     /// <summary>모든 건물·모든 사용자를 보는 관리자인지. 서버의 건물 범위 판정(SeesAllBuildings)과 같은 두 역할이다.</summary>
     private bool _seesAll;
-    private AssignFilter _filter = AssignFilter.All;
 
     private IReadOnlyList<Building> _buildings = [];
     private IReadOnlyList<PortalAccount> _accounts = [];
@@ -92,8 +93,13 @@ public partial class BuildingUserMapping
     private readonly Dictionary<string, bool> _before = new(StringComparer.Ordinal);
     private bool _sending;
     private UndoBatch? _undo;
-    private int? _lastToggled;
-    private bool _shift;
+
+    /// <summary>고른 줄의 열쇠. 두 목록이 나눠 쓰고, 어느 목록인지는 그 줄의 <see cref="AssignRow.On"/> 이 정한다.</summary>
+    private readonly HashSet<string> _picks = new(StringComparer.Ordinal);
+
+    private IJSObjectReference? _module;
+    private IJSObjectReference? _drag;
+    private DotNetObjectReference<BuildingUserMapping>? _self;
 
     // ── 축에 따라 달라지는 문구 ──────────────────────────────────
 
@@ -145,6 +151,33 @@ public partial class BuildingUserMapping
     private string ScopeName => _picked?.Name ?? string.Empty;
 
     private int Addable => _right.Count(r => !r.On);
+
+    /// <summary>끌기·고른 뒤 단추를 열지. 단추는 PermissionView 가 감추지만 끌기는 속성이라 여기서 따로 본다 — 실제 통제는 서버가 한다.</summary>
+    private bool CanAssign => Can(MenuAction.Update);
+
+    private List<AssignRow> AssignedRows => [.. _right.Where(r => r.On)];
+    private List<AssignRow> AvailableRows => [.. _right.Where(r => !r.On)];
+
+    private string ListTitle(bool on) => (on, ByBuilding) switch
+    {
+        (true, true) => "배정된 사용자",
+        (true, false) => "배정된 건물",
+        (false, true) => "배정 가능한 사용자",
+        (false, false) => "배정 가능한 건물",
+    };
+
+    private string ListEmptyText(bool on)
+    {
+        if (!string.IsNullOrWhiteSpace(_rightQuery)) return RightEmptyText;
+        if (!on && ByBuilding && _accounts.Count == 0) return NoAccountText;
+        return on
+            ? (ByBuilding ? "배정된 사용자가 없습니다." : "배정된 건물이 없습니다.")
+            : (ByBuilding ? "더 배정할 사용자가 없습니다." : "더 배정할 건물이 없습니다.");
+    }
+
+    private bool IsPicked(AssignRow row) => _picks.Contains(row.Key);
+
+    private int PickedIn(bool on) => _right.Count(r => r.On == on && _picks.Contains(r.Key));
     private int Removable => _right.Count(r => r.On);
 
     private string LeftQuery
@@ -163,7 +196,6 @@ public partial class BuildingUserMapping
         set
         {
             _rightQuery = value ?? string.Empty;
-            _lastToggled = null;
             BuildRight();
         }
     }
@@ -274,25 +306,18 @@ public partial class BuildingUserMapping
             return;
         }
 
-        var rows = (ByBuilding ? UserRows() : BuildingRows())
+        _right = (ByBuilding ? UserRows() : BuildingRows())
             .Where(r => Matches(r, _rightQuery))
             .Select(r =>
             {
                 r.On = _pairs.Contains(Scope.Pair(r.Key));
                 return r;
-            });
-
-        rows = _filter switch
-        {
-            AssignFilter.Assigned => rows.Where(r => r.On),
-            AssignFilter.Unassigned => rows.Where(r => !r.On),
-            _ => rows,
-        };
-
-        _right = rows
-            .OrderByDescending(r => r.On)
-            .ThenBy(r => r.Name, StringComparer.CurrentCulture)
+            })
+            .OrderBy(r => r.Name, StringComparer.CurrentCulture)
             .ToList();
+
+        // 찾기로 가려진 줄은 고른 채로 남기지 않는다 — 안 보이는 줄이 단추에 섞여 옮겨진다.
+        _picks.IntersectWith(_right.Select(r => r.Key));
     }
 
     private List<AssignRow> BuildingRows() =>
@@ -352,22 +377,13 @@ public partial class BuildingUserMapping
         await WaitForSendAsync();
 
         _axis = axis;
-        _filter = AssignFilter.All;
         _picked = null;
         _leftQuery = string.Empty;
         _rightQuery = string.Empty;
-        _lastToggled = null;
+        _picks.Clear();
         _undo = null;
 
         Rebuild();
-    }
-
-    private void SetFilter(AssignFilter filter)
-    {
-        if (_filter == filter) return;
-        _filter = filter;
-        _lastToggled = null;
-        BuildRight();
     }
 
     private async Task PickAsync(AssignRow? row)
@@ -376,7 +392,7 @@ public partial class BuildingUserMapping
 
         _picked = row;
         _rightQuery = string.Empty;
-        _lastToggled = null;
+        _picks.Clear();
         _undo = null;
 
         BuildRight();
@@ -388,11 +404,10 @@ public partial class BuildingUserMapping
 
         var key = row.Key;
         _axis = ByBuilding ? AssignAxis.User : AssignAxis.Building;
-        _filter = AssignFilter.All;
         _picked = null;
         _leftQuery = string.Empty;
         _rightQuery = string.Empty;
-        _lastToggled = null;
+        _picks.Clear();
         _undo = null;
 
         BuildLeft();
@@ -400,17 +415,60 @@ public partial class BuildingUserMapping
         BuildRight();
     }
 
-    private Task ToggleAsync(AssignRow row, bool on)
+    private void TogglePick(AssignRow row)
     {
-        if (_picked is null) return Task.CompletedTask;
+        if (!CanAssign) return;
+        if (!_picks.Remove(row.Key)) _picks.Add(row.Key);
+    }
 
-        var here = _right.IndexOf(row);
-        var rows = TakeShift() && _lastToggled is int from && from >= 0 && here >= 0
-            ? _right.GetRange(Math.Min(from, here), Math.Abs(here - from) + 1)
-            : [row];
+    private void ClearPicked(bool on) =>
+        _picks.ExceptWith(_right.Where(r => r.On == on).Select(r => r.Key));
 
-        _lastToggled = here;
-        return QueueAsync(rows.Where(r => r.On != on || ReferenceEquals(r, row)), on);
+    /// <summary>두 번 누르기 — 그 한 줄을 반대 목록으로 보낸다.</summary>
+    private Task MoveOneAsync(AssignRow row)
+    {
+        if (!CanAssign) return Task.CompletedTask;
+        _picks.Remove(row.Key);
+        return QueueAsync([row], !row.On);
+    }
+
+    /// <summary>한 목록에서 고른 줄을 모두 반대 목록으로 보낸다.</summary>
+    private Task MovePickedAsync(bool fromOn)
+    {
+        var rows = _right.Where(r => r.On == fromOn && _picks.Contains(r.Key)).ToList();
+        ClearPicked(fromOn);
+        return QueueAsync(rows, !fromOn);
+    }
+
+    /// <summary>
+    /// assign-drag.js 가 줄을 다른 목록에 놓았을 때 부른다. 끈 줄이 고른 줄이면 그 목록에서 고른 것이 함께 가고,
+    /// 아니면 끈 줄 하나만 간다.
+    /// </summary>
+    [JSInvokable]
+    public async Task DropFromJs(string key, string target)
+    {
+        if (!CanAssign || _picked is null) return;
+        if (target is not (DropOn or DropOff)) return;
+
+        var on = target == DropOn;
+        var row = _right.FirstOrDefault(r => string.Equals(r.Key, key, StringComparison.Ordinal));
+        if (row is null || row.On == on) return;
+
+        List<AssignRow> rows;
+        if (_picks.Contains(row.Key))
+        {
+            rows = [.. _right.Where(r => r.On == row.On && _picks.Contains(r.Key))];
+            ClearPicked(row.On);
+        }
+        else
+        {
+            rows = [row];
+        }
+
+        var pending = QueueAsync(rows, on);
+        StateHasChanged();
+        await pending;
+        StateHasChanged();
     }
 
     private Task BulkAsync(bool on) => QueueAsync(_right.Where(r => r.On != on), on);
@@ -562,13 +620,6 @@ public partial class BuildingUserMapping
         }
     }
 
-    private bool TakeShift()
-    {
-        var shift = _shift;
-        _shift = false;
-        return shift;
-    }
-
     private void Apply(AssignRow row, bool on)
     {
         var pair = Scope.Pair(row.Key);
@@ -584,5 +635,43 @@ public partial class BuildingUserMapping
         {
             _picked.Count += delta;
         }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            _module = await Js.InvokeAsync<IJSObjectReference>("import", JsModulePath);
+            _self = DotNetObjectReference.Create(this);
+            _drag = await _module.InvokeAsync<IJSObjectReference>("attach", _self);
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        // 회로가 이미 끊겼으면 JS 를 부를 수 없다. 화면을 옮기며 늘 지나는 길이라 예외를 남기지 않는다.
+        try
+        {
+            if (_drag is not null)
+            {
+                await _drag.InvokeVoidAsync("dispose");
+                await _drag.DisposeAsync();
+            }
+
+            if (_module is not null)
+            {
+                await _module.DisposeAsync();
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+        }
+
+        _self?.Dispose();
     }
 }

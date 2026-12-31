@@ -3,8 +3,9 @@
 
 @* [건물별 사용자] — DB 메뉴 `/funeral/building/user`.
 건물 기준으로 사용자를 배정하거나, 사용자 기준으로 건물을 배정한다.
-건물·사용자·배정 목록을 한 번에 읽어 두어 축을 뒤집을 때 추가 조회가 없고,
-체크 즉시 화면에 반영한 뒤 뒤에서 묶어 저장한다. *@
+건물·사용자·배정 목록을 한 번에 읽어 두어 축을 뒤집을 때 추가 조회가 없다.
+오른쪽은 「배정됨」과 「배정 가능」 두 목록이고, 줄을 다른 목록으로 끌어 놓으면(두 번 누르기 · 고른 뒤 단추도 같다)
+화면에 바로 반영한 뒤 뒤에서 묶어 저장한다. 끌기는 assign-drag.js 가 브라우저에서 받는다. *@
 
 @inherits DataPage
 
@@ -120,18 +121,6 @@
                       Hint="@RightHint"
                       CssClass="fn-vsplit__pane fn-vsplit__pane--right">
                 <Actions>
-                    <div class="fn-axis fn-axis--compact" role="group" aria-label="배정 상태 걸름">
-                        <button type="button" class="fn-axis__btn"
-                                aria-pressed="@(_filter == AssignFilter.All ? "true" : "false")"
-                                @onclick="@(() => SetFilter(AssignFilter.All))">전체</button>
-                        <button type="button" class="fn-axis__btn"
-                                aria-pressed="@(_filter == AssignFilter.Assigned ? "true" : "false")"
-                                @onclick="@(() => SetFilter(AssignFilter.Assigned))">배정</button>
-                        <button type="button" class="fn-axis__btn"
-                                aria-pressed="@(_filter == AssignFilter.Unassigned ? "true" : "false")"
-                                @onclick="@(() => SetFilter(AssignFilter.Unassigned))">미배정</button>
-                    </div>
-
                     <DxTextBox Text="@_rightQuery"
                                TextChanged="@((string? text) => RightQuery = text ?? string.Empty)"
                                BindValueMode="BindValueMode.OnInput"
@@ -162,97 +151,10 @@
                     </PermissionView>
                 </Actions>
                 <ChildContent>
-                    <CommGrd TItem="AssignRow"
-                             ShowCheckColumn="false"
-                             Data="@_right"
-                             KeyFieldName="@nameof(AssignRow.Key)"
-                             ExportName="@RightExportName"
-                             Unit="@RightUnit"
-                             PageSize="20"
-                             AutoSelectFirstRow="false"
-                             EmptyText="@RightEmptyText"
-                             Reload="@ReloadAsync"
-                             RowActions="@DrillButton">
-                        <ContextMenuItems>
-                            <PermissionView Action="MenuAction.Update">
-                                <CommMenuItem Text="@($"보이는 항목 모두 배정 ({Addable})")"
-                                              IconCssClass="jsini-icon-check"
-                                              Enabled="@(Addable > 0 && !_sending)"
-                                              Click="@(() => BulkAsync(true))" />
-                                <CommMenuItem Text="@($"보이는 항목 모두 해제 ({Removable})")"
-                                              IconCssClass="jsini-icon-close-circle"
-                                              Enabled="@(Removable > 0 && !_sending)"
-                                              Click="@(() => BulkAsync(false))" />
-                                <CommMenuItem Text="되돌리기"
-                                              IconCssClass="jsini-icon-undo"
-                                              BeginGroup="true"
-                                              Enabled="@(_undo is not null && !_sending)"
-                                              Click="@UndoAsync" />
-                            </PermissionView>
-                        </ContextMenuItems>
-                        <Columns>
-                            <DxGridDataColumn Caption="배정" Width="68" AllowSort="false">
-                                <CellDisplayTemplate Context="cell">
-                                    @{
-                                        var row = (AssignRow)cell.DataItem;
-                                    }
-                                    <span @onmousedown="@(e => _shift = e.ShiftKey)">
-                                        <PermissionView Action="MenuAction.Update">
-                                            <ChildContent>
-                                                <DxCheckBox Checked="@row.On"
-                                                            Enabled="@(!row.Saving)"
-                                                            CheckedChanged="@((bool on) => ToggleAsync(row, on))" />
-                                            </ChildContent>
-                                            <NotAllowed>
-                                                <span class="jsini-badge @(row.On ? "jsini-badge--on" : "jsini-badge--off")">
-                                                    @(row.On ? "배정" : "미배정")
-                                                </span>
-                                            </NotAllowed>
-                                        </PermissionView>
-                                    </span>
-                                </CellDisplayTemplate>
-                            </DxGridDataColumn>
-
-                            @if (ByBuilding)
-                            {
-                                <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="사용자" MinWidth="170"
-                                                  TextAlignment="GridTextAlignment.Left">
-                                    <CellDisplayTemplate Context="cell">
-                                        @{
-                                            var row = (AssignRow)cell.DataItem;
-                                        }
-                                        <span class="fn-bu-user">
-                                            <UserAvatar LoginId="@row.Key" Name="@row.Name" Card="false" CssClass="fn-bu-user__face" />
-                                            <span class="fn-bu-user__text">
-                                                <span>@row.Name</span>
-                                                <span class="fn-bu-user__id">@row.Key</span>
-                                            </span>
-                                        </span>
-                                    </CellDisplayTemplate>
-                                </DxGridDataColumn>
-                                <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="소속" MinWidth="150"
-                                                  TextAlignment="GridTextAlignment.Left" />
-                            }
-                            else
-                            {
-                                <DxGridDataColumn FieldName="@nameof(AssignRow.Name)" Caption="건물명" MinWidth="170"
-                                                  TextAlignment="GridTextAlignment.Left" />
-                                <DxGridDataColumn FieldName="@nameof(AssignRow.Sub)" Caption="약칭 · 주소" MinWidth="180"
-                                                  TextAlignment="GridTextAlignment.Left" />
-                            }
-
-                            <DxGridDataColumn FieldName="@nameof(AssignRow.Count)" Caption="@OtherCountCaption" Width="90">
-                                <CellDisplayTemplate Context="cell">
-                                    @{
-                                        var row = (AssignRow)cell.DataItem;
-                                    }
-                                    <span class="jsini-badge @(row.Count > 0 ? "jsini-badge--on" : "jsini-badge--off")">
-                                        @row.Count
-                                    </span>
-                                </CellDisplayTemplate>
-                            </DxGridDataColumn>
-                        </Columns>
-                    </CommGrd>
+                    <div class="fn-bu-dual">
+                        @AssignList(true)
+                        @AssignList(false)
+                    </div>
                 </ChildContent>
             </CommCont>
         }
@@ -262,12 +164,75 @@
 </DxSplitter>
 
 @code {
-    /// <summary>오른쪽 줄을 기준 자리로 올리며 축을 뒤집는다 — 이 사용자(건물)의 전체 배정을 한 번에 확인한다.</summary>
-    private RenderFragment<AssignRow> DrillButton => row => __builder =>
+    /// <summary>배정된 목록(<paramref name="on"/>)과 배정 가능한 목록. 둘이 같은 꼴이라 한 벌로 그린다 — 놓는 자리는 목록 전체다.</summary>
+    private RenderFragment AssignList(bool on) => __builder =>
     {
-        <DxButton IconCssClass="jsini-icon-eye"
-                  Title="@($"{row.Name} 기준으로 보기")"
-                  RenderStyle="ButtonRenderStyle.Link"
-                  Click="@(() => DrillAsync(row))" />
+        var rows = on ? AssignedRows : AvailableRows;
+        var picked = PickedIn(on);
+        var canMove = CanAssign;
+
+        <section class="fn-bu-list @(on ? "fn-bu-list--on" : "fn-bu-list--off")"
+                 data-bu-drop="@(on ? DropOn : DropOff)"
+                 aria-label="@ListTitle(on)">
+            <header class="fn-bu-list__head">
+                <span class="fn-bu-list__title">@ListTitle(on)</span>
+                <span class="jsini-badge @(on ? "jsini-badge--on" : "jsini-badge--off")">@rows.Count</span>
+                @if (canMove)
+                {
+                    <span class="fn-bu-list__tools">
+                        @if (picked > 0)
+                        {
+                            <DxButton Text="@($"{(on ? "선택 해제" : "선택 배정")} ({picked})")"
+                                      RenderStyle="ButtonRenderStyle.Primary"
+                                      RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                      IconCssClass="@(on ? "jsini-icon-close-circle" : "jsini-icon-check")"
+                                      Enabled="@(!_sending)"
+                                      Click="@(() => MovePickedAsync(on))" />
+                            <DxButton IconCssClass="jsini-icon-close"
+                                      Title="선택 비우기"
+                                      RenderStyle="ButtonRenderStyle.Link"
+                                      Click="@(() => ClearPicked(on))" />
+                        }
+                    </span>
+                }
+            </header>
+            <div class="fn-bu-list__body">
+                @if (rows.Count == 0)
+                {
+                    <div class="fn-bu-list__empty">@ListEmptyText(on)</div>
+                }
+                @foreach (var row in rows)
+                {
+                    var isPicked = IsPicked(row);
+                    <div @key="row.Key"
+                         class="fn-bu-item @(isPicked ? "fn-bu-item--picked" : null) @(row.Saving ? "fn-bu-item--saving" : null) @(canMove ? "fn-bu-item--movable" : null)"
+                         data-bu-drag="@(canMove ? row.Key : null)"
+                         aria-selected="@(isPicked ? "true" : "false")"
+                         @onclick="@(() => TogglePick(row))"
+                         @ondblclick="@(() => MoveOneAsync(row))">
+                        @if (canMove)
+                        {
+                            <span class="fn-bu-item__grip jsini-icon-menu" aria-hidden="true"></span>
+                        }
+                        @if (ByBuilding)
+                        {
+                            <UserAvatar LoginId="@row.Key" Name="@row.Name" Card="false" CssClass="fn-bu-user__face" />
+                        }
+                        <span class="fn-bu-item__text">
+                            <span class="fn-bu-item__name">@row.Name</span>
+                            <span class="fn-bu-item__sub">@(ByBuilding ? row.Key : null)@(ByBuilding && !string.IsNullOrEmpty(row.Sub) ? " · " : null)@row.Sub</span>
+                        </span>
+                        <span class="jsini-badge @(row.Count > 0 ? "jsini-badge--on" : "jsini-badge--off")"
+                              title="@OtherCountCaption">@row.Count</span>
+                        <span class="fn-bu-item__drill" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true">
+                            <DxButton IconCssClass="jsini-icon-eye"
+                                      Title="@($"{row.Name} 기준으로 보기")"
+                                      RenderStyle="ButtonRenderStyle.Link"
+                                      Click="@(() => DrillAsync(row))" />
+                        </span>
+                    </div>
+                }
+            </div>
+        </section>
     };
 }
