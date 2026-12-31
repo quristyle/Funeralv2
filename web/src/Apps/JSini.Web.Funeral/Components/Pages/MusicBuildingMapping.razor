@@ -54,9 +54,12 @@
                     <DxCheckBox Checked="@m.Mapped" CheckedChanged="@((bool v) => m.Mapped = v)" />
                 </CellDisplayTemplate>
             </DxGridDataColumn>
-            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.BuildingName)" Caption="건물" MinWidth="200" />
-            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.BuildingShortName)" Caption="약칭" Width="120" />
-            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.Address)" Caption="주소" MinWidth="240" />
+            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.BuildingName)" Caption="건물" MinWidth="200"
+                              TextAlignment="GridTextAlignment.Left" />
+            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.BuildingShortName)" Caption="약칭" Width="120"
+                              TextAlignment="GridTextAlignment.Left" />
+            <DxGridDataColumn FieldName="@nameof(BuildingMusicMapping.Address)" Caption="주소" MinWidth="240"
+                              TextAlignment="GridTextAlignment.Left" />
         </Columns>
     </CommGrd>
     </CommCont>
