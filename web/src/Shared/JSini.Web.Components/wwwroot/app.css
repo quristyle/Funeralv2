@@ -8571,6 +8571,16 @@ body {
   width: 4.5rem;
 }
 
+/* 쪽 번호 칸. DevExpress 는 폭을 자릿수만큼(1쪽대 2em)만 인라인으로 주는데 tabler 의 편집기 좌우 여백(0.75rem)이
+   그 안에서 빠져 글자 자리가 2px 남았다. 여백을 줄이고 최소 폭을 둔다 — 인라인 폭은 min-width 로만 넘어선다. */
+:is(.commgrd, .commtree) .dxbl-grid-bottom-panel .dxbl-pager .dxbl-pager-page-edit {
+  min-width: 3rem;
+  height: 2rem;
+  --dxbl-text-edit-padding-x: 0.3rem;
+  --dxbl-text-edit-padding-left: 0.3rem;
+  --dxbl-text-edit-padding-right: 0.3rem;
+}
+
 /* DevExpress 문구(「Page Size:」)를 옮기는 자리가 포털에 없어 이름표만 갈아 끼운다. 이름표는 for 로 고르개와 이어져 있어 그대로 둔다. */
 :is(.commgrd, .commtree) .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector > label {
   font-size: 0;
@@ -8716,7 +8726,10 @@ body {
 
   :is(.commgrd, .commtree) .dxbl-grid-bottom-panel .dxbl-pager .dxbl-pager-page-edit {
     width: 2.1rem !important;
+    min-width: 2.1rem;
     --dxbl-text-edit-padding-x: 0.25rem;
+    --dxbl-text-edit-padding-left: 0.25rem;
+    --dxbl-text-edit-padding-right: 0.25rem;
   }
 
   :is(.commgrd, .commtree) .dxbl-grid-bottom-panel .dxbl-pager-page-size-selector .dxbl-text-edit {
