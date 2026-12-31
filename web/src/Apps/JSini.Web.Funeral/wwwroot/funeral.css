@@ -6515,6 +6515,100 @@ a.fn-device-card__name:focus-visible {
   box-shadow: none;
 }
 
+/* ── 빈소현황 — 어두운 테마 ──
+   밝은 쪽 색(진한 초록·빨강·파랑 글자)을 그대로 두면 어두운 바탕에 묻히고, 「카드는 바탕보다 밝다」가 뒤집혀
+   카드가 꺼져 보인다. 바탕은 한 단 가라앉히고 카드는 한 단 띄우며, 글자로 쓰는 색은 밝혀 대비 4.5:1 을 넘긴다. */
+:root[data-theme='dark'] .fn-rs,
+:root[data-theme='dark'] .fn-rs-pop {
+  --fn-rs-line: color-mix(in srgb, var(--jsini-border) 85%, transparent);
+  --fn-rs-soft: color-mix(in srgb, #000 24%, var(--jsini-surface));
+  --fn-rs-card: color-mix(in srgb, #fff 4%, var(--jsini-surface));
+  --fn-rs-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 2px 8px rgb(0 0 0 / 22%);
+  --fn-rs-shadow-hover: 0 2px 4px rgb(0 0 0 / 40%), 0 8px 20px rgb(0 0 0 / 35%);
+  --fn-rs-ok: #5ccb8c;
+  --fn-rs-bad: #f27a76;
+  --fn-rs-warn: #f2b45c;
+  --fn-rs-info: #7cc3ef;
+  --fn-rs-link: color-mix(in srgb, var(--jsini-accent) 50%, #fff);
+}
+
+:root[data-theme='dark'] .fn-rs .fn-card,
+:root[data-theme='dark'] .fn-rs .fn-other-device-card { background: var(--fn-rs-card); }
+:root[data-theme='dark'] .fn-rs .fn-card--empty {
+  background: color-mix(in srgb, var(--jsini-surface) 70%, transparent);
+  border-style: dashed;
+}
+:root[data-theme='dark'] .fn-rs .fn-card--device-alert,
+:root[data-theme='dark'] .fn-rs .fn-other-device-card--offline {
+  border-color: color-mix(in srgb, var(--fn-rs-bad) 55%, var(--fn-rs-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fn-rs-bad) 14%, transparent), var(--fn-rs-shadow);
+}
+:root[data-theme='dark'] .fn-rs .fn-card--in-use .fn-card__room-wrap::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fn-rs-ok) 22%, transparent);
+}
+
+/* 강조색 글자(고인 이름 · 장비 이름 · 함께 모심) — 원래 강조색은 어두운 바탕과 붙는다. */
+:root[data-theme='dark'] .fn-rs .fn-card__name-link,
+:root[data-theme='dark'] .fn-rs .fn-card__name-link:hover,
+:root[data-theme='dark'] .fn-rs .fn-device-card__name-link,
+:root[data-theme='dark'] .fn-rs .fn-device-card__name-link:hover,
+:root[data-theme='dark'] .fn-rs .fn-other-device-card__name-link,
+:root[data-theme='dark'] .fn-rs .fn-other-device-card__name-link:hover,
+:root[data-theme='dark'] .fn-rs .fn-building-section__icon,
+:root[data-theme='dark'] .fn-rs .fn-building-group--rooms .fn-building-group__title [class*='jsini-icon-'],
+:root[data-theme='dark'] .fn-rs .fn-building-section__link { color: var(--fn-rs-link); }
+:root[data-theme='dark'] .fn-rs .fn-card__shared,
+:root[data-theme='dark'] .fn-rs .fn-other-device-card__scope {
+  background: color-mix(in srgb, var(--jsini-accent) 22%, transparent);
+  color: var(--fn-rs-link);
+}
+
+/* 집계 띠 · 건물 숫자 배지 — 회색 배지는 숫자가 바탕에 묻혀 밝은 회색으로 올린다. */
+:root[data-theme='dark'] .fn-rs .fn-sum { background: color-mix(in srgb, var(--fn-sum-tone) 16%, var(--jsini-surface)); }
+:root[data-theme='dark'] .fn-rs .fn-sum--alert,
+:root[data-theme='dark'] .fn-rs .fn-sum--alert b,
+:root[data-theme='dark'] .fn-rs .jsini-refresh-status__error { color: var(--fn-rs-bad); }
+:root[data-theme='dark'] .fn-rs .fn-building-pill--total,
+:root[data-theme='dark'] .fn-rs .fn-building-pill--empty { --fn-pill-tone: #b8bec6; }
+:root[data-theme='dark'] .fn-rs .fn-building-pill--other-device { --fn-pill-tone: var(--fn-rs-link); }
+:root[data-theme='dark'] .fn-rs .fn-building-pill__count {
+  background: color-mix(in srgb, var(--fn-pill-tone) 18%, var(--jsini-surface));
+}
+:root[data-theme='dark'] .fn-rs .fn-equipment-status { background: color-mix(in srgb, currentColor 15%, transparent); }
+
+/* 영상·음원 단추 — 쓰는 중인 것이 빈 것과 갈리도록 강조색을 한 단 짙게 깐다. */
+:root[data-theme='dark'] .fn-rs .fn-device-media-btn { background: color-mix(in srgb, #fff 5%, var(--fn-rs-card)); }
+:root[data-theme='dark'] .fn-rs .fn-device-media-btn.is-active { background: color-mix(in srgb, var(--jsini-accent) 26%, var(--fn-rs-card)); }
+:root[data-theme='dark'] .fn-rs .fn-device-media-btn:hover:not(:disabled),
+:root[data-theme='dark'] .fn-rs .fn-device-media-btn:active:not(:disabled) {
+  border-color: color-mix(in srgb, var(--fn-rs-link) 50%, transparent);
+  background: color-mix(in srgb, var(--jsini-accent) 32%, var(--fn-rs-card));
+}
+
+/* 빈 칸 안내 · 빈 영정 자리 — 밝은 쪽은 검은 글자 4% 로 가라앉히는데, 어두운 쪽에서는 그게 떠 보인다. */
+:root[data-theme='dark'] .fn-rs .fn-board-empty,
+:root[data-theme='dark'] .fn-rs .fn-building-group__empty,
+:root[data-theme='dark'] .fn-rs .fn-device-empty,
+:root[data-theme='dark'] .fn-rs .fn-card__portrait--empty { background: color-mix(in srgb, #000 18%, transparent); }
+
+/* 온도 딱지 — 기기 상세 머리줄도 같은 딱지를 쓰므로 빈소현황 밖에서도 밝힌다.
+   호실 카드 속 온도(.fn-device-card__temp)는 바탕 없는 글자라 바탕·테두리는 건드리지 않는다. */
+:root[data-theme='dark'] .fn-device-temp--normal { color: #7cc3ef; }
+:root[data-theme='dark'] .fn-device-temp--warn { color: #f2b45c; }
+:root[data-theme='dark'] .fn-device-temp--hot { color: #f27a76; }
+:root[data-theme='dark'] .fn-device-temp--normal:not(.fn-device-card__temp) {
+  border-color: color-mix(in srgb, #7cc3ef 35%, var(--jsini-border));
+  background: color-mix(in srgb, #7cc3ef 12%, var(--jsini-surface));
+}
+:root[data-theme='dark'] .fn-device-temp--warn:not(.fn-device-card__temp) {
+  border-color: color-mix(in srgb, #f2b45c 40%, var(--jsini-border));
+  background: color-mix(in srgb, #f2b45c 13%, var(--jsini-surface));
+}
+:root[data-theme='dark'] .fn-device-temp--hot:not(.fn-device-card__temp) {
+  border-color: color-mix(in srgb, #f27a76 45%, var(--jsini-border));
+  background: color-mix(in srgb, #f27a76 14%, var(--jsini-surface));
+}
+
 /* ── 빈소현황: 한 고인을 여러 호실에 함께 모실 때 ── */
 .fn-card__shared {
   display: flex;
