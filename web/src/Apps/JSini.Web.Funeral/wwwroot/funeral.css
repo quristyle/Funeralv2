@@ -61,7 +61,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.fn-card__occupancy,
 .fn-equipment-status {
   display: inline-flex;
   flex-wrap: nowrap;
@@ -72,35 +71,10 @@
   word-break: keep-all;
   writing-mode: horizontal-tb;
 }
-.fn-card__occupancy [class*='jsini-icon-'],
 .fn-equipment-status [class*='jsini-icon-'] {
   flex: 0 0 auto;
   width: 1em;
   height: 1em;
-}
-.fn-card__occupancy {
-  padding: 0.12rem 0.38rem;
-  border-radius: 999px;
-  line-height: 1.25;
-  white-space: nowrap;
-  word-break: keep-all;
-  writing-mode: horizontal-tb;
-  flex: 0 0 auto;
-  flex-shrink: 0;
-  color: var(--jsini-text-muted);
-}
-.fn-card__occupancy-text {
-  white-space: nowrap;
-  word-break: keep-all;
-  writing-mode: horizontal-tb;
-}
-.fn-card__occupancy--in-use {
-  background: color-mix(in srgb, #2e7d32 10%, var(--jsini-surface));
-  color: #2e7d32;
-}
-.fn-card__occupancy--empty {
-  background: color-mix(in srgb, var(--jsini-border) 45%, var(--jsini-surface));
-  color: var(--jsini-text-muted);
 }
 .fn-card__badges {
   display: flex;
@@ -6426,13 +6400,6 @@ a.fn-device-card__name:focus-visible {
 }
 .fn-rs .fn-card__room { letter-spacing: -0.01em; }
 
-.fn-rs .fn-card__occupancy--in-use {
-  background: color-mix(in srgb, var(--fn-rs-ok) 11%, var(--jsini-surface));
-  color: var(--fn-rs-ok);
-}
-.fn-rs .fn-card__occupancy--empty {
-  background: color-mix(in srgb, var(--jsini-text) 6%, var(--jsini-surface));
-}
 
 /* 장비 정상·이상 — 선 두른 알약 대신 옅은 바탕. */
 .fn-rs .fn-equipment-status {
