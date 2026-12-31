@@ -267,6 +267,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// [프로그램 종료] 확인을 받고 프로세스를 내린다.
+  /// 리눅스 키오스크(systemd, Restart=always)는 몇 초 뒤 되살리므로 그것도 알린다.
+  Future<void> _confirmExit() async {
+    final bool underSystemd =
+        Platform.isLinux && (Platform.environment['INVOCATION_ID']?.isNotEmpty ?? false);
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => RotatedBox(
+        quarterTurns: _screenRotationTurns,
+        child: AlertDialog(
+          title: const Text('프로그램 종료', style: TextStyle(fontSize: 26)),
+          content: Text(
+            underSystemd
+                ? '플레이어를 종료할까요?\n\n키오스크 서비스로 실행 중이라 몇 초 뒤 다시 실행됩니다.'
+                : '플레이어를 종료할까요?',
+            style: const TextStyle(fontSize: 20),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('취소', style: TextStyle(fontSize: 20)),
+            ),
+            TextButton(
+              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('종료', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    debugPrint('[SettingsScreen] 사용자가 프로그램 종료를 눌렀다.');
+    exit(0);
+  }
+
   Future<void> _setWindowFreeMove(bool value) async {
     if (_applyingWindowMode) return;
     setState(() {
@@ -464,6 +500,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       onToggleWindowFreeMove: _setWindowFreeMove,
       onToggleAlwaysOnTop: _setAlwaysOnTop,
       onCancel: widget.onCancel,
+      onExit: kIsWeb ? null : _confirmExit,
       onSave: () async {
         if (_formKey.currentState!.validate()) {
           // 장비 인증 키는 onSave 시그니처를 바꾸지 않고 여기서 직접
@@ -529,6 +566,9 @@ class SettingsContent extends StatelessWidget {
   final ValueChanged<bool> onToggleWindowFreeMove;
   final ValueChanged<bool>? onToggleAlwaysOnTop;
   final VoidCallback? onCancel;
+
+  /// 프로그램 종료. 브라우저판은 창을 닫을 수 없어 null 이고 단추도 안 그린다.
+  final VoidCallback? onExit;
   final VoidCallback onSave;
 
   const SettingsContent({
@@ -567,6 +607,7 @@ class SettingsContent extends StatelessWidget {
     required this.onToggleWindowFreeMove,
     this.onToggleAlwaysOnTop,
     this.onCancel,
+    this.onExit,
     required this.onSave,
   });
 
@@ -1531,6 +1572,20 @@ class SettingsContent extends StatelessWidget {
                   tooltip: '화면 회전',
                   onPressed: onRotate,
                 ),
+                if (onExit != null) ...[
+                  const SizedBox(width: 8),
+                  IconButton(
+                    key: const ValueKey('settings_exit'),
+                    iconSize: isPortrait ? 36 : 34,
+                    icon: Icon(
+                      Icons.power_settings_new,
+                      color: Colors.redAccent,
+                      size: isPortrait ? 36 : 34,
+                    ),
+                    tooltip: '프로그램 종료',
+                    onPressed: onExit,
+                  ),
+                ],
                 SizedBox(width: compact ? 8 : (isPortrait ? 24 : 28)),
               ],
             ),
