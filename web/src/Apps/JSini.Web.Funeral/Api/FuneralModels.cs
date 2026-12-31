@@ -62,6 +62,10 @@ public sealed class Room
 
     public string? Remark { get; set; }
 
+    /// <summary>이 호실에 연결된 장비 수. 서버가 주지 않고 호실 관리 화면이 장비 목록으로 센다 — 저장 때 실어 보내지 않는다.</summary>
+    [JsonIgnore]
+    public int DeviceCount { get; set; }
+
     /// <summary>편집 폼의 「사용」 스위치. 팝업 안 편집기는 @@bind- 로 묶어야 한다. 값과 콜백을 따로 주면 검증 식이 없어 팝업이 말없이 안 열린다.</summary>
     public bool IsActive
     {

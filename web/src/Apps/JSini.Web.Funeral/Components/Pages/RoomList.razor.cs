@@ -79,13 +79,15 @@ public partial class RoomList
         var floors = Api.GetFloorsAsync();
         var types = Codes.GetAsync("ROOM_TYPE");
         var rooms = Api.GetRoomsAsync(buildingId: _buildingId, floorId: _floorId);
+        var devices = Api.GetDevicesAsync(buildingId: _buildingId, floorId: _floorId);
 
-        await Task.WhenAll(buildings, floors, types, rooms);
+        await Task.WhenAll(buildings, floors, types, rooms, devices);
 
         _buildings = buildings.Result;
         _floors = floors.Result;
         _roomTypes = types.Result;
         _rooms = rooms.Result;
+        CountDevices(devices.Result);
 
         // 옮기개(LabelerAsync)는 같은 목록을 다시 받으므로 따로 부르지 않는다. 나란히 부르면 두 번 받는다.
         _roomTypeLabel = CommonCodeClient.Labeler(_roomTypes);
@@ -161,6 +163,23 @@ public partial class RoomList
         }
 
         _devices = list;
+
+        // 기기를 더하거나 옮긴 뒤 오른쪽만 다시 읽어도 왼쪽 장비수가 따라오게 한다.
+        room.DeviceCount = list.Count;
+    }
+
+    /// <summary>호실별 장비 수를 채운다. 호실 목록과 같은 건물·층 조건·같은 건물 범위로 받은 장비 목록을 센다.</summary>
+    private void CountDevices(IReadOnlyList<Device> devices)
+    {
+        var counts = devices
+            .Where(d => !string.IsNullOrEmpty(d.RoomId))
+            .GroupBy(d => d.RoomId!, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.Count(), StringComparer.Ordinal);
+
+        foreach (var r in _rooms)
+        {
+            r.DeviceCount = counts.GetValueOrDefault(r.Id);
+        }
     }
 
     /// <summary>장비가 붙거나 떨어졌다. 허브 스레드에서 불린다 — <c>InvokeAsync</c> 로 회로에 넘긴다.</summary>
