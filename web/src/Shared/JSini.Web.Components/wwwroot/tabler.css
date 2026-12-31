@@ -370,6 +370,12 @@ a { color: var(--tb-primary); }
   --dxbl-text-edit-line-height: 1.4285;
 }
 
+/* 단추 없는 글칸도 고르개·날짜 칸과 키를 맞춘다. 그쪽 키는 칸 여백이 아니라 안의 단추(줄 높이 + 단추 여백)가 정해서,
+   여백을 줄여 둔 지금은 맨 글칸만 4~6px 낮아 한 줄에 섞이면 튄다. 크기 모드마다 값이 바뀌는 변수로 셈한다. */
+.dxbl-text-edit > input.dxbl-text-edit-input {
+  min-height: calc(var(--dxbl-text-edit-font-size) * var(--dxbl-text-edit-line-height) + 2 * var(--dxbl-text-edit-btn-padding-y));
+}
+
 /* 표 안의 거르개 줄 · 셀 편집기 · 쪽 번호 칸은 키우지 않는다 — 줄 높이만 는다. */
 .dxbl-grid .dxbl-text-edit,
 .dxbl-pager .dxbl-text-edit,
