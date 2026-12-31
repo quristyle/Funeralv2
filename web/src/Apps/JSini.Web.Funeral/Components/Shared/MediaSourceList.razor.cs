@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DevExpress.Blazor;
 using Microsoft.AspNetCore.Components;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
@@ -42,6 +43,11 @@ public partial class MediaSourceList
 
     /// <summary>「재생」(이미지는 「보기」) 칸을 둘지. 배경은 썸네일을 누르면 크게 보이므로 끈다.</summary>
     [Parameter] public bool ShowPreviewButton { get; set; } = true;
+
+    /// <summary>「이름」·「약칭」 칸을 왼쪽으로 붙일지. 표의 자료 칸은 가운데가 기본이다.</summary>
+    [Parameter] public bool NameAlignLeft { get; set; }
+
+    private GridTextAlignment NameAlignment => NameAlignLeft ? GridTextAlignment.Left : GridTextAlignment.Auto;
 
     /// <summary>「변환」 상태 칸을 둘지. 변환(webm·aac)은 영상·음원에만 있어 배경처럼 올리고 끝나는 화면은 끈다.</summary>
     [Parameter] public bool ShowStatus { get; set; } = true;

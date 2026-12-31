@@ -174,8 +174,8 @@
                 </DxGridDataColumn>
             }
 
-            <DxGridDataColumn FieldName="@nameof(MediaSource.Name)" Caption="이름" MinWidth="200" />
-            <DxGridDataColumn FieldName="@nameof(MediaSource.ShortName)" Caption="약칭" Width="120" />
+            <DxGridDataColumn FieldName="@nameof(MediaSource.Name)" Caption="이름" MinWidth="200" TextAlignment="@NameAlignment" />
+            <DxGridDataColumn FieldName="@nameof(MediaSource.ShortName)" Caption="약칭" Width="120" TextAlignment="@NameAlignment" />
 
             @if (EnableTags)
             {
