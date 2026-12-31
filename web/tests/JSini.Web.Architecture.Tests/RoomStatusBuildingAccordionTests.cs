@@ -105,13 +105,12 @@ public sealed class RoomStatusBuildingAccordionTests
 
         Assert.Contains("fn-building-sections", html);
         Assert.Contains("2개 건물", html);
-        Assert.Contains("모두 펼치기", html);
+        // 접기·펴기는 조회판의 단추가 아니라 결과 줄의 글자 토글 하나다 — 지금 펼쳐져 있으니 「모두 접기」만 선다.
+        Assert.Contains("fn-board-bar__fold", html);
         Assert.Contains("모두 접기", html);
-
-        // 펼치기·접기는 조회영역의 아이콘 단추이고, 전체 집계는 한 줄 띠다(타일·안내 띠 없음).
-        Assert.Contains("jsini-icon-unfold", html);
-        Assert.Contains("jsini-icon-fold", html);
-        Assert.True(html.IndexOf("모두 펼치기", StringComparison.Ordinal) < html.IndexOf("fn-board-bar", StringComparison.Ordinal));
+        Assert.DoesNotContain("모두 펼치기", html);
+        Assert.True(html.IndexOf("fn-board-bar__fold", StringComparison.Ordinal) > html.IndexOf("fn-board-bar", StringComparison.Ordinal));
+        Assert.True(html.IndexOf("모두 접기", StringComparison.Ordinal) > html.IndexOf("commsch", StringComparison.Ordinal));
         Assert.DoesNotContain("fn-status-summary", html);
         Assert.DoesNotContain("jsini-stat__value", html);
         Assert.DoesNotContain("장비가 다 안 붙은 호실이 1곳 있습니다.</", html);

@@ -71,20 +71,6 @@
         <DxButton Text="@(_showDates ? "기간 접기" : "기간 조건")"
                   RenderStyle="ButtonRenderStyle.Link" Click="@(() => _showDates = !_showDates)" />
 
-        @if (CurrentSections is { Count: > 0 } sections)
-        {
-            <DxButton IconCssClass="jsini-icon-unfold" Title="모두 펼치기" aria-label="모두 펼치기"
-                      RenderStyle="ButtonRenderStyle.Secondary"
-                      RenderStyleMode="ButtonRenderStyleMode.Outline"
-                      Enabled="@(!AllBuildingsExpanded(sections))"
-                      Click="@ExpandAllBuildings" />
-            <DxButton IconCssClass="jsini-icon-fold" Title="모두 접기" aria-label="모두 접기"
-                      RenderStyle="ButtonRenderStyle.Secondary"
-                      RenderStyleMode="ButtonRenderStyleMode.Outline"
-                      Enabled="@(!AllBuildingsCollapsed(sections))"
-                      Click="@(() => CollapseAllBuildings(sections))" />
-        }
-
         @if (_showDates)
         {
             <DxButton Text="기간 지우기" RenderStyle="ButtonRenderStyle.Secondary"
@@ -121,6 +107,17 @@
                 }
             </span>
         </div>
+        @* 건물 접기·펴기는 조회 동작이 아니라 결과를 보는 방식이라 조회판이 아니라 결과 줄에 글자 한 줄로 둔다. *@
+        @if (buildingSections.Count > 1)
+        {
+            var allCollapsed = AllBuildingsCollapsed(buildingSections);
+            <button type="button" class="fn-board-bar__fold"
+                    aria-label="@(allCollapsed ? "건물 모두 펼치기" : "건물 모두 접기")"
+                    @onclick="@(() => { if (allCollapsed) ExpandAllBuildings(); else CollapseAllBuildings(buildingSections); })">
+                <span class="@(allCollapsed ? "jsini-icon-unfold" : "jsini-icon-fold")" aria-hidden="true"></span>
+                <span>@(allCollapsed ? "모두 펼치기" : "모두 접기")</span>
+            </button>
+        }
         <div class="jsini-refresh-status" aria-label="자료 갱신 상태" title="마지막 갱신 시각">
             <span class="jsini-icon-refresh" aria-hidden="true"></span>
             <span>@_lastRefreshAt.Kst("HH:mm:ss", "아직 없음")</span>
