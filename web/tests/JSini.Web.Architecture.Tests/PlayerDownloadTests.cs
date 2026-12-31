@@ -186,6 +186,19 @@ public sealed class PlayerDownloadTests
     }
 
     [Fact]
+    public void 삭제_명령은_접어_두고_펼쳐서_쓴다()
+    {
+        var razor = File.ReadAllText(RazorPath);
+        var css = File.ReadAllText(CssPath);
+
+        // 설치 명령 옆에 지우는 명령이 펼쳐져 있으면 잘못 복사하기 쉽다. open 을 적으면 처음부터 펼쳐진다.
+        Assert.Contains("<details class=\"fn-pd__remove\">", razor);
+        Assert.Contains("<summary class=\"fn-pd__remove-title\">", razor);
+        Assert.DoesNotContain("<details class=\"fn-pd__remove\" open", razor);
+        Assert.Contains(".fn-pd__remove[open]", css);
+    }
+
+    [Fact]
     public void 브라우저판_카드는_브라우저별로_한_장씩이고_명령에_플레이어_주소를_싣는다()
     {
         Assert.Equal(["chrome", "edge", "chromium-linux", "firefox", "safari", "other"],

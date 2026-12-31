@@ -221,13 +221,14 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
 
 @code {
     // 설치 카드와 브라우저 카드가 같은 삭제 구역을 그린다. 파일 유무와 무관하게 선다 — 예전에 깐 것은 이 판에 파일이 없어도 지울 수 있어야 한다.
+    // 지우는 명령이 설치 명령 옆에 펼쳐져 있으면 잘못 복사하기 쉬워 접어 둔다. open 을 렌더 트리에 두지 않아 복사로 다시 그려도 펼친 채로 남는다.
     private RenderFragment RemovalBlock(string key, string title, string shellLabel, string? quick, Removal removal) => __builder =>
     {
         var quickKey = key + ":remove-quick";
         var fullKey = key + ":remove";
 
-        <div class="fn-pd__remove">
-            <div class="fn-pd__remove-title">삭제</div>
+        <details class="fn-pd__remove">
+            <summary class="fn-pd__remove-title">삭제 명령 보기</summary>
 
             @if (quick is not null)
             {
@@ -277,6 +278,6 @@ GitHub 은 서버가 부른다(토큰이 있어 비공개 저장소도 읽고 �
                     }
                 </div>
             }
-        </div>
+        </details>
     };
 }

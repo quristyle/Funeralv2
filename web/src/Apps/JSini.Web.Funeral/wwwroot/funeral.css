@@ -3404,7 +3404,7 @@ a.fn-device-card__name:focus-visible {
   overflow-wrap: anywhere;
 }
 
-/* 삭제 구역. 설치와 섞여 읽히지 않게 선을 긋고, 지우는 명령이라 머리에 경고색을 얹는다. */
+/* 삭제 구역. 설치와 섞여 읽히지 않게 선을 긋고, 지우는 명령이라 머리에 경고색을 얹는다. 기본은 접혀 있다. */
 .fn-pd__remove {
   margin-top: 1rem;
   padding-top: 0.75rem;
@@ -3412,9 +3412,29 @@ a.fn-device-card__name:focus-visible {
 }
 
 .fn-pd__remove-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
   font-size: var(--jsini-fs-sm);
   font-weight: 600;
+  color: var(--jsini-text-muted);
 }
+
+.fn-pd__remove-title::-webkit-details-marker { display: none; }
+
+.fn-pd__remove-title::before {
+  content: "\25B8";
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.fn-pd__remove[open] > .fn-pd__remove-title::before { transform: rotate(90deg); }
+
+.fn-pd__remove-title:hover,
+.fn-pd__remove[open] > .fn-pd__remove-title { color: var(--jsini-text); }
 
 .fn-pd__cmd--remove .fn-pd__cmd-title { color: var(--bs-danger, #d63939); }
 
