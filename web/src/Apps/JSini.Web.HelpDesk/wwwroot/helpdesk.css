@@ -1643,14 +1643,35 @@
   flex-direction: column;
 }
 
-/* 구분선. **끌 수 있다는 것은 해 보기 전에는 보이지 않는다** — 마우스를
-   올리면 강조색을 옅게 깔아 알린다(셸 구분선과 같은 뜻이다). */
+/* 구분선. 보이는 선은 2px(SeparatorSize) 그대로 두고, 잡는 자리만 상자 밖 의사요소로 좌우 5px 씩 넓힌다(잡이 12px — 장비 관리 `fn-vsplit` 과 같은 수).
+   넓힌 자리는 양옆 판의 여백(0.375rem = 6px) 안에 들어가 판 내용을 덮지 않는다.
+   DevExpress 는 분리 막대에 `overflow: hidden` 을 걸어 두어 그대로면 의사요소가 잘린다. */
 .hd-vsplit > .dxbl-splitter-separator {
+  position: relative;
+  overflow: visible;
+  /* 오른쪽 판이 DOM 에서 뒤라 층을 올리지 않으면 잡이의 오른쪽 절반이 그 판에 먹힌다. */
+  z-index: 1;
   background: var(--jsini-border);
+  cursor: col-resize;
 }
 
-.hd-vsplit > .dxbl-splitter-separator:hover {
-  background: color-mix(in srgb, var(--jsini-accent) 55%, transparent);
+.hd-vsplit > .dxbl-splitter-separator::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline: -5px;
+  cursor: col-resize;
+}
+
+/* 끌 수 있다는 것은 해 보기 전에는 안 보인다 — 올리면 경계에 강조색 4px 선을 세운다.
+   끄는 동안(:active)에도 유지한다 — 손이 선에서 벗어나도 누르고 있는 동안은 :active 가 남는다. */
+.hd-vsplit > .dxbl-splitter-separator:hover::before,
+.hd-vsplit > .dxbl-splitter-separator:active::before {
+  background: linear-gradient(
+    to right,
+    transparent calc(50% - 2px),
+    var(--jsini-accent) calc(50% - 2px) calc(50% + 2px),
+    transparent calc(50% + 2px));
 }
 
 /* 좁은 화면은 위아래로 쌓는다. 판을 지우지 않고 상자만 없앤다(`display: contents`) — 마크업을 갈아 끼우면 경계를 넘을 때 고른 프로시저와 실행 결과가 다시 만들어진다.
