@@ -167,7 +167,7 @@ public class BuildingService : IBuildingService
     /// <summary>
     /// 건물 생성
     /// </summary>
-    public async Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto)
+    public async Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto, string? creatorUserId = null)
     {
         _logger.LogInformation("Creating new building. Name: {Name}, ShortName: {ShortName}, CompanyId: {CompanyId}", dto.Name, dto.ShortName, dto.CompanyId);
         var abbreviation = await NormalizeAndValidateAbbreviationAsync(dto.Abbreviation, null);
@@ -191,6 +191,18 @@ public class BuildingService : IBuildingService
         };
 
         _context.Buildings.Add(b);
+
+        // 만든 사람이 배정이 없어 자기 건물을 못 고르는 일을 막는다. 건물과 한 저장에 넣어 반쪽만 남지 않게 한다.
+        if (!string.IsNullOrWhiteSpace(creatorUserId))
+        {
+            _context.BuildingUsers.Add(new BuildingUser
+            {
+                BuildingId = b.Id,
+                UserId = creatorUserId.Trim(),
+                CreatedBy = creatorUserId.Trim(),
+            });
+        }
+
         await SaveCatchingDuplicateAbbreviationAsync();
 
         var retDto = new BuildingDto

@@ -54,11 +54,11 @@ public static class BuildingEndpoints
         .WithName("GetBuildingById");
 
         // 건물 생성
-        group.MapPost("/", async ([FromBody] BuildingCreateDto dto, [FromServices] IBuildingService buildingService) =>
+        group.MapPost("/", async ([FromBody] BuildingCreateDto dto, UserContext? user, [FromServices] IBuildingService buildingService) =>
         {
             try
             {
-                return Results.Ok(await buildingService.CreateBuildingAsync(dto));
+                return Results.Ok(await buildingService.CreateBuildingAsync(dto, user?.UserId));
             }
             catch (BuildingValidationException ex)
             {

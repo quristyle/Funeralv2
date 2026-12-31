@@ -23,9 +23,9 @@ public interface IBuildingService
     Task<BuildingDto?> GetBuildingByIdAsync(string id);
 
     /// <summary>
-    /// 건물 생성
+    /// 건물 생성. <paramref name="creatorUserId"/> 가 있으면 그 사용자를 새 건물에 함께 배정한다.
     /// </summary>
-    Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto);
+    Task<BuildingDto> CreateBuildingAsync(BuildingCreateDto dto, string? creatorUserId = null);
 
     /// <summary>
     /// 건물 수정
