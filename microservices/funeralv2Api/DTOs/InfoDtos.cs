@@ -87,24 +87,6 @@ public class DeceasedLookupDto
 }
 
 /// <summary>
-/// 나의 정보. 옛 <c>page/ui_config.jsp</c> 왼쪽 칸이다.
-/// </summary>
-public class MyInfoDto
-{
-    public string UserId { get; set; } = string.Empty;
-    public string? Role { get; set; }
-
-    /// <summary>이 사람이 다루는 건물 수 (권한 범위를 가늠하라고 준다)</summary>
-    public int BuildingCount { get; set; }
-
-    /// <summary>지금 쓰고 있는 빈소 수</summary>
-    public int RoomsInUse { get; set; }
-
-    /// <summary>계정별 업무 설정</summary>
-    public List<AccountSettingDto> Settings { get; set; } = new();
-}
-
-/// <summary>
 /// 미리보기 화면에 뿌릴 장비 한 대. 옛 <c>client_machine/{번호}/index.jsp</c> 대응이다.
 /// </summary>
 public class DevicePreviewDto

@@ -25,7 +25,6 @@ public static class RouteAliases
         ["/info"] = "/funeral/info",
         ["/info/room-history"] = "/funeral/info/room-history",
         ["/info/deceased-search"] = "/funeral/info/deceased-search",
-        ["/info/my-info"] = "/funeral/info/my-info",
         ["/info/preview"] = "/funeral/info/preview",
         ["/stat"] = "/funeral/stat",
         ["/stat/billing"] = "/funeral/stat/billing",

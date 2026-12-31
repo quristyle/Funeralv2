@@ -76,7 +76,7 @@
 | /building/deceased | /funeral/deceased | funeral/building/deceased/index |
 | /info/room-history | /funeral/info/room-history | funeral/info/room-history/index |
 | /info/deceased-search | /funeral/info/deceased-search | funeral/info/deceased-search/index |
-| /info/my-info | /funeral/info/my-info | funeral/info/my-info/index |
+| ~~/info/my-info~~ | (지움 — 나의정보 화면·메뉴 제거, `deploy/sql/portal-menu-funeral-my-info-remove-2026-12-31.sql`) | funeral/info/my-info/index |
 | /info/preview | /funeral/info/preview | funeral/info/preview/index |
 | /stat/billing | /funeral/stat/billing | funeral/stat/billing/index |
 | /stat/room-usage | /funeral/stat/room-usage | funeral/stat/room-usage/index |

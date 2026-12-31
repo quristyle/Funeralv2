@@ -57,7 +57,6 @@ public partial class UserMenu
         new("funeral.setting.environment", ["/setting/environment", "/funeral/setting/environment"]),
         new("funeral.setting.notification", ["/funeral/setting/notification"]),
         new("funeral.setting.work-options", ["/setting/work-options", "/funeral/setting/work-options"]),
-        new("funeral.info.my-info", ["/info/my-info", "/funeral/info/my-info"]),
 
         new("admin.note.box", ["/admin/note/box"]),
         new("admin.push.history", ["/system/push/history", "/admin/push/history"]),

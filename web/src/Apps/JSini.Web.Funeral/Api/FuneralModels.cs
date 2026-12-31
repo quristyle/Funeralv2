@@ -685,16 +685,6 @@ public sealed class EnvironmentSetting
     public DateTime? UpdatedAt { get; set; }
 }
 
-/// <summary>나의 정보</summary>
-public sealed class MyInfo
-{
-    public string UserId { get; set; } = string.Empty;
-    public string? Role { get; set; }
-    public int BuildingCount { get; set; }
-    public int RoomsInUse { get; set; }
-    public List<EnvironmentSetting> Settings { get; set; } = [];
-}
-
 /// <summary>미리보기 대상 장비</summary>
 public sealed class DevicePreview
 {

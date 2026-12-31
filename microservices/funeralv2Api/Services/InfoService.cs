@@ -257,29 +257,6 @@ public class InfoService : IInfoService
         return result;
     }
 
-    // ── 나의 정보 ───────────────────────────────────────────────
-
-    /// <inheritdoc />
-    public async Task<MyInfoDto> GetMyInfoAsync(string userId, string? role)
-    {
-        var settings = await _dbContext.AccountSettings
-            .Where(s => s.UserId == userId && !s.IsDeleted)
-            .AsNoTracking()
-            .ToListAsync();
-
-        var buildingCount = await _dbContext.Buildings.CountAsync(b => !b.IsDeleted);
-        var roomsInUse = await _dbContext.DeceasedRooms.CountAsync(a => !a.IsDeleted && a.EndTime == null);
-
-        return new MyInfoDto
-        {
-            UserId = userId,
-            Role = role,
-            BuildingCount = buildingCount,
-            RoomsInUse = roomsInUse,
-            Settings = SettingCatalog.Merge(settings),
-        };
-    }
-
     // ── 미리보기 ────────────────────────────────────────────────
 
     /// <inheritdoc />

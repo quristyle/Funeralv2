@@ -49,14 +49,6 @@ public static class InfoEndpoints
         })
         .WithName("SearchDeceased");
 
-        // ── 나의 정보 ───────────────────────────────────────────
-
-        group.MapGet("/my-info", async (UserContext? user, [FromServices] IInfoService service) =>
-        {
-            return await service.GetMyInfoAsync(RequireUser(user), user?.Role);
-        })
-        .WithName("GetFuneralMyInfo");
-
         // ── 미리보기 ────────────────────────────────────────────
 
         group.MapGet("/preview/list", async (
@@ -71,10 +63,4 @@ public static class InfoEndpoints
         })
         .WithName("GetDevicePreviews");
     }
-
-    /// <summary>
-    /// 게이트웨이가 붙여 주는 사용자 아이디. 없으면 익명이라는 뜻인데,
-    /// 이 묶음은 전부 로그인 뒤 화면이므로 빈 문자열로 두면 아무것도 못 본다.
-    /// </summary>
-    private static string RequireUser(UserContext? user) => user?.UserId ?? string.Empty;
 }

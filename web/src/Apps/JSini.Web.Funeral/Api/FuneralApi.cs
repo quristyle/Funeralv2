@@ -347,9 +347,6 @@ public sealed class FuneralApi(GatewayClient gateway)
                 ("buildingId", buildingId), ("roomId", roomId), ("keyword", keyword), ("status", status),
                 ("from", from), ("to", to)), ct);
 
-    public Task<MyInfo?> GetMyInfoAsync(CancellationToken ct = default)
-        => gateway.GetOneAsync<MyInfo>("funeral/info/my-info", ct);
-
     public Task<IReadOnlyList<DevicePreview>> GetDevicePreviewsAsync(
         string? buildingId = null, string? floorId = null, string? roomId = null,
         string? deviceType = null, CancellationToken ct = default)

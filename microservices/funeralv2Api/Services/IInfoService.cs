@@ -21,10 +21,6 @@ public interface IInfoService
     /// <summary>고인을 이름·기간·건물로 찾는다.</summary>
     Task<List<DeceasedLookupDto>> SearchDeceasedAsync(string? keyword, string? buildingId, string? roomId, DateTime? from, DateTime? to, string? status);
 
-    // ── 나의 정보 ───────────────────────────────────────────────
-
-    Task<MyInfoDto> GetMyInfoAsync(string userId, string? role);
-
     // ── 미리보기 ────────────────────────────────────────────────
 
     /// <summary>미리볼 수 있는 장비 목록</summary>
