@@ -109,7 +109,7 @@
             @if (ShowThumbnail)
             {
                 @* FieldName 이 있어야 엑셀에 칸이 나간다 — 값 없는 칸에 그림이 앉는다(ExportImageUrl). *@
-                <DxGridDataColumn Name="@ThumbColumnName" FieldName="@ThumbColumnName" UnboundType="GridUnboundColumnType.String" Caption="" Width="@ThumbColumnWidth"
+                <DxGridDataColumn Name="@ThumbColumnName" FieldName="@ThumbColumnName" UnboundType="GridUnboundColumnType.String" Caption=" " Width="@ThumbColumnWidth"
                                   AllowSort="false" FilterRowEditorVisible="false">
                     <CellDisplayTemplate Context="cell">
                         @{

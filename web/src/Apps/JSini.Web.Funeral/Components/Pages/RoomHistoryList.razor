@@ -22,7 +22,7 @@
             <DxGridDataColumn FieldName="@nameof(RoomHistory.BuildingName)" Caption="건물" Width="140" />
             <DxGridDataColumn FieldName="@nameof(RoomHistory.RoomName)" Caption="호실" Width="120" />
             @* 영정사진. 이름만으로는 동명이인을 못 가려 아이디도 함께 본다. *@
-            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption="" Width="72" MinWidth="60" AllowSort="false" FilterRowEditorVisible="false">
+            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption=" " Width="72" MinWidth="60" AllowSort="false" FilterRowEditorVisible="false">
                 <CellDisplayTemplate Context="cell">
                     @{
                         var h = (RoomHistory)cell.DataItem;

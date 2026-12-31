@@ -19,7 +19,7 @@
              ExportImageColumn="thumb" ExportImageUrl="@PhotoOf">
         <Columns>
             @* 사진. 이름이 같은 분이 있을 때 사람이 얼굴로 가려야 해서 둔다. *@
-            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption="" Width="72" MinWidth="60" AllowSort="false" FilterRowEditorVisible="false">
+            <DxGridDataColumn Name="thumb" FieldName="thumb" UnboundType="GridUnboundColumnType.String" Caption=" " Width="72" MinWidth="60" AllowSort="false" FilterRowEditorVisible="false">
                 <CellDisplayTemplate Context="cell">
                     @{
                         var d = (DeceasedLookup)cell.DataItem;
