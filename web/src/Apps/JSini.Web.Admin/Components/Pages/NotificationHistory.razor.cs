@@ -417,6 +417,25 @@ public partial class NotificationHistory : IAsyncDisposable
         return _all.Count;
     }, "받은 알림이 없습니다.", "알림을 읽지 못했습니다");
 
+    /// <summary>내용 창에 띄운 알림. 창을 닫아도 남겨 둔다 — 닫히는 동안 본문이 비면 창이 한 번 출렁인다.</summary>
+    private NotificationDto? _detail;
+
+    private bool _detailOpen;
+
+    /// <summary>줄을 두 번 눌러 그 알림의 내용을 본다. 읽음으로는 찍지 않는다 — 안 읽은 것만 보기에서 줄이 창 뒤로 사라지면 무엇을 보고 있었는지 잃는다. 찍기는 창의 단추가 한다.</summary>
+    private Task ShowDetailAsync(NotificationDto n)
+    {
+        _detail = n;
+        _detailOpen = true;
+        return Task.CompletedTask;
+    }
+
+    private Task OpenFromDetailAsync(NotificationDto n)
+    {
+        _detailOpen = false;
+        return OpenAsync(n);
+    }
+
     /// <summary>그 알림이 가리키는 화면을 연다. 옮기기만 한다 — 탭을 세우는 것은 가는 쪽 화면의 몫이다. 열면서 읽음으로 찍는다.</summary>
     private async Task OpenAsync(NotificationDto n)
     {

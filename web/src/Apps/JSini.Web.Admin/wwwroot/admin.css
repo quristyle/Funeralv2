@@ -4570,6 +4570,35 @@
   min-height: 240px;
 }
 
+/* 알림 내용 창(줄을 두 번 누른다). 본문은 보낸 그대로 줄을 바꾼다 — 표 칸에서는 한 줄로 잘린다. */
+.ad-notebox__facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0 0 0.75rem;
+  font-size: var(--jsini-fs-sm);
+}
+
+.ad-notebox__facts dt {
+  color: var(--jsini-text-muted);
+  white-space: nowrap;
+}
+
+.ad-notebox__facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ad-notebox__detail-body {
+  padding: 0.75rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
 /* 일괄 동작 띠. 표의 `Toolbar` 와 같은 자리에 같은 것이 선다. 흘려 담는다 — 「전체」 체크 · 고른 건수 · 단추 둘이 360px 한 줄에 다 들어가지 않으면
    아래로 접힌다. 옆으로 넘치게 두면 카드를 세로로 편 뜻이 띠에서 무너진다. */
 .ad-notecards__bar {

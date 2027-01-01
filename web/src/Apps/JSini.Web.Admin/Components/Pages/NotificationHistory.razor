@@ -194,7 +194,7 @@
     }
     else
     {
-    @* 줄을 한 번 누르면 그 알림이 가리키는 화면이 열린다 — 여는 김에 읽음으로 찍는다(PushClickRead). 두 번 누르기는 화면 어디에도 안 보이는 몸짓이라 쓰지 않는다. 줄 누르기는 체크를 하지 않고, 줄 안의 단추는 번짐을 막는다(@onclick:stopPropagation). *@
+    @* 줄을 두 번 누르면 그 알림의 내용을 창으로 본다. 한 번 누르기에 화면 옮기기를 걸면 두 번째 누름이 닿기 전에 이 화면이 사라져 창이 영영 안 뜬다 — 옮기기는 줄 끝 「열기」와 창의 단추가 맡는다. 줄 누르기는 체크를 하지 않는다. *@
     <CommGrd TItem="NotificationDto" Data="@Shown" PageSize="30" StateKey="@StateKey"
              ExportName="알림함"
              CssClass="ad-notebox__grid"
@@ -202,9 +202,14 @@
              AllowSelectRowByClick="false"
              SelectedItems="@_selectedItems"
              SelectedItemsChanged="@((IReadOnlyList<NotificationDto> items) => _selectedItems = items)"
-             OnRowClick="@OpenAsync"
+             OnRowDoubleClick="@ShowDetailAsync"
              Reload="@ReloadAsync">
         <RowActions Context="n">
+            @if (OpenUrl(n.Url) is not null)
+            {
+                <DxButton Text="열기" RenderStyle="ButtonRenderStyle.Link"
+                          Click="@(() => OpenAsync(n))" />
+            }
             @if (!n.IsRead)
             {
                 <DxButton Text="읽음 처리" RenderStyle="ButtonRenderStyle.Link"
@@ -275,6 +280,89 @@
     </CommGrd>
     }
 </CommCont>
+
+@* 한 건의 내용 창. 읽기 전용이라 바깥을 눌러도 닫힌다. 표 칸에서 잘리는 긴 내용을 줄바꿈째로 본다. *@
+<CommPopup @bind-Visible="_detailOpen"
+           HeaderText="알림 내용"
+           Width="min(640px, calc(100vw - 2rem))"
+           CloseOnOutsideClick="true">
+    <BodyContentTemplate Context="popupContext">
+        @if (_detail is { } d)
+        {
+            <dl class="ad-notebox__facts">
+                <dt>제목</dt>
+                <dd><b>@(string.IsNullOrWhiteSpace(d.Title) ? "-" : d.Title)</b></dd>
+
+                <dt>받은 때</dt>
+                <dd>@d.CreatedAt.Kst("yyyy-MM-dd HH:mm:ss", "-")</dd>
+
+                <dt>구분</dt>
+                <dd>
+                    @if (string.IsNullOrWhiteSpace(d.Category))
+                    {
+                        <span class="jsini-text-muted">-</span>
+                    }
+                    else
+                    {
+                        <span class="jsini-badge">@_categoryName(d.Category)</span>
+                    }
+                </dd>
+
+                <dt>상태</dt>
+                <dd>
+                    @if (d.IsRead)
+                    {
+                        <span class="jsini-badge jsini-badge--off">읽음</span>
+                    }
+                    else
+                    {
+                        <span class="jsini-badge jsini-badge--warn">안 읽음</span>
+                    }
+                </dd>
+
+                <dt>도착</dt>
+                <dd>
+                    @if (d.Delivered)
+                    {
+                        <span>기기에 닿음</span>
+                    }
+                    else
+                    {
+                        <span class="jsini-badge jsini-badge--warn">@(d.FailureReason ?? "기기에 못 감")</span>
+                    }
+                </dd>
+
+                <dt>연결 화면</dt>
+                <dd>
+                    @if (OpenUrl(d.Url) is { } link)
+                    {
+                        <code class="jsini-text-muted">@link</code>
+                    }
+                    else
+                    {
+                        <span class="jsini-text-muted">없음</span>
+                    }
+                </dd>
+            </dl>
+
+            <div class="ad-notebox__detail-body">@(string.IsNullOrWhiteSpace(d.Body) ? "(내용 없음)" : d.Body)</div>
+        }
+    </BodyContentTemplate>
+    <FooterContentTemplate Context="popupContext">
+        @if (_detail is { } d && OpenUrl(d.Url) is not null)
+        {
+            <DxButton Text="화면 열기" RenderStyle="ButtonRenderStyle.Primary"
+                      Click="@(() => OpenFromDetailAsync(d))" />
+        }
+        @if (_detail is { IsRead: false } u)
+        {
+            <DxButton Text="읽음 처리" RenderStyle="ButtonRenderStyle.Secondary"
+                      Click="@(() => MarkReadAsync(u))" />
+        }
+        <DxButton Text="닫기" RenderStyle="ButtonRenderStyle.Secondary"
+                  Click="@(() => _detailOpen = false)" />
+    </FooterContentTemplate>
+</CommPopup>
 
 @* 일괄삭제만 묻는다 — 한 건씩 치우는 길은 눈앞의 그 줄 하나라 묻지 않는다. 체크해 둔 수십 건은 되짚을 길이 없다. *@
 <ConfirmDialog @ref="_confirm" />
