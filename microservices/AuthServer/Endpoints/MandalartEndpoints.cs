@@ -54,19 +54,12 @@ public static class MandalartEndpoints
                 .Select(g => new { AccountId = g.Key, Count = g.Count() })
                 .ToDictionaryAsync(x => x.AccountId, x => x.Count, ct);
 
-            var statusRows = await db.AccountProfileDetails
-                .AsNoTracking()
-                .Where(d => !d.IsDeleted && d.DetailType == SignupService.StatusDetail)
-                .Select(d => new { d.AccountId, d.Content })
-                .ToListAsync(ct);
-
-            var statusMap = statusRows
-                .GroupBy(x => x.AccountId)
-                .ToDictionary(g => g.Key, g => g.First().Content ?? string.Empty);
+            // 보드를 가진 사람만 고른다. 본인은 보드가 없어도 남긴다 — 빠지면 관리자가 제 보드를 새로 만들 자리가 없다.
+            var holderIds = boardCounts.Keys.Append(callerAccountId).Distinct().ToList();
 
             var accounts = await db.Accounts
                 .AsNoTracking()
-                .Where(a => !a.IsDeleted)
+                .Where(a => !a.IsDeleted && holderIds.Contains(a.Id))
                 .Select(a => new
                 {
                     a.Id,
@@ -79,21 +72,6 @@ public static class MandalartEndpoints
                 .ToListAsync(ct);
 
             var list = accounts
-                .Where(a =>
-                {
-                    if (string.Equals(a.Id, callerAccountId, StringComparison.Ordinal)
-                        || boardCounts.ContainsKey(a.Id))
-                    {
-                        return true;
-                    }
-
-                    if (!statusMap.TryGetValue(a.Id, out var status) || string.IsNullOrWhiteSpace(status))
-                    {
-                        return true;
-                    }
-
-                    return string.Equals(status, SignupService.StatusActive, StringComparison.OrdinalIgnoreCase);
-                })
                 .Select(a =>
                 {
                     var displayName = !string.IsNullOrWhiteSpace(a.RealName)
