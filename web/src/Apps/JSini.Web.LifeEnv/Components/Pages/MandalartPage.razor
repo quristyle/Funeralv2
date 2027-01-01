@@ -17,6 +17,7 @@
         <div class="md-toolbar__left">
             @if (IsSystemAdmin)
             {
+                <CommSchItem Label="사용자">
                 <div class="md-user-picker @(IsViewingOtherUser ? "md-user-picker--other" : "")">
                     <DxComboBox Data="@_users"
                                 TData="MandalartUserModel"
@@ -27,11 +28,12 @@
                                 TextFieldName="@nameof(MandalartUserModel.OptionText)"
                                 SearchMode="ListSearchMode.AutoSearch"
                                 SearchFilterCondition="ListSearchFilterCondition.Contains"
-                                NullText="사용자 선택"
                                 CssClass="md-user-select" />
                 </div>
+                </CommSchItem>
             }
 
+            <CommSchItem Label="보드">
             <div class="md-board-picker">
                 <DxComboBox Data="@_boards"
                             TData="MandalartBoardModel"
@@ -40,18 +42,20 @@
                             ValueChanged="@OnBoardSelectedAsync"
                             ValueFieldName="@nameof(MandalartBoardModel.Id)"
                             TextFieldName="@nameof(MandalartBoardModel.Title)"
-                            NullText="@(_boards.Count == 0 ? "저장된 보드 없음" : "저장된 보드 선택")"
+                            NullText="@(_boards.Count == 0 ? "저장된 보드 없음" : null)"
                             CssClass="md-board-select" />
             </div>
+            </CommSchItem>
 
+            <CommSchItem Label="보드 이름">
             <div class="md-title-field">
                 <DxTextBox Text="@_draft.Title"
                            TextChanged="@OnTitleChangedAsync"
-                           NullText="보드 이름 (예: 2027)"
                            ReadOnly="@(!CanEdit)"
                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
                            CssClass="md-title-input" />
             </div>
+            </CommSchItem>
 
             @if (_saving)
             {
