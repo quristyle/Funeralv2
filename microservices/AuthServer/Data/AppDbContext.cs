@@ -89,6 +89,9 @@ public class AppDbContext : DbContext
     /// <summary>비밀번호 변경을 미룬 기록. 몇 번까지 미룰 수 있는지를 여기서 센다 — 엔티티 주석 참고.</summary>
     public DbSet<PasswordChangeDeferral> PasswordChangeDeferrals { get; set; }
 
+    /// <summary>사용자별 만다라트(9x9 목표 계획표) 보드.</summary>
+    public DbSet<MandalartBoard> MandalartBoards { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -98,6 +101,13 @@ public class AppDbContext : DbContext
             entity.ToTable("layout_header_icons", "scom");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.IconKey).IsUnique();
+        });
+
+        modelBuilder.Entity<MandalartBoard>(entity =>
+        {
+            entity.ToTable("mandalart_boards", "scom");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.AccountId, e.UpdatedAt });
         });
 
         // 재설정은 토큰 해시로만 찾는다. 색인이 없으면 링크를 누를 때마다

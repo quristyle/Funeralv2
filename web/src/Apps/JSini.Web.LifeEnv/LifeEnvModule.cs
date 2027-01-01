@@ -25,6 +25,7 @@ public sealed class LifeEnvModule : IPortalModule
 
         // 생일 자료는 포털(AuthServer)에 있고 화면만 여기 있다 — BirthdayClient 참고.
         services.AddScoped<BirthdayClient>();
+        services.AddScoped<MandalartClient>();
 
         // 소속 목록. 포털관리 모듈은 참조하지 않고 게이트웨이로 직접 읽는다.
         services.AddScoped<OrgOptions>();
