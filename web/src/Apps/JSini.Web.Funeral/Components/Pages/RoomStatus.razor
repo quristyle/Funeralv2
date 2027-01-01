@@ -756,7 +756,7 @@
                     var hasVideo = !string.IsNullOrWhiteSpace(videoAbbr);
                     var hasMusic = !string.IsNullOrWhiteSpace(musicAbbr);
 
-                    <section class="fn-device-card" @key="device.Id" aria-label="@($"{deviceName} 기기 카드")">
+                    <section class="@(IsDeviceOffline(device) ? "fn-device-card fn-device-card--offline" : "fn-device-card")" @key="device.Id" aria-label="@($"{deviceName} 기기 카드")">
                         <header class="fn-device-card__head @(cpuTempText is not null ? "fn-device-card__head--temp" : null)">
                             <span class="fn-device-card__identity">
                                 <DeviceLed Status="@device.Status" LastSeenAt="@device.LastSeenAt" />

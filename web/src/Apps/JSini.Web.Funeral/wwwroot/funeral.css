@@ -7492,3 +7492,11 @@ html.fn-bu-dragging * {
   background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-surface));
   font-size: var(--jsini-fs-sm);
 }
+
+/* 빈소현황 호실 카드 — 꺼진(OFFLINE) 장비는 이름도 흐린 회색으로 눌러 표시등과 함께 꺼짐이 읽히게 한다.
+   :root 를 얹은 것은 어두운 테마의 강조색 링크 규칙(같은 자릿수)보다 뒤에서 이기기 위해서다. */
+:root .fn-rs .fn-device-card--offline .fn-device-card__name,
+:root .fn-rs .fn-device-card--offline .fn-device-card__name:hover {
+  color: color-mix(in srgb, var(--jsini-text-muted) 70%, transparent);
+  font-weight: 500;
+}

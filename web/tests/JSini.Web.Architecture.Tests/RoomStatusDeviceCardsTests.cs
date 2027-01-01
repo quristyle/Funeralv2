@@ -144,8 +144,12 @@ public sealed class RoomStatusDeviceCardsTests
         Assert.True(devicesIdx > ageIdx);
 
         // 2. 기기 3대 → 기기 카드 3개 (SortOrder 순: 영정 1 → 멀티미디어 1 → 입구 안내)
-        var deviceCardMatches = Regex.Matches(html, @"<section class=""fn-device-card""");
+        var deviceCardMatches = Regex.Matches(html, @"<section class=""fn-device-card[ ""]");
         Assert.Equal(3, deviceCardMatches.Count);
+
+        // 꺼진 장비(입구 안내)만 꺼짐 표시가 붙어 이름이 흐린 회색으로 그려진다.
+        Assert.Single(Regex.Matches(html, @"<section class=""fn-device-card fn-device-card--offline""[^>]*aria-label=""입구 안내 기기 카드"""));
+        Assert.Equal(2, Regex.Matches(html, @"<section class=""fn-device-card""").Count);
 
         var dev1Idx = html.IndexOf("영정 1 기기 카드", StringComparison.Ordinal);
         var dev2Idx = html.IndexOf("멀티미디어 1 기기 카드", StringComparison.Ordinal);
