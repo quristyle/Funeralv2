@@ -182,9 +182,10 @@ public sealed class MandalartPageTests
         Assert.Contains("OnUserSelectedAsync", razor, StringComparison.Ordinal);
         Assert.Contains("CurrentUser.IsSystemAdmin", codeBehind, StringComparison.Ordinal);
 
-        // 내용·제목 수정 시 즉시 자동저장
+        // 내용 수정 시 즉시 자동저장. 보드 이름 칸은 보드 고르개와 겹쳐 조회부에 두지 않는다(이름은 핵심 목표에서 따라온다).
         Assert.Contains("OnCellChangedAsync", razor, StringComparison.Ordinal);
-        Assert.Contains("OnTitleChangedAsync", razor, StringComparison.Ordinal);
+        Assert.DoesNotContain("OnTitleChangedAsync", razor, StringComparison.Ordinal);
+        Assert.DoesNotContain("Label=\"보드 이름\"", razor, StringComparison.Ordinal);
         Assert.Contains("TriggerAutoSaveAsync", codeBehind, StringComparison.Ordinal);
 
         // 서버 측에서도 시스템관리자 역할(SYSTEM_ADMINISTRATOR)을 검증해 일반 사용자의 타인 접근을 막는다

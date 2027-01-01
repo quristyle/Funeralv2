@@ -322,24 +322,6 @@ public partial class MandalartPage : IDisposable
         }
     }
 
-    private Task OnTitleChangedAsync(string? value)
-    {
-        if (!CanEdit)
-        {
-            return Task.CompletedTask;
-        }
-
-        var next = value ?? string.Empty;
-        if (string.Equals(_draft.Title, next, StringComparison.Ordinal))
-        {
-            return Task.CompletedTask;
-        }
-
-        _draft.Title = next;
-        MarkDirtyForAutoSave();
-        return TriggerAutoSaveAsync();
-    }
-
     private Task OnCellChangedAsync(int blockRow, int blockCol, int cellRow, int cellCol, string? value)
     {
         if (!CanEdit)

@@ -47,16 +47,6 @@
             </div>
             </CommSchItem>
 
-            <CommSchItem Label="보드 이름">
-            <div class="md-title-field">
-                <DxTextBox Text="@_draft.Title"
-                           TextChanged="@OnTitleChangedAsync"
-                           ReadOnly="@(!CanEdit)"
-                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
-                           CssClass="md-title-input" />
-            </div>
-            </CommSchItem>
-
             @if (_saving)
             {
                 <span class="md-badge md-badge--saving">저장 중...</span>

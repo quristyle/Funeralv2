@@ -1313,10 +1313,6 @@
   width: clamp(8.5rem, 14cqi, 11.5rem);
 }
 
-.md-title-field {
-  width: clamp(8.5rem, 14cqi, 12rem);
-}
-
 .md-badge {
   display: inline-flex;
   align-items: center;
@@ -2421,8 +2417,7 @@
 @media (max-width: 640px) {
   .md-toolbar .commsch__item,
   .md-user-picker,
-  .md-board-picker,
-  .md-title-field {
+  .md-board-picker {
     width: 100%;
   }
 
