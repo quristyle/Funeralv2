@@ -758,33 +758,38 @@
   min-width: 0;
 }
 
-/* ── 만다라트(9x9 목표 계획표) ──────────────────────────────
-   참조 사진의 모눈 3x3 블록 + 붉은 중심 사각형 구성을 포털 테마 변수에
-   얹어 라이트·다크 테마 모두에서 선명하게 보이도록 맞춘다.
+/* ── 만다라트(9x9 목표 계획표) + 항목별 위시리스트 ───────────
+   9x9 보드를 브라우저 가용 높이·폭 안에 한눈에 맞추고,
+   각 칸의 글자를 가로·세로 정중앙에 배치하며 오른쪽에 위시리스트 패널을 둔다.
    ---------------------------------------------------------- */
 
 .md-page {
   --md-red: #c62828;
-  --md-red-soft: color-mix(in srgb, #c62828 9%, var(--jsini-surface, #fff));
+  --md-red-soft: color-mix(in srgb, #c62828 8%, var(--jsini-surface, #fff));
   --md-block-line: color-mix(in srgb, var(--jsini-text, #1f2937) 58%, transparent);
   --md-cell-line: color-mix(in srgb, var(--jsini-border, #d1d5db) 85%, transparent);
   --md-center-bg: color-mix(in srgb, var(--jsini-accent, #2563eb) 6%, var(--jsini-surface, #fff));
   --md-linked-bg: color-mix(in srgb, var(--jsini-accent, #2563eb) 14%, var(--jsini-surface, #fff));
+  --md-selected-bg: color-mix(in srgb, var(--jsini-accent, #2563eb) 12%, var(--jsini-surface, #fff));
 
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.45rem;
   height: 100%;
   min-height: 0;
+  overflow: hidden;
+  padding: 0.2rem;
+  box-sizing: border-box;
 }
 
 .md-toolbar {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 0.75rem;
-  padding: 0.5rem 0.75rem;
+  gap: 0.4rem 0.65rem;
+  padding: 0.4rem 0.65rem;
   border: 1px solid var(--jsini-border);
   border-radius: 0.5rem;
   background: var(--jsini-surface, #fff);
@@ -795,21 +800,21 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.4rem;
 }
 
 .md-board-picker {
-  width: 12rem;
+  width: 11.5rem;
 }
 
 .md-title-field {
-  width: 13rem;
+  width: 12rem;
 }
 
 .md-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.2rem 0.55rem;
+  padding: 0.18rem 0.5rem;
   border-radius: 999px;
   font-size: var(--jsini-fs-xs);
   font-weight: 600;
@@ -841,7 +846,7 @@
 }
 
 .md-view-btn {
-  padding: 0.3rem 0.65rem;
+  padding: 0.28rem 0.6rem;
   border: 0;
   background: transparent;
   color: var(--jsini-text-muted);
@@ -860,34 +865,51 @@
   color: var(--jsini-accent-text, #fff);
 }
 
-.md-guide {
-  font-size: var(--jsini-fs-xs);
-  color: var(--jsini-text-muted);
-  padding: 0 0.2rem;
+/* 좌측 보드 + 우측 위시리스트 2단 작업 영역 */
+.md-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(18.5rem, 25vw, 24rem);
+  gap: 0.6rem;
+  overflow: hidden;
 }
 
-/* 9x9 전체 보드 컨테이너 */
-.md-board-scroll {
-  flex: 1 1 auto;
-  overflow: auto;
+.md-board-area {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* container-type: size 로 가용 가로·세로 중 작은 쪽에 정사각형 9x9 보드를 딱 맞춘다. */
+.md-board-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
   justify-content: center;
-  align-items: flex-start;
-  padding-bottom: 0.5rem;
+  overflow: hidden;
 }
 
 .md-board {
   display: grid;
-  grid-template-columns: repeat(3, minmax(15rem, 1fr));
-  grid-template-rows: repeat(3, minmax(15rem, 1fr));
-  width: min(100%, 60rem);
-  min-width: 45rem;
-  aspect-ratio: 1 / 1;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  width: min(100cqi, 100cqb);
+  height: min(100cqi, 100cqb);
   border: 2.5px solid var(--md-block-line);
   border-radius: 0.35rem;
   background: var(--md-block-line);
   gap: 2px;
   box-shadow: 0 2px 10px color-mix(in srgb, #000 8%, transparent);
+  box-sizing: border-box;
 }
 
 .md-block {
@@ -896,6 +918,8 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
   gap: 1px;
+  min-width: 0;
+  min-height: 0;
   background: var(--md-cell-line);
   transition: box-shadow 0.15s ease;
 }
@@ -910,17 +934,17 @@
 
 .md-block-zoom {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  z-index: 3;
-  width: 1.35rem;
-  height: 1.35rem;
+  top: 2px;
+  right: 2px;
+  z-index: 4;
+  width: 1.25rem;
+  height: 1.25rem;
   padding: 0;
   border: 1px solid var(--jsini-border);
   border-radius: 0.25rem;
-  background: color-mix(in srgb, var(--jsini-surface, #fff) 88%, transparent);
+  background: color-mix(in srgb, var(--jsini-surface, #fff) 90%, transparent);
   color: var(--jsini-text-muted);
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   line-height: 1;
   cursor: pointer;
   opacity: 0;
@@ -940,28 +964,100 @@
 .md-cell {
   position: relative;
   display: flex;
-  align-items: stretch;
-  justify-content: stretch;
-  padding: 0.22rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.16rem;
   background: var(--jsini-surface, #fff);
   min-width: 0;
   min-height: 0;
-  transition: background-color 0.15s ease;
+  overflow: hidden;
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
+/* label 이 칸 전체를 감싸 어디를 눌러도 textarea 에 초점이 들어가고,
+   내부 .md-cell__center 를 가로·세로 정중앙에 세운다. */
 .md-cell__frame {
   display: flex;
   align-items: center;
   justify-content: center;
   width: 100%;
   height: 100%;
-  padding: 0.18rem;
+  margin: 0;
+  padding: 0.12rem;
   border: 1.5px solid transparent;
   border-radius: 0.18rem;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  overflow: hidden;
+  cursor: text;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* 중앙 핵심 목표 칸 — 사진의 빨간 네모 테두리 */
+/* 투명 미러(.md-cell__sizer)와 textarea(.md-input)를 같은 격자 1칸에 겹쳐
+   글자 줄 수만큼 높이를 맞추므로 1줄이든 여러 줄이든 늘 가로·세로 정중앙에 놓인다. */
+.md-cell__center {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  font-size: clamp(0.66rem, 1.55cqmin, var(--jsini-fs-sm));
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.md-cell__sizer,
+.md-input {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0.06rem 0.1rem;
+  border: 0;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: center;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+}
+
+.md-cell__sizer {
+  visibility: hidden;
+  pointer-events: none;
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.md-input {
+  height: 100%;
+  max-height: 100%;
+  min-height: 1.25em;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--jsini-text);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+@supports (field-sizing: content) {
+  .md-input {
+    height: auto;
+    min-height: 100%;
+    field-sizing: content;
+  }
+}
+
+.md-input::placeholder {
+  color: color-mix(in srgb, var(--jsini-text-muted) 55%, transparent);
+  font-weight: 400;
+}
+
+/* 중앙 핵심 목표 빨간 박스 — 크고 굵은 글씨 */
 .md-cell--core {
   background: var(--md-red-soft);
 }
@@ -971,12 +1067,13 @@
   background: color-mix(in srgb, var(--md-red) 7%, var(--jsini-surface, #fff));
 }
 
-.md-cell--core .md-input {
-  font-weight: 800;
-  font-size: var(--jsini-fs-md);
+.md-cell--core .md-cell__center {
+  font-weight: 900;
+  font-size: clamp(1.12rem, 3.05cqmin, var(--jsini-fs-3xl));
+  line-height: 1.1;
 }
 
-/* 외곽 8블록의 중심 칸 — 사진의 각 블록 빨간 네모 테두리 */
+/* 외곽 8블록 중심 빨간 박스 — 크고 굵은 글씨 */
 .md-cell--sub-center {
   background: var(--md-red-soft);
 }
@@ -986,9 +1083,10 @@
   background: color-mix(in srgb, var(--md-red) 4%, var(--jsini-surface, #fff));
 }
 
-.md-cell--sub-center .md-input {
-  font-weight: 700;
-  font-size: var(--jsini-fs-sm);
+.md-cell--sub-center .md-cell__center {
+  font-weight: 800;
+  font-size: clamp(0.95rem, 2.45cqmin, var(--jsini-fs-2xl));
+  line-height: 1.15;
 }
 
 /* 중앙 블록 바깥 8칸(세부 목표) */
@@ -996,9 +1094,9 @@
   background: var(--md-center-bg);
 }
 
-.md-cell--sub-mirror .md-input {
-  font-weight: 600;
-  font-size: var(--jsini-fs-sm);
+.md-cell--sub-mirror .md-cell__center {
+  font-weight: 700;
+  font-size: clamp(0.74rem, 1.75cqmin, var(--jsini-fs-md));
 }
 
 .md-cell--linked {
@@ -1009,10 +1107,24 @@
   border-color: var(--jsini-accent);
 }
 
-/* 실천 항목 칸 — 포커스 시 은은하게 강조 */
+/* 선택된 항목(오른쪽 위시리스트와 연결된 칸) 표시 */
+.md-cell--selected {
+  box-shadow: inset 0 0 0 2px var(--jsini-accent);
+}
+
+.md-cell--action.md-cell--selected,
+.md-cell--sub-mirror.md-cell--selected {
+  background: var(--md-selected-bg);
+}
+
+.md-cell--core.md-cell--selected .md-cell__frame,
+.md-cell--sub-center.md-cell--selected .md-cell__frame {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-red) 30%, transparent);
+}
+
 .md-cell--action:focus-within .md-cell__frame {
   border-color: var(--jsini-accent);
-  background: color-mix(in srgb, var(--jsini-accent) 5%, var(--jsini-surface, #fff));
+  background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-surface, #fff));
 }
 
 .md-cell--sub-mirror:focus-within .md-cell__frame {
@@ -1021,50 +1133,55 @@
 
 .md-cell--core:focus-within .md-cell__frame,
 .md-cell--sub-center:focus-within .md-cell__frame {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--md-red) 28%, transparent);
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--md-red) 35%, transparent);
 }
 
-.md-input {
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0.15rem;
-  border: 0;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: var(--jsini-text);
-  font-family: inherit;
-  font-size: var(--jsini-fs-xs);
-  line-height: 1.3;
+/* 위시리스트 연결 개수 배지 */
+.md-cell__wish-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  z-index: 3;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--jsini-accent);
+  color: var(--jsini-accent-text, #fff);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.1rem;
   text-align: center;
-  overflow: auto;
-  word-break: keep-all;
+  pointer-events: none;
+  box-sizing: border-box;
 }
 
-.md-input::placeholder {
-  color: color-mix(in srgb, var(--jsini-text-muted) 55%, transparent);
-  font-weight: 400;
+.md-cell__wish-badge--done {
+  background: #2e7d32;
 }
 
 /* ── 블록 확대(집중 편집) 모드 ────────────────────────────── */
 
 .md-focus-layout {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  height: 100%;
+  overflow: hidden;
 }
 
 .md-minimap {
-  padding: 0.75rem;
+  align-self: start;
+  padding: 0.65rem;
   border: 1px solid var(--jsini-border);
   border-radius: 0.5rem;
   background: var(--jsini-surface, #fff);
 }
 
 .md-minimap__title {
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.45rem;
   font-size: var(--jsini-fs-xs);
   font-weight: 700;
   color: var(--jsini-text-muted);
@@ -1073,7 +1190,7 @@
 .md-minimap__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.35rem;
+  gap: 0.3rem;
 }
 
 .md-minimap__item {
@@ -1081,7 +1198,7 @@
   align-items: center;
   justify-content: center;
   aspect-ratio: 1 / 1;
-  padding: 0.25rem;
+  padding: 0.2rem;
   border: 1.5px solid var(--jsini-border);
   border-radius: 0.35rem;
   background: var(--jsini-surface, #fff);
@@ -1114,17 +1231,21 @@
 }
 
 .md-focus-editor {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 0.6rem;
+  gap: 0.45rem;
+  overflow: hidden;
 }
 
 .md-focus-editor__head {
+  flex: 0 0 auto;
   display: flex;
   align-items: baseline;
-  gap: 0.6rem;
-  width: min(100%, 34rem);
+  justify-content: center;
+  gap: 0.55rem;
 }
 
 .md-focus-editor__name {
@@ -1137,28 +1258,440 @@
   color: var(--jsini-text-muted);
 }
 
+.md-focus-stage {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
 .md-block--focus {
-  width: min(100%, 34rem);
-  aspect-ratio: 1 / 1;
+  width: min(100cqi, 100cqb, 36rem);
+  height: min(100cqi, 100cqb, 36rem);
   border: 2.5px solid var(--md-block-line);
   border-radius: 0.35rem;
 }
 
 .md-cell--focus {
-  padding: 0.45rem;
+  padding: 0.35rem;
 }
 
-.md-input--focus {
-  font-size: var(--jsini-fs-sm);
-  line-height: 1.45;
+.md-cell--focus .md-cell__center {
+  font-size: var(--jsini-fs-md);
+  line-height: 1.35;
 }
 
-.md-cell--focus.md-cell--core .md-input--focus {
-  font-size: var(--jsini-fs-xl);
-}
-
-.md-cell--focus.md-cell--sub-center .md-input--focus {
+.md-cell--focus.md-cell--sub-mirror .md-cell__center {
   font-size: var(--jsini-fs-lg);
+  font-weight: 700;
+}
+
+.md-cell--focus.md-cell--sub-center .md-cell__center {
+  font-size: var(--jsini-fs-2xl);
+  font-weight: 800;
+}
+
+.md-cell--focus.md-cell--core .md-cell__center {
+  font-size: var(--jsini-fs-4xl);
+  font-weight: 900;
+}
+
+/* ── 오른쪽 위시리스트 패널 ───────────────────────────────── */
+
+.md-wishlist {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.5rem;
+  background: var(--jsini-surface, #fff);
+  overflow: hidden;
+}
+
+.md-wishlist__header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 0.75rem 0.55rem;
+  border-bottom: 1px solid var(--jsini-border);
+}
+
+.md-wishlist__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.md-wishlist__title {
+  margin: 0;
+  font-size: var(--jsini-fs-md);
+  font-weight: 800;
+}
+
+.md-wish-scope {
+  display: inline-flex;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  overflow: hidden;
+}
+
+.md-wish-scope__btn {
+  padding: 0.18rem 0.48rem;
+  border: 0;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-wish-scope__btn + .md-wish-scope__btn {
+  border-left: 1px solid var(--jsini-border);
+}
+
+.md-wish-scope__btn.is-active {
+  background: var(--jsini-accent);
+  color: var(--jsini-accent-text, #fff);
+}
+
+.md-wish-target {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 30%, var(--jsini-border));
+  border-radius: 0.4rem;
+  background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-surface, #fff));
+}
+
+.md-wish-target__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+}
+
+.md-wish-target__kind {
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jsini-accent) 16%, transparent);
+  color: var(--jsini-accent);
+  font-weight: 700;
+}
+
+.md-wish-target__parent {
+  font-weight: 600;
+}
+
+.md-wish-target__name {
+  font-size: var(--jsini-fs-md);
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+
+.md-wish-target__name.is-placeholder {
+  color: var(--jsini-text-muted);
+  font-weight: 500;
+}
+
+.md-wish-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+}
+
+.md-wish-summary__budget {
+  font-weight: 700;
+  color: var(--jsini-text);
+}
+
+.md-wish-add {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid var(--jsini-border);
+  background: color-mix(in srgb, var(--jsini-border) 18%, var(--jsini-surface, #fff));
+}
+
+.md-wish-add__row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.md-wish-add__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.md-wish-add__sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.md-wish-add__target {
+  font-size: var(--jsini-fs-2xs);
+  color: var(--jsini-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-wish-detail-btn {
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jsini-accent);
+  font: inherit;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-wish-detail-btn:hover {
+  text-decoration: underline;
+}
+
+.md-wish-filters {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.3rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid var(--jsini-border);
+}
+
+.md-wish-filter {
+  flex: 1 1 0;
+  padding: 0.22rem 0.35rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-wish-filter.is-active {
+  border-color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
+  color: var(--jsini-accent);
+}
+
+.md-wish-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.md-wish-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 2rem 0.75rem;
+  text-align: center;
+  color: var(--jsini-text-muted);
+  font-size: var(--jsini-fs-sm);
+}
+
+.md-wish-empty small {
+  font-size: var(--jsini-fs-xs);
+  opacity: 0.85;
+}
+
+.md-wish-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem 0.55rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.4rem;
+  background: var(--jsini-bg, #fff);
+  transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+
+.md-wish-item:hover {
+  border-color: color-mix(in srgb, var(--jsini-accent) 45%, var(--jsini-border));
+}
+
+.md-wish-item--done {
+  opacity: 0.72;
+  background: color-mix(in srgb, var(--jsini-border) 22%, var(--jsini-surface, #fff));
+}
+
+.md-wish-item__check {
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  margin-top: 0.15rem;
+  cursor: pointer;
+  accent-color: var(--jsini-accent);
+}
+
+.md-wish-item__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.md-wish-item__slot-chip {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0.08rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 35%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--jsini-accent) 10%, transparent);
+  color: var(--jsini-accent);
+  font: inherit;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-wish-item__title {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-word;
+}
+
+.md-wish-item--done .md-wish-item__title {
+  text-decoration: line-through;
+  color: var(--jsini-text-muted);
+}
+
+.md-wish-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--jsini-fs-2xs);
+}
+
+.md-wish-item__price {
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, #2e7d32 12%, transparent);
+  color: #2e7d32;
+  font-weight: 700;
+}
+
+.md-wish-item__link {
+  color: var(--jsini-accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.md-wish-item__link:hover {
+  text-decoration: underline;
+}
+
+.md-wish-item__memo {
+  font-size: var(--jsini-fs-xs);
+  color: var(--jsini-text-muted);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.md-wish-item__actions {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.md-wish-icon-btn {
+  padding: 0.14rem 0.38rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.25rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-wish-icon-btn:hover {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+}
+
+.md-wish-icon-btn--danger:hover {
+  border-color: #d32f2f;
+  color: #d32f2f;
+}
+
+/* 위시리스트 상세 등록·수정 팝업 폼 */
+.md-wish-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.md-wish-form__slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.35rem;
+  background: color-mix(in srgb, var(--jsini-accent) 6%, var(--jsini-surface, #fff));
+}
+
+.md-wish-form__slot-value {
+  font-size: var(--jsini-fs-sm);
+  font-weight: 700;
+  text-align: right;
+}
+
+.md-wish-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.md-wish-form__label {
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  color: var(--jsini-text-muted);
+}
+
+.md-wish-form__check {
+  padding-top: 0.15rem;
 }
 
 .md-confirm-text {
@@ -1166,14 +1699,55 @@
   line-height: 1.6;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1080px) {
+  .md-page {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+
+  .md-workspace {
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .md-board-area {
+    height: auto;
+  }
+
+  .md-board-stage {
+    container-type: inline-size;
+    height: auto;
+  }
+
+  .md-board {
+    width: min(100cqi, 82vh);
+    height: min(100cqi, 82vh);
+  }
+
   .md-focus-layout {
     grid-template-columns: 1fr;
+    height: auto;
   }
 
   .md-minimap__grid {
     max-width: 18rem;
     margin: 0 auto;
+  }
+
+  .md-focus-stage {
+    container-type: inline-size;
+    height: auto;
+  }
+
+  .md-block--focus {
+    width: min(100cqi, 32rem);
+    height: min(100cqi, 32rem);
+  }
+
+  .md-wishlist {
+    height: auto;
+    max-height: 30rem;
   }
 }
 

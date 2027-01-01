@@ -49,3 +49,47 @@ public sealed class MandalartCellsPayload
 
     public List<List<string>> Actions { get; set; } = MandalartBoardDto.CreateEmptyActions();
 }
+
+/// <summary>만다라트 슬롯에 연결된 위시리스트 항목 조회/저장 응답.</summary>
+public sealed class MandalartWishDto
+{
+    public Guid Id { get; set; }
+
+    public Guid BoardId { get; set; }
+
+    public string SlotKey { get; set; } = string.Empty;
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Memo { get; set; } = string.Empty;
+
+    public string LinkUrl { get; set; } = string.Empty;
+
+    public long? TargetPrice { get; set; }
+
+    public bool IsCompleted { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>위시리스트 항목 생성·수정 요청.</summary>
+public sealed class MandalartWishSaveRequest
+{
+    public string? SlotKey { get; set; }
+
+    public string? Title { get; set; }
+
+    public string? Memo { get; set; }
+
+    public string? LinkUrl { get; set; }
+
+    public long? TargetPrice { get; set; }
+
+    public bool? IsCompleted { get; set; }
+
+    public int? SortOrder { get; set; }
+}

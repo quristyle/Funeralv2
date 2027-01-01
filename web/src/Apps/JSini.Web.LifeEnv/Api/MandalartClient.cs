@@ -19,6 +19,25 @@ public sealed class MandalartClient(GatewayClient gateway)
 
     public Task DeleteAsync(Guid id, CancellationToken ct = default)
         => gateway.DeleteAsync($"auth/mandalart/{id}", ct);
+
+    public Task<IReadOnlyList<MandalartWishModel>> GetWishesAsync(Guid boardId, CancellationToken ct = default)
+        => gateway.GetListAsync<MandalartWishModel>($"auth/mandalart/{boardId}/wishes", ct);
+
+    public Task<MandalartWishModel?> CreateWishAsync(
+        Guid boardId,
+        MandalartWishSaveModel body,
+        CancellationToken ct = default)
+        => gateway.PostAsync<MandalartWishModel>($"auth/mandalart/{boardId}/wishes", body, ct);
+
+    public Task<MandalartWishModel?> UpdateWishAsync(
+        Guid boardId,
+        Guid wishId,
+        MandalartWishSaveModel body,
+        CancellationToken ct = default)
+        => gateway.PutAsync<MandalartWishModel>($"auth/mandalart/{boardId}/wishes/{wishId}", body, ct);
+
+    public Task DeleteWishAsync(Guid boardId, Guid wishId, CancellationToken ct = default)
+        => gateway.DeleteAsync($"auth/mandalart/{boardId}/wishes/{wishId}", ct);
 }
 
 /// <summary>만다라트 보드 한 장의 데이터 모델.</summary>
@@ -132,6 +151,57 @@ public sealed class MandalartSaveModel
     public List<List<string>> Actions { get; set; } = MandalartGrid.CreateEmptyActions();
 }
 
+/// <summary>만다라트 항목에 연결된 위시리스트 모델.</summary>
+public sealed class MandalartWishModel
+{
+    public Guid Id { get; set; }
+
+    public Guid BoardId { get; set; }
+
+    public string SlotKey { get; set; } = MandalartGrid.CoreSlotKey;
+
+    public string Title { get; set; } = string.Empty;
+
+    public string Memo { get; set; } = string.Empty;
+
+    public string LinkUrl { get; set; } = string.Empty;
+
+    public long? TargetPrice { get; set; }
+
+    public bool IsCompleted { get; set; }
+
+    public int SortOrder { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>위시리스트 생성·수정 요청 본문.</summary>
+public sealed class MandalartWishSaveModel
+{
+    public string? SlotKey { get; set; }
+
+    public string? Title { get; set; }
+
+    public string? Memo { get; set; }
+
+    public string? LinkUrl { get; set; }
+
+    public long? TargetPrice { get; set; }
+
+    public bool? IsCompleted { get; set; }
+
+    public int? SortOrder { get; set; }
+}
+
+/// <summary>위시리스트 패널 머리말 등에 표시할 슬롯 표시 정보.</summary>
+public readonly record struct MandalartSlotDisplay(
+    string KindLabel,
+    string ParentLabel,
+    string ItemLabel,
+    bool IsEmpty);
+
 /// <summary>
 /// 9x9 만다라트 좌표(3x3 블록 × 3x3 칸)와 73개 데이터 슬롯(핵심 1 · 세부 8 · 실천 64) 사이의 변환 규칙.
 /// 중앙 블록의 바깥 8칸과 외곽 8블록의 중앙 칸이 같은 <see cref="MandalartBoardModel.SubGoals"/> 원소를 가리키므로
@@ -142,6 +212,123 @@ public static class MandalartGrid
     public const int BlockDim = 3;
     public const int SubGoalCount = 8;
     public const int TotalUniqueSlots = 1 + SubGoalCount + (SubGoalCount * SubGoalCount);
+    public const string CoreSlotKey = "core";
+
+    public static string SubSlotKey(int subIndex) => $"sub:{subIndex}";
+
+    public static string ActionSlotKey(int blockIndex, int cellIndex) => $"act:{blockIndex}:{cellIndex}";
+
+    /// <summary>
+    /// 9x9 시각 좌표를 73개 고유 슬롯 키로 바꾼다.
+    /// 중앙 블록의 세부 목표 칸과 외곽 블록의 중심 칸은 같은 <c>sub:i</c> 키를 돌려준다.
+    /// </summary>
+    public static string GetSlotKey(int blockRow, int blockCol, int cellRow, int cellCol)
+    {
+        var blockIdx = OuterIndex(blockRow, blockCol);
+        var cellIdx = OuterIndex(cellRow, cellCol);
+
+        if (blockIdx < 0)
+        {
+            return cellIdx < 0 ? CoreSlotKey : SubSlotKey(cellIdx);
+        }
+
+        return cellIdx < 0 ? SubSlotKey(blockIdx) : ActionSlotKey(blockIdx, cellIdx);
+    }
+
+    public static bool IsValidSlotKey(string? slotKey)
+        => TryParseSlotKey(slotKey, out _, out _, out _, out _);
+
+    /// <summary>슬롯 키를 대표 시각 좌표(핵심은 중앙, 세부 목표는 외곽 블록 중심)로 되돌린다.</summary>
+    public static bool TryParseSlotKey(
+        string? slotKey,
+        out int blockRow,
+        out int blockCol,
+        out int cellRow,
+        out int cellCol)
+    {
+        blockRow = 1;
+        blockCol = 1;
+        cellRow = 1;
+        cellCol = 1;
+
+        if (string.IsNullOrWhiteSpace(slotKey))
+        {
+            return false;
+        }
+
+        var trimmed = slotKey.Trim();
+        if (string.Equals(trimmed, CoreSlotKey, StringComparison.Ordinal))
+        {
+            return true;
+        }
+
+        if (trimmed.StartsWith("sub:", StringComparison.Ordinal))
+        {
+            if (int.TryParse(trimmed.AsSpan(4), out var idx) && idx is >= 0 and < SubGoalCount)
+            {
+                (blockRow, blockCol) = OuterCoords(idx);
+                cellRow = 1;
+                cellCol = 1;
+                return true;
+            }
+
+            return false;
+        }
+
+        if (trimmed.StartsWith("act:", StringComparison.Ordinal))
+        {
+            var parts = trimmed.Split(':');
+            if (parts.Length == 3
+                && int.TryParse(parts[1], out var bIdx) && bIdx is >= 0 and < SubGoalCount
+                && int.TryParse(parts[2], out var cIdx) && cIdx is >= 0 and < SubGoalCount)
+            {
+                (blockRow, blockCol) = OuterCoords(bIdx);
+                (cellRow, cellCol) = OuterCoords(cIdx);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>슬롯 키가 가리키는 만다라트 항목의 종류·상위 목표·이름을 돌려준다.</summary>
+    public static MandalartSlotDisplay GetSlotDisplay(MandalartBoardModel board, string slotKey)
+    {
+        board.Normalize();
+
+        if (string.Equals(slotKey, CoreSlotKey, StringComparison.Ordinal))
+        {
+            var empty = string.IsNullOrWhiteSpace(board.Core);
+            return new MandalartSlotDisplay("핵심 목표", string.Empty, empty ? "핵심 목표" : board.Core.Trim(), empty);
+        }
+
+        if (slotKey.StartsWith("sub:", StringComparison.Ordinal)
+            && int.TryParse(slotKey.AsSpan(4), out var subIdx)
+            && subIdx is >= 0 and < SubGoalCount)
+        {
+            var raw = board.SubGoals[subIdx];
+            var empty = string.IsNullOrWhiteSpace(raw);
+            var parent = string.IsNullOrWhiteSpace(board.Core) ? string.Empty : board.Core.Trim();
+            return new MandalartSlotDisplay("세부 목표", parent, empty ? $"세부 목표 {subIdx + 1}" : raw.Trim(), empty);
+        }
+
+        if (slotKey.StartsWith("act:", StringComparison.Ordinal))
+        {
+            var parts = slotKey.Split(':');
+            if (parts.Length == 3
+                && int.TryParse(parts[1], out var bIdx) && bIdx is >= 0 and < SubGoalCount
+                && int.TryParse(parts[2], out var cIdx) && cIdx is >= 0 and < SubGoalCount)
+            {
+                var subRaw = board.SubGoals[bIdx];
+                var parent = string.IsNullOrWhiteSpace(subRaw) ? $"세부 목표 {bIdx + 1}" : subRaw.Trim();
+                var actRaw = board.Actions[bIdx][cIdx];
+                var empty = string.IsNullOrWhiteSpace(actRaw);
+                return new MandalartSlotDisplay("실천 항목", parent, empty ? $"실천 항목 {cIdx + 1}" : actRaw.Trim(), empty);
+            }
+        }
+
+        return new MandalartSlotDisplay("항목", string.Empty, "선택된 항목", true);
+    }
 
     public static List<string> CreateEmptySubGoals() =>
         Enumerable.Repeat(string.Empty, SubGoalCount).ToList();

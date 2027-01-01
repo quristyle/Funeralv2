@@ -4,7 +4,7 @@ using Xunit;
 namespace JSini.Web.Architecture.Tests;
 
 /// <summary>
-/// 만다라트(9x9 목표 계획표) 좌표 매핑·양방향 연동·화면 계약을 검증한다.
+/// 만다라트(9x9 목표 계획표) 좌표 매핑·양방향 연동·위시리스트 슬롯·화면 계약을 검증한다.
 /// </summary>
 public sealed class MandalartPageTests
 {
@@ -49,7 +49,47 @@ public sealed class MandalartPageTests
     }
 
     [Fact]
-    public void MandalartPage_는_정규_라우트와_한글_IME_안전_입력칸을_갖춘다()
+    public void 위시리스트_슬롯키가_73개_고유_칸을_정확히_가리키고_세부목표_쌍이_같은_키를_공유한다()
+    {
+        var board = MandalartGrid.CreateBlank("2027");
+        MandalartGrid.SetCellValue(board, 1, 1, 1, 1, "2027");
+        MandalartGrid.SetCellValue(board, 1, 1, 0, 0, "외모");
+        MandalartGrid.SetCellValue(board, 0, 0, 0, 1, "퇴근과 동시 샤워");
+
+        Assert.Equal("core", MandalartGrid.GetSlotKey(1, 1, 1, 1));
+
+        // 중앙 블록 세부목표 칸과 외곽 블록 빨간 중심 칸은 같은 위시리스트 슬롯 키(sub:0)를 공유한다.
+        Assert.Equal("sub:0", MandalartGrid.GetSlotKey(1, 1, 0, 0));
+        Assert.Equal("sub:0", MandalartGrid.GetSlotKey(0, 0, 1, 1));
+
+        // 실천 항목
+        Assert.Equal("act:0:1", MandalartGrid.GetSlotKey(0, 0, 0, 1));
+
+        // 역변환 검증
+        Assert.True(MandalartGrid.TryParseSlotKey("core", out var br, out var bc, out var cr, out var cc));
+        Assert.Equal((1, 1, 1, 1), (br, bc, cr, cc));
+
+        Assert.True(MandalartGrid.TryParseSlotKey("sub:0", out br, out bc, out cr, out cc));
+        Assert.Equal((0, 0, 1, 1), (br, bc, cr, cc));
+
+        Assert.True(MandalartGrid.TryParseSlotKey("act:0:1", out br, out bc, out cr, out cc));
+        Assert.Equal((0, 0, 0, 1), (br, bc, cr, cc));
+
+        Assert.False(MandalartGrid.IsValidSlotKey(""));
+        Assert.False(MandalartGrid.IsValidSlotKey("sub:8"));
+        Assert.False(MandalartGrid.IsValidSlotKey("act:0:9"));
+        Assert.False(MandalartGrid.IsValidSlotKey("unknown"));
+
+        // 표시 정보 검증
+        var actDisplay = MandalartGrid.GetSlotDisplay(board, "act:0:1");
+        Assert.Equal("실천 항목", actDisplay.KindLabel);
+        Assert.Equal("외모", actDisplay.ParentLabel);
+        Assert.Equal("퇴근과 동시 샤워", actDisplay.ItemLabel);
+        Assert.False(actDisplay.IsEmpty);
+    }
+
+    [Fact]
+    public void MandalartPage_는_정규_라우트와_한글_IME_안전_입력칸_및_위시리스트_패널을_갖춘다()
     {
         var razor = RazorSource.Read(Path.Combine(
             SolutionRoot(), "src", "Apps", "JSini.Web.LifeEnv", "Components", "Pages", "MandalartPage.razor"));
@@ -58,6 +98,35 @@ public sealed class MandalartPageTests
         Assert.Contains("@attribute [RouteKey(\"life.mandalart\")]", razor, StringComparison.Ordinal);
         Assert.Contains("@onchange=", razor, StringComparison.Ordinal);
         Assert.DoesNotContain("@oninput=", razor, StringComparison.Ordinal);
+        Assert.Contains("class=\"md-wishlist\"", razor, StringComparison.Ordinal);
+        Assert.Contains("class=\"md-cell__sizer\"", razor, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Mandalart_스타일은_가로세로_중앙정렬과_빨간박스_강조_및_화면맞춤_규칙을_유지한다()
+    {
+        var css = File.ReadAllText(Path.Combine(
+            SolutionRoot(), "src", "Apps", "JSini.Web.LifeEnv", "wwwroot", "lifeenv.css"));
+
+        // 브라우저 가용 공간에 9x9 정사각형 보드 맞춤
+        Assert.Contains("container-type: size;", css, StringComparison.Ordinal);
+        Assert.Contains("width: min(100cqi, 100cqb);", css, StringComparison.Ordinal);
+        Assert.Contains("height: min(100cqi, 100cqb);", css, StringComparison.Ordinal);
+
+        // 가로·세로 정중앙 정렬
+        Assert.Contains(".md-cell__center", css, StringComparison.Ordinal);
+        Assert.Contains("place-items: center;", css, StringComparison.Ordinal);
+        Assert.Contains("text-align: center;", css, StringComparison.Ordinal);
+
+        // 빨간 박스 굵고 큰 글씨
+        Assert.Contains(".md-cell--core .md-cell__center", css, StringComparison.Ordinal);
+        Assert.Contains("font-weight: 900;", css, StringComparison.Ordinal);
+        Assert.Contains(".md-cell--sub-center .md-cell__center", css, StringComparison.Ordinal);
+        Assert.Contains("font-weight: 800;", css, StringComparison.Ordinal);
+
+        // 오른쪽 위시리스트 2단 배치
+        Assert.Contains(".md-workspace", css, StringComparison.Ordinal);
+        Assert.Contains(".md-wishlist", css, StringComparison.Ordinal);
     }
 
     private static string SolutionRoot()

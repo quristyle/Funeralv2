@@ -2,9 +2,10 @@
 @attribute [RouteKey("life.mandalart")]
 
 @*
-    만다라트(9x9 목표 계획표).
-    3x3 블록 × 3x3 칸(총 81칸)을 한 화면에 펼치고, 중앙 블록의 바깥 8칸과
-    외곽 8블록의 중심 칸을 양방향으로 연동한다.
+    만다라트(9x9 목표 계획표) + 항목별 위시리스트.
+    3x3 블록 × 3x3 칸(총 81칸)을 브라우저 한 화면에 맞춰 펼치고,
+    중앙 블록 바깥 8칸과 외곽 8블록 중심 칸(빨간 박스)을 양방향 연동한다.
+    오른쪽 패널에서는 선택한 칸(고유 슬롯)에 연결된 위시리스트를 조회·추가·수정·완료·삭제한다.
 *@
 
 @inherits DataPage
@@ -68,7 +69,7 @@
                 <DxButton Text="새 보드"
                           RenderStyle="ButtonRenderStyle.Secondary"
                           Enabled="@(!_saving)"
-                          Click="@RequestNewBoard" />
+                          Click="@RequestNewBoardAsync" />
             }
 
             @if (CanEdit)
@@ -90,142 +91,468 @@
         </div>
     </div>
 
-    <div class="md-guide">
-        <span>중앙의 핵심 목표와 주위 8개 세부 목표를 입력하면 바깥 8블록의 빨간 중심 칸이 자동으로 연동됩니다. 각 칸을 클릭해 직접 입력·수정하세요.</span>
-    </div>
-
-    @if (!_focusMode)
-    {
-        <div class="md-board-scroll">
-            <div class="md-board" role="grid" aria-label="만다라트 9x9 계획표">
-                @for (var br = 0; br < MandalartGrid.BlockDim; br++)
-                {
-                    @for (var bc = 0; bc < MandalartGrid.BlockDim; bc++)
-                    {
-                        var blockRow = br;
-                        var blockCol = bc;
-                        var isCenterBlock = MandalartGrid.IsCenter(blockRow, blockCol);
-                        var blockSubIndex = MandalartGrid.OuterIndex(blockRow, blockCol);
-                        var isLinkedBlock = !isCenterBlock && _activeSubGoalIndex == blockSubIndex;
-
-                        <div class="md-block @(isCenterBlock ? "md-block--center" : "md-block--outer") @(isLinkedBlock ? "md-block--linked" : "")"
-                             @onmouseenter="@(() => OnBlockHover(blockSubIndex))"
-                             @onmouseleave="@OnHoverClear">
-                            <button type="button"
-                                    class="md-block-zoom"
-                                    title="이 블록만 확대해서 편집"
-                                    @onclick="@(() => ZoomBlock(blockRow, blockCol))">
-                                +
-                            </button>
-
-                            @for (var cr = 0; cr < MandalartGrid.BlockDim; cr++)
+    <div class="md-workspace">
+        <div class="md-board-area">
+            @if (!_focusMode)
+            {
+                <div class="md-board-stage">
+                    <div class="md-board" role="grid" aria-label="만다라트 9x9 계획표">
+                        @for (var br = 0; br < MandalartGrid.BlockDim; br++)
+                        {
+                            @for (var bc = 0; bc < MandalartGrid.BlockDim; bc++)
                             {
-                                @for (var cc = 0; cc < MandalartGrid.BlockDim; cc++)
-                                {
-                                    var cellRow = cr;
-                                    var cellCol = cc;
-                                    var isCenterCell = MandalartGrid.IsCenter(cellRow, cellCol);
-                                    var cellValue = MandalartGrid.GetCellValue(_draft, blockRow, blockCol, cellRow, cellCol);
-                                    var cellSubIndex = MandalartGrid.LinkedSubGoalIndex(blockRow, blockCol, cellRow, cellCol);
-                                    var isCellLinked = isCenterBlock && !isCenterCell && _activeSubGoalIndex == cellSubIndex;
-                                    var cellCss = GetCellCssClass(isCenterBlock, isCenterCell, isCellLinked);
-                                    var placeholder = GetCellPlaceholder(isCenterBlock, isCenterCell, blockSubIndex, cellSubIndex);
+                                var blockRow = br;
+                                var blockCol = bc;
+                                var isCenterBlock = MandalartGrid.IsCenter(blockRow, blockCol);
+                                var blockSubIndex = MandalartGrid.OuterIndex(blockRow, blockCol);
+                                var isLinkedBlock = !isCenterBlock && _activeSubGoalIndex == blockSubIndex;
 
-                                    <div class="md-cell @cellCss"
-                                         @onmouseenter="@(() => OnCellHover(blockRow, blockCol, cellRow, cellCol))">
-                                        <div class="md-cell__frame">
-                                            <textarea class="md-input"
-                                                      rows="3"
-                                                      maxlength="200"
-                                                      readonly="@(!CanEdit)"
-                                                      placeholder="@placeholder"
-                                                      aria-label="@GetCellAriaLabel(blockRow, blockCol, cellRow, cellCol)"
-                                                      value="@cellValue"
-                                                      @onchange="@(e => OnCellChanged(blockRow, blockCol, cellRow, cellCol, e.Value?.ToString()))"
-                                                      @onfocus="@(() => OnCellFocus(blockRow, blockCol, cellRow, cellCol))"
-                                                      @onblur="@OnCellBlur"></textarea>
+                                <div class="md-block @(isCenterBlock ? "md-block--center" : "md-block--outer") @(isLinkedBlock ? "md-block--linked" : "")"
+                                     @onmouseenter="@(() => OnBlockHover(blockSubIndex))"
+                                     @onmouseleave="@OnHoverClear">
+                                    <button type="button"
+                                            class="md-block-zoom"
+                                            title="이 블록만 확대해서 편집"
+                                            @onclick="@(() => ZoomBlock(blockRow, blockCol))"
+                                            @onclick:stopPropagation="true">
+                                        +
+                                    </button>
+
+                                    @for (var cr = 0; cr < MandalartGrid.BlockDim; cr++)
+                                    {
+                                        @for (var cc = 0; cc < MandalartGrid.BlockDim; cc++)
+                                        {
+                                            var cellRow = cr;
+                                            var cellCol = cc;
+                                            var isCenterCell = MandalartGrid.IsCenter(cellRow, cellCol);
+                                            var cellValue = MandalartGrid.GetCellValue(_draft, blockRow, blockCol, cellRow, cellCol);
+                                            var cellSubIndex = MandalartGrid.LinkedSubGoalIndex(blockRow, blockCol, cellRow, cellCol);
+                                            var slotKey = MandalartGrid.GetSlotKey(blockRow, blockCol, cellRow, cellCol);
+                                            var isCellSelected = string.Equals(_selectedSlotKey, slotKey, StringComparison.Ordinal);
+                                            var isCellLinked = isCenterBlock && !isCenterCell && _activeSubGoalIndex == cellSubIndex;
+                                            var cellCss = GetCellCssClass(isCenterBlock, isCenterCell, isCellLinked, isCellSelected);
+                                            var placeholder = GetCellPlaceholder(isCenterBlock, isCenterCell, blockSubIndex, cellSubIndex);
+                                            var wishStat = GetSlotWishStat(slotKey);
+
+                                            <div class="md-cell @cellCss"
+                                                 @onclick="@(() => SelectSlot(slotKey))"
+                                                 @onmouseenter="@(() => OnCellHover(blockRow, blockCol, cellRow, cellCol))">
+                                                <label class="md-cell__frame">
+                                                    <span class="md-cell__center">
+                                                        <span class="md-cell__sizer" aria-hidden="true">@GetCellSizerText(cellValue, placeholder)</span>
+                                                        <textarea class="md-input"
+                                                                  rows="1"
+                                                                  maxlength="200"
+                                                                  readonly="@(!CanEdit)"
+                                                                  placeholder="@placeholder"
+                                                                  aria-label="@GetCellAriaLabel(blockRow, blockCol, cellRow, cellCol)"
+                                                                  value="@cellValue"
+                                                                  @onchange="@(e => OnCellChanged(blockRow, blockCol, cellRow, cellCol, e.Value?.ToString()))"
+                                                                  @onfocus="@(() => OnCellFocus(blockRow, blockCol, cellRow, cellCol))"
+                                                                  @onblur="@OnCellBlur"></textarea>
+                                                    </span>
+                                                </label>
+                                                @if (wishStat.Total > 0)
+                                                {
+                                                    <span class="md-cell__wish-badge @(wishStat.AllDone ? "md-cell__wish-badge--done" : "")"
+                                                          title="@($"위시리스트 {wishStat.Completed}/{wishStat.Total} 완료")">
+                                                        @wishStat.Total
+                                                    </span>
+                                                }
+                                            </div>
+                                        }
+                                    }
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="md-focus-layout">
+                    <div class="md-minimap" aria-label="블록 선택 미니맵">
+                        <div class="md-minimap__title">블록 이동</div>
+                        <div class="md-minimap__grid">
+                            @for (var br = 0; br < MandalartGrid.BlockDim; br++)
+                            {
+                                @for (var bc = 0; bc < MandalartGrid.BlockDim; bc++)
+                                {
+                                    var blockRow = br;
+                                    var blockCol = bc;
+                                    var selected = _focusBlockRow == blockRow && _focusBlockCol == blockCol;
+                                    var isCenter = MandalartGrid.IsCenter(blockRow, blockCol);
+                                    var label = GetBlockTitle(blockRow, blockCol);
+
+                                    <button type="button"
+                                            class="md-minimap__item @(isCenter ? "md-minimap__item--center" : "") @(selected ? "md-minimap__item--selected" : "")"
+                                            @onclick="@(() => SelectFocusBlock(blockRow, blockCol))">
+                                        <span class="md-minimap__text">@label</span>
+                                    </button>
+                                }
+                            }
+                        </div>
+                    </div>
+
+                    <div class="md-focus-editor">
+                        <div class="md-focus-editor__head">
+                            <span class="md-focus-editor__name">@GetBlockTitle(_focusBlockRow, _focusBlockCol)</span>
+                            <span class="md-focus-editor__hint">
+                                @(MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol)
+                                    ? "핵심 목표와 8개의 세부 목표"
+                                    : "선택한 세부 목표와 8개의 실천 항목")
+                            </span>
+                        </div>
+
+                        <div class="md-focus-stage">
+                            <div class="md-block md-block--focus @(MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol) ? "md-block--center" : "md-block--outer")">
+                                @{
+                                    var focusIsCenterBlock = MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol);
+                                    var focusBlockSubIdx = MandalartGrid.OuterIndex(_focusBlockRow, _focusBlockCol);
+                                }
+                                @for (var cr = 0; cr < MandalartGrid.BlockDim; cr++)
+                                {
+                                    @for (var cc = 0; cc < MandalartGrid.BlockDim; cc++)
+                                    {
+                                        var cellRow = cr;
+                                        var cellCol = cc;
+                                        var isCenterCell = MandalartGrid.IsCenter(cellRow, cellCol);
+                                        var cellValue = MandalartGrid.GetCellValue(_draft, _focusBlockRow, _focusBlockCol, cellRow, cellCol);
+                                        var cellSubIndex = MandalartGrid.LinkedSubGoalIndex(_focusBlockRow, _focusBlockCol, cellRow, cellCol);
+                                        var slotKey = MandalartGrid.GetSlotKey(_focusBlockRow, _focusBlockCol, cellRow, cellCol);
+                                        var isCellSelected = string.Equals(_selectedSlotKey, slotKey, StringComparison.Ordinal);
+                                        var cellCss = GetCellCssClass(focusIsCenterBlock, isCenterCell, false, isCellSelected);
+                                        var placeholder = GetCellPlaceholder(focusIsCenterBlock, isCenterCell, focusBlockSubIdx, cellSubIndex);
+                                        var wishStat = GetSlotWishStat(slotKey);
+
+                                        <div class="md-cell md-cell--focus @cellCss"
+                                             @onclick="@(() => SelectSlot(slotKey))">
+                                            <label class="md-cell__frame">
+                                                <span class="md-cell__center">
+                                                    <span class="md-cell__sizer" aria-hidden="true">@GetCellSizerText(cellValue, placeholder)</span>
+                                                    <textarea class="md-input md-input--focus"
+                                                              rows="1"
+                                                              maxlength="200"
+                                                              readonly="@(!CanEdit)"
+                                                              placeholder="@placeholder"
+                                                              aria-label="@GetCellAriaLabel(_focusBlockRow, _focusBlockCol, cellRow, cellCol)"
+                                                              value="@cellValue"
+                                                              @onchange="@(e => OnCellChanged(_focusBlockRow, _focusBlockCol, cellRow, cellCol, e.Value?.ToString()))"
+                                                              @onfocus="@(() => OnCellFocus(_focusBlockRow, _focusBlockCol, cellRow, cellCol))"
+                                                              @onblur="@OnCellBlur"></textarea>
+                                                </span>
+                                            </label>
+                                            @if (wishStat.Total > 0)
+                                            {
+                                                <span class="md-cell__wish-badge @(wishStat.AllDone ? "md-cell__wish-badge--done" : "")"
+                                                      title="@($"위시리스트 {wishStat.Completed}/{wishStat.Total} 완료")">
+                                                    @wishStat.Total
+                                                </span>
+                                            }
                                         </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <aside class="md-wishlist" aria-label="선택 항목 위시리스트">
+            @{
+                var selectedSlot = SelectedSlotDisplay;
+                var scopedWishes = ScopedWishes;
+                var filteredWishes = FilteredWishes;
+                var completedCount = scopedWishes.Count(w => w.IsCompleted);
+                var openCount = scopedWishes.Count - completedCount;
+                var totalBudget = scopedWishes.Where(w => w.TargetPrice.HasValue).Sum(w => w.TargetPrice!.Value);
+            }
+
+            <div class="md-wishlist__header">
+                <div class="md-wishlist__title-row">
+                    <h2 class="md-wishlist__title">위시리스트</h2>
+                    <div class="md-wish-scope" role="group" aria-label="위시리스트 범위">
+                        <button type="button"
+                                class="md-wish-scope__btn @(!_showAllBoardWishes ? "is-active" : "")"
+                                @onclick="@(() => SetWishScope(false))">
+                            선택 항목
+                        </button>
+                        <button type="button"
+                                class="md-wish-scope__btn @(_showAllBoardWishes ? "is-active" : "")"
+                                @onclick="@(() => SetWishScope(true))">
+                            전체 (@_wishes.Count)
+                        </button>
+                    </div>
+                </div>
+
+                @if (!_showAllBoardWishes)
+                {
+                    <div class="md-wish-target">
+                        <div class="md-wish-target__meta">
+                            <span class="md-wish-target__kind">@selectedSlot.KindLabel</span>
+                            @if (!string.IsNullOrEmpty(selectedSlot.ParentLabel))
+                            {
+                                <span class="md-wish-target__parent">@selectedSlot.ParentLabel ›</span>
+                            }
+                        </div>
+                        <div class="md-wish-target__name @(selectedSlot.IsEmpty ? "is-placeholder" : "")">
+                            @selectedSlot.ItemLabel
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="md-wish-target">
+                        <div class="md-wish-target__meta">
+                            <span class="md-wish-target__kind">보드 전체</span>
+                        </div>
+                        <div class="md-wish-target__name">
+                            @(string.IsNullOrWhiteSpace(_draft.Title) ? "현재 만다라트" : _draft.Title)
+                        </div>
+                    </div>
+                }
+
+                <div class="md-wish-summary">
+                    <span>완료 @completedCount / @scopedWishes.Count</span>
+                    @if (totalBudget > 0)
+                    {
+                        <span class="md-wish-summary__budget">예상 @($"{totalBudget:N0}원")</span>
+                    }
+                </div>
+            </div>
+
+            @if (CanEdit)
+            {
+                <form class="md-wish-add" @onsubmit="AddQuickWishAsync">
+                    <div class="md-wish-add__row">
+                        <DxTextBox @bind-Text="@_quickWishTitle"
+                                   NullText="@(_showAllBoardWishes ? $"[{selectedSlot.ItemLabel}]에 추가..." : "위시리스트 항목 입력...")"
+                                   ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                                   Enabled="@(!_wishBusy)"
+                                   CssClass="md-wish-add__input" />
+                        <DxButton Text="추가"
+                                  RenderStyle="ButtonRenderStyle.Primary"
+                                  SubmitFormOnClick="true"
+                                  Enabled="@(!_wishBusy)" />
+                    </div>
+                    <div class="md-wish-add__sub">
+                        @if (_showAllBoardWishes)
+                        {
+                            <span class="md-wish-add__target">대상: @selectedSlot.ItemLabel</span>
+                        }
+                        <button type="button"
+                                class="md-wish-detail-btn"
+                                disabled="@_wishBusy"
+                                @onclick="OpenCreateWishPopup">
+                            + 금액·링크·메모와 함께 등록
+                        </button>
+                    </div>
+                </form>
+            }
+
+            <div class="md-wish-filters" role="group" aria-label="완료 상태 필터">
+                <button type="button"
+                        class="md-wish-filter @(_wishFilter == WishFilter.All ? "is-active" : "")"
+                        @onclick="@(() => _wishFilter = WishFilter.All)">
+                    전체 (@scopedWishes.Count)
+                </button>
+                <button type="button"
+                        class="md-wish-filter @(_wishFilter == WishFilter.Open ? "is-active" : "")"
+                        @onclick="@(() => _wishFilter = WishFilter.Open)">
+                    미완료 (@openCount)
+                </button>
+                <button type="button"
+                        class="md-wish-filter @(_wishFilter == WishFilter.Completed ? "is-active" : "")"
+                        @onclick="@(() => _wishFilter = WishFilter.Completed)">
+                    완료 (@completedCount)
+                </button>
+            </div>
+
+            <div class="md-wish-list">
+                @if (_wishesLoading)
+                {
+                    <div class="md-wish-empty">위시리스트를 불러오는 중...</div>
+                }
+                else if (filteredWishes.Count == 0)
+                {
+                    <div class="md-wish-empty">
+                        @if (scopedWishes.Count == 0)
+                        {
+                            <span>연결된 위시리스트가 없습니다.</span>
+                            <small>왼쪽에서 칸을 선택하고 위 입력창에서 바로 추가하세요.</small>
+                        }
+                        else
+                        {
+                            <span>선택한 상태의 항목이 없습니다.</span>
+                        }
+                    </div>
+                }
+                else
+                {
+                    @foreach (var wish in filteredWishes)
+                    {
+                        var item = wish;
+                        <div class="md-wish-item @(item.IsCompleted ? "md-wish-item--done" : "")">
+                            <input type="checkbox"
+                                   class="md-wish-item__check"
+                                   checked="@item.IsCompleted"
+                                   disabled="@(!CanEdit || _wishBusy)"
+                                   aria-label="@($"{item.Title} 완료 표시")"
+                                   @onchange="@(e => ToggleWishCompletedAsync(item, e.Value is true))" />
+
+                            <div class="md-wish-item__body">
+                                @if (_showAllBoardWishes)
+                                {
+                                    var slotDisplay = MandalartGrid.GetSlotDisplay(_draft, item.SlotKey);
+                                    <button type="button"
+                                            class="md-wish-item__slot-chip"
+                                            title="이 만다라트 항목으로 이동"
+                                            @onclick="@(() => JumpToWishSlot(item.SlotKey))">
+                                        @if (!string.IsNullOrEmpty(slotDisplay.ParentLabel))
+                                        {
+                                            <span>@slotDisplay.ParentLabel › @slotDisplay.ItemLabel</span>
+                                        }
+                                        else
+                                        {
+                                            <span>@slotDisplay.ItemLabel</span>
+                                        }
+                                    </button>
+                                }
+
+                                <div class="md-wish-item__title">@item.Title</div>
+
+                                @if (item.TargetPrice.HasValue || !string.IsNullOrWhiteSpace(item.LinkUrl))
+                                {
+                                    <div class="md-wish-item__meta">
+                                        @if (item.TargetPrice.HasValue)
+                                        {
+                                            <span class="md-wish-item__price">@($"{item.TargetPrice.Value:N0}원")</span>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(item.LinkUrl))
+                                        {
+                                            <a class="md-wish-item__link"
+                                               href="@item.LinkUrl"
+                                               target="_blank"
+                                               rel="noopener noreferrer">
+                                                링크 열기 ↗
+                                            </a>
+                                        }
                                     </div>
                                 }
+
+                                @if (!string.IsNullOrWhiteSpace(item.Memo))
+                                {
+                                    <div class="md-wish-item__memo">@item.Memo</div>
+                                }
+                            </div>
+
+                            @if (CanEdit)
+                            {
+                                <div class="md-wish-item__actions">
+                                    <button type="button"
+                                            class="md-wish-icon-btn"
+                                            title="수정"
+                                            disabled="@_wishBusy"
+                                            @onclick="@(() => OpenEditWishPopup(item))">
+                                        수정
+                                    </button>
+                                    <button type="button"
+                                            class="md-wish-icon-btn md-wish-icon-btn--danger"
+                                            title="삭제"
+                                            disabled="@_wishBusy"
+                                            @onclick="@(() => OpenDeleteWishConfirm(item))">
+                                        삭제
+                                    </button>
+                                </div>
                             }
                         </div>
                     }
                 }
             </div>
-        </div>
-    }
-    else
-    {
-        <div class="md-focus-layout">
-            <div class="md-minimap" aria-label="블록 선택 미니맵">
-                <div class="md-minimap__title">블록 이동</div>
-                <div class="md-minimap__grid">
-                    @for (var br = 0; br < MandalartGrid.BlockDim; br++)
-                    {
-                        @for (var bc = 0; bc < MandalartGrid.BlockDim; bc++)
-                        {
-                            var blockRow = br;
-                            var blockCol = bc;
-                            var selected = _focusBlockRow == blockRow && _focusBlockCol == blockCol;
-                            var isCenter = MandalartGrid.IsCenter(blockRow, blockCol);
-                            var label = GetBlockTitle(blockRow, blockCol);
-
-                            <button type="button"
-                                    class="md-minimap__item @(isCenter ? "md-minimap__item--center" : "") @(selected ? "md-minimap__item--selected" : "")"
-                                    @onclick="@(() => SelectFocusBlock(blockRow, blockCol))">
-                                <span class="md-minimap__text">@label</span>
-                            </button>
-                        }
-                    }
-                </div>
-            </div>
-
-            <div class="md-focus-editor">
-                <div class="md-focus-editor__head">
-                    <span class="md-focus-editor__name">@GetBlockTitle(_focusBlockRow, _focusBlockCol)</span>
-                    <span class="md-focus-editor__hint">
-                        @(MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol)
-                            ? "핵심 목표와 8개의 세부 목표"
-                            : "선택한 세부 목표와 8개의 실천 항목")
-                    </span>
-                </div>
-
-                <div class="md-block md-block--focus @(MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol) ? "md-block--center" : "md-block--outer")">
-                    @{
-                        var focusIsCenterBlock = MandalartGrid.IsCenter(_focusBlockRow, _focusBlockCol);
-                        var focusBlockSubIdx = MandalartGrid.OuterIndex(_focusBlockRow, _focusBlockCol);
-                    }
-                    @for (var cr = 0; cr < MandalartGrid.BlockDim; cr++)
-                    {
-                        @for (var cc = 0; cc < MandalartGrid.BlockDim; cc++)
-                        {
-                            var cellRow = cr;
-                            var cellCol = cc;
-                            var isCenterCell = MandalartGrid.IsCenter(cellRow, cellCol);
-                            var cellValue = MandalartGrid.GetCellValue(_draft, _focusBlockRow, _focusBlockCol, cellRow, cellCol);
-                            var cellSubIndex = MandalartGrid.LinkedSubGoalIndex(_focusBlockRow, _focusBlockCol, cellRow, cellCol);
-                            var cellCss = GetCellCssClass(focusIsCenterBlock, isCenterCell, false);
-                            var placeholder = GetCellPlaceholder(focusIsCenterBlock, isCenterCell, focusBlockSubIdx, cellSubIndex);
-
-                            <div class="md-cell md-cell--focus @cellCss">
-                                <div class="md-cell__frame">
-                                    <textarea class="md-input md-input--focus"
-                                              rows="4"
-                                              maxlength="200"
-                                              readonly="@(!CanEdit)"
-                                              placeholder="@placeholder"
-                                              aria-label="@GetCellAriaLabel(_focusBlockRow, _focusBlockCol, cellRow, cellCol)"
-                                              value="@cellValue"
-                                              @onchange="@(e => OnCellChanged(_focusBlockRow, _focusBlockCol, cellRow, cellCol, e.Value?.ToString()))"></textarea>
-                                </div>
-                            </div>
-                        }
-                    }
-                </div>
-            </div>
-        </div>
-    }
+        </aside>
+    </div>
 </div>
+
+<DxPopup @bind-Visible="@_wishEditorVisible"
+         HeaderText="@(_editingWishId.HasValue ? "위시리스트 수정" : "위시리스트 등록")"
+         ShowFooter="true"
+         Width="460px"
+         CloseOnOutsideClick="false">
+    <BodyContentTemplate>
+        <div class="md-wish-form">
+            <div class="md-wish-form__slot">
+                <span class="md-wish-form__label">연결 항목</span>
+                <span class="md-wish-form__slot-value">@GetSlotFullLabel(_wishFormSlotKey)</span>
+            </div>
+
+            <div class="md-wish-form__field">
+                <label class="md-wish-form__label">항목 이름 *</label>
+                <DxTextBox @bind-Text="@_wishFormTitle"
+                           NullText="예: 전동 칫솔, 클린 코드 책 구매"
+                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+            </div>
+
+            <div class="md-wish-form__field">
+                <label class="md-wish-form__label">예상 금액 (원)</label>
+                <DxSpinEdit @bind-Value="@_wishFormTargetPrice"
+                            MinValue="0L"
+                            Increment="10000L"
+                            DisplayFormat="N0"
+                            NullText="선택 입력"
+                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+            </div>
+
+            <div class="md-wish-form__field">
+                <label class="md-wish-form__label">참고 링크 (URL)</label>
+                <DxTextBox @bind-Text="@_wishFormLinkUrl"
+                           NullText="https://..."
+                           ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+            </div>
+
+            <div class="md-wish-form__field">
+                <label class="md-wish-form__label">메모</label>
+                <DxMemo @bind-Text="@_wishFormMemo"
+                        Rows="3"
+                        NullText="구매 조건, 참고 사항 등을 적어 두세요." />
+            </div>
+
+            <div class="md-wish-form__check">
+                <DxCheckBox @bind-Checked="@_wishFormCompleted">완료됨</DxCheckBox>
+            </div>
+        </div>
+    </BodyContentTemplate>
+    <FooterContentTemplate>
+        <DxButton Text="취소"
+                  RenderStyle="ButtonRenderStyle.Secondary"
+                  Enabled="@(!_wishBusy)"
+                  Click="@(() => _wishEditorVisible = false)" />
+        <DxButton Text="@(_wishBusy ? "저장 중..." : "저장")"
+                  RenderStyle="ButtonRenderStyle.Primary"
+                  Enabled="@(!_wishBusy)"
+                  Click="@SaveWishFormAsync" />
+    </FooterContentTemplate>
+</DxPopup>
+
+<DxPopup @bind-Visible="@_wishDeleteConfirmVisible"
+         HeaderText="위시리스트 삭제"
+         ShowFooter="true"
+         Width="380px"
+         CloseOnOutsideClick="true">
+    <BodyContentTemplate>
+        <p class="md-confirm-text">
+            <strong>@_pendingDeleteWish?.Title</strong> 항목을 삭제하시겠습니까?
+        </p>
+    </BodyContentTemplate>
+    <FooterContentTemplate>
+        <DxButton Text="취소"
+                  RenderStyle="ButtonRenderStyle.Secondary"
+                  Click="@(() => _wishDeleteConfirmVisible = false)" />
+        <DxButton Text="삭제"
+                  RenderStyle="ButtonRenderStyle.Danger"
+                  Click="@ConfirmDeleteWishAsync" />
+    </FooterContentTemplate>
+</DxPopup>
 
 <DxPopup @bind-Visible="@_deleteConfirmVisible"
          HeaderText="만다라트 삭제"
@@ -235,7 +562,7 @@
     <BodyContentTemplate>
         <p class="md-confirm-text">
             <strong>@_draft.Title</strong> 보드를 삭제하시겠습니까?<br />
-            삭제한 보드는 목록에서 사라집니다.
+            연결된 위시리스트도 함께 목록에서 사라집니다.
         </p>
     </BodyContentTemplate>
     <FooterContentTemplate>
@@ -264,6 +591,6 @@
                   Click="@CancelDiscard" />
         <DxButton Text="저장 안 하고 이동"
                   RenderStyle="ButtonRenderStyle.Danger"
-                  Click="@ConfirmDiscard" />
+                  Click="@ConfirmDiscardAsync" />
     </FooterContentTemplate>
 </DxPopup>

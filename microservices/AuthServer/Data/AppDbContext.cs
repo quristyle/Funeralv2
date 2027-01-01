@@ -92,6 +92,9 @@ public class AppDbContext : DbContext
     /// <summary>사용자별 만다라트(9x9 목표 계획표) 보드.</summary>
     public DbSet<MandalartBoard> MandalartBoards { get; set; }
 
+    /// <summary>만다라트 보드 슬롯별 위시리스트.</summary>
+    public DbSet<MandalartWishlist> MandalartWishlists { get; set; }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -108,6 +111,18 @@ public class AppDbContext : DbContext
             entity.ToTable("mandalart_boards", "scom");
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => new { e.AccountId, e.UpdatedAt });
+        });
+
+        modelBuilder.Entity<MandalartWishlist>(entity =>
+        {
+            entity.ToTable("mandalart_wishlists", "scom");
+            entity.HasKey(e => e.Id);
+            entity.HasIndex(e => new { e.BoardId, e.SlotKey, e.SortOrder, e.CreatedAt });
+            entity.HasIndex(e => new { e.AccountId, e.BoardId });
+            entity.HasOne(e => e.Board)
+                .WithMany()
+                .HasForeignKey(e => e.BoardId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         // 재설정은 토큰 해시로만 찾는다. 색인이 없으면 링크를 누를 때마다
