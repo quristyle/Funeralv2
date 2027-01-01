@@ -25,7 +25,7 @@ public sealed class Faq
 public sealed class FaqList
 {
     public List<string> Categories { get; set; } = [];
-    /// <summary>등록·수정·삭제할 수 있는 사용자인지 (= 관리자)</summary>
+    /// <summary>등록·수정·삭제할 수 있는 사용자인지 (= 시스템 관리자 SYSTEM_ADMINISTRATOR)</summary>
     public bool CanManage { get; set; }
     public List<Faq> Items { get; set; } = [];
 }

@@ -1,117 +1,338 @@
 @page "/funeral/help/faq"
 @attribute [RouteKey("funeral.help.faq")]
 
-@* [F.A.Q] — DB 메뉴 `/help/faq`. 관리 단추는 메뉴 권한만으로 켜지 않는다. 읽는 사람도 들어오는 자리라 목록 응답의 canManage 가 참일 때만 보인다.
-답변은 HTML 이라 정제해서 그린다(NoticeHtml.Sanitize, 공지와 같은 길). 쓰는 쪽은 서식 편집기 DxHtmlEditor 다. 파일 이름을 자료 타입과 같게 두면 화면 안에서 자료 타입이 가려진다(아키텍처 테스트가 막는다). *@
+@* [F.A.Q] — DB 메뉴 `/help/faq`.
+시스템 관리자(SYSTEM_ADMINISTRATOR)만 등록·수정·삭제할 수 있고, 그 외 사용자는 활성 항목 읽기만 가능하다.
+답변은 HTML 이므로 NoticeHtml.Sanitize 로 정제한 뒤 출력한다. *@
 
 @inherits DataPage
 
 <PageTitle>F.A.Q · 장례식장</PageTitle>
 
-@* 조건은 Fields, 등록은 Actions 로 갈랐다. 카드 화면이라 등록 자리는 여기뿐이다. *@
-<CommSch OnSearch="@ReloadAsync" MobileSummary="@ConditionSummary">
-    <Fields>
-        <CommSchItem Label="질문">
-            <DxTextBox @bind-Text="_keyword" Style="width: 220px"
-                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-        </CommSchItem>
-
-        <CommSchItem Label="분류">
-            <DxComboBox Data="@_categories" @bind-Value="_category" Style="width: 150px"
-                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-        </CommSchItem>
-    </Fields>
-
-    <Actions>
-        @if (_canManage)
-        {
-            <PermissionView Action="MenuAction.Create">
-                <DxButton Text="등록" RenderStyle="ButtonRenderStyle.Secondary"
-                          IconCssClass="jsini-icon-plus" Click="@StartNew" />
-            </PermissionView>
-        }
-    </Actions>
-</CommSch>
-
-@foreach (var group in _items.GroupBy(f => string.IsNullOrWhiteSpace(f.Category) ? "기타" : f.Category))
-{
-    <section class="fn-faq">
-        <h2 class="fn-subhead">@group.Key</h2>
-
-        @foreach (var faq in group)
-        {
-            <details class="fn-faq__item">
-                <summary class="fn-faq__q">
-                    @faq.Question
-
-                    @if (faq.Status != 1)
+<div class="fn-faq-page">
+    <header class="fn-faq-hero">
+        <div class="fn-faq-hero__top">
+            <div class="fn-faq-hero__title-wrap">
+                <div class="fn-faq-hero__heading">
+                    <h1 class="fn-faq-hero__title">자주 묻는 질문</h1>
+                    <span class="fn-faq-hero__count">전체 @_items.Count 건</span>
+                    @if (CanManage)
                     {
-                        @* 중지된 항목은 관리자에게만 보인다. 표시하지 않으면 사용자에게 왜 안 보이는지 묻게 된다. *@
-                        <span class="jsini-badge jsini-badge--off">중지</span>
+                        <span class="fn-faq-admin-pill">시스템 관리자</span>
                     }
-                </summary>
+                </div>
+                <p class="fn-faq-hero__desc">
+                    장례식장 시스템 이용 중 자주 묻는 질문과 해결 방법을 빠르게 찾아보세요.
+                </p>
+            </div>
 
-                @* 서식을 살려 그린다. 정제를 거친다(NoticeHtml.Sanitize). *@
-                <div class="fn-faq__a">@((MarkupString)NoticeHtml.Sanitize(faq.Answer))</div>
+            <div class="fn-faq-hero__actions">
+                <DxButton Title="새로고침"
+                          aria-label="새로고침"
+                          RenderStyle="ButtonRenderStyle.Secondary"
+                          IconCssClass="jsini-icon-refresh"
+                          Enabled="@(!Loading)"
+                          Click="@ReloadAsync" />
 
-                @if (_canManage)
+                @if (CanManage)
                 {
-                    <div class="fn-faq__tools">
-                        <PermissionView Action="MenuAction.Update">
-                            <DxButton Text="수정"
-                                      RenderStyle="ButtonRenderStyle.Link"
-                                      Click="@(() => StartEdit(faq))" />
-                        </PermissionView>
-                        <PermissionView Action="MenuAction.Delete">
-                            <DxButton Text="삭제"
-                                      RenderStyle="ButtonRenderStyle.Link"
-                                      Click="@(() => DeleteAsync(faq))" />
-                        </PermissionView>
+                    <DxButton Text="질문 등록"
+                              RenderStyle="ButtonRenderStyle.Primary"
+                              IconCssClass="jsini-icon-plus"
+                              Click="@StartNew" />
+                }
+            </div>
+        </div>
+
+        <div class="fn-faq-search">
+            <span class="fn-faq-search__icon jsini-icon-search" aria-hidden="true"></span>
+            <DxTextBox @bind-Text="_keyword"
+                       BindValueMode="BindValueMode.OnInput"
+                       NullText="질문, 답변 내용 또는 분류로 검색하세요…"
+                       ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
+                       CssClass="fn-faq-search__input" />
+        </div>
+    </header>
+
+    @if (_items.Count > 0)
+    {
+        <div class="fn-faq-bar">
+            <div class="fn-faq-cats" role="tablist" aria-label="F.A.Q 분류">
+                <button type="button"
+                        role="tab"
+                        aria-selected="@(string.IsNullOrEmpty(_selectedCategory) ? "true" : "false")"
+                        class="fn-faq-cat @(string.IsNullOrEmpty(_selectedCategory) ? "is-active" : null)"
+                        @onclick="@(() => SelectCategory(null))">
+                    <span>전체</span>
+                    <span class="fn-faq-cat__count">@CategoryBaseItems.Count</span>
+                </button>
+
+                @foreach (var tab in CategoryTabs)
+                {
+                    var catName = tab.Name;
+                    var active = string.Equals(_selectedCategory, catName, StringComparison.Ordinal);
+                    <button @key="catName"
+                            type="button"
+                            role="tab"
+                            aria-selected="@(active ? "true" : "false")"
+                            class="fn-faq-cat @(active ? "is-active" : null)"
+                            @onclick="@(() => SelectCategory(catName))">
+                        <span>@catName</span>
+                        <span class="fn-faq-cat__count">@tab.Count</span>
+                    </button>
+                }
+            </div>
+
+            <div class="fn-faq-controls">
+                @if (CanManage)
+                {
+                    <div class="fn-faq-status" role="group" aria-label="노출 상태 필터">
+                        <button type="button"
+                                class="fn-faq-status__btn @(_statusFilter == StatusFilter.All ? "is-active" : null)"
+                                @onclick="@(() => SetStatusFilter(StatusFilter.All))">
+                            전체
+                        </button>
+                        <button type="button"
+                                class="fn-faq-status__btn @(_statusFilter == StatusFilter.Active ? "is-active" : null)"
+                                @onclick="@(() => SetStatusFilter(StatusFilter.Active))">
+                            사용 중
+                        </button>
+                        <button type="button"
+                                class="fn-faq-status__btn @(_statusFilter == StatusFilter.Inactive ? "is-active" : null)"
+                                @onclick="@(() => SetStatusFilter(StatusFilter.Inactive))">
+                            중지
+                            @if (InactiveCount > 0)
+                            {
+                                <span class="fn-faq-status__badge">@InactiveCount</span>
+                            }
+                        </button>
                     </div>
                 }
-            </details>
-        }
-    </section>
+
+                @if (FilteredItems.Count > 0)
+                {
+                    <DxButton Text="@(AllExpanded ? "모두 접기" : "모두 펼치기")"
+                              RenderStyle="ButtonRenderStyle.Secondary"
+                              SizeMode="SizeMode.Small"
+                              IconCssClass="@(AllExpanded ? "jsini-icon-fold" : "jsini-icon-unfold")"
+                              Click="@ToggleExpandAll" />
+                }
+            </div>
+        </div>
+    }
+
+    @if (HasActiveFilter)
+    {
+        <div class="fn-faq-summary">
+            <span class="fn-faq-summary__text">@FilterSummaryText</span>
+            <button type="button" class="fn-faq-summary__reset" @onclick="@ResetFilters">
+                필터 초기화
+            </button>
+        </div>
+    }
+
+    @if (_items.Count == 0 && !Loading)
+    {
+        <section class="fn-faq-empty">
+            <span class="fn-faq-empty__icon jsini-icon-search" aria-hidden="true"></span>
+            <h2 class="fn-faq-empty__title">등록된 F.A.Q 가 없습니다</h2>
+            <p class="fn-faq-empty__desc">
+                @(CanManage
+                    ? "사용자들이 자주 묻는 질문을 등록해 도움말을 채워 보세요."
+                    : "아직 안내할 질문이 등록되지 않았습니다.")
+            </p>
+            @if (CanManage)
+            {
+                <DxButton Text="첫 질문 등록"
+                          RenderStyle="ButtonRenderStyle.Primary"
+                          IconCssClass="jsini-icon-plus"
+                          Click="@StartNew" />
+            }
+        </section>
+    }
+    else if (FilteredItems.Count == 0 && !Loading)
+    {
+        <section class="fn-faq-empty">
+            <span class="fn-faq-empty__icon jsini-icon-filter-off" aria-hidden="true"></span>
+            <h2 class="fn-faq-empty__title">조건에 맞는 질문이 없습니다</h2>
+            <p class="fn-faq-empty__desc">
+                다른 검색어를 입력하거나 분류 필터를 초기화해 보세요.
+            </p>
+            <DxButton Text="필터 초기화"
+                      RenderStyle="ButtonRenderStyle.Secondary"
+                      IconCssClass="jsini-icon-undo"
+                      Click="@ResetFilters" />
+        </section>
+    }
+    else
+    {
+        <div class="fn-faq-groups">
+            @foreach (var group in GroupedItems)
+            {
+                <section @key="group.Key" class="fn-faq-group">
+                    <div class="fn-faq-group__head">
+                        <h2 class="fn-faq-group__title">@group.Key</h2>
+                        <span class="fn-faq-group__count">@group.Count() 건</span>
+                    </div>
+
+                    <div class="fn-faq-list">
+                        @foreach (var faq in group)
+                        {
+                            var open = IsExpanded(faq.Id);
+                            <article @key="faq.Id"
+                                     class="fn-faq-card @(open ? "is-open" : null) @(faq.Status != 1 ? "is-inactive" : null)">
+                                <div class="fn-faq-card__head">
+                                    <button type="button"
+                                            class="fn-faq-card__trigger"
+                                            aria-expanded="@(open ? "true" : "false")"
+                                            @onclick="@(() => ToggleItem(faq.Id))">
+                                        <span class="fn-faq-q-mark" aria-hidden="true">Q</span>
+                                        <span class="fn-faq-card__question">
+                                            @faq.Question
+                                        </span>
+
+                                        <span class="fn-faq-card__tags">
+                                            @if (CanManage && faq.Status != 1)
+                                            {
+                                                <span class="jsini-badge jsini-badge--off">중지</span>
+                                            }
+                                            @if (CanManage)
+                                            {
+                                                <span class="fn-faq-order" title="정렬 순서">#@faq.OrderNo</span>
+                                            }
+                                        </span>
+
+                                        <span class="fn-faq-card__chevron jsini-icon-chevron-down" aria-hidden="true"></span>
+                                    </button>
+
+                                    @if (CanManage)
+                                    {
+                                        <div class="fn-faq-card__quick-actions">
+                                            <button type="button"
+                                                    class="fn-faq-icon-btn"
+                                                    title="수정"
+                                                    aria-label="수정"
+                                                    @onclick="@(() => StartEdit(faq))"
+                                                    @onclick:stopPropagation="true">
+                                                <span class="jsini-icon-edit" aria-hidden="true"></span>
+                                            </button>
+                                            <button type="button"
+                                                    class="fn-faq-icon-btn fn-faq-icon-btn--danger"
+                                                    title="삭제"
+                                                    aria-label="삭제"
+                                                    @onclick="@(() => DeleteAsync(faq))"
+                                                    @onclick:stopPropagation="true">
+                                                <span class="jsini-icon-trash" aria-hidden="true"></span>
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+
+                                @if (open)
+                                {
+                                    var answerHtml = FormatAnswerHtml(faq.Answer);
+                                    <div class="fn-faq-card__body">
+                                        <div class="fn-faq-card__answer-row">
+                                            <span class="fn-faq-a-mark" aria-hidden="true">A</span>
+                                            <div class="fn-faq-answer">
+                                                @if (string.IsNullOrWhiteSpace(answerHtml))
+                                                {
+                                                    <span class="fn-faq-answer__empty">등록된 답변이 없습니다.</span>
+                                                }
+                                                else
+                                                {
+                                                    @((MarkupString)answerHtml)
+                                                }
+                                            </div>
+                                        </div>
+
+                                        @{ var dateText = FormatDate(faq); }
+                                        @if (dateText is not null || CanManage)
+                                        {
+                                            <div class="fn-faq-card__foot">
+                                                <span class="fn-faq-card__meta">@dateText</span>
+
+                                                @if (CanManage)
+                                                {
+                                                    <div class="fn-faq-card__foot-actions">
+                                                        <DxButton Text="수정"
+                                                                  IconCssClass="jsini-icon-edit"
+                                                                  RenderStyle="ButtonRenderStyle.Secondary"
+                                                                  SizeMode="SizeMode.Small"
+                                                                  Click="@(() => StartEdit(faq))" />
+                                                        <DxButton Text="삭제"
+                                                                  IconCssClass="jsini-icon-trash"
+                                                                  RenderStyle="ButtonRenderStyle.Danger"
+                                                                  RenderStyleMode="ButtonRenderStyleMode.Outline"
+                                                                  SizeMode="SizeMode.Small"
+                                                                  Click="@(() => DeleteAsync(faq))" />
+                                                    </div>
+                                                }
+                                            </div>
+                                        }
+                                    </div>
+                                }
+                            </article>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+    }
+</div>
+
+@if (CanManage)
+{
+    <CommPopup @bind-Visible="_editing"
+               HeaderText="@(_isNew ? "F.A.Q 등록" : "F.A.Q 수정")"
+               Width="780">
+        <BodyContentTemplate Context="popup">
+            <DxFormLayout CssClass="fn-editform">
+                <DxFormLayoutItem Caption="분류" ColSpanMd="6">
+                    @* 기존 분류를 고르거나 새 분류를 직접 입력할 수 있다. *@
+                    <DxComboBox Data="@_categories"
+                                @bind-Value="_edit.Category"
+                                AllowUserInput="true"
+                                NullText="분류 선택 또는 직접 입력 (미입력 시 기타)"
+                                ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="정렬 순서" ColSpanMd="3">
+                    <DxSpinEdit @bind-Value="_edit.OrderNo" MinValue="0" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="노출 상태" ColSpanMd="3">
+                    <DxCheckBox Checked="@(_edit.Status == 1)"
+                                CheckedChanged="@((bool v) => _edit.Status = v ? 1 : 0)">
+                        사용 (전체 공개)
+                    </DxCheckBox>
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="질문" ColSpanMd="12">
+                    <DxTextBox @bind-Text="_edit.Question"
+                               NullText="사용자가 자주 묻는 질문을 간결하게 입력하세요" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="답변" ColSpanMd="12">
+                    <DxHtmlEditor @bind-Markup="_edit.Answer"
+                                  BindMarkupMode="HtmlEditorBindMarkupMode.OnDelayedInput"
+                                  CssClass="fn-editor fn-faq-editor" />
+                </DxFormLayoutItem>
+            </DxFormLayout>
+        </BodyContentTemplate>
+
+        <FooterContentTemplate Context="popupContext">
+            <DxButton Text="@(_saving ? "저장 중…" : "저장")"
+                      RenderStyle="ButtonRenderStyle.Primary"
+                      IconCssClass="jsini-icon-save"
+                      Enabled="@(!_saving)"
+                      Click="@SaveAsync" />
+            <DxButton Text="닫기"
+                      RenderStyle="ButtonRenderStyle.Secondary"
+                      Enabled="@(!_saving)"
+                      Click="@(() => _editing = false)" />
+        </FooterContentTemplate>
+    </CommPopup>
+
+    <ConfirmDialog @ref="_confirm" />
 }
-
-<CommPopup @bind-Visible="_editing" HeaderText="@(_isNew ? "질문 등록" : "질문 수정")"
-         Width="680">
-    <BodyContentTemplate Context="popup">
-        <DxFormLayout CssClass="fn-editform">
-            <DxFormLayoutItem Caption="분류" ColSpanMd="6">
-                @* 이미 쓰이는 분류를 고르거나 새로 적을 수 있다. 목록에만
-                   가두면 분류를 늘릴 때마다 코드를 고쳐야 한다. *@
-                <DxComboBox Data="@_categories" @bind-Value="_edit.Category"
-                            AllowUserInput="true"
-                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
-            </DxFormLayoutItem>
-
-            <DxFormLayoutItem Caption="정렬" ColSpanMd="3">
-                <DxSpinEdit @bind-Value="_edit.OrderNo" MinValue="0" />
-            </DxFormLayoutItem>
-
-            <DxFormLayoutItem Caption="사용" ColSpanMd="3">
-                <DxCheckBox Checked="@(_edit.Status == 1)"
-                            CheckedChanged="@((bool v) => _edit.Status = v ? 1 : 0)">
-                    사용
-                </DxCheckBox>
-            </DxFormLayoutItem>
-
-            <DxFormLayoutItem Caption="질문" ColSpanMd="12">
-                <DxTextBox @bind-Text="_edit.Question" />
-            </DxFormLayoutItem>
-
-            @* 답변은 HTML 이다. 여러 줄 입력이면 고칠 때 태그가 보이고 새 답변은 줄바꿈이 사라진다. *@
-            <DxFormLayoutItem Caption="답변" ColSpanMd="12">
-                <DxHtmlEditor @bind-Markup="_edit.Answer"
-                              BindMarkupMode="HtmlEditorBindMarkupMode.OnDelayedInput"
-                              CssClass="fn-editor" />
-            </DxFormLayoutItem>
-        </DxFormLayout>
-    </BodyContentTemplate>
-
-    <FooterContentTemplate Context="popupContext">
-        <DxButton Text="저장" RenderStyle="ButtonRenderStyle.Primary" Click="@SaveAsync" />
-        <DxButton Text="닫기" RenderStyle="ButtonRenderStyle.Secondary" Click="@(() => _editing = false)" />
-    </FooterContentTemplate>
-</CommPopup>

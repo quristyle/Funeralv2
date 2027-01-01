@@ -5,28 +5,35 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AuthServer.Services;
 
-/// <summary>F.A.Q 서비스 구현체. 쓰기 권한은 화면을 믿지 않고 여기서 다시 확인한다 — 버튼 숨김은 장치일 뿐 요청을 직접 보내면 통과하기 때문이다.</summary>
+/// <summary>F.A.Q 서비스 구현체. 쓰기 권한은 화면을 믿지 않고 시스템 관리자(SYSTEM_ADMINISTRATOR) 역할을 직접 확인한다.</summary>
 public class FaqService : IFaqService
 {
-    /// <summary>권한을 읽어 올 메뉴 경로</summary>
-    private const string MenuPath = "/help/faq";
+    public const string SystemAdminRole = "SYSTEM_ADMINISTRATOR";
 
     private readonly AppDbContext _db;
-    private readonly IMenuService _menus;
+    private readonly IRoleAssignmentService _roleAssignments;
 
-    public FaqService(AppDbContext db, IMenuService menus)
+    public FaqService(AppDbContext db, IRoleAssignmentService roleAssignments)
     {
         _db = db;
-        _menus = menus;
+        _roleAssignments = roleAssignments;
     }
 
     public async Task<bool> CanManageAsync(string userId)
     {
-        var perm = await _menus.GetEffectivePermissionAsync(userId, MenuPath);
+        if (string.IsNullOrWhiteSpace(userId)) return false;
 
-        // 등록·수정·삭제 중 하나라도 있으면 관리자로 본다.
-        // 셋을 따로 보면 "수정은 되는데 목록에 비활성이 안 보인다" 같은 어긋남이 생긴다.
-        return perm.CanCreate || perm.CanUpdate || perm.CanDelete;
+        var accountId = await _db.Accounts
+            .AsNoTracking()
+            .Where(a => !a.IsDeleted && (a.UserId == userId || a.Id == userId))
+            .Select(a => a.Id)
+            .FirstOrDefaultAsync();
+
+        if (accountId is null) return false;
+
+        // 회사·부서·계정 단계에 배정된 활성 역할을 모두 합쳐 시스템 관리자 여부를 판정한다.
+        var effective = await _roleAssignments.ResolveEffectiveRolesAsync(accountId);
+        return effective.RoleIds.Contains(SystemAdminRole, StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task<FaqListDto> GetListAsync(string userId, string? keyword, string? category)
@@ -35,7 +42,7 @@ public class FaqService : IFaqService
 
         var query = _db.Faqs.Where(f => !f.IsDeleted);
 
-        // 비활성 항목은 관리자에게만 보인다.
+        // 비활성 항목은 시스템 관리자에게만 보인다.
         if (!canManage) query = query.Where(f => f.Status == 1);
 
         if (!string.IsNullOrWhiteSpace(category))
@@ -58,10 +65,9 @@ public class FaqService : IFaqService
             .ThenByDescending(f => f.CreatedAt)
             .ToListAsync();
 
-        // 분류 추천 목록은 검색 조건과 무관하게 전체에서 뽑는다.
-        // 검색 결과에 없는 분류로도 등록할 수 있어야 한다.
+        // 분류 추천 목록은 검색 조건과 무관하게 전체에서 뽑는다. 일반 사용자에게는 활성 항목이 있는 분류만 내려준다.
         var categories = await _db.Faqs
-            .Where(f => !f.IsDeleted && f.Category != null && f.Category != "")
+            .Where(f => !f.IsDeleted && (canManage || f.Status == 1) && f.Category != null && f.Category != "")
             .Select(f => f.Category!)
             .Distinct()
             .OrderBy(c => c)
@@ -87,15 +93,14 @@ public class FaqService : IFaqService
 
     public async Task<FaqDto?> CreateAsync(SaveFaqDto request, string userId)
     {
-        var perm = await _menus.GetEffectivePermissionAsync(userId, MenuPath);
-        if (!perm.CanCreate) return null;
+        if (!await CanManageAsync(userId)) return null;
 
         var faq = new Faq
         {
             Category = Trim(request.Category),
             Question = request.Question.Trim(),
             // 본문은 화면을 믿지 않고 저장 전에 세탁한다.
-            // F.A.Q 는 관리자만 쓰므로(바로 위에서 확인했다) 영상 넣기를 허용한다.
+            // F.A.Q 는 시스템 관리자만 쓰므로 영상 넣기를 허용한다.
             Answer = RichTextSanitizer.Sanitize(request.Answer, allowEmbeds: true),
             OrderNo = request.OrderNo,
             Status = request.Status,
@@ -111,8 +116,7 @@ public class FaqService : IFaqService
 
     public async Task<FaqSaveResult> UpdateAsync(string id, SaveFaqDto request, string userId)
     {
-        var perm = await _menus.GetEffectivePermissionAsync(userId, MenuPath);
-        if (!perm.CanUpdate) return FaqSaveResult.Forbidden;
+        if (!await CanManageAsync(userId)) return FaqSaveResult.Forbidden;
 
         var faq = await _db.Faqs.FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted);
         if (faq is null) return FaqSaveResult.NotFound;
@@ -131,8 +135,7 @@ public class FaqService : IFaqService
 
     public async Task<FaqSaveResult> DeleteAsync(string id, string userId)
     {
-        var perm = await _menus.GetEffectivePermissionAsync(userId, MenuPath);
-        if (!perm.CanDelete) return FaqSaveResult.Forbidden;
+        if (!await CanManageAsync(userId)) return FaqSaveResult.Forbidden;
 
         var faq = await _db.Faqs.FirstOrDefaultAsync(f => f.Id == id && !f.IsDeleted);
         if (faq is null) return FaqSaveResult.NotFound;

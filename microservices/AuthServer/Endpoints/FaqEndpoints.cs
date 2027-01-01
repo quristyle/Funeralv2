@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AuthServer.Endpoints;
 
-/// <summary>F.A.Q 엔드포인트. 관리자만 등록·수정·삭제하고 나머지는 읽는다. 게이트웨이의 <c>/api/auth/**</c> 는 익명이라 권한을 여기서 직접 본다.</summary>
+/// <summary>F.A.Q 엔드포인트. 시스템 관리자(SYSTEM_ADMINISTRATOR)만 등록·수정·삭제하고 나머지는 읽는다. 게이트웨이의 <c>/api/auth/**</c> 는 익명이라 권한을 서비스에서 직접 본다.</summary>
 public static class FaqEndpoints
 {
     public static void MapFaqEndpoints(this IEndpointRouteBuilder app)
@@ -49,7 +49,7 @@ public static class FaqEndpoints
             var faq = await service.CreateAsync(request, user.UserId);
             return faq is null
                 ? Results.Json(
-                    ApiResponse<FaqDto>.Fail("FORBIDDEN", "F.A.Q 를 등록할 권한이 없습니다."),
+                    ApiResponse<FaqDto>.Fail("FORBIDDEN", "시스템 관리자만 F.A.Q 를 등록할 수 있습니다."),
                     statusCode: StatusCodes.Status403Forbidden)
                 : Results.Ok(ApiResponse<FaqDto>.Ok(faq));
         })
@@ -69,7 +69,7 @@ public static class FaqEndpoints
             {
                 FaqSaveResult.Ok => Results.Ok(ApiResponse<bool>.Ok(true)),
                 FaqSaveResult.Forbidden => Results.Json(
-                    ApiResponse<bool>.Fail("FORBIDDEN", "F.A.Q 를 수정할 권한이 없습니다."),
+                    ApiResponse<bool>.Fail("FORBIDDEN", "시스템 관리자만 F.A.Q 를 수정할 수 있습니다."),
                     statusCode: StatusCodes.Status403Forbidden),
                 _ => Results.NotFound(ApiResponse<bool>.Fail("NOT_FOUND", "F.A.Q 를 찾을 수 없습니다."))
             };
@@ -86,7 +86,7 @@ public static class FaqEndpoints
             {
                 FaqSaveResult.Ok => Results.Ok(ApiResponse<bool>.Ok(true)),
                 FaqSaveResult.Forbidden => Results.Json(
-                    ApiResponse<bool>.Fail("FORBIDDEN", "F.A.Q 를 삭제할 권한이 없습니다."),
+                    ApiResponse<bool>.Fail("FORBIDDEN", "시스템 관리자만 F.A.Q 를 삭제할 수 있습니다."),
                     statusCode: StatusCodes.Status403Forbidden),
                 _ => Results.NotFound(ApiResponse<bool>.Fail("NOT_FOUND", "F.A.Q 를 찾을 수 없습니다."))
             };
