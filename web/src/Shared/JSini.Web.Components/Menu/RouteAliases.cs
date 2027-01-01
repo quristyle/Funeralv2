@@ -33,7 +33,6 @@ public static class RouteAliases
         ["/help"] = "/funeral/help",
         ["/help/qna"] = "/funeral/help/qna",
         ["/help/faq"] = "/funeral/help/faq",
-        ["/help/archive"] = "/funeral/help/archive",
         ["/setting"] = "/funeral/setting",
         ["/setting/environment"] = "/funeral/setting/environment",
         ["/setting/work-options"] = "/funeral/setting/work-options",

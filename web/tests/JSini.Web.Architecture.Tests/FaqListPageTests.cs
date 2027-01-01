@@ -76,8 +76,6 @@ public sealed class FaqListPageTests
         Assert.Contains("width: 100%", pageRule, StringComparison.Ordinal);
         Assert.DoesNotContain("max-width:", pageRule, StringComparison.Ordinal);
 
-        // 자료실(ArchiveListPage) 설명 본문이 사용하는 클래스는 유지한다.
-        Assert.Contains(".fn-faq__a", css, StringComparison.Ordinal);
     }
 
     [Fact]

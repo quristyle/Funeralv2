@@ -69,45 +69,6 @@ public sealed class QnaPostList
     public int Total { get; set; }
 }
 
-/// <summary>자료실 첨부파일 한 개</summary>
-public sealed class ArchiveFile
-{
-    public string Id { get; set; } = string.Empty;
-    public string FileId { get; set; } = string.Empty;
-    public string FileName { get; set; } = string.Empty;
-    public long FileSize { get; set; }
-    public string? ContentType { get; set; }
-    /// <summary>AuthServer 를 거치는 내려받기 주소 — 다운로드 수를 세고 302 로 넘긴다.</summary>
-    public string DownloadUrl { get; set; } = string.Empty;
-    public int DownloadCount { get; set; }
-    public int SortNo { get; set; }
-}
-
-/// <summary>자료실 자료 한 건</summary>
-public sealed class Archive
-{
-    public string Id { get; set; } = string.Empty;
-    public string Title { get; set; } = string.Empty;
-    /// <summary>자료 설명 (HTML)</summary>
-    public string? Description { get; set; }
-    public string? Category { get; set; }
-    public int OrderNo { get; set; }
-    /// <summary>0: 비활성, 1: 활성</summary>
-    public int Status { get; set; } = 1;
-    public int DownloadCount { get; set; }
-    public List<ArchiveFile> Files { get; set; } = [];
-    public DateTime? CreatedAt { get; set; }
-    public DateTime? UpdatedAt { get; set; }
-}
-
-/// <summary>자료실 목록 응답</summary>
-public sealed class ArchiveList
-{
-    public bool CanManage { get; set; }
-    public List<string> Categories { get; set; } = [];
-    public List<Archive> Items { get; set; } = [];
-}
-
 /// <summary>
 /// 최신 플레이어 릴리스. AuthServer 의 <c>PlayerReleaseLatestDto</c> 와 짝이다.
 /// </summary>
@@ -199,25 +160,6 @@ public sealed class HelpApi(GatewayClient gateway)
     /// <summary>공개 여부 변경 (관리자 전용). includeReplies 가 참이면 답글까지 함께 바꾼다.</summary>
     public Task SetQnaVisibilityAsync(string id, bool isPublic, bool includeReplies = false, CancellationToken ct = default)
         => gateway.PutAsync($"auth/qna/{id}/visibility", new { includeReplies, isPublic }, ct);
-
-    // ── 자료실 ──────────────────────────────────────────────────
-
-    public async Task<ArchiveList> GetArchiveListAsync(string? category = null, string? keyword = null, CancellationToken ct = default)
-        => await gateway.GetOneAsync<ArchiveList>(
-               "auth/help/archives" + FuneralApi.Query(("category", category), ("keyword", keyword)), ct)
-           ?? new ArchiveList();
-
-    public Task<Archive?> GetArchiveAsync(string id, CancellationToken ct = default)
-        => gateway.GetOneAsync<Archive>($"auth/help/archives/{id}", ct);
-
-    public Task CreateArchiveAsync(object data, CancellationToken ct = default)
-        => gateway.PostAsync("auth/help/archives", data, ct);
-
-    public Task UpdateArchiveAsync(string id, object data, CancellationToken ct = default)
-        => gateway.PutAsync($"auth/help/archives/{id}", data, ct);
-
-    public Task DeleteArchiveAsync(string id, CancellationToken ct = default)
-        => gateway.DeleteAsync($"auth/help/archives/{id}", ct);
 
     // ── 플레이어 배포본 ─────────────────────────────────────────
 

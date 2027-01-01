@@ -773,17 +773,6 @@ a.fn-other-device-card__name:focus-visible {
   color: var(--jsini-text-muted);
 }
 
-/* ── 도움말 ─────────────────────────────────────────────── */
-
-/* 자료실(ArchiveListPage) 설명 본문이 사용한다. */
-.fn-faq__a {
-  padding: 0 0 0.9rem;
-  font-size: var(--jsini-fs-md);
-  line-height: 1.7;
-  color: var(--jsini-text-muted);
-  white-space: pre-line;
-}
-
 /* ── F.A.Q 화면 ─────────────────────────────────────────── */
 
 .fn-faq-page {
