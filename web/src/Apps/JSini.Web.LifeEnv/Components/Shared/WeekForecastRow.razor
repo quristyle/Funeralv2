@@ -1,24 +1,31 @@
 @*
-    주간 예보 카드 줄 — 하루가 한 칸이고, 좁으면 옆으로 구른다(le-week). 등록 지역과 내 위치가 이 줄을 함께 쓴다.
-    오전·오후가 같으면 한 번만 적는다 — 서버가 같은 값을 양쪽에 넣는 8~10일치 때문이다(WeekForecastRow.razor.cs).
+    주간 예보 — 하루가 한 줄이고 최저·최고 사이를 기온 막대로 잇는다. 막대의 양 끝은 그 주 전체의 최저·최고라 날끼리 견줄 수 있다.
+    오전·오후가 같으면 그림 하나만 세운다 — 서버가 같은 값을 양쪽에 넣는 8~10일치 때문이다(WeekForecastRow.razor.cs).
 *@
 
-<div class="le-week">
+<ul class="le-wx__days">
     @foreach (var day in Days)
     {
-        <div class="le-week__day">
-            <span class="le-week__when">@day.DayDisplay</span>
-            <span class="le-week__date">@day.Date</span>
-
-            @* 하루 단위 예보는 오전·오후가 갈리지 않는다. *@
-            <span class="le-week__sky">@Sky(day)</span>
-
-            <span class="le-week__temp">
-                <span class="lf-down">@day.MinTemp°</span>
-                <span class="lf-up">@day.MaxTemp°</span>
+        <li class="le-wx__day @(IsWeekend(day) ? "is-weekend" : "")">
+            <span class="le-wx__day-name">
+                @DayName(day)
+                <small>@DateText(day.Date)</small>
             </span>
 
-            <span class="le-week__pop">@Pop(day)</span>
-        </div>
+            <span class="le-wx__day-sky" title="@Sky(day)">
+                @foreach (var icon in Icons(day))
+                {
+                    <span class="le-wx__day-icon">@icon</span>
+                }
+            </span>
+
+            <span class="le-wx__day-pop @(MaxPop(day) >= 60 ? "is-wet" : "")">💧@MaxPop(day)%</span>
+
+            <span class="le-wx__day-min">@day.MinTemp°</span>
+            <span class="le-wx__range" aria-hidden="true">
+                <i style="@RangeStyle(day)"></i>
+            </span>
+            <span class="le-wx__day-max">@day.MaxTemp°</span>
+        </li>
     }
-</div>
+</ul>

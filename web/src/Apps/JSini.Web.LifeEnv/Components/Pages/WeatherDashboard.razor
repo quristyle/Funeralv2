@@ -1,11 +1,13 @@
 @page "/life/weather/dashboard"
 @attribute [RouteKey("life.weather.dashboard")]
 @using JSini.Web.LifeEnv.Api
+@using JSini.Web.LifeEnv.Components.Shared
 
 @*
-    기상 현황판(DB 메뉴 /life/weather/dashboard). 전 지역 실황 카드 · 고른 지역의 실황·오늘의 예보·주간 예보·추이 차트.
+    기상 현황판(DB 메뉴 /life/weather/dashboard). 지역 띠 · 지금 날씨 큰 카드 · 시간대별(꺾은선) · 주간 예보 · 추이 차트.
     기본은 내 위치다 — 브라우저 좌표로 그 지점을 받고 서버에 저장하지 않는다(알림 설정의 몫). 못 받으면 첫 사용 지역으로 물러난다.
     고르개의 등록 지역은 사용 중(IsActive)인 것만이다. 추이는 등록 지역에만 있다.
+    넓은 화면은 큰 카드 · 시간대별이 왼쪽, 주간 예보가 오른쪽이고, 휴대폰은 한 줄로 쌓는다(lifeenv.css 「기상 현황판」).
 *@
 
 @inherits DataPage
@@ -13,412 +15,371 @@
 
 <PageTitle>기상 현황판 · 생활과환경</PageTitle>
 
-<div class="jsini-card">
-    <div class="jsini-split">
-        <div class="jsini-inline">
-            <span class="le-pick__label">지역 선택:</span>
-            @* 맨 앞 줄이 내 위치이고 기본값이다. 뒤는 사용 중인 등록 지역만 선다. *@
-            <DxComboBox Data="@_picks"
-                        TextFieldName="Name"
-                        ValueFieldName="Id"
-                        Value="@_selectedLocationId"
-                        ValueChanged="@((int val) => OnLocationSelected(val))"
-                        Style="width: 200px" />
-        </div>
-        <div class="jsini-inline">
+<div class="le-wx">
+    <div class="le-wx__bar">
+        @* 맨 앞 줄이 내 위치이고 기본값이다. 뒤는 사용 중인 등록 지역만 선다. *@
+        <DxComboBox Data="@_picks"
+                    TextFieldName="Name"
+                    ValueFieldName="Id"
+                    Value="@_selectedLocationId"
+                    ValueChanged="@((int val) => OnLocationSelected(val))"
+                    CssClass="le-wx__pick" />
+
+        <div class="le-wx__bar-actions">
             @* 고르개는 같은 값을 다시 고를 수 없어, 자리를 옮긴 사람이 새 좌표를 잡으려면 이 단추가 필요하다. 누를 때마다 다시 묻는다. *@
             <DxButton Text="📍 내 위치"
                       RenderStyle="@(MyOn ? ButtonRenderStyle.Primary : ButtonRenderStyle.Secondary)"
                       Enabled="@(!_myBusy)"
                       Click="@UseMyLocationAsync" />
 
-            @* 다른 화면으로 가는 단추는 NavigateUrl 로 둔다 — 가운데 클릭으로 새 탭이 열리고 주소가 보인다. *@
-            <DxButton Text="시간대별 예보" RenderStyle="ButtonRenderStyle.Secondary"
-                      NavigateUrl="/life/weather/forecast" />
-            <DxButton Text="특보 현황" RenderStyle="ButtonRenderStyle.Secondary"
-                      NavigateUrl="/life/weather/warning" />
-            <DxButton Text="새로고침" RenderStyle="ButtonRenderStyle.Primary" Click="@LoadDataAsync" />
+            @* 다른 화면으로 가는 길은 링크로 둔다 — 가운데 클릭으로 새 탭이 열리고 주소가 보인다. *@
+            <a class="le-wx__link" href="/life/weather/forecast">시간대별 예보</a>
+            <a class="le-wx__link" href="/life/weather/warning">특보 현황</a>
+
+            <DxButton IconCssClass="jsini-icon-refresh" Title="새로고침"
+                      RenderStyle="ButtonRenderStyle.Secondary" Click="@LoadDataAsync" />
         </div>
     </div>
-</div>
 
-@if (Loading)
-{
-    @* 도는 표시는 DevExpress 것을 쓴다 — Bootstrap spinner 클래스는 기본 테마에 없다. *@
-    <DxLoadingPanel Visible="true" IsContentBlocked="true" Text="조회 중…" />
-}
-else
-{
-    @if (_detailError)
+    @if (Loading)
     {
-        <PageNotice Tone="NoticeTone.Warning"
-                    Text="선택한 지역의 상세 예보를 읽지 못했습니다. 지역을 다시 선택하거나 새로고침하십시오." />
+        @* 도는 표시는 DevExpress 것을 쓴다 — Bootstrap spinner 클래스는 기본 테마에 없다. *@
+        <DxLoadingPanel Visible="true" IsContentBlocked="true" Text="조회 중…" />
     }
-
-    <div class="le-obs">
-        @* 내 위치 카드는 실황 줄 맨 앞에 선다. 잡은 뒤에는 누르기만 하면 되고(날씨만 다시 받는다), 등록 지역 사이에 섞으면 찾기 어렵다. *@
-        @if (_point is not null)
-        {
-            <div class="le-obs__card le-obs__card--me @(MyOn ? "is-on" : "")"
-                 @onclick="@SelectMyLocationAsync">
-                <div class="jsini-split">
-                    <h3 class="le-obs__where">📍 @MyPlaceName</h3>
-                    <span class="jsini-hint">
-                        @(_point.Now is { } seen ? SeenAt(seen.ObservedAt) : "실황 없음")
-                    </span>
-                </div>
-
-                @if (_point.Now is { } mine)
-                {
-                    <div class="le-obs__now">
-                        <span class="le-obs__temp">@mine.TemperatureC.ToString("F1")°C</span>
-                        <span class="le-obs__cond">@mine.Condition</span>
-                    </div>
-                    <div class="le-obs__facts">
-                        <span>습도: @(mine.Humidity?.ToString() ?? "-")%</span>
-                        <span>풍속: @(mine.WindSpeed?.ToString("F1") ?? "-")m/s</span>
-                        <span>강수: @(mine.Rainfall?.ToString("F1") ?? "0")mm</span>
-                    </div>
-                }
-                else
-                {
-                    @* 기상청이 답하지 않아도 카드는 선다(지역 이름은 우리 표에서 찾는다). 빈 칸만 보이면 자료가 빠진 것처럼 읽힌다. *@
-                    <div class="le-obs__now">
-                        <span class="le-obs__cond">기상청 실황을 받지 못했습니다.</span>
-                    </div>
-                }
-            </div>
-        }
-
-        @foreach (var w in _weatherList)
-        {
-            <div class="le-obs__card @(w.WeatherLocationId == _selectedLocationId ? "is-on" : "")"
-                 @onclick="@(() => OnLocationSelected(w.WeatherLocationId ?? 0))">
-                <div class="jsini-split">
-                    <h3 class="le-obs__where">📍 @w.Location</h3>
-                    <span class="jsini-hint">@w.ObservationTime.ToString("HH:mm 관측")</span>
-                </div>
-                <div class="le-obs__now">
-                    <span class="le-obs__temp">@w.TemperatureC.ToString("F1")°C</span>
-                    <span class="le-obs__cond">@w.Condition</span>
-                </div>
-                <div class="le-obs__facts">
-                    <span>습도: @(w.Humidity?.ToString() ?? "-")%</span>
-                    <span>풍속: @(w.WindSpeed?.ToString("F1") ?? "-")m/s</span>
-                    <span>강수: @(w.Rainfall?.ToString("F1") ?? "0")mm</span>
-                </div>
-            </div>
-        }
-    </div>
-
-    @* 내 위치에는 실황과 사흘 예보만 있다 — 추이는 등록 지역에만 있어서 없는 것을 빈 카드로 그리지 않고 한 줄로 적는다. *@
-    @if (MyOn)
+    else
     {
-        @if (_myBusy)
+        @if (_detailError)
         {
-            <PageNotice Tone="NoticeTone.Info" Text="내 위치를 확인하는 중입니다…" />
-        }
-        else if (!string.IsNullOrWhiteSpace(_myError))
-        {
-            @* 토스트가 아니라 화면에 둔다 — 읽고 무언가를 해야 하는 안내라서다. *@
-            <PageNotice Tone="NoticeTone.Warning" Text="@_myError" />
+            <PageNotice Tone="NoticeTone.Warning"
+                        Text="선택한 지역의 상세 예보를 읽지 못했습니다. 지역을 다시 선택하거나 새로고침하십시오." />
         }
 
-        @if (_point is not null)
-        {
-            <DashboardSection Title="@($"{MyPlaceName} 실황")" Hint="@MyPlaceHint">
-                <ChildContent>
-                    @if (_point.Now is { } now)
-                    {
-                        <div class="le-cur">
-                            <div class="le-cur__now">
-                                <span class="le-cur__temp">@now.TemperatureC.ToString("F1")°C</span>
-                                <span class="le-cur__cond">@now.Condition</span>
-                            </div>
+        @* 지역 띠 — 가로로 구른다. 내 위치가 맨 앞이다(등록 지역 사이에 섞으면 찾기 어렵다). *@
+        <div class="le-wx__places">
+            @if (_point is not null)
+            {
+                <button type="button" class="le-wx__place le-wx__place--me @(MyOn ? "is-on" : "")"
+                        @onclick="@SelectMyLocationAsync">
+                    <span class="le-wx__place-icon">@WeatherLook.Icon(_point.Now?.Condition)</span>
+                    <span class="le-wx__place-text">
+                        <span class="le-wx__place-name">📍 @MyPlaceName</span>
+                        <span class="le-wx__place-cond">@(_point.Now?.Condition ?? "실황 없음")</span>
+                    </span>
+                    <span class="le-wx__place-temp">@(_point.Now is { } mine ? WeatherLook.Deg(mine.TemperatureC) : "-")</span>
+                </button>
+            }
 
-                            @* 한 지점에는 어제 기온 이력이 없다 — 없는 것을 0 으로 적으면 거짓이 된다. *@
-                            @if (now.SensibleTemp is { } feels)
+            @foreach (var w in _weatherList)
+            {
+                <button type="button" class="le-wx__place @(w.WeatherLocationId == _selectedLocationId ? "is-on" : "")"
+                        title="@ObservedAt(w.ObservationTime)"
+                        @onclick="@(() => OnLocationSelected(w.WeatherLocationId ?? 0))">
+                    <span class="le-wx__place-icon">@WeatherLook.Icon(w.Condition)</span>
+                    <span class="le-wx__place-text">
+                        <span class="le-wx__place-name">@w.Location</span>
+                        <span class="le-wx__place-cond">@w.Condition</span>
+                    </span>
+                    <span class="le-wx__place-temp">@WeatherLook.Deg(w.TemperatureC)</span>
+                </button>
+            }
+        </div>
+
+        @if (MyOn)
+        {
+            @if (_myBusy)
+            {
+                <PageNotice Tone="NoticeTone.Info" Text="내 위치를 확인하는 중입니다…" />
+            }
+            else if (!string.IsNullOrWhiteSpace(_myError))
+            {
+                @* 토스트가 아니라 화면에 둔다 — 읽고 무언가를 해야 하는 안내라서다. *@
+                <PageNotice Tone="NoticeTone.Warning" Text="@_myError" />
+            }
+        }
+
+        @if (Hero is { } hero)
+        {
+            <div class="le-wx__grid @(MyOn ? "le-wx__grid--me" : "")">
+                @HeroCard(hero)
+
+                @if (MyOn && _point is not null)
+                {
+                    <DashboardSection Title="사흘 예보" CssClass="le-wx__panel le-wx__panel--hours">
+                        <ChildContent>
+                            @if (_point.Days.Count == 0)
                             {
-                                <span class="le-dept">체감 @feels.ToString("F1")°C</span>
+                                <p class="le-wx__empty">내 위치의 예보가 아직 없습니다.</p>
                             }
-
-                            <span class="le-dept">습도 @(now.Humidity?.ToString() ?? "-")%</span>
-                            <span class="le-dept">풍속 @(now.WindSpeed?.ToString("F1") ?? "-")m/s</span>
-                            <span class="le-dept">강수 @(now.Rainfall?.ToString("F1") ?? "0")mm</span>
-                            <span class="jsini-hint">@SeenAt(now.ObservedAt)</span>
-                        </div>
-                    }
-                    else
-                    {
-                        <p class="le-today__empty">기상청 실황을 받지 못했습니다.</p>
-                    }
-                </ChildContent>
-            </DashboardSection>
-
-            <DashboardSection Title="사흘 예보">
-                <ChildContent>
-                    @if (_point.Days.Count == 0)
-                    {
-                        <p class="le-today__empty">내 위치의 예보가 아직 없습니다.</p>
-                    }
-                    else
-                    {
-                        <div class="le-week">
-                            @foreach (var day in _point.Days)
+                            else
                             {
-                                <div class="le-week__day">
-                                    <span class="le-week__when">@day.Label</span>
-                                    <span class="le-week__date">@DayLabel(day.Date)</span>
-
-                                    <span class="le-week__sky">
-                                        @(string.IsNullOrWhiteSpace(day.Condition) ? "-" : day.Condition)
-                                    </span>
-
-                                    <span class="le-week__temp">
-                                        <span class="lf-down">@(day.MinC is { } lo ? $"{lo:0}°" : "-")</span>
-                                        <span class="lf-up">@(day.MaxC is { } hi ? $"{hi:0}°" : "-")</span>
-                                    </span>
-
-                                    @* 강수확률이 없는 날은 비워 둔다 — 0% 로 적으면 「비 안 온다」로 읽힌다. *@
-                                    <span class="le-week__pop">
-                                        강수 @(day.RainProbability is { } pop ? $"{pop}%" : "-")
-                                    </span>
+                                <div class="le-wx__tiles">
+                                    @foreach (var day in _point.Days)
+                                    {
+                                        <div class="le-wx__tile">
+                                            <span class="le-wx__tile-when">@day.Label <small>@DayLabel(day.Date)</small></span>
+                                            <span class="le-wx__tile-icon">@WeatherLook.Icon(day.Condition)</span>
+                                            <span class="le-wx__tile-cond">@(string.IsNullOrWhiteSpace(day.Condition) ? "-" : day.Condition)</span>
+                                            <span class="le-wx__tile-temp">
+                                                <span class="lf-down">@(day.MinC is { } lo ? $"{lo:0}°" : "-")</span>
+                                                <span class="le-wx__tile-slash">/</span>
+                                                <span class="lf-up">@(day.MaxC is { } hi ? $"{hi:0}°" : "-")</span>
+                                            </span>
+                                            @* 강수확률이 없는 날은 비워 둔다 — 0% 로 적으면 「비 안 온다」로 읽힌다. *@
+                                            <span class="le-wx__tile-pop">💧@(day.RainProbability is { } pop ? $"{pop}%" : "-")</span>
+                                        </div>
+                                    }
                                 </div>
                             }
-                        </div>
-                    }
-                </ChildContent>
-            </DashboardSection>
-
-            @* 내 위치의 주간 예보는 서버가 좌표에서 고른 중기 구역으로 받는다. 시·군 단위라 사흘 예보보다 성기고, 사흘 예보와 날짜가 겹치는 것이 맞다. *@
-            <DashboardSection Title="주간 예보" Hint="@WeekHint">
-                <ChildContent>
-                    @if (_midTerm.Count == 0)
-                    {
-                        <p class="le-today__empty">
-                            @(_point.Place is null
-                                ? "지역 이름을 찾지 못해 주간 예보를 만들 수 없습니다. 바다 위 좌표일 수 있습니다."
-                                : "내 위치의 주간 예보가 아직 없습니다.")
-                        </p>
-                    }
-                    else
-                    {
-                        <WeekForecastRow Days="_midTerm" />
-                    }
-                </ChildContent>
-            </DashboardSection>
-        }
-    }
-    else if (_current is not null)
-    {
-        <DashboardSection Title="@($"{_current.Location} 실황")">
-            <ChildContent>
-                <div class="le-cur">
-                    <div class="le-cur__now">
-                        <span class="le-cur__temp">@_current.TemperatureC.ToString("F1")°C</span>
-                        <span class="le-cur__cond">@_current.Condition</span>
-                    </div>
-
-                    @if (_current.YesterdayTemperature is { } yesterday)
-                    {
-                        var gap = _current.TemperatureC - yesterday;
-
-                        <span class="@(gap >= 0 ? "lf-up" : "lf-down")">
-                            어제보다 @(gap >= 0 ? "▲" : "▼") @Math.Abs(gap).ToString("F1")°C
-                        </span>
-                    }
-                    else
-                    {
-                        <span class="le-dept">어제 기온이 아직 없습니다.</span>
-                    }
-
-                    @if (_current.SensibleTemp is { } feels)
-                    {
-                        <span class="le-dept">체감 @feels.ToString("F1")°C</span>
-                    }
-                </div>
-            </ChildContent>
-        </DashboardSection>
-
-        @* 오늘의 예보는 추이 차트와 같은 응답에서 오늘치 칸만 고른다. 실측 구간은 넣지 않는다 — 지나간 시각은 위 실황과 아래 추이가 말한다. *@
-        <DashboardSection Title="오늘의 예보" Hint="@TodayHint">
-            <ChildContent>
-                @if (_todayHours.Count == 0)
-                {
-                    <p class="le-today__empty">오늘 남은 시간대의 예보가 아직 없습니다.</p>
+                        </ChildContent>
+                    </DashboardSection>
                 }
                 else
                 {
-                    <div class="le-week le-week--hours">
-                        @foreach (var hour in _todayHours)
-                        {
-                            <div class="le-week__day">
-                                <span class="le-week__when">@hour.Label</span>
-                                <span class="le-week__sky">@hour.Sky</span>
-
-                                <span class="le-week__temp">
-                                    <span class="lf-up">@hour.Temp.ToString("0.#")°</span>
-                                </span>
-
-                                @* 초단기 예보에는 강수확률이 없어 비워 둔다. *@
-                                <span class="le-week__pop">
-                                    강수 @(hour.Pop is { } pop ? $"{pop}%" : "-")
-                                </span>
-                            </div>
-                        }
-                    </div>
-                }
-            </ChildContent>
-        </DashboardSection>
-
-        <DashboardSection Title="주간 예보">
-            <ChildContent>
-                @if (_midTerm.Count == 0)
-                {
-                    <p class="le-today__empty">이 지역의 주간 예보가 아직 없습니다.</p>
-                }
-                else
-                {
-                    @* 내 위치 쪽과 같은 줄(WeekForecastRow)이다 — 두 벌로 두면 한쪽만 고쳐진다. *@
-                    <WeekForecastRow Days="_midTerm" />
-                }
-            </ChildContent>
-        </DashboardSection>
-
-        <h2 class="le-today__head">예보 추이</h2>
-
-        @if (_trend.Count == 0)
-        {
-            <p class="le-today__empty">이 지역의 예보 추이가 아직 없습니다.</p>
-        }
-        else
-        {
-            <div class="jsini-card">
-                <div class="jsini-split le-trend__head">
-                    <div class="jsini-actions">
-                        @* 단추는 그 카드까지 밀어 줄 뿐이다 — 서버도 차트도 다시 부르지 않는다. *@
-                        <DxButton Text="기온"
-                                  RenderStyle="@MetricStyle(TrendMetric.Temp)"
-                                  Click="@(() => ShowMetric(TrendMetric.Temp))" />
-                        <DxButton Text="강수"
-                                  RenderStyle="@MetricStyle(TrendMetric.Rain)"
-                                  Click="@(() => ShowMetric(TrendMetric.Rain))" />
-                        <DxButton Text="바람"
-                                  RenderStyle="@MetricStyle(TrendMetric.Wind)"
-                                  Click="@(() => ShowMetric(TrendMetric.Wind))" />
-                        <DxButton Text="습도"
-                                  RenderStyle="@MetricStyle(TrendMetric.Humid)"
-                                  Click="@(() => ShowMetric(TrendMetric.Humid))" />
-                    </div>
-                    <span class="jsini-hint">지난 10시간 실측 · 「지금」 칸부터 예보</span>
-                </div>
-
-                @* 카드 넷은 한 번 그려 두고 가로 스크롤로 넘긴다(css scroll-snap). 담장(ErrorBoundary)은 차트가 터져도 이 칸만 안내로 바꾸려고 둔다. *@
-                <ErrorBoundary @ref="_chartGuard">
-                    <ChildContent>
-                        <div class="le-trend__deck" @ref="_deck">
-                            @foreach (var metric in Slides)
+                    @* 오늘의 예보는 추이 차트와 같은 응답에서 오늘치 칸만 고른다. 실측 구간은 넣지 않는다 — 지나간 시각은 큰 카드와 아래 추이가 말한다. *@
+                    <DashboardSection Title="시간대별" Hint="@TodayHint" CssClass="le-wx__panel le-wx__panel--hours">
+                        <ChildContent>
+                            @if (_todayHours.Count == 0)
                             {
-                                <section class="le-trend__slide" data-slide="@metric">
-                                    @* 카드 머리가 단위를 말하므로 값 축에는 제목을 달지 않는다. *@
-                                    <h3 class="le-trend__slide-head">
-                                        <span class="le-trend__mark" style="background: @SlideHex(metric)"></span>
-                                        @SlideTitle(metric)
-                                    </h3>
-
-                                    <DxChart Data="@_trend" Width="100%" Height="260px">
-                                        <DxChartLegend Visible="false" />
-
-                                        @* X 축 눈금과 세로 격자는 두지 않는다 — 21칸이 전부 줄이 되면 바탕이 시끄럽다. *@
-                                        <DxChartArgumentAxis>
-                                            <DxChartAxisGridLines Visible="false" />
-                                            <DxChartAxisTick Visible="false" />
-                                            <DxChartAxisLabel DisplayMode="ChartAxisLabelDisplayMode.Standard"
-                                                              Overlap="ChartAxisLabelOverlap.Hide"
-                                                              RotationAngle="0" />
-                                        </DxChartArgumentAxis>
-
-                                        @* 세로 십자선은 손가락 화면에서 달지 않는다(<see cref="_touchOnly"/>). *@
-                                        @if (!_touchOnly)
-                                        {
-                                            <DxChartCrosshair Enabled="true" Width="1" Opacity="0.7"
-                                                              DashStyle="ChartDashStyle.Dot" Color="#8a93a5">
-                                                <DxChartCrosshairHorizontalLine Visible="false" />
-                                            </DxChartCrosshair>
-                                        }
-
-                                        @switch (metric)
-                                        {
-                                            case TrendMetric.Rain:
-                                                @* 강수량만 막대로 — 강수확률(%)은 단위가 달라 같은 축에 올리지 않는다. *@
-                                                <DxChartBarSeries T="TrendPoint" TArgument="string" TValue="double?"
-                                                                  ArgumentField="p => p.Label"
-                                                                  ValueField="p => p.Rain"
-                                                                  Color="@RainColor"
-                                                                  CornerRadius="4"
-                                                                  BarPadding="0.3"
-                                                                  Name="강수량(mm)" />
-                                                break;
-                                            case TrendMetric.Wind:
-                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double"
-                                                                     ArgumentField="p => p.Label"
-                                                                     ValueField="p => p.WindSpeed"
-                                                                     Color="@WindColor"
-                                                                     Width="2"
-                                                                     Name="풍속(m/s)">
-                                                    <DxChartSeriesPoint Visible="false" />
-                                                </DxChartSplineSeries>
-                                                break;
-                                            case TrendMetric.Humid:
-                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double?"
-                                                                     ArgumentField="p => p.Label"
-                                                                     ValueField="p => p.Humidity"
-                                                                     Color="@HumidColor"
-                                                                     Width="2"
-                                                                     Name="습도(%)">
-                                                    <DxChartSeriesPoint Visible="false" />
-                                                </DxChartSplineSeries>
-                                                @* 습도는 축을 0~100 으로 묶는다. *@
-                                                <DxChartValueAxis>
-                                                    <DxChartAxisRange StartValue="@(0)" EndValue="@(100)" />
-                                                </DxChartValueAxis>
-                                                break;
-                                            default:
-                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double"
-                                                                     ArgumentField="p => p.Label"
-                                                                     ValueField="p => p.Temp"
-                                                                     Color="@TempColor"
-                                                                     Width="2"
-                                                                     Name="기온(°C)">
-                                                    <DxChartSeriesPoint Visible="false" />
-                                                </DxChartSplineSeries>
-                                                break;
-                                        }
-
-                                        @* 말풍선은 손가락 화면에서 달지 않는다 — 짚는 손짓이 카드를 미는 손짓과 다툰다(<see cref="_touchOnly"/>). *@
-                                        @if (!_touchOnly)
-                                        {
-                                            <DxChartTooltip Enabled="true">
-                                                <div class="le-trend__tip">
-                                                    <span class="le-trend__tip-value">@TipValue(context.Point.Value)</span>
-                                                    <span class="le-trend__tip-meta">@context.Point.SeriesName · @context.Point.Argument</span>
-                                                </div>
-                                            </DxChartTooltip>
-                                        }
-                                    </DxChart>
-                                </section>
+                                <p class="le-wx__empty">오늘 남은 시간대의 예보가 아직 없습니다.</p>
                             }
-                        </div>
+                            else
+                            {
+                                <div class="le-wx__hours">
+                                    <div class="le-wx__hours-track" style="@HoursTrackStyle">
+                                        <svg class="le-wx__hours-line" width="@HoursWidth" height="@HourChartH"
+                                             viewBox="@($"0 0 {HoursWidth} {HourChartH}")" aria-hidden="true">
+                                            <polyline points="@HourPolyline" />
+                                            @foreach (var p in HourDots)
+                                            {
+                                                <circle cx="@p.X" cy="@p.Y" r="3" />
+                                            }
+                                        </svg>
+
+                                        @foreach (var p in HourDots)
+                                        {
+                                            <span class="le-wx__hour-temp" style="@p.LabelStyle">@p.Temp</span>
+                                        }
+
+                                        <div class="le-wx__hour-cols">
+                                            @foreach (var hour in _todayHours)
+                                            {
+                                                <div class="le-wx__hour" title="@hour.Sky">
+                                                    <span class="le-wx__hour-icon">@WeatherLook.Icon(hour.Sky, hour.Night)</span>
+                                                    @* 초단기 예보에는 강수확률이 없어 비워 둔다. *@
+                                                    <span class="le-wx__hour-pop @(hour.Pop >= 60 ? "is-wet" : "")">
+                                                        @(hour.Pop is { } pop ? $"{pop}%" : "")
+                                                    </span>
+                                                    <span class="le-wx__hour-time">@hour.Label</span>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </ChildContent>
+                    </DashboardSection>
+                }
+
+                @* 내 위치의 주간 예보는 서버가 좌표에서 고른 중기 구역으로 받는다. 시·군 단위라 사흘 예보보다 성기고, 날짜가 겹치는 것이 맞다. *@
+                <DashboardSection Title="주간 예보" Hint="@(MyOn ? WeekHint : null)" CssClass="le-wx__panel le-wx__panel--week">
+                    <ChildContent>
+                        @if (_midTerm.Count == 0)
+                        {
+                            <p class="le-wx__empty">
+                                @(MyOn && _point?.Place is null
+                                    ? "지역 이름을 찾지 못해 주간 예보를 만들 수 없습니다. 바다 위 좌표일 수 있습니다."
+                                    : "주간 예보가 아직 없습니다.")
+                            </p>
+                        }
+                        else
+                        {
+                            @* 내 위치 쪽과 같은 줄(WeekForecastRow)이다 — 두 벌로 두면 한쪽만 고쳐진다. *@
+                            <WeekForecastRow Days="_midTerm" />
+                        }
                     </ChildContent>
-                    <ErrorContent>
-                        <div class="le-today__empty">
-                            추이 차트를 그리지 못했습니다.
-                            <DxButton Text="다시 그리기" RenderStyle="ButtonRenderStyle.Link"
-                                      Click="@(() => _chartGuard?.Recover())" />
-                        </div>
-                    </ErrorContent>
-                </ErrorBoundary>
+                </DashboardSection>
+
+                @* 추이는 등록 지역에만 있다 — 내 위치에서는 빈 판을 그리지 않는다. *@
+                @if (!MyOn)
+                {
+                    <DashboardSection Title="예보 추이" Hint="지난 10시간 실측 · 「지금」부터 예보"
+                                      CssClass="le-wx__panel le-wx__panel--trend">
+                        <ChildContent>
+                            @if (_trend.Count == 0)
+                            {
+                                <p class="le-wx__empty">이 지역의 예보 추이가 아직 없습니다.</p>
+                            }
+                            else
+                            {
+                                @* 단추는 그 카드까지 밀어 줄 뿐이다 — 서버도 차트도 다시 부르지 않는다. *@
+                                <div class="le-wx__seg" role="tablist">
+                                    <button type="button" class="le-wx__seg-btn @MetricOn(TrendMetric.Temp)"
+                                            @onclick="@(() => ShowMetric(TrendMetric.Temp))">🌡️ 기온</button>
+                                    <button type="button" class="le-wx__seg-btn @MetricOn(TrendMetric.Rain)"
+                                            @onclick="@(() => ShowMetric(TrendMetric.Rain))">☔ 강수</button>
+                                    <button type="button" class="le-wx__seg-btn @MetricOn(TrendMetric.Wind)"
+                                            @onclick="@(() => ShowMetric(TrendMetric.Wind))">🍃 바람</button>
+                                    <button type="button" class="le-wx__seg-btn @MetricOn(TrendMetric.Humid)"
+                                            @onclick="@(() => ShowMetric(TrendMetric.Humid))">💧 습도</button>
+                                </div>
+
+                                @* 카드 넷은 한 번 그려 두고 가로 스크롤로 넘긴다(css scroll-snap). 담장(ErrorBoundary)은 차트가 터져도 이 칸만 안내로 바꾸려고 둔다. *@
+                                <ErrorBoundary @ref="_chartGuard">
+                                    <ChildContent>
+                                        <div class="le-trend__deck" @ref="_deck">
+                                            @foreach (var metric in Slides)
+                                            {
+                                                <section class="le-trend__slide" data-slide="@metric">
+                                                    @* 카드 머리가 단위를 말하므로 값 축에는 제목을 달지 않는다. *@
+                                                    <h3 class="le-trend__slide-head">
+                                                        <span class="le-trend__mark" style="background: @SlideHex(metric)"></span>
+                                                        @SlideTitle(metric)
+                                                    </h3>
+
+                                                    <DxChart Data="@_trend" Width="100%" Height="260px">
+                                                        <DxChartLegend Visible="false" />
+
+                                                        @* X 축 눈금과 세로 격자는 두지 않는다 — 21칸이 전부 줄이 되면 바탕이 시끄럽다. *@
+                                                        <DxChartArgumentAxis>
+                                                            <DxChartAxisGridLines Visible="false" />
+                                                            <DxChartAxisTick Visible="false" />
+                                                            <DxChartAxisLabel DisplayMode="ChartAxisLabelDisplayMode.Standard"
+                                                                              Overlap="ChartAxisLabelOverlap.Hide"
+                                                                              RotationAngle="0" />
+                                                        </DxChartArgumentAxis>
+
+                                                        @* 세로 십자선은 손가락 화면에서 달지 않는다(<see cref="_touchOnly"/>). *@
+                                                        @if (!_touchOnly)
+                                                        {
+                                                            <DxChartCrosshair Enabled="true" Width="1" Opacity="0.7"
+                                                                              DashStyle="ChartDashStyle.Dot" Color="#8a93a5">
+                                                                <DxChartCrosshairHorizontalLine Visible="false" />
+                                                            </DxChartCrosshair>
+                                                        }
+
+                                                        @switch (metric)
+                                                        {
+                                                            case TrendMetric.Rain:
+                                                                @* 강수량만 막대로 — 강수확률(%)은 단위가 달라 같은 축에 올리지 않는다. *@
+                                                                <DxChartBarSeries T="TrendPoint" TArgument="string" TValue="double?"
+                                                                                  ArgumentField="p => p.Label"
+                                                                                  ValueField="p => p.Rain"
+                                                                                  Color="@RainColor"
+                                                                                  CornerRadius="4"
+                                                                                  BarPadding="0.3"
+                                                                                  Name="강수량(mm)" />
+                                                                break;
+                                                            case TrendMetric.Wind:
+                                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double"
+                                                                                     ArgumentField="p => p.Label"
+                                                                                     ValueField="p => p.WindSpeed"
+                                                                                     Color="@WindColor"
+                                                                                     Width="2"
+                                                                                     Name="풍속(m/s)">
+                                                                    <DxChartSeriesPoint Visible="false" />
+                                                                </DxChartSplineSeries>
+                                                                break;
+                                                            case TrendMetric.Humid:
+                                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double?"
+                                                                                     ArgumentField="p => p.Label"
+                                                                                     ValueField="p => p.Humidity"
+                                                                                     Color="@HumidColor"
+                                                                                     Width="2"
+                                                                                     Name="습도(%)">
+                                                                    <DxChartSeriesPoint Visible="false" />
+                                                                </DxChartSplineSeries>
+                                                                @* 습도는 축을 0~100 으로 묶는다. *@
+                                                                <DxChartValueAxis>
+                                                                    <DxChartAxisRange StartValue="@(0)" EndValue="@(100)" />
+                                                                </DxChartValueAxis>
+                                                                break;
+                                                            default:
+                                                                <DxChartSplineSeries T="TrendPoint" TArgument="string" TValue="double"
+                                                                                     ArgumentField="p => p.Label"
+                                                                                     ValueField="p => p.Temp"
+                                                                                     Color="@TempColor"
+                                                                                     Width="2"
+                                                                                     Name="기온(°C)">
+                                                                    <DxChartSeriesPoint Visible="false" />
+                                                                </DxChartSplineSeries>
+                                                                break;
+                                                        }
+
+                                                        @* 말풍선은 손가락 화면에서 달지 않는다 — 짚는 손짓이 카드를 미는 손짓과 다툰다(<see cref="_touchOnly"/>). *@
+                                                        @if (!_touchOnly)
+                                                        {
+                                                            <DxChartTooltip Enabled="true">
+                                                                <div class="le-trend__tip">
+                                                                    <span class="le-trend__tip-value">@TipValue(context.Point.Value)</span>
+                                                                    <span class="le-trend__tip-meta">@context.Point.SeriesName · @context.Point.Argument</span>
+                                                                </div>
+                                                            </DxChartTooltip>
+                                                        }
+                                                    </DxChart>
+                                                </section>
+                                            }
+                                        </div>
+                                    </ChildContent>
+                                    <ErrorContent>
+                                        <div class="le-wx__empty">
+                                            추이 차트를 그리지 못했습니다.
+                                            <DxButton Text="다시 그리기" RenderStyle="ButtonRenderStyle.Link"
+                                                      Click="@(() => _chartGuard?.Recover())" />
+                                        </div>
+                                    </ErrorContent>
+                                </ErrorBoundary>
+                            }
+                        </ChildContent>
+                    </DashboardSection>
+                }
             </div>
         }
     }
+</div>
+
+@code {
+    /// <summary>지금 날씨 큰 카드. 등록 지역과 내 위치가 같은 카드를 쓴다 — 자료 모양만 <see cref="HeroData"/> 로 맞춘다.</summary>
+    private RenderFragment HeroCard(HeroData hero) => __builder =>
+    {
+        <section class="le-wx__hero le-wx__hero--@hero.Tone">
+            <header class="le-wx__hero-head">
+                <h2 class="le-wx__hero-place">@hero.Place</h2>
+                @if (!string.IsNullOrWhiteSpace(hero.When))
+                {
+                    <span class="le-wx__hero-when">@hero.When</span>
+                }
+            </header>
+
+            <div class="le-wx__hero-now">
+                <span class="le-wx__hero-icon" aria-hidden="true">@hero.Icon</span>
+                <span class="le-wx__hero-temp">@hero.Temp<span class="le-wx__hero-deg">°</span></span>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(hero.Lead))
+            {
+                <p class="le-wx__hero-lead">@hero.Lead</p>
+            }
+            <p class="le-wx__hero-cond">@hero.Condition</p>
+
+            @if (hero.Facts.Count > 0)
+            {
+                <p class="le-wx__hero-facts">@string.Join(" · ", hero.Facts)</p>
+            }
+
+            <div class="le-wx__chips">
+                @foreach (var chip in hero.Chips)
+                {
+                    <div class="le-wx__chip le-wx__chip--@chip.Level">
+                        <span class="le-wx__chip-label">@chip.Label</span>
+                        <span class="le-wx__chip-value">@chip.Value</span>
+                    </div>
+                }
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(hero.Hint))
+            {
+                <p class="le-wx__hero-hint">@hero.Hint</p>
+            }
+        </section>
+    };
 }

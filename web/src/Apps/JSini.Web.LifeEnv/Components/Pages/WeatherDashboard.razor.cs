@@ -6,6 +6,7 @@ using JSini.Web.Components.Layout;
 using JSini.Web.Components.Settings;
 using JSini.Web.Http;
 using JSini.Web.LifeEnv.Api;
+using JSini.Web.LifeEnv.Components.Shared;
 using JSini.Web.Models;
 
 namespace JSini.Web.LifeEnv.Components.Pages;
@@ -113,7 +114,7 @@ public partial class WeatherDashboard
 
             // **아래 마크업과 같은 조건이어야 한다.** 칸이 없는데 지켜보라고
             // 하면 JS 가 빈 참조를 받는다.
-            var hasDeck = !Loading && _current is not null && _trend.Count > 0;
+            var hasDeck = !Loading && !MyOn && _current is not null && _trend.Count > 0;
 
             if (!hasDeck)
             {
@@ -445,8 +446,8 @@ public partial class WeatherDashboard
         }
     }
 
-    private ButtonRenderStyle MetricStyle(TrendMetric metric)
-        => _metric == metric ? ButtonRenderStyle.Primary : ButtonRenderStyle.Secondary;
+    /// <summary>추이 단추 줄에서 지금 보이는 카드의 단추.</summary>
+    private string MetricOn(TrendMetric metric) => _metric == metric ? "is-on" : "";
 
     // ── 카드 넷을 옆으로 넘긴다 ──────────────────────────────
 
@@ -651,7 +652,7 @@ public partial class WeatherDashboard
         [
             .. rows
                 .Where(r => r.IsForecast && r.Date == _todayDate)
-                .Select(r => new HourPoint(HourLabel(r.Time), r.Temp, r.Pop, SkyText(r.Sky, r.Pty)))
+                .Select(r => new HourPoint(HourLabel(r.Time), r.Temp, r.Pop, SkyText(r.Sky, r.Pty), IsNight(r.Time)))
         ];
     }
 
@@ -696,5 +697,191 @@ public partial class WeatherDashboard
     /// <summary>
     /// 「오늘의 예보」 카드 한 장. 강수확률은 초단기에 없어 nullable — 없는 것을 0% 로 적으면 「비 안 온다」로 읽힌다.
     /// </summary>
-    private sealed record HourPoint(string Label, double Temp, int? Pop, string Sky);
+    private sealed record HourPoint(string Label, double Temp, int? Pop, string Sky, bool Night);
+
+    /// <summary>HHmm 이 밤(19시~05시)인가. 맑은 밤에 해를 그리지 않으려는 것뿐이다.</summary>
+    private static bool IsNight(string time)
+        => time.Length >= 2 && int.TryParse(time[..2], out var h) && (h >= 19 || h < 6);
+
+    /// <summary>등록 지역 실황의 관측 시각(KST). 서버 표준시가 KST 라는 보장이 없어 직접 옮긴다.</summary>
+    private static string ObservedAt(DateTimeOffset at)
+        => at.ToOffset(TimeSpan.FromHours(9)).ToString("HH:mm 관측");
+
+    // ── 지금 날씨 큰 카드 ─────────────────────────────────────
+
+    /// <summary>큰 카드 한 장의 자료. 등록 지역(WeatherInfo)과 내 위치(PointWeatherNowDto)를 같은 모양으로 맞춘다.</summary>
+    private sealed record HeroData(
+        string Place, string? When, string Icon, string Tone, string Temp, string Condition,
+        string? Lead, IReadOnlyList<string> Facts, IReadOnlyList<HeroChip> Chips, string? Hint);
+
+    /// <summary>카드 아래 알약 하나 — 이름 · 등급 낱말 · 색(Level 은 css 수식어).</summary>
+    private sealed record HeroChip(string Label, string Value, string Level);
+
+    /// <summary>지금 보이는 큰 카드. 내 위치를 아직 못 잡았거나 등록 지역 상세가 없으면 null — 그때는 카드를 안 세운다.</summary>
+    private HeroData? Hero
+    {
+        get
+        {
+            if (MyOn)
+            {
+                if (_point is null) return null;
+
+                if (_point.Now is not { } now)
+                {
+                    // 기상청이 답하지 않아도 카드는 선다(지역 이름은 우리 표에서 찾는다). 빈 칸만 보이면 자료가 빠진 것처럼 읽힌다.
+                    return new HeroData($"📍 {MyPlaceName}", null, "🌡️", "plain", "-",
+                        "기상청 실황을 받지 못했습니다.", null, [], [], MyPlaceHint);
+                }
+
+                return new HeroData(
+                    $"📍 {MyPlaceName}", SeenAt(now.ObservedAt),
+                    WeatherLook.Icon(now.Condition), WeatherLook.Tone(now.Condition),
+                    Temp(now.TemperatureC), Blank(now.Condition),
+                    // 한 지점에는 어제 기온 이력이 없다 — 없는 것을 0 으로 적으면 거짓이 된다.
+                    null,
+                    Facts(now.SensibleTemp, now.Humidity, now.WindSpeed, null),
+                    Chips(now.SensibleTemp ?? now.TemperatureC, now.Humidity, now.WindSpeed, now.Rainfall),
+                    MyPlaceHint);
+            }
+
+            if (_current is not { } c) return null;
+
+            return new HeroData(
+                c.Location, ObservedAt(c.ObservationTime),
+                WeatherLook.Icon(c.Condition), WeatherLook.Tone(c.Condition),
+                Temp(c.TemperatureC), Blank(c.Condition),
+                Yesterday(c),
+                Facts(c.SensibleTemp, c.Humidity, c.WindSpeed, c.WindDirection),
+                Chips(c.SensibleTemp ?? c.TemperatureC, c.Humidity, c.WindSpeed, c.Rainfall),
+                null);
+        }
+    }
+
+    private static string Blank(string? text) => string.IsNullOrWhiteSpace(text) ? "-" : text;
+
+    /// <summary>큰 숫자. 소수 한 자리까지(「°」는 카드가 작게 붙인다).</summary>
+    private static string Temp(double c) => c.ToString("0.#");
+
+    /// <summary>「어제보다 2.1° 높아요」. 어제 기온이 없으면 그 말을 한다 — 빈칸은 비교가 같았다는 뜻으로 읽힌다.</summary>
+    private static string Yesterday(WeatherInfo c)
+    {
+        if (c.YesterdayTemperature is not { } y) return "어제 기온이 아직 없습니다";
+
+        var gap = Math.Round(c.TemperatureC - y, 1);
+
+        return gap switch
+        {
+            > 0 => $"어제보다 {gap:0.#}° 높아요",
+            < 0 => $"어제보다 {-gap:0.#}° 낮아요",
+            _ => "어제와 같아요",
+        };
+    }
+
+    /// <summary>숫자 한 줄 — 체감 · 습도 · 바람(방향). 값이 없는 것은 뺀다.</summary>
+    private static List<string> Facts(double? feels, int? humidity, double? wind, double? windDir)
+    {
+        var list = new List<string>();
+
+        if (feels is { } f) list.Add($"체감 {f:0.#}°");
+        if (humidity is { } h) list.Add($"습도 {h}%");
+
+        if (wind is { } w)
+        {
+            list.Add(windDir is { } d ? $"바람({Compass(d)}) {w:0.#}m/s" : $"바람 {w:0.#}m/s");
+        }
+
+        return list;
+    }
+
+    /// <summary>풍향(도) → 8방위 낱말.</summary>
+    private static string Compass(double deg)
+    {
+        string[] names = ["북풍", "북동풍", "동풍", "남동풍", "남풍", "남서풍", "서풍", "북서풍"];
+        var i = (int)Math.Round(((deg % 360) + 360) % 360 / 45.0) % 8;
+        return names[i];
+    }
+
+    /// <summary>
+    /// 알약 넷 — 숫자가 아니라 「어떤가」를 낱말과 색으로 말한다(숫자는 바로 위 한 줄에 있다).
+    /// 문턱은 생활 감각으로 잡은 것이지 기상청 기준이 아니다 — 그래서 등급 이름에 「주의보」 같은 말을 쓰지 않는다.
+    /// </summary>
+    private static List<HeroChip> Chips(double feels, int? humidity, double? wind, double? rain)
+    {
+        var list = new List<HeroChip>
+        {
+            feels switch
+            {
+                <= 0 => new HeroChip("체감", "추움", "cold"),
+                < 10 => new HeroChip("체감", "쌀쌀", "cool"),
+                < 23 => new HeroChip("체감", "쾌적", "good"),
+                < 28 => new HeroChip("체감", "더움", "warn"),
+                _ => new HeroChip("체감", "무더움", "bad"),
+            },
+        };
+
+        if (humidity is { } h)
+        {
+            list.Add(h switch
+            {
+                < 30 => new HeroChip("습도", "건조", "warn"),
+                <= 60 => new HeroChip("습도", "쾌적", "good"),
+                <= 80 => new HeroChip("습도", "습함", "normal"),
+                _ => new HeroChip("습도", "매우 습함", "warn"),
+            });
+        }
+
+        if (wind is { } w)
+        {
+            list.Add(w switch
+            {
+                < 4 => new HeroChip("바람", "약함", "good"),
+                < 9 => new HeroChip("바람", "보통", "normal"),
+                < 14 => new HeroChip("바람", "강함", "warn"),
+                _ => new HeroChip("바람", "매우 강함", "bad"),
+            });
+        }
+
+        list.Add(rain is > 0 and var r
+            ? new HeroChip("강수", $"{r:0.#}mm", "rain")
+            : new HeroChip("강수", "없음", "good"));
+
+        return list;
+    }
+
+    // ── 시간대별 꺾은선 ───────────────────────────────────────
+    // 칸 하나가 HourColW px 이고 선·숫자는 같은 좌표계에 그린다. 좁으면 줄 전체가 가로로 구른다(css).
+
+    private const int HourColW = 60;
+    private const int HourChartH = 64;
+
+    private int HoursWidth => _todayHours.Count * HourColW;
+
+    private string HoursTrackStyle => $"width: {HoursWidth}px";
+
+    /// <summary>꺾은선의 점 — 좌표와 그 위에 얹는 기온 글자.</summary>
+    private sealed record HourDot(int X, int Y, string Temp, string LabelStyle);
+
+    private IReadOnlyList<HourDot> HourDots
+    {
+        get
+        {
+            if (_todayHours.Count == 0) return [];
+
+            var lo = _todayHours.Min(h => h.Temp);
+            var hi = _todayHours.Max(h => h.Temp);
+            var span = Math.Max(1.0, hi - lo);
+
+            return
+            [
+                .. _todayHours.Select((h, i) =>
+                {
+                    var x = i * HourColW + HourColW / 2;
+                    var y = (int)Math.Round(52 - (h.Temp - lo) / span * 28);
+                    return new HourDot(x, y, $"{h.Temp:0}°", $"left: {x}px; top: {y - 22}px");
+                }),
+            ];
+        }
+    }
+
+    private string HourPolyline => string.Join(' ', HourDots.Select(d => $"{d.X},{d.Y}"));
 }

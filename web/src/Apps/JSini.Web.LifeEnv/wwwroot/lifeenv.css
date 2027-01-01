@@ -502,33 +502,6 @@
   word-break: break-word;
 }
 
-/* ── 기상 현황판 — 고른 지역 ─────────────────────────────── */
-
-.le-cur {
-  display: flex;
-  align-items: baseline;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-  padding: 0.6rem 0.9rem;
-  border: 1px solid var(--jsini-border);
-  border-radius: 0.3rem;
-  background: var(--jsini-surface, #fff);
-}
-
-.le-cur__now {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-}
-
-.le-cur__temp {
-  font-size: var(--jsini-fs-4xl);
-  font-weight: 800;
-}
-
-.le-cur__cond { font-size: var(--jsini-fs-lg); font-weight: 600; }
-
 /* 주간 예보. 열 칸이 한 줄에 들어가야 「주간」으로 읽힌다 —
    세로로 쌓으면 그냥 목록이 된다. 좁으면 옆으로 굴린다. */
 .le-week {
@@ -567,78 +540,6 @@
   font-size: var(--jsini-fs-lg);
   font-weight: 700;
 }
-
-/* ── 지역 고르는 줄 ─────────────────────────────────────── */
-
-.le-pick__label { font-weight: 600; }
-
-/* ── 전 지역 실황 카드 ──────────────────────────────────────
-
-   현황판 맨 위에 지역 수만큼 늘어놓는 카드다. 칸 수를 고정하지 않고 auto-fill 로 둔다.
-   ---------------------------------------------------------- */
-
-.le-obs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-}
-
-.le-obs__card {
-  padding: 0.85rem 1rem;
-  border: 1px solid var(--jsini-border, #e0e0e0);
-  cursor: pointer;
-}
-
-/* 고른 지역. 아래 상세·주간 예보·추이가 이 지역 것이라는 표시다.
-   테두리 색만 바꾸면 얇아서 잘 안 보여 굵기도 함께 준다. */
-.le-obs__card.is-on {
-  border-color: var(--jsini-accent, #7b1fa2);
-  box-shadow: inset 0 0 0 1px var(--jsini-accent, #7b1fa2);
-}
-
-/* 내 위치 카드. 등록 지역 카드와 같은 모양에 왼쪽 띠만 둔다 — 고른 표시(is-on)와 겹쳐도 읽히도록 테두리 전체가 아니라 왼쪽 굵기만 바꾼다. */
-.le-obs__card--me {
-  border-left: 3px solid var(--jsini-accent, #7b1fa2);
-}
-
-.le-obs__where {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.le-obs__now {
-  display: flex;
-  align-items: baseline;
-  gap: 0.5rem;
-  margin: 0.5rem 0;
-}
-
-/* 기온은 `.lf-up` 과 같은 빨강이다 — 같은 화면에서 「어제보다 ▲」 와
-   나란히 놓이므로 두 빨강이 어긋나면 다른 뜻처럼 읽힌다. */
-.le-obs__temp {
-  font-size: 1.9rem;
-  font-weight: 800;
-  line-height: 1.1;
-  color: #c0392b;
-}
-
-.le-obs__cond { font-weight: 600; }
-
-/* 습도·풍속·강수. 셋을 고르게 벌린다. */
-.le-obs__facts {
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  padding-top: 0.5rem;
-  border-top: 1px solid var(--jsini-border, #e0e0e0);
-  font-size: 0.8rem;
-  color: var(--jsini-text-muted);
-}
-
-/* 추이 차트 위의 단추줄. 차트와 붙어 있으면 차트 제목처럼 읽힌다. */
-.le-trend__head { margin-bottom: 0.5rem; }
 
 /* 추이 카드 넷을 담은 가로 칸. 주간 예보 줄과 같은 가로 스크롤이다 — scroll-snap 으로 카드가 칸에 맞게 선다.
    touch-action 을 적지 않는다(가로를 막으면 아무것도 안 밀린다). overscroll-behavior-x 는 끝에서 쓸기가 뒤로가기로 새지 않게 한다.
@@ -704,6 +605,574 @@
 .le-trend__tip-meta {
   font-size: var(--jsini-fs-2xs);
   opacity: 0.72;
+}
+
+/* ── 기상 현황판 ──────────────────────────────────────────
+
+   지역 띠 · 지금 날씨 큰 카드 · 시간대별 꺾은선 · 주간 예보 · 추이.
+   넓은 화면(≥1024px)은 두 칸 — 왼쪽에 큰 카드와 시간대별, 오른쪽에 주간 예보를 세로로 길게 둔다.
+   그보다 좁으면 한 줄로 쌓는다. 색은 밝고 어두운 테마 양쪽에서 읽히도록 반투명으로만 얹는다.
+   ---------------------------------------------------------- */
+
+.le-wx {
+  --le-wx-radius: calc(var(--tb-radius-lg, 8px) * 1.6);
+  --le-wx-muted: var(--tb-muted, var(--jsini-text-muted, #6b7280));
+  --le-wx-line: var(--tb-border-soft, var(--jsini-border, #e5e7eb));
+  --le-wx-surface: var(--tb-surface, var(--jsini-surface, #fff));
+  --le-wx-accent: var(--tb-primary, #066fd1);
+  --le-wx-accent-rgb: var(--tb-primary-rgb, 6, 111, 209);
+  --le-wx-hot: #e8590c;
+  --le-wx-cold: #1c7ed6;
+
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* 위 조작줄 — 고르개가 남은 폭을 갖고 단추는 오른쪽에 붙는다. */
+.le-wx__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.le-wx__pick { width: 14rem; max-width: 100%; }
+
+.le-wx__bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.le-wx__link {
+  padding: 0.35rem 0.65rem;
+  border-radius: 999px;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.le-wx__link:hover {
+  color: var(--le-wx-accent);
+  background: rgba(var(--le-wx-accent-rgb), 0.08);
+}
+
+.le-wx__empty {
+  margin: 0;
+  padding: 1rem 0;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-sm);
+  text-align: center;
+}
+
+/* ── 지역 띠 — 알약 카드가 가로로 구른다 ── */
+
+.le-wx__places {
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+  padding: 0.15rem 0.1rem 0.45rem;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+}
+
+.le-wx__place {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 11.5rem;
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--le-wx-line);
+  border-radius: 999px;
+  background: var(--le-wx-surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.le-wx__place:hover {
+  border-color: rgba(var(--le-wx-accent-rgb), 0.45);
+  transform: translateY(-1px);
+}
+
+.le-wx__place.is-on {
+  border-color: var(--le-wx-accent);
+  background: rgba(var(--le-wx-accent-rgb), 0.07);
+  box-shadow: 0 0 0 1px var(--le-wx-accent), 0 6px 16px -8px rgba(var(--le-wx-accent-rgb), 0.55);
+}
+
+.le-wx__place-icon { font-size: 1.7rem; line-height: 1; }
+
+.le-wx__place-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.le-wx__place-name {
+  max-width: 8rem;
+  overflow: hidden;
+  font-size: var(--jsini-fs-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.le-wx__place-cond {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+  white-space: nowrap;
+}
+
+.le-wx__place-temp {
+  margin-left: auto;
+  font-size: var(--jsini-fs-xl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* ── 배치 ── */
+
+.le-wx__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "hero" "hours" "week" "trend";
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .le-wx__grid {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    grid-template-areas:
+      "hero  week"
+      "hours week"
+      "trend trend";
+  }
+}
+
+.le-wx__hero { grid-area: hero; }
+.le-wx__panel--hours { grid-area: hours; }
+.le-wx__panel--week { grid-area: week; }
+.le-wx__panel--trend { grid-area: trend; }
+
+/* 판 넷은 대시보드 조각(카드)이다. 바깥 여백은 격자 틈이 맡는다. */
+.le-wx .le-wx__panel {
+  margin: 0;
+  border-radius: var(--le-wx-radius) !important;
+}
+
+.le-wx .le-wx__panel > .jsini-dashboard-section__head {
+  min-height: 0;
+  margin: 0;
+  padding: 0.85rem 1.25rem 0.35rem;
+  border-bottom: 0;
+}
+
+.le-wx .le-wx__panel > .jsini-dashboard-section__body {
+  padding: 0.35rem 1.25rem 1.1rem;
+}
+
+/* ── 지금 날씨 큰 카드 ── */
+
+.le-wx__hero {
+  --le-wx-sky: linear-gradient(165deg, rgba(var(--le-wx-accent-rgb), 0.12), rgba(var(--le-wx-accent-rgb), 0.02));
+
+  position: relative;
+  overflow: hidden;
+  padding: 1.25rem 1.25rem 1.15rem;
+  border: 1px solid var(--le-wx-line);
+  border-radius: var(--le-wx-radius);
+  background: var(--le-wx-sky), var(--le-wx-surface);
+  text-align: center;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 14px 32px -22px rgba(15, 23, 42, 0.35);
+}
+
+/* 날씨마다 하늘빛만 바꾼다. 반투명이라 어두운 테마에서도 바탕을 덮지 않는다. */
+.le-wx__hero--sun   { --le-wx-sky: radial-gradient(120% 90% at 85% -10%, rgba(255, 190, 60, 0.35), transparent 55%), linear-gradient(170deg, rgba(64, 160, 255, 0.2), rgba(64, 160, 255, 0.03)); }
+.le-wx__hero--cloud { --le-wx-sky: radial-gradient(120% 90% at 85% -10%, rgba(255, 205, 90, 0.2), transparent 55%), linear-gradient(170deg, rgba(110, 160, 220, 0.2), rgba(110, 160, 220, 0.03)); }
+.le-wx__hero--gray  { --le-wx-sky: linear-gradient(170deg, rgba(120, 130, 150, 0.22), rgba(120, 130, 150, 0.04)); }
+.le-wx__hero--rain  { --le-wx-sky: linear-gradient(170deg, rgba(70, 110, 170, 0.26), rgba(70, 110, 170, 0.05)); }
+.le-wx__hero--snow  { --le-wx-sky: linear-gradient(170deg, rgba(150, 190, 235, 0.28), rgba(225, 235, 250, 0.06)); }
+
+.le-wx__hero-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.le-wx__hero-place {
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--jsini-fs-lg);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.le-wx__hero-when {
+  flex: 0 0 auto;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-xs);
+}
+
+.le-wx__hero-now {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0.6rem 0 0.2rem;
+}
+
+.le-wx__hero-icon {
+  font-size: 4.25rem;
+  line-height: 1;
+  filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.18));
+}
+
+.le-wx__hero-temp {
+  display: inline-flex;
+  align-items: flex-start;
+  font-size: 4.5rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.05em;
+}
+
+.le-wx__hero-deg {
+  margin-top: 0.35rem;
+  margin-left: 0.05em;
+  font-size: 0.5em;
+  font-weight: 600;
+}
+
+.le-wx__hero-lead {
+  margin: 0.55rem 0 0;
+  font-size: var(--jsini-fs-md);
+  font-weight: 700;
+}
+
+.le-wx__hero-cond {
+  margin: 0.1rem 0 0;
+  font-size: var(--jsini-fs-md);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.le-wx__hero-facts {
+  margin: 0.45rem 0 0;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-xs);
+}
+
+.le-wx__hero-hint {
+  margin: 0.75rem 0 0;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+}
+
+/* 알약 넷 — 이름은 흐리게, 등급 낱말은 색으로. */
+.le-wx__chips {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 1rem;
+}
+
+.le-wx__chip {
+  --le-wx-chip: 59, 130, 246;
+  --le-wx-chip-fg: #1d63d8;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.5rem 0.25rem;
+  border-radius: 0.7rem;
+  background: rgba(var(--le-wx-chip), 0.13);
+}
+
+.le-wx__chip--good   { --le-wx-chip: 59, 130, 246;  --le-wx-chip-fg: #1d63d8; }
+.le-wx__chip--normal { --le-wx-chip: 34, 170, 90;   --le-wx-chip-fg: #15803d; }
+.le-wx__chip--warn   { --le-wx-chip: 245, 158, 11;  --le-wx-chip-fg: #b45309; }
+.le-wx__chip--bad    { --le-wx-chip: 239, 68, 68;   --le-wx-chip-fg: #c62828; }
+.le-wx__chip--cold   { --le-wx-chip: 99, 102, 241;  --le-wx-chip-fg: #4338ca; }
+.le-wx__chip--cool   { --le-wx-chip: 14, 165, 233;  --le-wx-chip-fg: #0369a1; }
+.le-wx__chip--rain   { --le-wx-chip: 37, 99, 235;   --le-wx-chip-fg: #1e40af; }
+
+[data-bs-theme="dark"] .le-wx__chip--good   { --le-wx-chip-fg: #8ab4ff; }
+[data-bs-theme="dark"] .le-wx__chip--normal { --le-wx-chip-fg: #6fd59a; }
+[data-bs-theme="dark"] .le-wx__chip--warn   { --le-wx-chip-fg: #f6c35c; }
+[data-bs-theme="dark"] .le-wx__chip--bad    { --le-wx-chip-fg: #ff8f8f; }
+[data-bs-theme="dark"] .le-wx__chip--cold   { --le-wx-chip-fg: #a5a8ff; }
+[data-bs-theme="dark"] .le-wx__chip--cool   { --le-wx-chip-fg: #7dd3fc; }
+[data-bs-theme="dark"] .le-wx__chip--rain   { --le-wx-chip-fg: #93b4ff; }
+
+.le-wx__chip-label {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+}
+
+.le-wx__chip-value {
+  color: var(--le-wx-chip-fg);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+/* ── 시간대별 꺾은선 — 선과 숫자는 같은 좌표계(칸 60px)다. 좁으면 줄째 가로로 구른다. ── */
+
+.le-wx__hours {
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+/* 칸이 적어 남으면 가운데에 선다. 넘치면 auto 여백이 0 이 되어 왼쪽부터 구른다. */
+.le-wx__hours-track {
+  position: relative;
+  margin-inline: auto;
+}
+
+.le-wx__hours-line {
+  display: block;
+  overflow: visible;
+}
+
+.le-wx__hours-line polyline {
+  fill: none;
+  stroke: var(--le-wx-hot);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.55;
+}
+
+.le-wx__hours-line circle {
+  fill: var(--le-wx-surface);
+  stroke: var(--le-wx-hot);
+  stroke-width: 2;
+}
+
+.le-wx__hour-temp {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: var(--jsini-fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.le-wx__hour-cols { display: flex; }
+
+.le-wx__hour {
+  display: flex;
+  flex: 0 0 60px;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.le-wx__hour-icon { font-size: 1.55rem; line-height: 1.2; }
+
+.le-wx__hour-pop {
+  min-height: 1.1em;
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+}
+
+.le-wx__hour-pop.is-wet,
+.le-wx__day-pop.is-wet { color: var(--le-wx-cold); font-weight: 700; }
+
+.le-wx__hour-time {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+}
+
+/* ── 사흘 예보(내 위치) — 셋이 한 줄에 나란하다 ── */
+
+.le-wx__tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.le-wx__tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.75rem 0.4rem;
+  border-radius: 0.8rem;
+  background: rgba(var(--le-wx-accent-rgb), 0.05);
+  text-align: center;
+}
+
+.le-wx__tile-when { font-size: var(--jsini-fs-sm); font-weight: 700; }
+.le-wx__tile-when small { color: var(--le-wx-muted); font-weight: 500; }
+.le-wx__tile-icon { font-size: 2.2rem; line-height: 1.15; }
+.le-wx__tile-cond { font-size: var(--jsini-fs-xs); }
+
+.le-wx__tile-temp {
+  display: flex;
+  gap: 0.2rem;
+  font-size: var(--jsini-fs-lg);
+  font-weight: 800;
+}
+
+.le-wx__tile-slash { color: var(--le-wx-muted); font-weight: 400; }
+
+.le-wx__tile-pop {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+}
+
+/* ── 주간 예보 — 하루 한 줄 · 최저와 최고를 막대로 잇는다 ── */
+
+.le-wx__days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.le-wx__day {
+  display: grid;
+  grid-template-columns: 3.4rem 3.6rem 3.3rem 2.4rem minmax(3rem, 1fr) 2.4rem;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--le-wx-line);
+}
+
+.le-wx__day:first-child { border-top: 0; }
+
+.le-wx__day-name {
+  display: flex;
+  flex-direction: column;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.le-wx__day.is-weekend .le-wx__day-name { color: var(--le-wx-hot); }
+
+.le-wx__day-name small {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-2xs);
+  font-weight: 500;
+}
+
+.le-wx__day-sky {
+  display: flex;
+  justify-content: center;
+  gap: 0.1rem;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.le-wx__day-pop {
+  color: var(--le-wx-muted);
+  font-size: var(--jsini-fs-xs);
+  white-space: nowrap;
+}
+
+.le-wx__day-min,
+.le-wx__day-max {
+  font-weight: 700;
+  text-align: right;
+}
+
+.le-wx__day-min { color: var(--le-wx-cold); }
+.le-wx__day-max { color: var(--le-wx-hot); text-align: left; }
+
+.le-wx__range {
+  position: relative;
+  height: 0.38rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.16);
+}
+
+.le-wx__range > i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4dabf7, #ffa94d);
+}
+
+/* ── 예보 추이 — 단추 넷은 알약 한 덩어리 ── */
+
+.le-wx__seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  margin-bottom: 0.75rem;
+  padding: 0.2rem;
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.1);
+}
+
+.le-wx__seg-btn {
+  padding: 0.35rem 0.85rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--le-wx-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.le-wx__seg-btn:hover { color: inherit; }
+
+.le-wx__seg-btn.is-on {
+  background: var(--le-wx-surface);
+  color: inherit;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+}
+
+/* ── 휴대폰 ── */
+
+@media (max-width: 767px) {
+  .le-wx { gap: 0.75rem; }
+
+  .le-wx__pick { flex: 1 1 10rem; width: auto; }
+  .le-wx__bar-actions { margin-left: 0; }
+  .le-wx__link { padding: 0.3rem 0.5rem; }
+
+  .le-wx__place { min-width: 10rem; padding: 0.5rem 0.75rem; }
+
+  .le-wx__hero { padding: 1rem 1rem 0.95rem; }
+  .le-wx__hero-icon { font-size: 3.5rem; }
+  .le-wx__hero-temp { font-size: 3.75rem; }
+  .le-wx__chips { gap: 0.35rem; }
+
+  .le-wx .le-wx__panel > .jsini-dashboard-section__head { padding: 0.75rem 1rem 0.25rem; }
+  .le-wx .le-wx__panel > .jsini-dashboard-section__body { padding: 0.25rem 1rem 0.9rem; }
+
+  .le-wx__day { grid-template-columns: 2.9rem 3rem 3rem 2.2rem minmax(2rem, 1fr) 2.2rem; gap: 0.3rem; }
+  .le-wx__seg { display: flex; }
+  .le-wx__seg-btn { flex: 1 1 0; padding: 0.35rem 0.4rem; }
+}
+
+/* 아주 좁은 화면(≤380px)은 강수확률 칸을 접는다 — 막대가 자리를 잃으면 주간 줄이 숫자만 남는다. */
+@media (max-width: 380px) {
+  .le-wx__day { grid-template-columns: 2.7rem 2.8rem 2rem minmax(2rem, 1fr) 2rem; }
+  .le-wx__day-pop { display: none; }
+  .le-wx__chip-value { font-size: var(--jsini-fs-xs); }
 }
 
 /* ── 주간 예보 ──────────────────────────────────────────── */
