@@ -3,6 +3,8 @@
 
 @*
     기상 실측 이력(DB 메뉴 /life/weather/history). 예보가 아니라 실측만 담는다.
+    기본은 내 위치다 — 실측은 등록 지역에만 쌓이므로 격자로 가장 가까운 사용 지역의 이력을 보인다.
+    고르개의 등록 지역은 사용 중(IsActive)인 것만이다.
 *@
 
 @inherits DataPage
@@ -13,7 +15,9 @@
 <CommSch OnSearch="@ReloadAsync" MobileSummary="@ConditionSummary">
     <Fields>
         <CommSchItem Label="지역">
-            <DxComboBox Data="@_locations" @bind-Value="_locationId"
+            <DxComboBox Data="@_picks"
+                        Value="@_locationId"
+                        ValueChanged="@((int? id) => OnLocationChanged(id))"
                         TextFieldName="@nameof(WeatherLocation.Name)"
                         ValueFieldName="@nameof(WeatherLocation.Id)" Style="width: 180px" />
         </CommSchItem>
@@ -38,6 +42,22 @@
         }
     </Fields>
 </CommSch>
+
+@if (MyOn)
+{
+    @if (_myBusy)
+    {
+        <PageNotice Tone="NoticeTone.Info" Text="내 위치를 확인하는 중입니다…" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_myError))
+    {
+        <PageNotice Tone="NoticeTone.Warning" Text="@_myError" />
+    }
+    else if (MyNearest is { } near)
+    {
+        <PageNotice Tone="NoticeTone.Info" Text="@($"내 위치에서 가장 가까운 사용 지역 「{near.Name}」(약 {_myKm:0} km)의 실측입니다.")" />
+    }
+}
 
 @* 표는 조건에 따라 둘 중 하나로 갈린다. 자료 영역은 하나다. *@
 <CommCont>
