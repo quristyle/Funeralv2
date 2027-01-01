@@ -2,6 +2,7 @@ using System.Text.Json;
 using AuthServer.Data;
 using AuthServer.DTOs;
 using AuthServer.Entities;
+using AuthServer.Services;
 using JSini.Shared.DTOs;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -11,10 +12,13 @@ namespace AuthServer.Endpoints;
 /// <summary>
 /// 사용자별 만다라트(9x9 목표 계획표) CRUD 엔드포인트.
 /// 게이트웨이의 <c>/api/auth/**</c> 가 익명으로 열려 있으므로 모든 처리기에서
-/// <see cref="UserContext"/> 를 확인하고 본인 계정(<c>account_id</c>)의 보드만 다룬다.
+/// <see cref="UserContext"/> 를 확인한다.
+/// 일반 사용자는 본인 계정(<c>account_id</c>)의 보드만 다루고,
+/// 시스템 관리자(<c>SYSTEM_ADMINISTRATOR</c>)는 사용자 목록을 조회해 선택한 사용자의 보드도 조회·편집할 수 있다.
 /// </summary>
 public static class MandalartEndpoints
 {
+    private const string SystemAdminRole = "SYSTEM_ADMINISTRATOR";
     private const int MaxTitleLength = 200;
     private const int MaxCellLength = 200;
     private const int MaxWishMemoLength = 2000;
@@ -27,14 +31,111 @@ public static class MandalartEndpoints
     {
         var group = app.MapGroup("/mandalart").WithTags("Mandalart");
 
-        group.MapGet("/", async (UserContext? user, [FromServices] AppDbContext db, CancellationToken ct) =>
+        group.MapGet("/users", async (
+            UserContext? user,
+            HttpContext http,
+            [FromServices] AppDbContext db,
+            CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var callerAccountId = await ResolveAccountIdAsync(db, user, ct);
+            if (callerAccountId is null) return Results.Unauthorized();
+
+            if (!IsSystemAdmin(user!, http))
+            {
+                return Results.Json(
+                    ApiResponse<object>.Fail("시스템 관리자만 사용자 목록을 조회할 수 있습니다.", "B403"),
+                    statusCode: StatusCodes.Status403Forbidden);
+            }
+
+            var boardCounts = await db.MandalartBoards
+                .AsNoTracking()
+                .Where(b => !b.IsDeleted)
+                .GroupBy(b => b.AccountId)
+                .Select(g => new { AccountId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(x => x.AccountId, x => x.Count, ct);
+
+            var statusRows = await db.AccountProfileDetails
+                .AsNoTracking()
+                .Where(d => !d.IsDeleted && d.DetailType == SignupService.StatusDetail)
+                .Select(d => new { d.AccountId, d.Content })
+                .ToListAsync(ct);
+
+            var statusMap = statusRows
+                .GroupBy(x => x.AccountId)
+                .ToDictionary(g => g.Key, g => g.First().Content ?? string.Empty);
+
+            var accounts = await db.Accounts
+                .AsNoTracking()
+                .Where(a => !a.IsDeleted)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.UserId,
+                    a.RealName,
+                    a.UserName,
+                    CompanyName = a.Company != null ? a.Company.Name : null,
+                    DepartmentName = a.Department != null ? a.Department.Name : null,
+                })
+                .ToListAsync(ct);
+
+            var list = accounts
+                .Where(a =>
+                {
+                    if (string.Equals(a.Id, callerAccountId, StringComparison.Ordinal)
+                        || boardCounts.ContainsKey(a.Id))
+                    {
+                        return true;
+                    }
+
+                    if (!statusMap.TryGetValue(a.Id, out var status) || string.IsNullOrWhiteSpace(status))
+                    {
+                        return true;
+                    }
+
+                    return string.Equals(status, SignupService.StatusActive, StringComparison.OrdinalIgnoreCase);
+                })
+                .Select(a =>
+                {
+                    var displayName = !string.IsNullOrWhiteSpace(a.RealName)
+                        ? a.RealName.Trim()
+                        : !string.IsNullOrWhiteSpace(a.UserName)
+                            ? a.UserName.Trim()
+                            : a.UserId;
+
+                    return new MandalartUserDto
+                    {
+                        AccountId = a.Id,
+                        UserId = a.UserId,
+                        DisplayName = displayName,
+                        CompanyName = a.CompanyName,
+                        DepartmentName = a.DepartmentName,
+                        BoardCount = boardCounts.TryGetValue(a.Id, out var cnt) ? cnt : 0,
+                        IsMe = string.Equals(a.Id, callerAccountId, StringComparison.Ordinal),
+                    };
+                })
+                .OrderByDescending(u => u.IsMe)
+                .ThenByDescending(u => u.BoardCount > 0)
+                .ThenBy(u => u.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(u => u.UserId, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            return Results.Ok(ApiResponse<List<MandalartUserDto>>.Ok(list));
+        })
+        .WithName("GetMandalartUsers");
+
+        group.MapGet("/", async (
+            [FromQuery] string? accountId,
+            UserContext? user,
+            HttpContext http,
+            [FromServices] AppDbContext db,
+            CancellationToken ct) =>
+        {
+            var (targetAccountId, error) = await ResolveTargetAccountAsync(db, user, http, accountId, ct);
+            if (error is not null) return error;
 
             var rows = await db.MandalartBoards
                 .AsNoTracking()
-                .Where(b => b.AccountId == accountId && !b.IsDeleted)
+                .Where(b => b.AccountId == targetAccountId && !b.IsDeleted)
                 .OrderByDescending(b => b.UpdatedAt)
                 .ThenByDescending(b => b.CreatedAt)
                 .ToListAsync(ct);
@@ -44,32 +145,31 @@ public static class MandalartEndpoints
         })
         .WithName("GetMandalartBoards");
 
-        group.MapGet("/{id:guid}", async (Guid id, UserContext? user, [FromServices] AppDbContext db, CancellationToken ct) =>
+        group.MapGet("/{id:guid}", async (
+            Guid id,
+            UserContext? user,
+            HttpContext http,
+            [FromServices] AppDbContext db,
+            CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var (row, error) = await FindAccessibleBoardAsync(db, id, user, http, asNoTracking: true, ct);
+            if (error is not null) return error;
 
-            var row = await db.MandalartBoards
-                .AsNoTracking()
-                .FirstOrDefaultAsync(b => b.Id == id && b.AccountId == accountId && !b.IsDeleted, ct);
-
-            if (row is null)
-            {
-                return Results.NotFound(ApiResponse<MandalartBoardDto>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404"));
-            }
-
-            return Results.Ok(ApiResponse<MandalartBoardDto>.Ok(ToDto(row)));
+            return Results.Ok(ApiResponse<MandalartBoardDto>.Ok(ToDto(row!)));
         })
         .WithName("GetMandalartBoard");
 
         group.MapPost("/", async (
+            [FromQuery] string? accountId,
             UserContext? user,
+            HttpContext http,
             [FromBody] MandalartSaveRequest request,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var requestedAccountId = !string.IsNullOrWhiteSpace(accountId) ? accountId : request.AccountId;
+            var (targetAccountId, error) = await ResolveTargetAccountAsync(db, user, http, requestedAccountId, ct);
+            if (error is not null) return error;
 
             var payload = NormalizePayload(request);
             var title = NormalizeTitle(request.Title, payload.Core);
@@ -78,7 +178,7 @@ public static class MandalartEndpoints
             var entity = new MandalartBoard
             {
                 Id = Guid.NewGuid(),
-                AccountId = accountId,
+                AccountId = targetAccountId!,
                 Title = title,
                 CellsJson = JsonSerializer.Serialize(payload, JsonOptions),
                 CreatedAt = now,
@@ -96,23 +196,16 @@ public static class MandalartEndpoints
         group.MapPut("/{id:guid}", async (
             Guid id,
             UserContext? user,
+            HttpContext http,
             [FromBody] MandalartSaveRequest request,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
-
-            var entity = await db.MandalartBoards
-                .FirstOrDefaultAsync(b => b.Id == id && b.AccountId == accountId && !b.IsDeleted, ct);
-
-            if (entity is null)
-            {
-                return Results.NotFound(ApiResponse<MandalartBoardDto>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404"));
-            }
+            var (entity, error) = await FindAccessibleBoardAsync(db, id, user, http, asNoTracking: false, ct);
+            if (error is not null) return error;
 
             var payload = NormalizePayload(request);
-            entity.Title = NormalizeTitle(request.Title, payload.Core);
+            entity!.Title = NormalizeTitle(request.Title, payload.Core);
             entity.CellsJson = JsonSerializer.Serialize(payload, JsonOptions);
             entity.UpdatedAt = DateTime.UtcNow;
 
@@ -125,26 +218,19 @@ public static class MandalartEndpoints
         group.MapDelete("/{id:guid}", async (
             Guid id,
             UserContext? user,
+            HttpContext http,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
-
-            var entity = await db.MandalartBoards
-                .FirstOrDefaultAsync(b => b.Id == id && b.AccountId == accountId && !b.IsDeleted, ct);
-
-            if (entity is null)
-            {
-                return Results.NotFound(ApiResponse<object>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404"));
-            }
+            var (entity, error) = await FindAccessibleBoardAsync(db, id, user, http, asNoTracking: false, ct);
+            if (error is not null) return error;
 
             var now = DateTime.UtcNow;
-            entity.IsDeleted = true;
+            entity!.IsDeleted = true;
             entity.UpdatedAt = now;
 
             var linkedWishes = await db.MandalartWishlists
-                .Where(w => w.BoardId == id && w.AccountId == accountId && !w.IsDeleted)
+                .Where(w => w.BoardId == id && w.AccountId == entity.AccountId && !w.IsDeleted)
                 .ToListAsync(ct);
 
             foreach (var wish in linkedWishes)
@@ -163,24 +249,16 @@ public static class MandalartEndpoints
             Guid boardId,
             [FromQuery] string? slotKey,
             UserContext? user,
+            HttpContext http,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
-
-            var ownsBoard = await db.MandalartBoards
-                .AsNoTracking()
-                .AnyAsync(b => b.Id == boardId && b.AccountId == accountId && !b.IsDeleted, ct);
-
-            if (!ownsBoard)
-            {
-                return Results.NotFound(ApiResponse<List<MandalartWishDto>>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404"));
-            }
+            var (board, error) = await FindAccessibleBoardAsync(db, boardId, user, http, asNoTracking: true, ct);
+            if (error is not null) return error;
 
             var query = db.MandalartWishlists
                 .AsNoTracking()
-                .Where(w => w.BoardId == boardId && w.AccountId == accountId && !w.IsDeleted);
+                .Where(w => w.BoardId == boardId && w.AccountId == board!.AccountId && !w.IsDeleted);
 
             if (!string.IsNullOrWhiteSpace(slotKey))
             {
@@ -205,21 +283,15 @@ public static class MandalartEndpoints
         group.MapPost("/{boardId:guid}/wishes", async (
             Guid boardId,
             UserContext? user,
+            HttpContext http,
             [FromBody] MandalartWishSaveRequest request,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var (board, error) = await FindAccessibleBoardAsync(db, boardId, user, http, asNoTracking: true, ct);
+            if (error is not null) return error;
 
-            var ownsBoard = await db.MandalartBoards
-                .AsNoTracking()
-                .AnyAsync(b => b.Id == boardId && b.AccountId == accountId && !b.IsDeleted, ct);
-
-            if (!ownsBoard)
-            {
-                return Results.NotFound(ApiResponse<MandalartWishDto>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404"));
-            }
+            var ownerAccountId = board!.AccountId;
 
             var slotKey = request.SlotKey?.Trim() ?? string.Empty;
             if (!IsValidSlotKey(slotKey))
@@ -245,7 +317,7 @@ public static class MandalartEndpoints
 
             var nextOrder = request.SortOrder ?? ((await db.MandalartWishlists
                 .AsNoTracking()
-                .Where(w => w.BoardId == boardId && w.AccountId == accountId && w.SlotKey == slotKey && !w.IsDeleted)
+                .Where(w => w.BoardId == boardId && w.AccountId == ownerAccountId && w.SlotKey == slotKey && !w.IsDeleted)
                 .Select(w => (int?)w.SortOrder)
                 .MaxAsync(ct) ?? -1) + 1);
 
@@ -254,7 +326,7 @@ public static class MandalartEndpoints
             {
                 Id = Guid.NewGuid(),
                 BoardId = boardId,
-                AccountId = accountId,
+                AccountId = ownerAccountId,
                 SlotKey = slotKey,
                 Title = title,
                 Memo = Clip(request.Memo, MaxWishMemoLength),
@@ -278,15 +350,16 @@ public static class MandalartEndpoints
             Guid boardId,
             Guid wishId,
             UserContext? user,
+            HttpContext http,
             [FromBody] MandalartWishSaveRequest request,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var (board, error) = await FindAccessibleBoardAsync(db, boardId, user, http, asNoTracking: true, ct);
+            if (error is not null) return error;
 
             var entity = await db.MandalartWishlists
-                .FirstOrDefaultAsync(w => w.Id == wishId && w.BoardId == boardId && w.AccountId == accountId && !w.IsDeleted, ct);
+                .FirstOrDefaultAsync(w => w.Id == wishId && w.BoardId == boardId && w.AccountId == board!.AccountId && !w.IsDeleted, ct);
 
             if (entity is null)
             {
@@ -358,14 +431,15 @@ public static class MandalartEndpoints
             Guid boardId,
             Guid wishId,
             UserContext? user,
+            HttpContext http,
             [FromServices] AppDbContext db,
             CancellationToken ct) =>
         {
-            var accountId = await ResolveAccountIdAsync(db, user, ct);
-            if (accountId is null) return Results.Unauthorized();
+            var (board, error) = await FindAccessibleBoardAsync(db, boardId, user, http, asNoTracking: true, ct);
+            if (error is not null) return error;
 
             var entity = await db.MandalartWishlists
-                .FirstOrDefaultAsync(w => w.Id == wishId && w.BoardId == boardId && w.AccountId == accountId && !w.IsDeleted, ct);
+                .FirstOrDefaultAsync(w => w.Id == wishId && w.BoardId == boardId && w.AccountId == board!.AccountId && !w.IsDeleted, ct);
 
             if (entity is null)
             {
@@ -381,6 +455,15 @@ public static class MandalartEndpoints
         .WithName("DeleteMandalartWish");
     }
 
+    private static bool IsSystemAdmin(UserContext user, HttpContext http)
+    {
+        var roles = http.Request.Headers["X-User-Roles"].ToString()
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return roles.Contains(SystemAdminRole, StringComparer.OrdinalIgnoreCase)
+            || string.Equals(user.Role, SystemAdminRole, StringComparison.OrdinalIgnoreCase);
+    }
+
     private static async Task<string?> ResolveAccountIdAsync(AppDbContext db, UserContext? user, CancellationToken ct)
     {
         if (user is null || string.IsNullOrWhiteSpace(user.UserId))
@@ -393,6 +476,85 @@ public static class MandalartEndpoints
             .Where(a => !a.IsDeleted && (a.UserId == user.UserId || a.Id == user.UserId))
             .Select(a => a.Id)
             .FirstOrDefaultAsync(ct);
+    }
+
+    private static async Task<(string? AccountId, IResult? Error)> ResolveTargetAccountAsync(
+        AppDbContext db,
+        UserContext? user,
+        HttpContext http,
+        string? requestedAccountId,
+        CancellationToken ct)
+    {
+        var callerAccountId = await ResolveAccountIdAsync(db, user, ct);
+        if (callerAccountId is null)
+        {
+            return (null, Results.Unauthorized());
+        }
+
+        if (string.IsNullOrWhiteSpace(requestedAccountId))
+        {
+            return (callerAccountId, null);
+        }
+
+        var trimmed = requestedAccountId.Trim();
+        if (string.Equals(trimmed, callerAccountId, StringComparison.Ordinal)
+            || string.Equals(trimmed, user!.UserId, StringComparison.OrdinalIgnoreCase))
+        {
+            return (callerAccountId, null);
+        }
+
+        if (!IsSystemAdmin(user!, http))
+        {
+            return (null, Results.Json(
+                ApiResponse<object>.Fail("다른 사용자의 만다라트에 접근할 권한이 없습니다.", "B403"),
+                statusCode: StatusCodes.Status403Forbidden));
+        }
+
+        var targetAccountId = await db.Accounts
+            .AsNoTracking()
+            .Where(a => !a.IsDeleted && (a.Id == trimmed || a.UserId == trimmed))
+            .Select(a => a.Id)
+            .FirstOrDefaultAsync(ct);
+
+        if (targetAccountId is null)
+        {
+            return (null, Results.NotFound(ApiResponse<object>.Fail("사용자를 찾을 수 없습니다.", "B404")));
+        }
+
+        return (targetAccountId, null);
+    }
+
+    private static async Task<(MandalartBoard? Board, IResult? Error)> FindAccessibleBoardAsync(
+        AppDbContext db,
+        Guid boardId,
+        UserContext? user,
+        HttpContext http,
+        bool asNoTracking,
+        CancellationToken ct)
+    {
+        var callerAccountId = await ResolveAccountIdAsync(db, user, ct);
+        if (callerAccountId is null)
+        {
+            return (null, Results.Unauthorized());
+        }
+
+        var isSystemAdmin = IsSystemAdmin(user!, http);
+        IQueryable<MandalartBoard> query = db.MandalartBoards;
+        if (asNoTracking)
+        {
+            query = query.AsNoTracking();
+        }
+
+        var board = await query.FirstOrDefaultAsync(
+            b => b.Id == boardId && !b.IsDeleted && (isSystemAdmin || b.AccountId == callerAccountId),
+            ct);
+
+        if (board is null)
+        {
+            return (null, Results.NotFound(ApiResponse<object>.Fail("만다라트 보드를 찾을 수 없습니다.", "B404")));
+        }
+
+        return (board, null);
     }
 
     private static MandalartBoardDto ToDto(MandalartBoard entity)
@@ -412,6 +574,7 @@ public static class MandalartEndpoints
         return new MandalartBoardDto
         {
             Id = entity.Id,
+            AccountId = entity.AccountId,
             Title = entity.Title,
             Core = normalized.Core,
             SubGoals = normalized.SubGoals,

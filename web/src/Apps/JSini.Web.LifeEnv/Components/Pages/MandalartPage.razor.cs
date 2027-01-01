@@ -1,12 +1,13 @@
 using JSini.Web.Abstractions;
 using JSini.Web.Components.Data;
 using JSini.Web.Components.Layout;
+using JSini.Web.Http;
 using JSini.Web.LifeEnv.Api;
 using Microsoft.AspNetCore.Components;
 
 namespace JSini.Web.LifeEnv.Components.Pages;
 
-public partial class MandalartPage
+public partial class MandalartPage : IDisposable
 {
     private enum WishFilter
     {
@@ -21,6 +22,11 @@ public partial class MandalartPage
     }
 
     [Inject] private MandalartClient Api { get; set; } = default!;
+
+    [Inject] private CurrentUser CurrentUser { get; set; } = default!;
+
+    private List<MandalartUserModel> _users = [];
+    private string? _selectedAccountId;
 
     private List<MandalartBoardModel> _boards = [];
     private MandalartBoardModel _draft = MandalartGrid.CreateBlank(DefaultBoardTitle());
@@ -48,6 +54,12 @@ public partial class MandalartPage
 
     private bool _dirty;
     private bool _saving;
+    private bool _saveFailed;
+    private long _editVersion;
+    private int _contextVersion;
+    private Task? _activeSaveTask;
+    private bool _disposed;
+
     private bool _focusMode;
     private bool _wishlistOpen = true;
     private int _focusBlockRow = 1;
@@ -60,6 +72,17 @@ public partial class MandalartPage
     private bool _deleteConfirmVisible;
     private bool _discardConfirmVisible;
     private Func<Task>? _pendingDiscardAction;
+
+    /// <summary>시스템 관리자는 상단 조회부에서 사용자 목록을 선택해 해당 사용자의 보드를 보고 수정할 수 있다.</summary>
+    private bool IsSystemAdmin => CurrentUser.IsSystemAdmin;
+
+    private string? EffectiveAccountId => IsSystemAdmin ? _selectedAccountId : null;
+
+    private MandalartUserModel? SelectedUser => IsSystemAdmin && !string.IsNullOrWhiteSpace(_selectedAccountId)
+        ? _users.FirstOrDefault(u => string.Equals(u.AccountId, _selectedAccountId, StringComparison.Ordinal))
+        : null;
+
+    private bool IsViewingOtherUser => SelectedUser is { IsMe: false };
 
     private bool CanCreate => Can(MenuAction.Create);
 
@@ -87,11 +110,46 @@ public partial class MandalartPage
 
     protected override Task OnInitializedAsync() => ReloadAsync();
 
+    public void Dispose() => _disposed = true;
+
     private static string DefaultBoardTitle() => $"{AppTime.Today.Year}";
 
     private Task ReloadAsync() => LoadAsync(async () =>
     {
-        var list = await Api.GetBoardsAsync();
+        if (!CurrentUser.IsLoaded)
+        {
+            await CurrentUser.ReloadAsync();
+        }
+
+        if (IsSystemAdmin)
+        {
+            var users = await Api.GetUsersAsync();
+            _users = users.ToList();
+
+            if (string.IsNullOrWhiteSpace(_selectedAccountId)
+                || !_users.Any(u => string.Equals(u.AccountId, _selectedAccountId, StringComparison.Ordinal)))
+            {
+                _selectedAccountId = _users.FirstOrDefault(u => u.IsMe)?.AccountId
+                    ?? _users.FirstOrDefault()?.AccountId;
+            }
+        }
+        else
+        {
+            _users = [];
+            _selectedAccountId = null;
+        }
+
+        return await LoadBoardsForAccountAsync(EffectiveAccountId);
+    }, "저장된 만다라트가 없습니다.", "만다라트를 읽지 못했습니다");
+
+    private async Task<int> LoadBoardsForAccountAsync(string? accountId)
+    {
+        var list = await Api.GetBoardsAsync(accountId);
+        return await ApplyLoadedBoardsAsync(list);
+    }
+
+    private async Task<int> ApplyLoadedBoardsAsync(IReadOnlyList<MandalartBoardModel> list)
+    {
         _boards = list.Select(b =>
         {
             b.Normalize();
@@ -109,15 +167,17 @@ public partial class MandalartPage
         }
 
         StartBlankBoard();
-        // 첫 방문에서도 바로 입력할 수 있게 빈 보드를 띄우므로 「조회 결과 없음」 토스트는 생략한다.
+        // 첫 방문이나 보드가 없는 사용자도 바로 입력할 수 있게 빈 보드를 띄우므로 「조회 결과 없음」 토스트는 생략한다.
         return 1;
-    }, "저장된 만다라트가 없습니다.", "만다라트를 읽지 못했습니다");
+    }
 
     private async Task LoadBoardIntoDraftAsync(MandalartBoardModel source, bool preserveSelection = false)
     {
+        _contextVersion++;
         _draft = source.Clone();
         _selectedBoardId = source.Id;
         _dirty = false;
+        _saveFailed = false;
         _quickWishTitle = string.Empty;
 
         if (!preserveSelection)
@@ -160,14 +220,40 @@ public partial class MandalartPage
 
     private void StartBlankBoard()
     {
+        _contextVersion++;
         _draft = MandalartGrid.CreateBlank(DefaultBoardTitle());
+        _draft.AccountId = EffectiveAccountId ?? string.Empty;
         _selectedBoardId = Guid.Empty;
         _dirty = false;
+        _saveFailed = false;
         _wishes = [];
         _selectedSlotKey = MandalartGrid.CoreSlotKey;
         _showAllBoardWishes = false;
         _wishFilter = WishFilter.All;
         _quickWishTitle = string.Empty;
+    }
+
+    private Task OnUserSelectedAsync(string? nextAccountId)
+    {
+        if (!IsSystemAdmin
+            || string.IsNullOrWhiteSpace(nextAccountId)
+            || string.Equals(nextAccountId, _selectedAccountId, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!_users.Any(u => string.Equals(u.AccountId, nextAccountId, StringComparison.Ordinal)))
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunWithAutoSaveFlushAsync(() => LoadAsync(async () =>
+        {
+            var list = await Api.GetBoardsAsync(nextAccountId);
+            _selectedAccountId = nextAccountId;
+            _selectedBoardId = Guid.Empty;
+            return await ApplyLoadedBoardsAsync(list);
+        }, "저장된 만다라트가 없습니다.", "선택한 사용자의 만다라트를 읽지 못했습니다"));
     }
 
     private Task OnBoardSelectedAsync(Guid nextId)
@@ -183,18 +269,32 @@ public partial class MandalartPage
             return Task.CompletedTask;
         }
 
-        return RunWithDirtyGuardAsync(() => LoadBoardIntoDraftAsync(target));
+        return RunWithAutoSaveFlushAsync(() => LoadBoardIntoDraftAsync(target));
     }
 
     private Task RequestNewBoardAsync()
-        => RunWithDirtyGuardAsync(() =>
+        => RunWithAutoSaveFlushAsync(() =>
         {
             StartBlankBoard();
             return Task.CompletedTask;
         });
 
-    private async Task RunWithDirtyGuardAsync(Func<Task> action)
+    /// <summary>
+    /// 화면 전환(사용자 변경·보드 변경·새 보드) 전 진행 중이거나 남은 자동 저장을 먼저 마무리한다.
+    /// 자동 저장에 실패한 경우에만 덮어쓰기 확인 팝업을 띄워 수정 내용이 조용히 사라지지 않게 한다.
+    /// </summary>
+    private async Task RunWithAutoSaveFlushAsync(Func<Task> action)
     {
+        if (_activeSaveTask is { IsCompleted: false })
+        {
+            await _activeSaveTask;
+        }
+
+        if (_dirty && !_saveFailed && CanEdit)
+        {
+            await TriggerAutoSaveAsync();
+        }
+
         if (!_dirty)
         {
             await action();
@@ -222,30 +322,36 @@ public partial class MandalartPage
         }
     }
 
-    private void OnTitleChanged(string? value)
-    {
-        var next = value ?? string.Empty;
-        if (string.Equals(_draft.Title, next, StringComparison.Ordinal))
-        {
-            return;
-        }
-
-        _draft.Title = next;
-        _dirty = true;
-    }
-
-    private void OnCellChanged(int blockRow, int blockCol, int cellRow, int cellCol, string? value)
+    private Task OnTitleChangedAsync(string? value)
     {
         if (!CanEdit)
         {
-            return;
+            return Task.CompletedTask;
+        }
+
+        var next = value ?? string.Empty;
+        if (string.Equals(_draft.Title, next, StringComparison.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
+        _draft.Title = next;
+        MarkDirtyForAutoSave();
+        return TriggerAutoSaveAsync();
+    }
+
+    private Task OnCellChangedAsync(int blockRow, int blockCol, int cellRow, int cellCol, string? value)
+    {
+        if (!CanEdit)
+        {
+            return Task.CompletedTask;
         }
 
         var prev = MandalartGrid.GetCellValue(_draft, blockRow, blockCol, cellRow, cellCol);
         var next = value ?? string.Empty;
         if (string.Equals(prev, next, StringComparison.Ordinal))
         {
-            return;
+            return Task.CompletedTask;
         }
 
         var isCore = MandalartGrid.IsCenter(blockRow, blockCol) && MandalartGrid.IsCenter(cellRow, cellCol);
@@ -264,37 +370,145 @@ public partial class MandalartPage
             }
         }
 
-        _dirty = true;
+        MarkDirtyForAutoSave();
+        return TriggerAutoSaveAsync();
     }
 
-    private async Task SaveAsync()
+    private void MarkDirtyForAutoSave()
     {
-        if (!CanEdit || _saving)
+        _editVersion++;
+        _dirty = true;
+        _saveFailed = false;
+    }
+
+    /// <summary>
+    /// 변경이 일어날 때마다 단일 직렬 루프로 즉시 저장한다.
+    /// 이전 저장이 진행 중일 때 추가 수정이 들어와도 중복 POST/PUT 을 내지 않고 최신 상태를 이어서 반영한다.
+    /// </summary>
+    private Task TriggerAutoSaveAsync()
+    {
+        if (!CanEdit)
         {
-            return;
+            return Task.CompletedTask;
         }
 
+        if (_activeSaveTask is { IsCompleted: false })
+        {
+            return _activeSaveTask;
+        }
+
+        _activeSaveTask = RunAutoSaveLoopAsync();
+        return _activeSaveTask;
+    }
+
+    private async Task RunAutoSaveLoopAsync()
+    {
         _saving = true;
+        SafeStateHasChanged();
+
         try
         {
-            var body = BuildSaveModel();
-
-            MandalartBoardModel? saved = null;
-            var ok = await RunAsync(async () =>
+            while (_dirty && CanEdit)
             {
-                saved = _draft.Id == Guid.Empty
-                    ? await Api.CreateAsync(body)
-                    : await Api.UpdateAsync(_draft.Id, body);
-            }, "만다라트를 저장했습니다.", "만다라트를 저장하지 못했습니다");
+                var contextAtStart = _contextVersion;
+                var versionAtStart = _editVersion;
+                var targetAccountId = EffectiveAccountId;
+                var boardIdAtStart = _draft.Id;
+                var body = BuildSaveModel();
 
-            if (ok && saved is not null)
-            {
-                ApplySavedBoard(saved);
+                MandalartBoardModel? saved = null;
+                try
+                {
+                    saved = boardIdAtStart == Guid.Empty
+                        ? await Api.CreateAsync(body, targetAccountId)
+                        : await Api.UpdateAsync(boardIdAtStart, body);
+                }
+                catch (ApiException ex)
+                {
+                    if (!_disposed && _contextVersion == contextAtStart)
+                    {
+                        _saveFailed = true;
+                        Say($"자동 저장하지 못했습니다 — {ex.Message}", NoticeTone.Error);
+                    }
+
+                    break;
+                }
+
+                if (saved is null)
+                {
+                    if (!_disposed && _contextVersion == contextAtStart)
+                    {
+                        _saveFailed = true;
+                    }
+
+                    break;
+                }
+
+                // 저장 왕복 중에 다른 사용자·보드로 전환되었다면 현재 편집 중인 _draft 를 덮어쓰지 않는다.
+                if (_contextVersion != contextAtStart)
+                {
+                    break;
+                }
+
+                saved.Normalize();
+                var wasNew = boardIdAtStart == Guid.Empty;
+                UpsertBoardList(saved, wasNew, targetAccountId);
+
+                // 새 보드가 방금 생성되었다면 즉시 Id 를 반영해 이어지는 저장이 PUT 으로 나가게 한다.
+                _draft.Id = saved.Id;
+                _draft.AccountId = saved.AccountId;
+                _draft.CreatedAt = saved.CreatedAt;
+                _draft.UpdatedAt = saved.UpdatedAt;
+                _selectedBoardId = saved.Id;
+                _saveFailed = false;
+
+                if (_editVersion == versionAtStart)
+                {
+                    // 저장하는 동안 추가 입력이 없었을 때만 서버 정규화 제목을 맞추고 완료한다.
+                    // 셀 본문은 다시 덮어쓰지 않아 사용자가 다음 칸에서 입력 중인 한글 IME 조합을 끊지 않는다.
+                    _draft.Title = saved.Title;
+                    _dirty = false;
+                    break;
+                }
             }
         }
         finally
         {
             _saving = false;
+            _activeSaveTask = null;
+            SafeStateHasChanged();
+        }
+    }
+
+    private void SafeStateHasChanged()
+    {
+        if (!_disposed)
+        {
+            StateHasChanged();
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!CanEdit)
+        {
+            return;
+        }
+
+        if (!_dirty)
+        {
+            MarkDirtyForAutoSave();
+        }
+        else
+        {
+            _saveFailed = false;
+        }
+
+        await TriggerAutoSaveAsync();
+
+        if (!_dirty && !_saveFailed && _draft.Id != Guid.Empty)
+        {
+            Say("만다라트를 저장했습니다.");
         }
     }
 
@@ -311,9 +525,8 @@ public partial class MandalartPage
         return body;
     }
 
-    private void ApplySavedBoard(MandalartBoardModel saved)
+    private void UpsertBoardList(MandalartBoardModel saved, bool wasNew, string? ownerAccountId)
     {
-        saved.Normalize();
         var idx = _boards.FindIndex(b => b.Id == saved.Id);
         if (idx >= 0)
         {
@@ -322,16 +535,50 @@ public partial class MandalartPage
         else
         {
             _boards.Insert(0, saved);
+            if (wasNew)
+            {
+                AdjustUserBoardCount(string.IsNullOrWhiteSpace(saved.AccountId) ? ownerAccountId : saved.AccountId, +1);
+            }
         }
 
         _boards = _boards
             .OrderByDescending(b => b.UpdatedAt)
             .ThenByDescending(b => b.CreatedAt)
             .ToList();
+    }
 
-        _draft = saved.Clone();
-        _selectedBoardId = saved.Id;
-        _dirty = false;
+    private void AdjustUserBoardCount(string? accountId, int delta)
+    {
+        if (!IsSystemAdmin || string.IsNullOrWhiteSpace(accountId) || delta == 0)
+        {
+            return;
+        }
+
+        var idx = _users.FindIndex(u => string.Equals(u.AccountId, accountId, StringComparison.Ordinal));
+        if (idx < 0)
+        {
+            return;
+        }
+
+        var current = _users[idx];
+        var nextCount = Math.Max(0, current.BoardCount + delta);
+        if (nextCount == current.BoardCount)
+        {
+            return;
+        }
+
+        var nextUsers = new List<MandalartUserModel>(_users);
+        nextUsers[idx] = new MandalartUserModel
+        {
+            AccountId = current.AccountId,
+            UserId = current.UserId,
+            DisplayName = current.DisplayName,
+            CompanyName = current.CompanyName,
+            DepartmentName = current.DepartmentName,
+            BoardCount = nextCount,
+            IsMe = current.IsMe,
+        };
+        _users = nextUsers;
     }
 
     /// <summary>
@@ -339,25 +586,19 @@ public partial class MandalartPage
     /// </summary>
     private async Task<bool> EnsureBoardExistsForWishAsync()
     {
+        if (_activeSaveTask is { IsCompleted: false })
+        {
+            await _activeSaveTask;
+        }
+
         if (_draft.Id != Guid.Empty)
         {
             return true;
         }
 
-        var body = BuildSaveModel();
-        MandalartBoardModel? created = null;
-        var ok = await RunAsync(async () =>
-        {
-            created = await Api.CreateAsync(body);
-        }, string.Empty, "만다라트 보드를 먼저 저장하지 못했습니다");
-
-        if (!ok || created is null)
-        {
-            return false;
-        }
-
-        ApplySavedBoard(created);
-        return true;
+        MarkDirtyForAutoSave();
+        await TriggerAutoSaveAsync();
+        return _draft.Id != Guid.Empty && !_saveFailed;
     }
 
     private void OpenDeleteConfirm()
@@ -373,12 +614,23 @@ public partial class MandalartPage
     private async Task ConfirmDeleteAsync()
     {
         _deleteConfirmVisible = false;
-        if (!CanDeleteCurrent || _saving)
+        if (!CanDeleteCurrent)
+        {
+            return;
+        }
+
+        if (_activeSaveTask is { IsCompleted: false })
+        {
+            await _activeSaveTask;
+        }
+
+        if (_saving || !CanDeleteCurrent)
         {
             return;
         }
 
         var targetId = _draft.Id;
+        var ownerAccountId = string.IsNullOrWhiteSpace(_draft.AccountId) ? EffectiveAccountId : _draft.AccountId;
         _saving = true;
         try
         {
@@ -390,6 +642,8 @@ public partial class MandalartPage
             if (ok)
             {
                 _boards.RemoveAll(b => b.Id == targetId);
+                AdjustUserBoardCount(ownerAccountId, -1);
+
                 if (_boards.Count > 0)
                 {
                     await LoadBoardIntoDraftAsync(_boards[0]);

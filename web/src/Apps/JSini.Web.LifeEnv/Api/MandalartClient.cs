@@ -8,11 +8,27 @@ namespace JSini.Web.LifeEnv.Api;
 /// </summary>
 public sealed class MandalartClient(GatewayClient gateway)
 {
-    public Task<IReadOnlyList<MandalartBoardModel>> GetBoardsAsync(CancellationToken ct = default)
-        => gateway.GetListAsync<MandalartBoardModel>("auth/mandalart", ct);
+    public Task<IReadOnlyList<MandalartUserModel>> GetUsersAsync(CancellationToken ct = default)
+        => gateway.GetListAsync<MandalartUserModel>("auth/mandalart/users", ct);
 
-    public Task<MandalartBoardModel?> CreateAsync(MandalartSaveModel body, CancellationToken ct = default)
-        => gateway.PostAsync<MandalartBoardModel>("auth/mandalart", body, ct);
+    public Task<IReadOnlyList<MandalartBoardModel>> GetBoardsAsync(string? accountId = null, CancellationToken ct = default)
+    {
+        var path = string.IsNullOrWhiteSpace(accountId)
+            ? "auth/mandalart"
+            : $"auth/mandalart?accountId={Uri.EscapeDataString(accountId.Trim())}";
+        return gateway.GetListAsync<MandalartBoardModel>(path, ct);
+    }
+
+    public Task<MandalartBoardModel?> CreateAsync(
+        MandalartSaveModel body,
+        string? accountId = null,
+        CancellationToken ct = default)
+    {
+        var path = string.IsNullOrWhiteSpace(accountId)
+            ? "auth/mandalart"
+            : $"auth/mandalart?accountId={Uri.EscapeDataString(accountId.Trim())}";
+        return gateway.PostAsync<MandalartBoardModel>(path, body, ct);
+    }
 
     public Task<MandalartBoardModel?> UpdateAsync(Guid id, MandalartSaveModel body, CancellationToken ct = default)
         => gateway.PutAsync<MandalartBoardModel>($"auth/mandalart/{id}", body, ct);
@@ -40,10 +56,55 @@ public sealed class MandalartClient(GatewayClient gateway)
         => gateway.DeleteAsync($"auth/mandalart/{boardId}/wishes/{wishId}", ct);
 }
 
+/// <summary>시스템 관리자가 상단 조회부에서 선택할 수 있는 사용자 항목.</summary>
+public sealed class MandalartUserModel
+{
+    public string AccountId { get; set; } = string.Empty;
+
+    public string UserId { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public string? CompanyName { get; set; }
+
+    public string? DepartmentName { get; set; }
+
+    public int BoardCount { get; set; }
+
+    public bool IsMe { get; set; }
+
+    /// <summary>사용자 고르개 표시 문구(이름 · 아이디 · 본인 표시 · 보유 보드 수).</summary>
+    public string OptionText
+    {
+        get
+        {
+            var name = string.IsNullOrWhiteSpace(DisplayName) ? UserId : DisplayName.Trim();
+            var label = !string.IsNullOrWhiteSpace(UserId)
+                && !string.Equals(name, UserId, StringComparison.OrdinalIgnoreCase)
+                ? $"{name} ({UserId})"
+                : name;
+
+            if (IsMe)
+            {
+                label += " [나]";
+            }
+
+            if (BoardCount > 0)
+            {
+                label += $" · {BoardCount}개";
+            }
+
+            return label;
+        }
+    }
+}
+
 /// <summary>만다라트 보드 한 장의 데이터 모델.</summary>
 public sealed class MandalartBoardModel
 {
     public Guid Id { get; set; }
+
+    public string AccountId { get; set; } = string.Empty;
 
     public string Title { get; set; } = string.Empty;
 
@@ -117,6 +178,7 @@ public sealed class MandalartBoardModel
         return new MandalartBoardModel
         {
             Id = Id,
+            AccountId = AccountId,
             Title = Title,
             Core = Core,
             SubGoals = [.. SubGoals],

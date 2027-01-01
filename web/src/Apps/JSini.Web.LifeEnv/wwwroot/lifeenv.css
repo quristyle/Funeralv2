@@ -806,6 +806,14 @@
   gap: 0.4rem;
 }
 
+.md-user-picker {
+  width: clamp(10.5rem, 17cqi, 15.5rem);
+}
+
+.md-user-picker--other .dxbl-text-edit {
+  border-color: var(--jsini-accent);
+}
+
 .md-board-picker {
   width: clamp(8.5rem, 14cqi, 11.5rem);
 }
@@ -828,6 +836,24 @@
   color: #b45309;
   background: color-mix(in srgb, #f59e0b 18%, transparent);
   border: 1px solid color-mix(in srgb, #f59e0b 45%, transparent);
+}
+
+.md-badge--saving {
+  color: var(--jsini-accent);
+  background: color-mix(in srgb, var(--jsini-accent) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--jsini-accent) 40%, transparent);
+}
+
+.md-badge--saved {
+  color: #2e7d32;
+  background: color-mix(in srgb, #2e7d32 14%, transparent);
+  border: 1px solid color-mix(in srgb, #2e7d32 38%, transparent);
+}
+
+.md-badge--error {
+  color: #c62828;
+  background: color-mix(in srgb, #c62828 14%, transparent);
+  border: 1px solid color-mix(in srgb, #c62828 40%, transparent);
 }
 
 .md-badge--progress {
@@ -1898,6 +1924,7 @@
 }
 
 @media (max-width: 640px) {
+  .md-user-picker,
   .md-board-picker,
   .md-title-field {
     width: 100%;

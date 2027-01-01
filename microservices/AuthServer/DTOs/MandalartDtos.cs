@@ -5,6 +5,9 @@ public sealed class MandalartBoardDto
 {
     public Guid Id { get; set; }
 
+    /// <summary>보드 소유 계정 식별자(<c>scom.accounts.id</c>).</summary>
+    public string AccountId { get; set; } = string.Empty;
+
     /// <summary>보드 제목.</summary>
     public string Title { get; set; } = string.Empty;
 
@@ -28,9 +31,30 @@ public sealed class MandalartBoardDto
         Enumerable.Range(0, 8).Select(_ => Enumerable.Repeat(string.Empty, 8).ToList()).ToList();
 }
 
+/// <summary>시스템 관리자가 만다라트 보드를 조회·편집할 대상 사용자 항목.</summary>
+public sealed class MandalartUserDto
+{
+    public string AccountId { get; set; } = string.Empty;
+
+    public string UserId { get; set; } = string.Empty;
+
+    public string DisplayName { get; set; } = string.Empty;
+
+    public string? CompanyName { get; set; }
+
+    public string? DepartmentName { get; set; }
+
+    public int BoardCount { get; set; }
+
+    public bool IsMe { get; set; }
+}
+
 /// <summary>만다라트 보드 생성·수정 요청.</summary>
 public sealed class MandalartSaveRequest
 {
+    /// <summary>시스템 관리자가 다른 사용자의 새 보드를 만들 때 지정하는 소유 계정 ID.</summary>
+    public string? AccountId { get; set; }
+
     public string? Title { get; set; }
 
     public string? Core { get; set; }

@@ -138,6 +138,60 @@ public sealed class MandalartPageTests
         Assert.Contains(".md-wishlist", css, StringComparison.Ordinal);
         Assert.Contains("@container md-page (max-width: 980px)", css, StringComparison.Ordinal);
         Assert.Contains("@media (max-height: 760px)", css, StringComparison.Ordinal);
+        Assert.Contains(".md-user-picker", css, StringComparison.Ordinal);
+        Assert.Contains(".md-badge--saved", css, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MandalartUserModel_표시문구는_이름_아이디_본인여부_보드건수를_조합한다()
+    {
+        var meWithBoards = new MandalartUserModel
+        {
+            AccountId = "acc-1",
+            UserId = "admin",
+            DisplayName = "관리자",
+            BoardCount = 2,
+            IsMe = true,
+        };
+        Assert.Equal("관리자 (admin) [나] · 2개", meWithBoards.OptionText);
+
+        var sameNameEmpty = new MandalartUserModel
+        {
+            AccountId = "acc-2",
+            UserId = "hong",
+            DisplayName = "hong",
+            BoardCount = 0,
+            IsMe = false,
+        };
+        Assert.Equal("hong", sameNameEmpty.OptionText);
+    }
+
+    [Fact]
+    public void MandalartPage_는_즉시_자동저장과_시스템관리자_전용_사용자_선택을_갖춘다()
+    {
+        var root = SolutionRoot();
+        var razor = RazorSource.Read(Path.Combine(
+            root, "src", "Apps", "JSini.Web.LifeEnv", "Components", "Pages", "MandalartPage.razor"));
+        var codeBehind = File.ReadAllText(Path.Combine(
+            root, "src", "Apps", "JSini.Web.LifeEnv", "Components", "Pages", "MandalartPage.razor.cs"));
+        var endpoints = File.ReadAllText(Path.Combine(
+            root, "..", "microservices", "AuthServer", "Endpoints", "MandalartEndpoints.cs"));
+
+        // 상단 조회부 사용자 목록은 시스템관리자에게만 노출
+        Assert.Contains("@if (IsSystemAdmin)", razor, StringComparison.Ordinal);
+        Assert.Contains("OnUserSelectedAsync", razor, StringComparison.Ordinal);
+        Assert.Contains("CurrentUser.IsSystemAdmin", codeBehind, StringComparison.Ordinal);
+
+        // 내용·제목 수정 시 즉시 자동저장
+        Assert.Contains("OnCellChangedAsync", razor, StringComparison.Ordinal);
+        Assert.Contains("OnTitleChangedAsync", razor, StringComparison.Ordinal);
+        Assert.Contains("TriggerAutoSaveAsync", codeBehind, StringComparison.Ordinal);
+
+        // 서버 측에서도 시스템관리자 역할(SYSTEM_ADMINISTRATOR)을 검증해 일반 사용자의 타인 접근을 막는다
+        Assert.Contains("MapGet(\"/users\"", endpoints, StringComparison.Ordinal);
+        Assert.Contains("SYSTEM_ADMINISTRATOR", endpoints, StringComparison.Ordinal);
+        Assert.Contains("ResolveTargetAccountAsync", endpoints, StringComparison.Ordinal);
+        Assert.Contains("FindAccessibleBoardAsync", endpoints, StringComparison.Ordinal);
     }
 
     private static string SolutionRoot()

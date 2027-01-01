@@ -15,6 +15,23 @@
 <div class="md-page">
     <div class="md-toolbar">
         <div class="md-toolbar__left">
+            @if (IsSystemAdmin)
+            {
+                <div class="md-user-picker @(IsViewingOtherUser ? "md-user-picker--other" : "")">
+                    <DxComboBox Data="@_users"
+                                TData="MandalartUserModel"
+                                TValue="string"
+                                Value="@_selectedAccountId"
+                                ValueChanged="@OnUserSelectedAsync"
+                                ValueFieldName="@nameof(MandalartUserModel.AccountId)"
+                                TextFieldName="@nameof(MandalartUserModel.OptionText)"
+                                SearchMode="ListSearchMode.AutoSearch"
+                                SearchFilterCondition="ListSearchFilterCondition.Contains"
+                                NullText="사용자 선택"
+                                CssClass="md-user-select" />
+                </div>
+            }
+
             <div class="md-board-picker">
                 <DxComboBox Data="@_boards"
                             TData="MandalartBoardModel"
@@ -23,26 +40,38 @@
                             ValueChanged="@OnBoardSelectedAsync"
                             ValueFieldName="@nameof(MandalartBoardModel.Id)"
                             TextFieldName="@nameof(MandalartBoardModel.Title)"
-                            NullText="저장된 보드 선택"
+                            NullText="@(_boards.Count == 0 ? "저장된 보드 없음" : "저장된 보드 선택")"
                             CssClass="md-board-select" />
             </div>
 
             <div class="md-title-field">
                 <DxTextBox Text="@_draft.Title"
-                           TextChanged="@OnTitleChanged"
+                           TextChanged="@OnTitleChangedAsync"
                            NullText="보드 이름 (예: 2027)"
                            ReadOnly="@(!CanEdit)"
                            ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto"
                            CssClass="md-title-input" />
             </div>
 
-            @if (_dirty)
+            @if (_saving)
+            {
+                <span class="md-badge md-badge--saving">저장 중...</span>
+            }
+            else if (_saveFailed)
+            {
+                <span class="md-badge md-badge--error">저장 실패</span>
+            }
+            else if (_dirty)
             {
                 <span class="md-badge md-badge--dirty">수정됨</span>
             }
+            else if (_draft.Id != Guid.Empty && _draft.UpdatedAt != default)
+            {
+                <span class="md-badge md-badge--saved">자동 저장됨</span>
+            }
             @if (_draft.Id != Guid.Empty && _draft.UpdatedAt != default)
             {
-                <span class="md-saved-at">저장: @_draft.UpdatedAt.Kst("yyyy-MM-dd HH:mm")</span>
+                <span class="md-saved-at">@_draft.UpdatedAt.Kst("yyyy-MM-dd HH:mm:ss")</span>
             }
         </div>
 
@@ -156,7 +185,7 @@
                                                                   title="@(string.IsNullOrWhiteSpace(cellValue) ? null : cellValue)"
                                                                   aria-label="@GetCellAriaLabel(blockRow, blockCol, cellRow, cellCol)"
                                                                   value="@cellValue"
-                                                                  @onchange="@(e => OnCellChanged(blockRow, blockCol, cellRow, cellCol, e.Value?.ToString()))"
+                                                                  @onchange="@(e => OnCellChangedAsync(blockRow, blockCol, cellRow, cellCol, e.Value?.ToString()))"
                                                                   @onfocus="@(() => OnCellFocus(blockRow, blockCol, cellRow, cellCol))"
                                                                   @onblur="@OnCellBlur"></textarea>
                                                     </span>
@@ -247,7 +276,7 @@
                                                               title="@(string.IsNullOrWhiteSpace(cellValue) ? null : cellValue)"
                                                               aria-label="@GetCellAriaLabel(_focusBlockRow, _focusBlockCol, cellRow, cellCol)"
                                                               value="@cellValue"
-                                                              @onchange="@(e => OnCellChanged(_focusBlockRow, _focusBlockCol, cellRow, cellCol, e.Value?.ToString()))"
+                                                              @onchange="@(e => OnCellChangedAsync(_focusBlockRow, _focusBlockCol, cellRow, cellCol, e.Value?.ToString()))"
                                                               @onfocus="@(() => OnCellFocus(_focusBlockRow, _focusBlockCol, cellRow, cellCol))"
                                                               @onblur="@OnCellBlur"></textarea>
                                                 </span>
