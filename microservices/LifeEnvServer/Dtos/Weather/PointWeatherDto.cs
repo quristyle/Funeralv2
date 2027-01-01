@@ -33,6 +33,9 @@ public class PointWeatherDto
     /// <summary>주간 예보 — 내일부터 열흘. weekly=true 로 물었을 때만 찬다. 기상청 왕복이 둘 늘어 알림 본문과 미리보기는 쓰지 않는다.</summary>
     public List<MidTermForecastDto> Weekly { get; set; } = new();
 
+    /// <summary>시간대별 예보 — 지금 시각부터 단기예보가 닿는 데까지. hourly=true 로 물었을 때만 찬다. 같은 단기예보 응답을 펼친 것이라 기상청 왕복이 늘지 않는다.</summary>
+    public List<WeatherTimelineDto> Hourly { get; set; } = new();
+
     /// <summary>
     /// 알림 본문으로 쓸 한 덩이 글. <b>서버가 만든다</b> —
     /// 푸시를 보내는 쪽(NotificationServer)은 기상청 코드값을 모른다.

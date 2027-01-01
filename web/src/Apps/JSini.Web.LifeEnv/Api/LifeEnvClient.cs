@@ -61,6 +61,14 @@ public sealed class LifeEnvClient(GatewayClient gateway)
             FormattableString.Invariant(
                 $"{Prefix}/point?lat={lat}&lon={lon}{(weekly ? "&weekly=true" : "")}"), ct);
 
+    /// <summary>
+    /// 한 지점의 시간대별·주간 예보(시간대별 예보 화면의 내 위치). 같은 /point 길에 hourly·weekly 를 켠 것이다 —
+    /// 응답이 알림 설정과 같은 PointWeatherDto 라도 그 화면은 시간대별 칸을 안 쓰므로 모듈 안의 모양(PointForecast)으로 받는다.
+    /// </summary>
+    public Task<PointForecast?> GetPointForecastAsync(double lat, double lon, CancellationToken ct = default)
+        => gateway.GetOneAsync<PointForecast>(
+            FormattableString.Invariant($"{Prefix}/point?lat={lat}&lon={lon}&weekly=true&hourly=true"), ct);
+
     // ── 특보 ─────────────────────────────────────────────────
 
     /// <summary>특보 목록. <paramref name="all"/> 이면 최근 7일 전체 + 매칭 지역·문장 포함.</summary>

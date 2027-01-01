@@ -4,6 +4,8 @@
 
 @*
     시간대별 예보 조회(DB 메뉴 /life/weather/forecast). 관측 지역의 타임라인과 단기·중기 통합 예보.
+    기본은 내 위치다 — 좌표의 예보를 기상청에서 바로 받으므로 지난 시각(실측)은 없다. 못 받으면 첫 사용 지역으로 물러난다.
+    고르개의 등록 지역은 사용 중(IsActive)인 것만이다.
     조회·빈 결과·실패는 DataPage 가 갈라 준다 — 실패를 「예보가 없다」로 읽히게 하지 않는다.
 *@
 
@@ -15,7 +17,7 @@
 <CommSch OnSearch="@LoadForecastAsync" MobileSummary="@ConditionSummary">
     <Fields>
         <CommSchItem Label="지역">
-            <DxComboBox Data="@_locations"
+            <DxComboBox Data="@_picks"
                         TextFieldName="Name"
                         ValueFieldName="Id"
                         Value="@_selectedLocationId"
@@ -24,6 +26,19 @@
         </CommSchItem>
     </Fields>
 </CommSch>
+
+@if (MyOn)
+{
+    @if (_myBusy)
+    {
+        <PageNotice Tone="NoticeTone.Info" Text="내 위치를 확인하는 중입니다…" />
+    }
+    else if (!string.IsNullOrWhiteSpace(_myError))
+    {
+        @* 토스트가 아니라 화면에 둔다 — 읽고 무언가를 해야 하는 안내라서다. *@
+        <PageNotice Tone="NoticeTone.Warning" Text="@_myError" />
+    }
+}
 
 @* 기온은 선, 강수확률은 막대. 기온은 영하까지 내려가고 확률은 0~100 이라 축을 나눈다. *@
 @if (_timeline.Count > 0)

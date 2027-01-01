@@ -20,7 +20,8 @@ public static class WeatherEndpoints {
 
     // 내 위치 한 지점의 날씨. 등록 지역이 아니라 브라우저 위경도를 격자로 바꿔 답한다.
     // weekly=true 여야 주간 예보가 온다 — 기상청 왕복이 둘 늘어 알림 본문과 미리보기는 쓰지 않는다.
-    group.MapGet("/point", async (double? lat, double? lon, bool? weekly, PointWeatherService points, CancellationToken ct) => {
+    // hourly=true 면 시간대별 예보를 싣는다(시간대별 예보 화면의 내 위치). 왕복은 늘지 않고 응답만 커진다.
+    group.MapGet("/point", async (double? lat, double? lon, bool? weekly, bool? hourly, PointWeatherService points, CancellationToken ct) => {
       if (lat is not { } latitude || lon is not { } longitude) {
         return Results.BadRequest("위도(lat)와 경도(lon)가 필요합니다.");
       }
@@ -30,7 +31,7 @@ public static class WeatherEndpoints {
         return Results.BadRequest("국내 좌표가 아닙니다. 기상청 예보가 닿지 않는 지점입니다.");
       }
 
-      return Results.Ok(await points.GetAsync(latitude, longitude, weekly == true, ct));
+      return Results.Ok(await points.GetAsync(latitude, longitude, weekly == true, ct, hourly == true));
     })
     .WithName("GetPointWeather")
     .WithSummary("위경도 한 지점의 현재 날씨와 예보 (내 위치 날씨)");

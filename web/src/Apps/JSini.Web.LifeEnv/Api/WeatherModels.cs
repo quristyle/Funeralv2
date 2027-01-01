@@ -380,3 +380,15 @@ public sealed class HourlyTemp
 
 /// <summary>순서 변경 요청 한 건 (<c>locations/reorder</c> · <c>responses/reorder</c>).</summary>
 public sealed record ReorderItem(int Id, int SortOrder);
+
+/// <summary>한 지점의 예보(<c>GET /weather/point?hourly=true&amp;weekly=true</c>)에서 시간대별 예보 화면이 쓰는 칸만.</summary>
+public sealed class PointForecast
+{
+    /// <summary>가장 가까운 행정구역 이름. 못 찾으면 비어 있다.</summary>
+    public string? Place { get; set; }
+
+    public List<WeatherTimelinePoint> Hourly { get; set; } = [];
+
+    /// <summary>주간 예보. 칸 이름이 서버 MidTermForecastDto 와 같아 그대로 받는다.</summary>
+    public List<MidTermForecast> Weekly { get; set; } = [];
+}

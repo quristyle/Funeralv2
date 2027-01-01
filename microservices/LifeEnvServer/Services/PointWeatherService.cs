@@ -47,7 +47,7 @@ public class PointWeatherService
     /// 한 지점의 날씨. 기상청이 답하지 않아도 지역 이름과 격자는 채운다. weekly 가 참이면 주간 예보까지 채운다 — 기상청 왕복이 둘 늘어나므로 알림 본문은 거짓으로 둔다.
     /// </summary>
     public async Task<PointWeatherDto> GetAsync(
-        double lat, double lon, bool weekly = false, CancellationToken ct = default)
+        double lat, double lon, bool weekly = false, CancellationToken ct = default, bool hourly = false)
     {
         var (nx, ny) = GridConverter.ToGrid(lat, lon);
         var found = await ResolvePlaceAsync(lat, lon, ct);
@@ -85,6 +85,8 @@ public class PointWeatherService
 
         // 단기예보를 다시 받지 않는다. 주간 예보의 앞 이틀은 위에서 받은 응답에서 갈라 낸다.
         if (weekly) result.Weekly = await BuildWeeklyAsync(forecast, found, ct);
+
+        if (hourly && forecast != null) result.Hourly = BuildHourly(forecast, Kst.Now);
 
         result.Summary = BuildSummary(result);
         return result;
@@ -202,6 +204,55 @@ public class PointWeatherService
         }
 
         return days;
+    }
+
+    /// <summary>
+    /// 단기예보를 시간대별 줄로 편다. 등록 지역의 forecast/{id} 와 같은 모양이라 화면이 같은 표·차트를 그린다.
+    /// 지난 시각은 뺀다 — 등록 지역과 달리 실측 이력이 없어 지난 줄은 발표 때의 예측일 뿐이다.
+    /// </summary>
+    private static List<WeatherTimelineDto> BuildHourly(List<Dictionary<string, string>> forecast, DateTime nowKst)
+    {
+        var from = nowKst.ToString("yyyyMMddHH") + "00";
+        var rows = new List<WeatherTimelineDto>();
+
+        foreach (var r in forecast)
+        {
+            if (!r.TryGetValue("fcstDate", out var date) || !r.TryGetValue("fcstTime", out var time)) continue;
+            if (string.CompareOrdinal(date + time, from) < 0) continue;
+            if (Num(r, "TMP") is not { } temp) continue;
+
+            rows.Add(new WeatherTimelineDto(
+                date,
+                time,
+                temp,
+                r.TryGetValue("POP", out var pop) && int.TryParse(pop, out var p) ? p : null,
+                Amount(r, "PCP"),
+                r.TryGetValue("SKY", out var sky) ? sky : "1",
+                r.TryGetValue("PTY", out var pty) ? pty : "0",
+                Num(r, "WSD") ?? 0,
+                Num(r, "VEC") ?? 0,
+                r.TryGetValue("REH", out var reh) && int.TryParse(reh, out var h) ? h : null,
+                Num(r, "UUU"),
+                Num(r, "VVV"),
+                Amount(r, "SNO"),
+                true));
+        }
+
+        return rows;
+    }
+
+    private static double? Num(Dictionary<string, string> row, string category)
+        => row.TryGetValue(category, out var raw)
+           && double.TryParse(raw, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v)
+            ? v : null;
+
+    /// <summary>「강수없음」·「1mm 미만」·「30.0~50.0mm」 같은 글자 강수·적설량을 수로. 범위는 앞 값, 「미만」은 0 으로 본다.</summary>
+    private static double Amount(Dictionary<string, string> row, string category)
+    {
+        if (!row.TryGetValue(category, out var raw) || string.IsNullOrWhiteSpace(raw) || raw.Contains("없음") || raw.Contains("미만")) return 0;
+
+        var head = raw.Split('~')[0].Replace("mm", "").Replace("cm", "").Trim();
+        return double.TryParse(head, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
     }
 
     private static int Hour(Dictionary<string, string> row)
