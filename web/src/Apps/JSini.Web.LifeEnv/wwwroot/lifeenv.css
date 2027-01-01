@@ -1490,6 +1490,10 @@
   min-width: 0;
 }
 
+.md-wish-add__btn {
+  flex: 0 0 auto;
+}
+
 .md-wish-add__sub {
   display: flex;
   align-items: center;
