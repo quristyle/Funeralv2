@@ -100,23 +100,31 @@ public sealed class MandalartPageTests
         Assert.DoesNotContain("@oninput=", razor, StringComparison.Ordinal);
         Assert.Contains("class=\"md-wishlist\"", razor, StringComparison.Ordinal);
         Assert.Contains("class=\"md-cell__sizer\"", razor, StringComparison.Ordinal);
+        Assert.Contains("ToggleWishlistPanel", razor, StringComparison.Ordinal);
+        Assert.Contains("title=\"@(string.IsNullOrWhiteSpace(cellValue) ? null : cellValue)\"", razor, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Mandalart_스타일은_가로세로_중앙정렬과_빨간박스_강조_및_화면맞춤_규칙을_유지한다()
+    public void Mandalart_스타일은_가로세로_중앙정렬과_빨간박스_강조_및_저해상도_가독성_규칙을_유지한다()
     {
         var css = File.ReadAllText(Path.Combine(
             SolutionRoot(), "src", "Apps", "JSini.Web.LifeEnv", "wwwroot", "lifeenv.css"));
 
-        // 브라우저 가용 공간에 9x9 정사각형 보드 맞춤
+        // 브라우저 가용 공간 맞춤 + 저해상도 모니터 최소 가독 크기(43rem × 31rem) 보장
         Assert.Contains("container-type: size;", css, StringComparison.Ordinal);
-        Assert.Contains("width: min(100cqi, 100cqb);", css, StringComparison.Ordinal);
-        Assert.Contains("height: min(100cqi, 100cqb);", css, StringComparison.Ordinal);
+        Assert.Contains("container-name: md-page;", css, StringComparison.Ordinal);
+        Assert.Contains("width: max(43rem, min(100cqi, calc(max(31rem, 100cqb) * 1.45)));", css, StringComparison.Ordinal);
+        Assert.Contains("height: max(31rem, min(100cqb, 100cqi));", css, StringComparison.Ordinal);
 
-        // 가로·세로 정중앙 정렬
+        // 가로·세로 정중앙 정렬 + 좁은 칸에서 글자 세로 세워짐·스크롤바 폭 잠식 방지
         Assert.Contains(".md-cell__center", css, StringComparison.Ordinal);
+        Assert.Contains("grid-template-columns: minmax(0, 1fr);", css, StringComparison.Ordinal);
+        Assert.Contains("grid-template-rows: minmax(0, 1fr);", css, StringComparison.Ordinal);
         Assert.Contains("place-items: center;", css, StringComparison.Ordinal);
+        Assert.Contains("align-items: safe center;", css, StringComparison.Ordinal);
         Assert.Contains("text-align: center;", css, StringComparison.Ordinal);
+        Assert.Contains("overflow-wrap: break-word;", css, StringComparison.Ordinal);
+        Assert.Contains("scrollbar-width: none;", css, StringComparison.Ordinal);
 
         // 빨간 박스 굵고 큰 글씨
         Assert.Contains(".md-cell--core .md-cell__center", css, StringComparison.Ordinal);
@@ -124,9 +132,12 @@ public sealed class MandalartPageTests
         Assert.Contains(".md-cell--sub-center .md-cell__center", css, StringComparison.Ordinal);
         Assert.Contains("font-weight: 800;", css, StringComparison.Ordinal);
 
-        // 오른쪽 위시리스트 2단 배치
+        // 오른쪽 위시리스트 2단 배치 + 좁은 화면(컨테이너 쿼리) · 낮은 해상도 대응
         Assert.Contains(".md-workspace", css, StringComparison.Ordinal);
+        Assert.Contains(".md-workspace--board-only", css, StringComparison.Ordinal);
         Assert.Contains(".md-wishlist", css, StringComparison.Ordinal);
+        Assert.Contains("@container md-page (max-width: 980px)", css, StringComparison.Ordinal);
+        Assert.Contains("@media (max-height: 760px)", css, StringComparison.Ordinal);
     }
 
     private static string SolutionRoot()

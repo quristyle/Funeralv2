@@ -64,6 +64,14 @@
                 </button>
             </div>
 
+            <button type="button"
+                    class="md-panel-toggle @(_wishlistOpen ? "md-panel-toggle--active" : "")"
+                    aria-pressed="@_wishlistOpen"
+                    title="@(_wishlistOpen ? "위시리스트 패널 접기 (보드를 더 넓게 보기)" : "위시리스트 패널 펼치기")"
+                    @onclick="ToggleWishlistPanel">
+                위시리스트@(_wishes.Count > 0 ? $" ({_wishes.Count})" : "")
+            </button>
+
             @if (CanCreate)
             {
                 <DxButton Text="새 보드"
@@ -91,7 +99,7 @@
         </div>
     </div>
 
-    <div class="md-workspace">
+    <div class="md-workspace @(_wishlistOpen ? "" : "md-workspace--board-only")">
         <div class="md-board-area">
             @if (!_focusMode)
             {
@@ -145,6 +153,7 @@
                                                                   maxlength="200"
                                                                   readonly="@(!CanEdit)"
                                                                   placeholder="@placeholder"
+                                                                  title="@(string.IsNullOrWhiteSpace(cellValue) ? null : cellValue)"
                                                                   aria-label="@GetCellAriaLabel(blockRow, blockCol, cellRow, cellCol)"
                                                                   value="@cellValue"
                                                                   @onchange="@(e => OnCellChanged(blockRow, blockCol, cellRow, cellCol, e.Value?.ToString()))"
@@ -235,6 +244,7 @@
                                                               maxlength="200"
                                                               readonly="@(!CanEdit)"
                                                               placeholder="@placeholder"
+                                                              title="@(string.IsNullOrWhiteSpace(cellValue) ? null : cellValue)"
                                                               aria-label="@GetCellAriaLabel(_focusBlockRow, _focusBlockCol, cellRow, cellCol)"
                                                               value="@cellValue"
                                                               @onchange="@(e => OnCellChanged(_focusBlockRow, _focusBlockCol, cellRow, cellCol, e.Value?.ToString()))"
@@ -259,6 +269,8 @@
             }
         </div>
 
+        @if (_wishlistOpen)
+        {
         <aside class="md-wishlist" aria-label="선택 항목 위시리스트">
             @{
                 var selectedSlot = SelectedSlotDisplay;
@@ -471,6 +483,7 @@
                 }
             </div>
         </aside>
+        }
     </div>
 </div>
 

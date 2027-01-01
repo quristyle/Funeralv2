@@ -777,9 +777,12 @@
   gap: 0.45rem;
   height: 100%;
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 0.2rem;
   box-sizing: border-box;
+  container-type: inline-size;
+  container-name: md-page;
 }
 
 .md-toolbar {
@@ -804,11 +807,11 @@
 }
 
 .md-board-picker {
-  width: 11.5rem;
+  width: clamp(8.5rem, 14cqi, 11.5rem);
 }
 
 .md-title-field {
-  width: 12rem;
+  width: clamp(8.5rem, 14cqi, 12rem);
 }
 
 .md-badge {
@@ -865,14 +868,42 @@
   color: var(--jsini-accent-text, #fff);
 }
 
+.md-panel-toggle {
+  padding: 0.28rem 0.58rem;
+  border: 1px solid var(--jsini-border);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--jsini-text-muted);
+  font: inherit;
+  font-size: var(--jsini-fs-xs);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.md-panel-toggle:hover {
+  border-color: var(--jsini-accent);
+  color: var(--jsini-accent);
+}
+
+.md-panel-toggle--active {
+  border-color: color-mix(in srgb, var(--jsini-accent) 55%, var(--jsini-border));
+  background: color-mix(in srgb, var(--jsini-accent) 12%, transparent);
+  color: var(--jsini-accent);
+}
+
 /* 좌측 보드 + 우측 위시리스트 2단 작업 영역 */
 .md-workspace {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(18.5rem, 25vw, 24rem);
-  gap: 0.6rem;
+  grid-template-columns: minmax(0, 1fr) clamp(16.5rem, 23cqi, 23rem);
+  gap: 0.55rem;
   overflow: hidden;
+}
+
+.md-workspace--board-only {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .md-board-area {
@@ -884,7 +915,9 @@
   overflow: hidden;
 }
 
-/* container-type: size 로 가용 가로·세로 중 작은 쪽에 정사각형 9x9 보드를 딱 맞춘다. */
+/* container-type: size 로 가용 가로·세로 안에 9x9 보드를 맞추되,
+   작은/저해상도 모니터에서 칸이 지나치게 찌그러지면 안전 최소 크기(43rem × 31rem)를 지키고
+   safe center + 스크롤로 가려짐 없이 전체를 읽고 편집할 수 있게 한다. */
 .md-board-stage {
   flex: 1 1 auto;
   min-width: 0;
@@ -894,16 +927,20 @@
   container-type: size;
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
-  overflow: hidden;
+  justify-content: safe center;
+  overflow: auto;
 }
 
 .md-board {
+  flex: 0 0 auto;
+  container-type: size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  width: min(100cqi, 100cqb);
-  height: min(100cqi, 100cqb);
+  width: max(43rem, min(100cqi, calc(max(31rem, 100cqb) * 1.45)));
+  height: max(31rem, min(100cqb, 100cqi));
   border: 2.5px solid var(--md-block-line);
   border-radius: 0.35rem;
   background: var(--md-block-line);
@@ -966,7 +1003,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.16rem;
+  padding: 0.1rem;
   background: var(--jsini-surface, #fff);
   min-width: 0;
   min-height: 0;
@@ -975,15 +1012,17 @@
 }
 
 /* label 이 칸 전체를 감싸 어디를 눌러도 textarea 에 초점이 들어가고,
-   내부 .md-cell__center 를 가로·세로 정중앙에 세운다. */
+   내부 .md-cell__center 를 가로·세로 정중앙에 세운다.
+   safe center 를 함께 써서 아주 긴 문장이 들어갔을 때 윗줄이 잘리지 않게 한다. */
 .md-cell__frame {
   display: flex;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
   width: 100%;
   height: 100%;
   margin: 0;
-  padding: 0.12rem;
+  padding: 0.08rem 0.1rem;
   border: 1.5px solid transparent;
   border-radius: 0.18rem;
   overflow: hidden;
@@ -993,17 +1032,20 @@
 }
 
 /* 투명 미러(.md-cell__sizer)와 textarea(.md-input)를 같은 격자 1칸에 겹쳐
-   글자 줄 수만큼 높이를 맞추므로 1줄이든 여러 줄이든 늘 가로·세로 정중앙에 놓인다. */
+   글자 줄 수만큼 높이를 맞추므로 1줄이든 여러 줄이든 늘 가로·세로 정중앙에 놓인다.
+   명시적 minmax(0, 1fr) 트랙으로 좁은 화면에서도 글자가 1글자 폭으로 세워지지 않게 한다. */
 .md-cell__center {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   place-items: center;
   width: 100%;
   max-height: 100%;
   min-width: 0;
   min-height: 0;
-  font-size: clamp(0.66rem, 1.55cqmin, var(--jsini-fs-sm));
+  font-size: clamp(0.6875rem, min(1.6cqi, 2.25cqb), var(--jsini-fs-sm));
   font-weight: 500;
-  line-height: 1.25;
+  line-height: 1.22;
 }
 
 .md-cell__sizer,
@@ -1012,7 +1054,7 @@
   width: 100%;
   min-width: 0;
   margin: 0;
-  padding: 0.06rem 0.1rem;
+  padding: 0.04rem 0.08rem;
   border: 0;
   font-family: inherit;
   font-size: inherit;
@@ -1021,7 +1063,7 @@
   text-align: center;
   white-space: pre-wrap;
   word-break: keep-all;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   box-sizing: border-box;
 }
 
@@ -1032,22 +1074,30 @@
   overflow: hidden;
 }
 
+/* Windows 기본 스크롤바(15~17px)가 작은 칸의 가로 폭을 깎아 글자가 세로로 세워지는 문제를 막기 위해
+   스크롤 막대를 숨기고 휠·키보드 스크롤은 유지한다. */
 .md-input {
   height: 100%;
   max-height: 100%;
-  min-height: 1.25em;
+  min-height: 1.22em;
   outline: none;
   resize: none;
   background: transparent;
   color: var(--jsini-text);
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: none;
+}
+
+.md-input::-webkit-scrollbar {
+  display: none;
 }
 
 @supports (field-sizing: content) {
   .md-input {
     height: auto;
     min-height: 100%;
+    max-height: 100%;
     field-sizing: content;
   }
 }
@@ -1069,7 +1119,7 @@
 
 .md-cell--core .md-cell__center {
   font-weight: 900;
-  font-size: clamp(1.12rem, 3.05cqmin, var(--jsini-fs-3xl));
+  font-size: clamp(1rem, min(2.75cqi, 3.85cqb), var(--jsini-fs-3xl));
   line-height: 1.1;
 }
 
@@ -1085,7 +1135,7 @@
 
 .md-cell--sub-center .md-cell__center {
   font-weight: 800;
-  font-size: clamp(0.95rem, 2.45cqmin, var(--jsini-fs-2xl));
+  font-size: clamp(0.875rem, min(2.25cqi, 3.15cqb), var(--jsini-fs-2xl));
   line-height: 1.15;
 }
 
@@ -1096,7 +1146,7 @@
 
 .md-cell--sub-mirror .md-cell__center {
   font-weight: 700;
-  font-size: clamp(0.74rem, 1.75cqmin, var(--jsini-fs-md));
+  font-size: clamp(0.75rem, min(1.8cqi, 2.5cqb), var(--jsini-fs-md));
 }
 
 .md-cell--linked {
@@ -1139,18 +1189,18 @@
 /* 위시리스트 연결 개수 배지 */
 .md-cell__wish-badge {
   position: absolute;
-  right: 3px;
-  bottom: 3px;
+  right: 2px;
+  bottom: 2px;
   z-index: 3;
-  min-width: 1.1rem;
-  height: 1.1rem;
-  padding: 0 0.25rem;
+  min-width: 0.95rem;
+  height: 0.95rem;
+  padding: 0 0.2rem;
   border-radius: 999px;
   background: var(--jsini-accent);
   color: var(--jsini-accent-text, #fff);
-  font-size: 0.65rem;
+  font-size: 0.6rem;
   font-weight: 700;
-  line-height: 1.1rem;
+  line-height: 0.95rem;
   text-align: center;
   pointer-events: none;
   box-sizing: border-box;
@@ -1699,6 +1749,92 @@
   line-height: 1.6;
 }
 
+@container md-page (max-width: 1120px) {
+  .md-saved-at {
+    display: none;
+  }
+}
+
+/* 사이드바가 열려 있거나 해상도가 낮은 모니터(예: 1280×720, 1280×1024)에서
+   실제 작업 폭이 980px 이하로 좁아지면 위시리스트를 아래로 내려 9x9 보드 폭을 최대로 확보한다. */
+@container md-page (max-width: 980px) {
+  .md-workspace {
+    flex: 0 0 auto;
+    grid-template-columns: 1fr;
+    overflow: visible;
+  }
+
+  .md-board-area {
+    height: auto;
+    overflow: visible;
+  }
+
+  .md-board-stage {
+    container-type: inline-size;
+    height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-items: flex-start;
+    justify-content: safe center;
+  }
+
+  .md-board {
+    width: max(43rem, min(100cqi, calc(max(31rem, 76vh) * 1.45)));
+    height: max(31rem, min(100cqi, 76vh));
+  }
+
+  .md-focus-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .md-minimap__grid {
+    max-width: 18rem;
+    margin: 0 auto;
+  }
+
+  .md-focus-stage {
+    container-type: inline-size;
+    height: auto;
+  }
+
+  .md-block--focus {
+    width: min(100cqi, 32rem);
+    height: min(100cqi, 32rem);
+  }
+
+  .md-wishlist {
+    height: auto;
+    max-height: 30rem;
+  }
+}
+
+/* 세로 해상도가 낮은 노트북·모니터(720p·768p·125%~150% 배율)에서 상단 도구줄과 패널 여백을 줄여 보드 높이를 키운다. */
+@media (max-height: 760px) {
+  .md-page {
+    gap: 0.3rem;
+    padding: 0.12rem;
+  }
+
+  .md-toolbar {
+    padding: 0.25rem 0.45rem;
+    gap: 0.25rem 0.45rem;
+  }
+
+  .md-wishlist__header {
+    padding: 0.45rem 0.6rem 0.4rem;
+    gap: 0.3rem;
+  }
+
+  .md-wish-add {
+    padding: 0.4rem 0.6rem;
+  }
+
+  .md-wish-filters {
+    padding: 0.3rem 0.6rem;
+  }
+}
+
 @media (max-width: 1080px) {
   .md-page {
     height: auto;
@@ -1707,22 +1843,28 @@
   }
 
   .md-workspace {
+    flex: 0 0 auto;
     grid-template-columns: 1fr;
     overflow: visible;
   }
 
   .md-board-area {
     height: auto;
+    overflow: visible;
   }
 
   .md-board-stage {
     container-type: inline-size;
     height: auto;
+    overflow-x: auto;
+    overflow-y: hidden;
+    align-items: flex-start;
+    justify-content: safe center;
   }
 
   .md-board {
-    width: min(100cqi, 82vh);
-    height: min(100cqi, 82vh);
+    width: max(43rem, min(100cqi, calc(max(31rem, 76vh) * 1.45)));
+    height: max(31rem, min(100cqi, 76vh));
   }
 
   .md-focus-layout {

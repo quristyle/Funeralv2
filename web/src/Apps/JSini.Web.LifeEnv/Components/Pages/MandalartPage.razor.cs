@@ -49,6 +49,7 @@ public partial class MandalartPage
     private bool _dirty;
     private bool _saving;
     private bool _focusMode;
+    private bool _wishlistOpen = true;
     private int _focusBlockRow = 1;
     private int _focusBlockCol = 1;
 
@@ -650,6 +651,11 @@ public partial class MandalartPage
         {
             _wishBusy = false;
         }
+    }
+
+    private void ToggleWishlistPanel()
+    {
+        _wishlistOpen = !_wishlistOpen;
     }
 
     private void SetFocusMode(bool focus)
