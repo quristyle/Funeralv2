@@ -4,7 +4,8 @@
 
 @*
     기상 현황판(DB 메뉴 /life/weather/dashboard). 전 지역 실황 카드 · 고른 지역의 실황·오늘의 예보·주간 예보·추이 차트.
-    내 위치는 브라우저 좌표로 그 지점을 받는다. 위치는 단추만 다시 묻고 서버에 저장하지 않는다(알림 설정의 몫). 추이는 등록 지역에만 있다.
+    기본은 내 위치다 — 브라우저 좌표로 그 지점을 받고 서버에 저장하지 않는다(알림 설정의 몫). 못 받으면 첫 사용 지역으로 물러난다.
+    고르개의 등록 지역은 사용 중(IsActive)인 것만이다. 추이는 등록 지역에만 있다.
 *@
 
 @inherits DataPage
@@ -16,7 +17,7 @@
     <div class="jsini-split">
         <div class="jsini-inline">
             <span class="le-pick__label">지역 선택:</span>
-            @* 맨 앞 줄이 내 위치다. 기본값은 등록 지역의 첫 줄이어야 한다 — 내 위치가 기본이면 열자마자 위치 물음창이 뜬다. *@
+            @* 맨 앞 줄이 내 위치이고 기본값이다. 뒤는 사용 중인 등록 지역만 선다. *@
             <DxComboBox Data="@_picks"
                         TextFieldName="Name"
                         ValueFieldName="Id"

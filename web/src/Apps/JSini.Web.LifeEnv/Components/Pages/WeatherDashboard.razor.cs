@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
 using DevExpress.Blazor;
+using JSini.Web.Components.Layout;
 using JSini.Web.Components.Settings;
 using JSini.Web.Http;
 using JSini.Web.LifeEnv.Api;
@@ -22,7 +23,9 @@ public partial class WeatherDashboard
 
     private List<WeatherInfo> _weatherList = [];
     private List<WeatherLocation> _locations = [];
-    private int _selectedLocationId;
+
+    /// <summary>처음 열 때는 내 위치를 본다. 위치를 못 받으면 첫 사용 지역으로 물러난다(StartMyLocationAsync).</summary>
+    private int _selectedLocationId = MyLocationId;
 
     private WeatherInfo? _current;
     private List<MidTermForecast> _midTerm = [];
@@ -47,8 +50,7 @@ public partial class WeatherDashboard
     private bool MyOn => _selectedLocationId == MyLocationId;
 
     /// <summary>
-    /// 고르개에 얹는 목록 — 내 위치가 맨 앞, 뒤가 등록 지역. _locations 는 등록 지역만이라 기본 선택이 그것을 본다.
-    /// 섞어 두면 화면이 열리자마자 위치 물음창이 뜬다.
+    /// 고르개에 얹는 목록 — 내 위치가 맨 앞, 뒤가 사용 중인 등록 지역. _locations 는 등록 지역만이라 물러날 자리가 그것을 본다.
     /// </summary>
     private List<WeatherLocation> _picks = [MyPick];
 
@@ -61,6 +63,9 @@ public partial class WeatherDashboard
     /// <summary>마지막으로 잰 좌표. 「새로고침」이 위치를 다시 묻지 않고 쓴다.</summary>
     private double _myLat;
     private double _myLon;
+
+    /// <summary>좌표를 한 번이라도 잡았나. 못 잡은 채 지점 날씨를 부르면 0,0 이라 서버가 400 을 준다.</summary>
+    private bool HasMyCoords => _myLat != 0 || _myLon != 0;
 
     /// <summary>위치를 묻는 중인가. 브라우저가 10초까지 붙들 수 있다.</summary>
     private bool _myBusy;
@@ -102,8 +107,8 @@ public partial class WeatherDashboard
                     StateHasChanged();
                 }
 
-                // 위치를 이미 허용한 브라우저만 물음창 없이 한 번 잰다. 허용한 적이 없으면 재지 않고 물러난다.
-                await TryQuietLocationAsync();
+                // 기본이 내 위치라 첫 그림 뒤에 곧바로 위치를 잡는다.
+                await StartMyLocationAsync();
             }
 
             // **아래 마크업과 같은 조건이어야 한다.** 칸이 없는데 지켜보라고
@@ -147,27 +152,34 @@ public partial class WeatherDashboard
         await Task.WhenAll(weather, locations);
 
         _weatherList = [.. weather.Result];
-        _locations = [.. locations.Result];
 
-        // 고르개에는 내 위치가 한 줄 더 선다. 기본값은 등록 지역의 첫 줄이다 — 내 위치를 기본으로 두면 열자마자 위치 물음창이 뜬다.
+        // 관리 화면용 목록이라 꺼 둔 지역도 온다. 현황판은 사용 중인 지역만 고르게 한다.
+        _locations = [.. locations.Result.Where(l => l.IsActive)];
+
         _picks = [MyPick, .. _locations];
 
-        if (_selectedLocationId == 0 && _locations.Count > 0)
+        // 보던 지역이 꺼졌으면 내 위치로 돌아간다.
+        if (_selectedLocationId > 0 && _locations.All(l => l.Id != _selectedLocationId))
         {
-            _selectedLocationId = _locations[0].Id;
+            _selectedLocationId = MyLocationId;
         }
 
-        // 내 위치를 보는 중의 새로고침은 위치를 다시 묻지 않고 잰 좌표로 날씨만 받는다. 물음창은 사람이 고르거나 단추를 누를 때만 뜬다.
+        // 내 위치를 보는 중의 새로고침은 위치를 다시 묻지 않고 잰 좌표로 날씨만 받는다.
+        // 아직 좌표가 없으면 첫 그림 뒤의 StartMyLocationAsync 가 잡는다.
         if (MyOn)
         {
-            await FetchPointAsync(quiet: false);
+            if (HasMyCoords)
+            {
+                await FetchPointAsync(quiet: false);
+            }
         }
         else
         {
             await LoadSelectedAsync();
         }
 
-        return _weatherList.Count;
+        // 내 위치를 보고 있으면 등록 지역 실황이 없어도 빈 화면이 아니다.
+        return _weatherList.Count + (MyOn ? 1 : 0);
     }, "등록된 관측 지역의 실황이 아직 없습니다.", "실황을 읽지 못했습니다");
 
     private async Task OnLocationSelected(int id)
@@ -331,32 +343,43 @@ public partial class WeatherDashboard
     private string WeekHint => _point?.Region1 is { Length: > 0 } sido ? $"{sido} 기준" : string.Empty;
 
     /// <summary>
-    /// 물음창 없이 위치를 한 번 재어 내 위치 카드를 미리 올린다. 고른 지역은 바꾸지 않는다 — 사람이 안 했는데 바뀌면 고장으로 읽힌다.
-    /// 허용한 적이 없으면 QuietAsync 가 재지 않고 물러나므로 이 길로 물음창은 뜨지 않는다.
+    /// 화면을 열 때 내 위치를 잡는다. 허용해 둔 브라우저는 물음창 없이 재고, 아니면 한 번 묻는다.
+    /// 끝내 못 받으면 첫 사용 지역으로 물러나고 까닭은 토스트로 알린다 — 사용 지역이 없으면 내 위치에 남아 까닭을 붙박는다.
     /// </summary>
-    private async Task TryQuietLocationAsync()
+    private async Task StartMyLocationAsync()
     {
-        if (_point is not null)
+        if (!MyOn || _point is not null)
         {
             return;
         }
 
-        var geo = await Geo.QuietAsync();
+        var quiet = await Geo.QuietAsync();
 
-        if (!geo.Ok)
+        if (quiet.Ok)
         {
-            return;
-        }
+            _myLat = quiet.Latitude;
+            _myLon = quiet.Longitude;
 
-        _myLat = geo.Latitude;
-        _myLon = geo.Longitude;
-
-        await FetchPointAsync(quiet: true);
-
-        if (_point is not null)
-        {
+            await FetchPointAsync(quiet: false);
             StateHasChanged();
+            return;
         }
+
+        await UseMyLocationAsync();
+
+        // 기다리는 동안 사람이 다른 지역을 골랐으면 그대로 둔다.
+        if (MyOn && _point is null && _locations.Count > 0)
+        {
+            var why = _myError ?? "내 위치를 받지 못했습니다.";
+
+            _myError = null;
+            _selectedLocationId = _locations[0].Id;
+            await LoadSelectedAsync();
+
+            Say($"{why} {_locations[0].Name} 지역을 보여 줍니다.", NoticeTone.Warning);
+        }
+
+        StateHasChanged();
     }
 
     /// <summary>
