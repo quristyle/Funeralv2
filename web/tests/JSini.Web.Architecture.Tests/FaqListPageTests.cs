@@ -67,6 +67,15 @@ public sealed class FaqListPageTests
         Assert.Contains(".fn-faq-answer", css, StringComparison.Ordinal);
         Assert.Contains(".fn-faq-empty", css, StringComparison.Ordinal);
 
+        // F.A.Q 화면은 고정 최대 너비로 좁히지 않고 가용 화면 너비를 모두 활용한다.
+        var pageRuleStart = css.IndexOf(".fn-faq-page {", StringComparison.Ordinal);
+        Assert.True(pageRuleStart >= 0, ".fn-faq-page 규칙이 있어야 합니다.");
+        var pageRuleEnd = css.IndexOf('}', pageRuleStart);
+        Assert.True(pageRuleEnd > pageRuleStart);
+        var pageRule = css[pageRuleStart..pageRuleEnd];
+        Assert.Contains("width: 100%", pageRule, StringComparison.Ordinal);
+        Assert.DoesNotContain("max-width:", pageRule, StringComparison.Ordinal);
+
         // 자료실(ArchiveListPage) 설명 본문이 사용하는 클래스는 유지한다.
         Assert.Contains(".fn-faq__a", css, StringComparison.Ordinal);
     }

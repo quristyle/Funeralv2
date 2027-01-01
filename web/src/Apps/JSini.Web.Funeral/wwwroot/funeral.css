@@ -787,8 +787,9 @@ a.fn-other-device-card__name:focus-visible {
 /* ── F.A.Q 화면 ─────────────────────────────────────────── */
 
 .fn-faq-page {
-  max-width: 1080px;
-  margin: 0 auto;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 0.25rem 0 2.5rem;
   display: flex;
   flex-direction: column;
@@ -880,6 +881,7 @@ a.fn-other-device-card__name:focus-visible {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
 }
 
 .fn-faq-search__icon {
@@ -893,6 +895,8 @@ a.fn-other-device-card__name:focus-visible {
 
 .fn-faq-search__input {
   width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .fn-faq-search__input .dxbl-text-edit-input {
