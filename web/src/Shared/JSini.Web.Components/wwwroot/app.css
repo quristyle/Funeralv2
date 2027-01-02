@@ -2381,9 +2381,10 @@ button.jsini-crumbs__item:hover { opacity: 1; }
 /* 표의 최대 높이. 없으면 자기 내용만큼 늘어나 아래 띠가 화면 밖으로 나간다. 묶어 두면 DevExpress 가 표 안쪽에서 굴려 칸 머리와 페이저 줄은 제자리에 남는다. 화면마다 위쪽 요소가 달라 화면에서 이 변수만 덮는다. */
   --commgrd-max-height: 58vh;
 
-/* 자료 줄의 기본 높이. 모든 공통 그리드가 이 값을 따른다. 화면마다 다르게 하려면
-   CommGrd 의 RowHeight="56px" 를 주거나 화면 CSS 에서 이 변수(또는 줄 td 의 height)를 덮는다. */
-  --commgrd-row-height: 3rem;
+/* 자료 줄의 기본 높이. 모든 공통 그리드가 이 값을 따른다. 관리(⋮) 단추가 든 줄이 이미 52px 이라
+   그보다 커야 관리 화면에서도 달라진다. 화면마다 다르게 하려면
+   CommGrd 의 RowHeight="64px" 를 주거나 화면 CSS 에서 이 변수(또는 줄 td 의 height)를 덮는다. */
+  --commgrd-row-height: 3.5rem;
 }
 
 /* 자료 줄 높이. 표의 칸(td)에 주는 높이는 최소 높이처럼 굴어 내용이 크면 줄이 그만큼 자란다.
