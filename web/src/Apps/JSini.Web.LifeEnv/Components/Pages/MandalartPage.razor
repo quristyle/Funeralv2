@@ -77,11 +77,13 @@
             <div class="md-view-switch" role="group" aria-label="보기 방식">
                 <button type="button"
                         class="md-view-btn @(!_focusMode ? "md-view-btn--active" : "")"
+                        aria-pressed="@(!_focusMode)"
                         @onclick="@(() => SetFocusMode(false))">
                     전체 9×9
                 </button>
                 <button type="button"
                         class="md-view-btn @(_focusMode ? "md-view-btn--active" : "")"
+                        aria-pressed="@_focusMode"
                         @onclick="@(() => SetFocusMode(true))">
                     블록 확대
                 </button>

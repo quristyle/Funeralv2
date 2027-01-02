@@ -1380,9 +1380,15 @@
   border-left: 1px solid var(--jsini-border);
 }
 
+.md-view-btn:not(.md-view-btn--active):hover {
+  background: var(--jsini-surface-muted);
+  color: var(--jsini-text);
+}
+
+/* 강조 바탕 위 글자는 흰색이다 — --jsini-accent-text 는 강조색을 글자로 쓸 때의 색이라 바탕과 붙는다. */
 .md-view-btn--active {
   background: var(--jsini-accent);
-  color: var(--jsini-accent-text, #fff);
+  color: #fff;
 }
 
 .md-panel-toggle {
@@ -1714,7 +1720,7 @@
   padding: 0 0.2rem;
   border-radius: 999px;
   background: var(--jsini-accent);
-  color: var(--jsini-accent-text, #fff);
+  color: #fff;
   font-size: 0.6rem;
   font-weight: 700;
   line-height: 0.95rem;
@@ -1925,9 +1931,14 @@
   border-left: 1px solid var(--jsini-border);
 }
 
+.md-wish-scope__btn:not(.is-active):hover {
+  background: var(--jsini-surface-muted);
+  color: var(--jsini-text);
+}
+
 .md-wish-scope__btn.is-active {
   background: var(--jsini-accent);
-  color: var(--jsini-accent-text, #fff);
+  color: #fff;
 }
 
 .md-wish-target {
