@@ -504,17 +504,22 @@ a { color: var(--tb-primary); }
 }
 
 /* 공통 표(CommGrd·CommTree)만 칸 사이에 옅은 세로선을 되살린다. 판 안의 표는 --dxbl-grid-border-width 가 0 이라 변수로는 안 살아나서 폭까지 적는다. */
+/* 칸별 검색 줄은 thead 안의 td 라 th·tbody 규칙 어느 쪽에도 안 걸린다 — 따로 적지 않으면 그 줄만 세로선이 없다. */
 .commgrd .dxbl-grid-table > thead > tr > th + th,
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row > td + td,
 .commgrd .dxbl-grid-table > tbody > tr > td + td,
 .commtree .dxbl-grid-table > thead > tr > th + th,
+.commtree .dxbl-grid-table > thead > tr.dxbl-grid-filter-row > td + td,
 .commtree .dxbl-grid-table > tbody > tr > td + td {
   border-left: 1px solid var(--tb-border-soft);
 }
 
 /* 왼쪽에 붙박은 칸 바로 뒤에서는 DevExpress 가 다음 칸의 왼쪽 선을 0 으로 지우고(자릿수가 위 규칙보다 높다) 붙박은 칸의 오른쪽 선으로 대신 긋는데, 그 폭이 판 안에서 0px 라 선이 통째로 사라진다. 붙박은 칸 쪽에 그어야 굴려도 경계에 붙어 다닌다. */
 .commgrd .dxbl-grid-table > thead > tr > th.dxbl-grid-last-fixed-left-cell,
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row > td.dxbl-grid-last-fixed-left-cell,
 .commgrd .dxbl-grid-table > tbody > tr > td.dxbl-grid-last-fixed-left-cell,
 .commtree .dxbl-grid-table > thead > tr > th.dxbl-grid-last-fixed-left-cell,
+.commtree .dxbl-grid-table > thead > tr.dxbl-grid-filter-row > td.dxbl-grid-last-fixed-left-cell,
 .commtree .dxbl-grid-table > tbody > tr > td.dxbl-grid-last-fixed-left-cell {
   border-right: 1px solid var(--tb-border-soft);
 }

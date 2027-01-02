@@ -2396,6 +2396,45 @@ button.jsini-crumbs__item:hover { opacity: 1; }
   height: var(--commgrd-row-height);
 }
 
+/* 칸별 검색 줄도 자료 줄과 같은 높이로 선다. thead 안이라 위 규칙에는 안 걸린다. */
+.commgrd :where(.dxbl-grid-table > thead > tr.dxbl-grid-filter-row > td) {
+  height: var(--commgrd-row-height);
+}
+
+/* 칸별 검색 줄의 숫자 올림·내림 단추. DevExpress 기본은 28px 폭에 굵은 면 그림이라 칸보다 단추가 먼저 보인다.
+   폭을 줄이고 그림은 공통 꺾쇠(.jsini-icon-chevron-down)와 같은 1.2 획으로 다시 그린다. */
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-btn:is(.dxbl-spin-btn-inc, .dxbl-spin-btn-dec) {
+  width: 1rem;
+  min-width: 0;
+  padding: 0;
+  opacity: 0.7;
+}
+
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-btn:is(.dxbl-spin-btn-inc, .dxbl-spin-btn-dec):hover {
+  opacity: 1;
+}
+
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-btn:is(.dxbl-spin-btn-inc, .dxbl-spin-btn-dec) > .dxbl-image {
+  width: 0.625rem;
+  height: 0.625rem;
+  margin: 0;
+  background-color: currentColor;
+  -webkit-mask: var(--commgrd-spin-glyph) no-repeat center / contain;
+  mask: var(--commgrd-spin-glyph) no-repeat center / contain;
+}
+
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-btn:is(.dxbl-spin-btn-inc, .dxbl-spin-btn-dec) > .dxbl-image > use {
+  display: none;
+}
+
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-spin-btn-inc {
+  --commgrd-spin-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10l4-4 4 4'/%3E%3C/svg%3E");
+}
+
+.commgrd .dxbl-grid-table > thead > tr.dxbl-grid-filter-row .dxbl-spin-btns > .dxbl-spin-btn-dec {
+  --commgrd-spin-glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+}
+
 /* 휴대폰 카드 모드에서는 칸 하나가 카드 안의 한 줄이라 줄 높이를 걸지 않는다. */
 @media (max-width: 767px) {
   .commgrd.commgrd--cards {
