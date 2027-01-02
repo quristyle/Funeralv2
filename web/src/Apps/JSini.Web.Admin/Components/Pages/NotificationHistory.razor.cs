@@ -525,9 +525,12 @@ public partial class NotificationHistory : IAsyncDisposable
     }
 
     /// <summary>체크한 것을 한꺼번에 알림함에서 치운다. 묻고 나서 한다 — 체크해 둔 수십 건은 되짚을 길이 없다.</summary>
-    private async Task DeleteSelectedAsync()
+    private Task DeleteSelectedAsync() => DeletePickedAsync(_selectedItems);
+
+    /// <summary>표 아래 띠의 선택 삭제가 체크한 줄을 넘겨 부른다.</summary>
+    private async Task DeletePickedAsync(IReadOnlyList<NotificationDto> picked)
     {
-        var targets = _selectedItems.ToList();
+        var targets = picked.ToList();
         if (targets.Count == 0) return;
 
         var ok = await _confirm!.AskAsync(

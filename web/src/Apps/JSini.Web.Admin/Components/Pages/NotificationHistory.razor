@@ -59,7 +59,7 @@
     @* ── 목록을 그리는 길이 둘이다 ── 데스크톱은 표, 휴대폰은 카드 목록이다. 표는 360px 에서 가로로 굴려야 내용이 보여서, 휴대폰에서는 한 건을 한 장에 세로로 편다. 할 수 있는 일은 줄지 않는다. *@
     @if (_isPhone)
     {
-        @* 일괄 동작 띠 — 표의 Toolbar 와 같은 자리에 같은 것을 둔다. 「전체」는 지금 깔린 것만 고른다 — 아직 안 보이는 것을 잡으면 일괄삭제가 눈으로 확인한 것보다 많이 지운다. *@
+        @* 일괄 동작 띠 — 표 아래 띠의 읽음·삭제 아이콘과 같은 일을 한다. 「전체」는 지금 깔린 것만 고른다 — 아직 안 보이는 것을 잡으면 일괄삭제가 눈으로 확인한 것보다 많이 지운다. *@
         <div class="ad-notecards__bar">
             <DxCheckBox Checked="@AllPicked" CheckedChanged="@((bool on) => PickAll(on))"
                         Enabled="@(PhoneShown.Count > 0)">
@@ -203,6 +203,7 @@
              SelectedItems="@_selectedItems"
              SelectedItemsChanged="@((IReadOnlyList<NotificationDto> items) => _selectedItems = items)"
              OnRowDoubleClick="@ShowDetailAsync"
+             OnDeleteSelected="@DeletePickedAsync"
              Reload="@ReloadAsync">
         <RowActions Context="n">
             @if (OpenUrl(n.Url) is not null)
@@ -216,21 +217,12 @@
                           Click="@(() => MarkReadAsync(n))" />
             }
         </RowActions>
-        @* 일괄 동작은 표 위에 둔다 — 오른쪽 클릭 창에만 있으면 체크해 놓고 할 일이 화면에 안 보인다. 몇 건을 골랐는지도 여기 적는다. *@
-        <Toolbar>
-            <DxButton Text="선택 항목 읽음 처리" IconCssClass="jsini-icon-check"
-                      RenderStyle="ButtonRenderStyle.Secondary"
-                      Enabled="@(_selectedItems.Count > 0)"
-                      Click="@MarkSelectedReadAsync" />
-            <DxButton Text="선택 항목 일괄삭제" IconCssClass="jsini-icon-trash"
-                      RenderStyle="ButtonRenderStyle.Danger"
-                      Enabled="@(_selectedItems.Count > 0)"
-                      Click="@DeleteSelectedAsync" />
-            @if (_selectedItems.Count > 0)
-            {
-                <span class="jsini-hint">@(_selectedItems.Count)건 선택</span>
-            }
-        </Toolbar>
+        @* 일괄 동작은 아래 띠 아이콘이다 — 삭제는 공통그리드의 선택 삭제(OnDeleteSelected), 읽음은 여기 보탠 항목. 같은 항목이 오른쪽 클릭 창에도 선다. *@
+        <ContextMenuItems>
+            <CommMenuItem Text="선택 항목 읽음 처리" IconCssClass="jsini-icon-check"
+                          Enabled="@(_selectedItems.Count > 0)"
+                          Click="@MarkSelectedReadAsync" />
+        </ContextMenuItems>
         <Columns>
             @* 서버가 주는 것은 UTC 라 그대로 그리면 아홉 시간 전으로 보인다 — ToLocalTime() 으로는 안 된다(컨테이너가 UTC 라 아무 일도 안 한다). 한국 시각은 Kst(...) 하나로 만든다(docs/utc-time.md). *@
             <DxGridDataColumn FieldName="@nameof(NotificationDto.CreatedAt)" Caption="받은 때" Width="150">
