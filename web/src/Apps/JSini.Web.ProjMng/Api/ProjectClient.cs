@@ -50,6 +50,9 @@ public sealed class ProjectDto
     /// <summary>표에 보일 상태 이름.</summary>
     public string PrjStatusText => ProjectStatus.NameOf(PrjStatus);
 
+    /// <summary>상태 배지의 색(<c>jsini-badge--*</c>).</summary>
+    public string PrjStatusClass => ProjectStatus.BadgeClassOf(PrjStatus);
+
     /// <summary>서버가 채운다. 화면은 보여 주기만 한다.</summary>
     public DateTime? ModDt { get; set; }
 
@@ -106,4 +109,8 @@ public static class ProjectStatus
 
     public static string NameOf(string? code) =>
         Options.FirstOrDefault(o => o.Value == code)?.Text ?? Options[0].Text;
+
+    /// <summary>모르는 값은 <see cref="NameOf"/> 처럼 진행중으로 본다.</summary>
+    public static string BadgeClassOf(string? code) =>
+        code == Closed ? "jsini-badge--off" : "jsini-badge--on";
 }

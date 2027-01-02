@@ -45,7 +45,14 @@
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjDesc)" Caption="설명" MinWidth="150"
                               TextAlignment="GridTextAlignment.Left" />
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjType)" Caption="구분" Width="90" />
-            <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjStatusText)" Caption="상태" Width="80" />
+            <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjStatusText)" Caption="상태" Width="80">
+                <CellDisplayTemplate Context="cell">
+                    @{
+                        var p = (ProjectDto)cell.DataItem;
+                    }
+                    <span class="jsini-badge @p.PrjStatusClass">@p.PrjStatusText</span>
+                </CellDisplayTemplate>
+            </DxGridDataColumn>
 
             @* 날짜는 DateOnly 라 시각이 붙지 않는다. *@
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjSdt)" Caption="시작일" Width="110"
