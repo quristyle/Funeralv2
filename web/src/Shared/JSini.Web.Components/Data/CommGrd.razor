@@ -19,6 +19,7 @@
    것은 CSS 뿐이고(app.css 의 `@@media (max-width: 767px)`) 여기서는 그 규칙이
    걸릴 자리만 연다 — 까닭은 `MobileCards` 머리말. *@
 <div class="commgrd @(HasCardClass ? GridCards.CssClass : null)"
+     style="@RootStyle"
      @ref="_root"
      @oncontextmenu="@OpenMenuAsync"
      @oncontextmenu:preventDefault="@HasMenu">

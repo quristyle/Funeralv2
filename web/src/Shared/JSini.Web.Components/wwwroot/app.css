@@ -2380,6 +2380,26 @@ button.jsini-crumbs__item:hover { opacity: 1; }
 
 /* 표의 최대 높이. 없으면 자기 내용만큼 늘어나 아래 띠가 화면 밖으로 나간다. 묶어 두면 DevExpress 가 표 안쪽에서 굴려 칸 머리와 페이저 줄은 제자리에 남는다. 화면마다 위쪽 요소가 달라 화면에서 이 변수만 덮는다. */
   --commgrd-max-height: 58vh;
+
+/* 자료 줄의 기본 높이. 모든 공통 그리드가 이 값을 따른다. 화면마다 다르게 하려면
+   CommGrd 의 RowHeight="56px" 를 주거나 화면 CSS 에서 이 변수(또는 줄 td 의 height)를 덮는다. */
+  --commgrd-row-height: 3rem;
+}
+
+/* 자료 줄 높이. 표의 칸(td)에 주는 높이는 최소 높이처럼 굴어 내용이 크면 줄이 그만큼 자란다.
+   - 자료 줄(`data-visible-index`)에만 건다 — 빈 줄(`.dxbl-grid-empty-row`)까지 키우면 남는 자리가 줄 높이보다 작을 때
+     세로 막대가 깜박인다(helpdesk.css `.hd-manage-grid` 머리말).
+   - `:where()` 로 자릿수를 `.commgrd` 하나만큼으로 낮춘다 — 화면 CSS 가 줄에 준 높이
+     (`.pm-board .commgrd …`, `.fn-thumb-grid …`, `.hd-manage-grid …`)가 싣는 순서와 상관없이 늘 이긴다. */
+.commgrd :where(.dxbl-grid-table > tbody > tr[data-visible-index] > td) {
+  height: var(--commgrd-row-height);
+}
+
+/* 휴대폰 카드 모드에서는 칸 하나가 카드 안의 한 줄이라 줄 높이를 걸지 않는다. */
+@media (max-width: 767px) {
+  .commgrd.commgrd--cards {
+    --commgrd-row-height: auto !important;
+  }
 }
 
 /* 조회 중 덮개. 덮는 동안만 기준 상자가 되게 한다 — 늘 relative 로 두면 바깥을 기준 삼던 자식이 옮겨 붙는다. */

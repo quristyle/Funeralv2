@@ -97,6 +97,16 @@ public partial class CommGrd<TItem>
     /// <summary>맨 왼쪽 순번 칸. 기본으로 그리지 않는다 — 번호는 자리라서 정렬하면 어긋난다. 번호를 소리 내어 부르는 표에서만 ShowRowNumber="true".</summary>
     [Parameter] public bool ShowRowNumber { get; set; }
 
+    /// <summary>
+    /// 자료 줄의 높이(CSS 길이 — <c>"56px"</c>, <c>"4rem"</c>). 비우면 공통 기본값
+    /// (app.css 의 <c>--commgrd-row-height</c>)을 따른다. 칸의 내용이 더 크면 줄은 그만큼 자란다.
+    /// 화면 CSS 가 줄(<c>td</c>)에 준 높이(<c>.pm-board</c> · <c>.fn-thumb-grid</c> 등)는 기본값보다 늘 이긴다.
+    /// </summary>
+    [Parameter] public string? RowHeight { get; set; }
+
+    /// <summary>뿌리에 얹을 줄 높이 변수. 화면이 <see cref="RowHeight"/> 를 주었을 때만 적는다.</summary>
+    private string? RootStyle => string.IsNullOrWhiteSpace(RowHeight) ? null : $"--commgrd-row-height: {RowHeight.Trim()};";
+
     /// <summary>칸별 검색 줄 토글 단추. 시작 상태는 화면의 <c>ShowFilterRow</c> 가 정한다.</summary>
     [Parameter] public bool ShowFilterToggle { get; set; } = true;
 
