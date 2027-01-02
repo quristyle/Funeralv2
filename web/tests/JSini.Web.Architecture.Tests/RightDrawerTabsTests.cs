@@ -147,8 +147,9 @@ public sealed class RightDrawerTabsTests
 
         Assert.Contains("<RightDrawerTabs", layout);
         Assert.Contains(".jsini-right-tabs", js);
-        Assert.Contains("jsini-has-open-drawer", js);
-        Assert.Contains("body.jsini-has-open-drawer .jsini-right-tabs", css);
+        // 탭은 판의 왼쪽이 아니라 화면 오른쪽 끝에 서고, 판이 탭 띠 폭만큼 비켜 선다.
+        Assert.Contains("body:has(.jsini-right-tabs) .jsini-right-drawer", css);
+        Assert.DoesNotContain("body.jsini-has-open-drawer .jsini-right-tabs", css);
         Assert.Contains(PortalBoot.RightDrawersKey, File.ReadAllText(
             Path.Combine(root, "src", "Shared", "JSini.Web.Components", "Layout", "PortalBoot.cs")));
     }

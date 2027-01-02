@@ -160,9 +160,9 @@ function attachResizer(id, drawerEl, minWidth = MIN_WIDTH, maxWidth = MAX_WIDTH)
             if (!isResizing) return;
             moveEvent.preventDefault();
 
-            // 서랍은 화면 오른쪽에 고정되어 있으므로
-            // window.innerWidth - 마우스 X좌표가 곧 서랍의 너비가 된다.
-            const rawWidth = window.innerWidth - moveEvent.clientX;
+            // 너비는 서랍의 오른쪽 끝에서 잰다 — 오른쪽 세로 탭이 서 있으면 서랍이 그 폭만큼 왼쪽에 선다.
+            const rightEdge = drawerEl.getBoundingClientRect().right || window.innerWidth;
+            const rawWidth = rightEdge - moveEvent.clientX;
             const maxW = Math.min(effectiveMax, Math.max(effectiveMin, Math.floor(window.innerWidth * 0.9)));
             const clamped = Math.round(Math.max(effectiveMin, Math.min(rawWidth, maxW)));
             lastClamped = clamped;
@@ -344,13 +344,6 @@ function updateBodyClass() {
         document.documentElement.style.setProperty('--jsini-drawer-width', pinnedWidth + 'px');
     }
     document.body.classList.toggle('jsini-has-pinned-drawer', hasPinned);
-
-    // 펴진 판이 있으면 오른쪽 탭이 판의 왼쪽 가장자리로 비켜선다(app.css .jsini-right-tabs).
-    let hasOpen = false;
-    for (const state of drawers.values()) {
-        if (state.isOpen) { hasOpen = true; break; }
-    }
-    document.body.classList.toggle('jsini-has-open-drawer', hasOpen);
 }
 
 export function dispose(id, instanceId = null) {
