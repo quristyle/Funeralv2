@@ -49,7 +49,6 @@ public sealed class PortalToolRunner(
                 "search_schedules" => await SearchSchedulesAsync(args, scope, ct),
                 "search_leaves" => await SearchLeavesAsync(args, scope, ct),
                 "list_projects" => await ListProjectsAsync(scope, ct),
-                "search_todos" => await SearchTodosAsync(args, ct),
                 "search_mails" => await SearchMailsAsync(args, ct),
                 "search_gmail" => await SearchGmailAsync(args, askedBy, ct),
                 "search_documents" => await SearchDocumentsAsync(args, scope, ct),
@@ -225,22 +224,6 @@ public sealed class PortalToolRunner(
         return PortalToolResult.Render("프로젝트", [.. rows.Select(RenderProject)], rows.Count, rows.Count);
     }
 
-    private async Task<string> SearchTodosAsync(IReadOnlyDictionary<string, object?> args, CancellationToken ct)
-    {
-        var userId = Str(args, "userId");
-
-        // ProjMngServer 의 /internal/todos 는 DateOnly? 로 그대로 받는다 — 한국 날짜 글자를
-        // 시각 없이 그대로 보낸다(ValidDay 는 형식만 확인하고 바꾸지 않는다).
-        var fromDay = ValidDay(args, "from");
-        var toDay = ValidDay(args, "to");
-        var done = Bool(args, "done");
-        var take = Take(args);
-
-        var (total, items) = await projMng.SearchTodosAsync(userId, fromDay, toDay, done, take, ct);
-        var lines = items.Select(RenderTodo).ToList();
-        return PortalToolResult.Render("할 일", lines, total, take);
-    }
-
     private async Task<string> SearchMailsAsync(IReadOnlyDictionary<string, object?> args, CancellationToken ct)
     {
         var userId = Str(args, "userId");
@@ -394,15 +377,6 @@ public sealed class PortalToolRunner(
         return $"- #{r.PrjRid} {r.Name}{nick}: {FormatDay(r.StartDate)} ~ {FormatDay(r.EndDate)}, "
              + $"WBS {r.Wbs}건 · 공용 일정 {r.PublicSchedules}건 · 개인 일정 {r.PrivateSchedules}건"
              + (r.LastPlan is { } lp ? $", 마지막 일정 {FormatDay(lp)}" : "");
-    }
-
-    internal static string RenderTodo(ProjMngGateway.TodoRow r)
-    {
-        var day = FormatDay(r.TargetDay);
-        var state = r.Done ? "완료" : "미완료";
-        var owner = r.Owner is null ? "" : $", 담당 {r.Owner}";
-        var note = string.IsNullOrWhiteSpace(r.Comments) ? "" : $" — {r.Comments}";
-        return $"- {r.Title} ({day}, {state}{owner}){note}";
     }
 
     internal static string RenderGmail(AIAgentServer.Services.Gmail.GmailSearch.Hit r)

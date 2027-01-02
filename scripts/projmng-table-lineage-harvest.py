@@ -167,7 +167,7 @@ ITEM_RULES = {
     ],
     ("projmng", "projmng"): [
         ("ai", "AI 작업 · 실행기", r"^ai_"),
-        ("project", "프로젝트 · 사용자 · 공통", r"^(dev_proj|devcomm$|home_todo$|mail_template$|dev_excel$)"),
+        ("project", "프로젝트 · 사용자 · 공통", r"^(dev_proj|devcomm$|mail_template$|dev_excel$)"),
         ("db", "DB 접속 · 질의 · 속성", r"^(devdbinfo|dev_db_prop|devsqlresp)"),
         ("source", "소스 · 추적", r"^(dev_srcinfo|dev_activityinfo)"),
         ("wbs", "WBS · 일정", r"^(dev_wbs|wbs_)"),

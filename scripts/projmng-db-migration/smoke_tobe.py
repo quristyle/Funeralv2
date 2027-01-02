@@ -24,7 +24,6 @@ CASES = [
     ("sp_dev_proj_exec", {"p_req_type": "srch"}),
     ("sp_devcomm_exec", {"p_req_type": "srch"}),
     ("sp_proj_wbs_exec", {"p_prj_rid": "3", "p_req_type": "srch"}),
-    ("sp_home_todo_exec", {"p_req_type": "srch"}),
     ("sp_projdblist", {}),
     ("sp_projdbrspolist", {}),
     ("sp_devsqlresp_base_exec", {}),

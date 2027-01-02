@@ -254,53 +254,6 @@ public sealed class InternalQueryService(IConfiguration configuration)
         WbsPersonMatch.Matches(row.DevUser, candidate)
         || WbsPersonMatch.Matches(row.BuildUser, candidate)
         || WbsPersonMatch.Matches(row.QcUser, candidate);
-
-    /// <summary>할 일(<c>projmng.home_todo</c>) 한 줄 — 내부 조회용 투영. 사람은 <c>target_user</c> 하나뿐이라
-    /// 역할 매칭이 필요 없다.</summary>
-    public sealed record HomeTodoRow(
-        string? Title, DateOnly? TargetDay, bool IsComplete, string? TargetUser, string? Comments);
-
-    /// <summary>할 일 목록의 전체 건수와 한 쪽을 함께 돌려준다.</summary>
-    public async Task<(int Total, IReadOnlyList<HomeTodoRow> Items)> TodosAsync(
-        string? userId, DateOnly? from, DateOnly? to, bool? done, int take,
-        CancellationToken ct = default)
-    {
-        await using var db = new NpgsqlConnection(_connectionString);
-
-        var parameters = new
-        {
-            userId = userId ?? string.Empty,
-            from,
-            to,
-            done,
-            take,
-        };
-
-        const string Where = """
-             WHERE (@userId = '' OR a.target_user = @userId)
-               AND (@from::date IS NULL OR a.target_day IS NULL OR a.target_day >= @from)
-               AND (@to::date   IS NULL OR a.target_day IS NULL OR a.target_day <= @to)
-               AND (@done::boolean IS NULL OR a.is_complete = @done)
-            """;
-
-        var total = await db.ExecuteScalarAsync<int>(new CommandDefinition($"""
-            SELECT COUNT(*) FROM projmng.home_todo a {Where}
-            """, parameters, cancellationToken: ct));
-
-        var rows = await db.QueryAsync<HomeTodoRow>(new CommandDefinition($"""
-            SELECT a.title       AS Title,
-                   a.target_day  AS TargetDay,
-                   a.is_complete AS IsComplete,
-                   a.target_user AS TargetUser,
-                   a.comments    AS Comments
-              FROM projmng.home_todo a
-            {Where}
-             ORDER BY a.target_day NULLS LAST, a.todo_key
-             LIMIT @take
-            """, parameters, cancellationToken: ct));
-
-        return (total, [.. rows]);
-    }
 }
 
 /// <summary>프로젝트로 좁히는 조건 — 범위에 이어진 프로젝트 번호들과, 물은 글자(이름·별칭·번호).</summary>

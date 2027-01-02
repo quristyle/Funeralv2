@@ -107,17 +107,6 @@ public class PortalToolRunnerFormatTests
     }
 
     [Fact]
-    public void 할일_줄은_완료_여부를_적는다()
-    {
-        var done = new ProjMngGateway.TodoRow("문서 정리", new DateOnly(2026, 10, 25), true, "quristyle", null);
-        var pending = new ProjMngGateway.TodoRow("문서 정리", null, false, null, "급하지 않음");
-
-        Assert.Contains("완료", PortalToolRunner.RenderTodo(done));
-        Assert.Contains("미완료", PortalToolRunner.RenderTodo(pending));
-        Assert.Contains("급하지 않음", PortalToolRunner.RenderTodo(pending));
-    }
-
-    [Fact]
     public void 메일_줄은_종류와_받는_주소를_적는다()
     {
         var row = new MailGateway.MailRow("m1", "공지", "a@b.com", DateTime.UtcNow, "보낸 메일");

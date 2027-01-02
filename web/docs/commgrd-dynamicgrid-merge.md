@@ -367,6 +367,11 @@ DB 이름 그대로였다. 코드는 한 줄이 곧 한 뜻이라 여러 줄을 
 
 ### 6. 할 일 (`sp_home_todo_exec` · `_make` · `_pay`) — 화면 2개
 
+> **기능째로 걷어냈다.** 화면 둘(`/projmng/todo/list` · `/projmng/todo/monitor`)·
+> 서비스·클라이언트·업무 비서의 `search_todos` 도구·`projmng.home_todo` 표와 공통코드
+> `TODO_STATE`·`HOMEWORK`·메뉴 `PM_TODO*` 가 모두 없다(`deploy/sql/projmng-home-todo-drop-2027-01-02.sql`).
+> 아래는 옮길 때의 기록이다.
+
 | | |
 |---|---|
 | 서비스 | `Services/HomeTodoService.cs` |

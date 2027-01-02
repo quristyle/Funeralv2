@@ -111,7 +111,7 @@ builder.Services.AddSingleton<AIAgentServer.Services.Mcp.McpToolGateway>();
 builder.Services.AddHttpClient<AIAgentServer.Services.Mcp.WebChatAgent>();
 builder.Services.AddScoped<AIAgentServer.Services.Mcp.WebAugmenter>();
 
-// 업무 비서 — 포털 안의 자료(요청 글 · 일정 · 할 일 · 메일)를 도구로 읽는다. 내부 전용 길이라
+// 업무 비서 — 포털 안의 자료(요청 글 · 일정 · 메일)를 도구로 읽는다. 내부 전용 길이라
 // X-Internal-Token 으로만 자격을 증명하고(PortalToolRunner 가 호출마다 싣는다), 그 설정값이
 // 비어 있으면 PortalToolSet 이 문서 검색 하나만 돌려준다 — 토큰 없는 개발 장비에서도 죽지 않는다.
 builder.Services.AddScoped<AIAgentServer.Services.Portal.UserDirectory>();

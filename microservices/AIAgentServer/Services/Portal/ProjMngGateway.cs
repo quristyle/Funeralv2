@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace AIAgentServer.Services.Portal;
 
-/// <summary>프로젝트관리의 일정(WBS)·할 일을 읽는다. ProjMngServer 의 <c>/internal/*</c> 를 부른다.
+/// <summary>프로젝트관리의 일정(WBS)·휴가·프로젝트를 읽는다. ProjMngServer 의 <c>/internal/*</c> 를 부른다.
 /// 날짜 매개변수는 <c>DateOnly</c> 로 그대로 받는 서버라, 한국 날짜 글자("yyyy-MM-dd")를
 /// UTC 로 바꾸지 않고 그대로 넘긴다 — <see cref="HelpDeskGateway"/> 와 다른 점이다.</summary>
 public sealed class ProjMngGateway(HttpClient http, IConfiguration config)
@@ -29,9 +29,6 @@ public sealed class ProjMngGateway(HttpClient http, IConfiguration config)
 
     private sealed record LeaveEnvelope(int Total, int Returned, List<LeaveRow> Items);
 
-    /// <summary>할 일 한 줄.</summary>
-    public sealed record TodoRow(string? Title, DateOnly? TargetDay, bool Done, string? Owner, string? Comments);
-
     private sealed record Envelope<T>(int Total, List<T> Items);
 
     /// <summary>프로젝트관리 일정 목록. <paramref name="userId"/>·<paramref name="name"/> 아무거나 맞으면
@@ -51,21 +48,6 @@ public sealed class ProjMngGateway(HttpClient http, IConfiguration config)
 
         var url = QueryHelpers.AddQueryString("/internal/schedules", query);
         var env = await GetAsync<Envelope<ScheduleRow>>(url, ct);
-        return env is null ? (0, []) : (env.Total, env.Items);
-    }
-
-    /// <summary>할 일 목록. 사람은 <c>target_user</c> 하나뿐이라 아이디로만 찾는다.</summary>
-    public async Task<(int Total, IReadOnlyList<TodoRow> Items)> SearchTodosAsync(
-        string? userId, string? from, string? to, bool? done, int take, CancellationToken ct)
-    {
-        var query = BaseQuery(take);
-        if (userId is not null) query["userId"] = userId;
-        if (from is not null) query["from"] = from;
-        if (to is not null) query["to"] = to;
-        if (done is not null) query["done"] = done.Value ? "true" : "false";
-
-        var url = QueryHelpers.AddQueryString("/internal/todos", query);
-        var env = await GetAsync<Envelope<TodoRow>>(url, ct);
         return env is null ? (0, []) : (env.Total, env.Items);
     }
 

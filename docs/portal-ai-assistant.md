@@ -43,7 +43,6 @@ OpenAI 규격 `tool_calls` 루프를 최대 `Assistant:MaxToolRounds`(기본 6, 
 | `search_schedules` | userId?·name?·from?·to?·keyword?·project?·scheduleType?·take | HelpDeskServer + ProjMngServer(`dev_wbs`) | 두 자료원을 한 목록으로 합친다. userId 만 와도 이름을 자동으로 되찾아 WBS 매칭에 쓴다. 줄마다 프로젝트·구분·요청자를 싣는다 |
 | `search_leaves` | name?·from?·to?·project?·take | ProjMngServer(`dev_wbs`) | 일정표의 휴가·연차·월차·반차·병가. 아래 「프로젝트 DB 자료」 |
 | `list_projects` | (없음) | ProjMngServer(`dev_proj`) | 번호·이름·별칭·기간·구분별 일정 수 |
-| `search_todos` | userId?·from?·to?·done?·take | ProjMngServer(`home_todo`) | |
 | `search_mails` | userId?·from?·to?·keyword?·take | NotificationServer | 보낸 메일함과 알림 직발송 메일을 함께 본다. 받은 메일함은 포털에 없다 |
 | `search_documents` | query·category? | AIAgentServer(`RagStore`) | 이 화면에서만 RAG 도 도구다 — 첫 검색이 빗나가면 모델이 낱말을 바꿔 다시 찾을 수 있다 |
 
@@ -303,7 +302,7 @@ id 56 `대형선 업무 이력.html`)이 **운영과 공유하는 바로 그 표
 두 사례 모두 포털 도구 자체가 없는 상황에서 **그럴듯한 가짜 할 일 목록이나
 가짜 요청 글을 지어내지 않았다** — 이름이 우연히 문서에 등장해도 그것을
 실제 업무 기록으로 착각하지 않았다. 토큰이 설정되면 이 두 질문은 포털
-도구(`search_todos`·`search_requests`)로 다시 재야 한다 — 지금 결과는
+도구(`search_requests`)로 다시 재야 한다 — 지금 결과는
 "도구가 없을 때 안전하게 거절하는가"만 보여 준다.
 
 ### 시간

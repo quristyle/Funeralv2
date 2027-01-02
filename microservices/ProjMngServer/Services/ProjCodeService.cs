@@ -23,7 +23,7 @@ public sealed class ProjCodeService(IConfiguration configuration) {
   /// 목록을 읽는다.
   /// </summary>
   /// <param name="codeId">
-  /// 코드 묶음 이름(<c>TODO_STATE</c> · <c>HOMEWORK</c> …) 또는 이름 있는
+  /// 코드 묶음 이름(<c>devcomm.cm_pcd</c>) 또는 이름 있는
   /// 갈래(<c>projlist</c> · <c>sourcelist</c> · <c>projdb</c> · <c>projdb2</c> ·
   /// <c>wbsflowlist</c>).
   /// </param>

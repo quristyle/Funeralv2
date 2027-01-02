@@ -3282,7 +3282,7 @@ public sealed class AiTaskClient(GatewayClient gateway)
 
 `GatewayClient` 는 공통 봉투(`result` 배열)를 벗기는 클라이언트다.
 새 컨트롤러도 `ApiResponse<T>.Ok(...)` 로 싸야 한다 — `ProjMngServer` 의 다른
-컨트롤러가 전부 그렇게 한다(`HomeTodosController` 의 `Ok(ApiResponse<List<HomeTodo>>.Ok(rows))`).
+컨트롤러가 전부 그렇게 한다(`DevCommonCodesController` 의 `Ok(ApiResponse<List<DevCommonCode>>.Ok(rows))`).
 
 안 싸면 **오류가 나지 않는다.** `GetListAsync` 는 빈 배열, `GetOneAsync` 는
 `null` 을 돌려주고 화면은 「자료가 없습니다」를 띄운다 — 서버 로그에는 200 만

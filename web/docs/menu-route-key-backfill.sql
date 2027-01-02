@@ -298,10 +298,6 @@ UPDATE scom.system_menus SET route_key = 'projmng.sys.db-logic'
  WHERE path IN ('/projmng/sys/db-logic') AND route_key IS DISTINCT FROM 'projmng.sys.db-logic';
 UPDATE scom.system_menus SET route_key = 'projmng.sys.db-logic-item'
  WHERE path IN ('/projmng/sys/db-logic-item') AND route_key IS DISTINCT FROM 'projmng.sys.db-logic-item';
-UPDATE scom.system_menus SET route_key = 'projmng.todo.list'
- WHERE path IN ('/projmng/todo/list') AND route_key IS DISTINCT FROM 'projmng.todo.list';
-UPDATE scom.system_menus SET route_key = 'projmng.todo.monitor'
- WHERE path IN ('/projmng/todo/monitor') AND route_key IS DISTINCT FROM 'projmng.todo.monitor';
 UPDATE scom.system_menus SET route_key = 'projmng.tool.com-test'
  WHERE path IN ('/projmng/tool/com-test') AND route_key IS DISTINCT FROM 'projmng.tool.com-test';
 UPDATE scom.system_menus SET route_key = 'projmng.tool.component'

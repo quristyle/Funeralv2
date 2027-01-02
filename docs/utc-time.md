@@ -36,7 +36,7 @@ DB 의 시각 칸이 **두 가지로 섞여 있었다.**
 | 층 | 무엇을 |
 |---|---|
 | **DB** | 시간대 없는 시각 칸 52개를 `timestamptz` 로. 기존 값은 한국 벽시계 숫자라 `AT TIME ZONE 'Asia/Seoul'` 로 읽어 옳은 순간으로 옮겼다. DB 기본 시간대도 UTC 로 고정 |
-| **DB(달력)** | `projmng.home_todo.target_day` 는 시각이 아니라 날짜라 `date` 로. 달력의 「오늘」은 `projmng.today_kst()` 가 답한다 |
+| **DB(달력)** | `dev_wbs` 의 계획일처럼 시각이 아니라 날짜인 칸은 `date` 다. 달력의 「오늘」은 `projmng.today_kst()` 가 답한다 |
 | **컨테이너** | `TZ=Asia/Seoul` → **`TZ=Etc/UTC`** (`deploy/docker` 셋) |
 | **백엔드** | `DateTime.Now`·`DateTime.Today` 를 전부 걷어냈다. 공용 시계는 `JSini.Shared.Infrastructure.Time.AppTime` |
 | **프론트** | 같은 규칙. 공용 시계는 `JSini.Web.Components.Data.AppTime`, 보여 주기는 `Kst(...)` 확장 |

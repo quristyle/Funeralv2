@@ -28,7 +28,6 @@ public static class PortalToolSet
             SearchSchedules,
             SearchLeaves,
             ListProjects,
-            SearchTodos,
             SearchMails,
             SearchGmail,
             SearchDocuments,
@@ -130,22 +129,6 @@ public static class PortalToolSet
         {
           "type": "object",
           "properties": {}
-        }
-        """));
-
-    private static readonly McpToolInfo SearchTodos = new(
-        "search_todos",
-        "프로젝트관리의 할 일(홈 투두) 목록을 찾는다.",
-        Schema("""
-        {
-          "type": "object",
-          "properties": {
-            "userId": { "type": "string", "description": "포털 로그인 아이디(find_user 로 찾은 값)" },
-            "from": { "type": "string", "description": "조회 시작 날짜(yyyy-MM-dd, 한국 날짜)" },
-            "to": { "type": "string", "description": "조회 끝 날짜(yyyy-MM-dd, 한국 날짜, 이 날짜까지 포함)" },
-            "done": { "type": "boolean", "description": "완료 여부로 거르기. 생략하면 완료·미완료 모두." },
-            "take": { "type": "integer", "description": "가져올 최대 건수(기본 30, 최대 100)" }
-          }
         }
         """));
 

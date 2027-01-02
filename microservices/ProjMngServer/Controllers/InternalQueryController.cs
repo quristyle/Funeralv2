@@ -151,28 +151,4 @@ public sealed class InternalQueryController(InternalQueryService service, IConfi
 
         return parts.Length == 0 ? null : string.Join(" / ", parts);
     }
-
-    /// <summary>할 일(<c>projmng.home_todo</c>). 사람은 <c>target_user</c> 하나뿐이라 역할 매칭이 없다.</summary>
-    [HttpGet("todos")]
-    public async Task<IActionResult> TodosAsync(
-        [FromQuery] string? userId, [FromQuery] DateOnly? from, [FromQuery] DateOnly? to,
-        [FromQuery] bool? done, [FromQuery] int? take, CancellationToken ct)
-    {
-        if (!IsAllowed) return NotFound();
-
-        var takeCount = Math.Clamp(take ?? 30, 1, 100);
-
-        var (total, rows) = await service.TodosAsync(userId, from, to, done, takeCount, ct);
-
-        var items = rows.Select(r => new
-        {
-            title = r.Title,
-            targetDay = r.TargetDay,
-            done = r.IsComplete,
-            owner = r.TargetUser,
-            comments = r.Comments,
-        });
-
-        return Ok(new { total, items });
-    }
 }

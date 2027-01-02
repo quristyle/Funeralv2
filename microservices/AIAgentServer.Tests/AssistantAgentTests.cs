@@ -61,7 +61,7 @@ public class AssistantLoopTests
 {
     // 늘 도구를 부르겠다고만 하는 모델. 라운드를 다 쓰게 만든다.
     private static JsonObject WantsTool(int i) => JsonNode.Parse(
-        """{"tool_calls":[{"id":"c@I","function":{"name":"search_todos","arguments":"{}"}}]}"""
+        """{"tool_calls":[{"id":"c@I","function":{"name":"search_mails","arguments":"{}"}}]}"""
             .Replace("@I", i.ToString()))!.AsObject();
 
     private static JsonObject Says(string text) => JsonNode.Parse(

@@ -2545,7 +2545,7 @@ DevExpress 는 자료 원본에서 편집 모델을 리플렉션으로 만드는
 Api/ProjMngClient.cs   Js · Md · RawSql — **DB 가 아니라 「서버가 하는 일」**
 Api/ProjMngTable.cs    그 결과 → DataTable (타입 변환·변경 추적)
 Api/*Client.cs         업무 자료. 자기 이름의 REST 통로로 간다
-                       (ProjectClient · WbsClient · HomeTodoClient · …)
+                       (ProjectClient · WbsClient · …)
 Api/CommonCodes.cs     드롭다운 목록 조회·캐시 (projmng/proj-codes)
 Api/BizOptions.cs      포털 계정 목록 조회·캐시
 Components/Shared/RuntimeColumns.razor 실행 시점에 정해지는 칸 (CommGrd 안에 넣는다)
