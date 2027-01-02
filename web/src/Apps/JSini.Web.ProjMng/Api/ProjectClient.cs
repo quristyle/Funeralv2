@@ -44,6 +44,12 @@ public sealed class ProjectDto
     /// <summary>정렬 순서. 비우면 서버가 기본값(99999)을 넣는다.</summary>
     public int? PrjSrt { get; set; }
 
+    /// <summary>상태 코드(<see cref="ProjectStatus"/>).</summary>
+    public string? PrjStatus { get; set; } = ProjectStatus.InProgress;
+
+    /// <summary>표에 보일 상태 이름.</summary>
+    public string PrjStatusText => ProjectStatus.NameOf(PrjStatus);
+
     /// <summary>서버가 채운다. 화면은 보여 주기만 한다.</summary>
     public DateTime? ModDt { get; set; }
 
@@ -82,4 +88,22 @@ public sealed class ProjectDto
 
     /// <summary>표에 한 칸으로 보여 줄 AI 작업 대상 이름들.</summary>
     public string AiTargetText { get; set; } = string.Empty;
+}
+
+/// <summary>프로젝트 상태. 서버의 ProjMngServer.Models.ProjectStatus · DB CHECK 제약과 같은 두 값이다.</summary>
+public static class ProjectStatus
+{
+    public const string InProgress = "ING";
+    public const string Closed = "END";
+
+    public sealed record Option(string Value, string Text);
+
+    public static readonly Option[] Options =
+    [
+        new(InProgress, "진행중"),
+        new(Closed, "종료"),
+    ];
+
+    public static string NameOf(string? code) =>
+        Options.FirstOrDefault(o => o.Value == code)?.Text ?? Options[0].Text;
 }

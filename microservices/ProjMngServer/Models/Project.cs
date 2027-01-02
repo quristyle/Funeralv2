@@ -33,6 +33,9 @@ public sealed class Project
     /// <summary>정렬 순서. 기본값은 DB 가 정한다(99999).</summary>
     public int? PrjSrt { get; set; }
 
+    /// <summary>상태 코드(<see cref="ProjectStatus"/>). 모르는 값은 진행중으로 저장한다.</summary>
+    public string? PrjStatus { get; set; }
+
     /// <summary>
     /// 수정 일시. <b>서버가 채운다</b> — 요청에 실려 와도 쓰지 않는다.
     /// </summary>
@@ -60,4 +63,14 @@ public sealed class Project
     /// 화면 표시용 AI 작업 대상 이름들 (쉼표 구분).
     /// </summary>
     public string? AiTargetText { get; set; }
+}
+
+/// <summary>프로젝트 상태 코드. DB 의 CHECK 제약과 같은 두 값이다.</summary>
+public static class ProjectStatus
+{
+    public const string InProgress = "ING";
+    public const string Closed = "END";
+
+    public static string Normalize(string? value)
+        => string.Equals(value?.Trim(), Closed, StringComparison.OrdinalIgnoreCase) ? Closed : InProgress;
 }

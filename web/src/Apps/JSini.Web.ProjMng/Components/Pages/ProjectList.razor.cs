@@ -13,10 +13,15 @@ public partial class ProjectList
     [Inject] private CommonCodes Codes { get; set; } = default!;
 
     /// <summary>접힌 조회줄에 적을 지금 조건(<c>CommSch.MobileSummary</c>).</summary>
-    private string ConditionSummary => SchSummary.Or(_keyword);
+    private string ConditionSummary => SchSummary.Of(
+        SchSummary.Or(_keyword),
+        SchSummary.NameOf(ProjectStatus.Options, o => o.Value, o => o.Text, _status));
 
     private IReadOnlyList<ProjectDto> _all = [];
     private string? _keyword;
+
+    /// <summary>상태 조건(<see cref="ProjectStatus"/>). 비우면 전체다.</summary>
+    private string? _status;
 
     /// <summary>고를 수 있는 RAG 카테고리. AI 서버가 멎으면 빈 목록이다.</summary>
     private IReadOnlyList<RagCategoryItem> _cates = [];
@@ -29,14 +34,21 @@ public partial class ProjectList
     {
         get
         {
+            IEnumerable<ProjectDto> rows = _all;
+
+            if (!string.IsNullOrEmpty(_status))
+            {
+                rows = rows.Where(p => p.PrjStatus == _status);
+            }
+
             if (string.IsNullOrWhiteSpace(_keyword))
             {
-                return _all;
+                return [.. rows];
             }
 
             var k = _keyword.Trim();
 
-            return [.. _all.Where(p =>
+            return [.. rows.Where(p =>
                 (p.PrjName?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (p.PrjNick?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (p.PrjDesc?.Contains(k, StringComparison.OrdinalIgnoreCase) ?? false))];
@@ -107,6 +119,7 @@ public partial class ProjectList
     {
         p.PrjSdt = AppTime.Today;
         p.PrjType = "blazor";
+        p.PrjStatus = ProjectStatus.InProgress;
         p.AiTargetKeys = [];
     }
 

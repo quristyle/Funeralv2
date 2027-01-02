@@ -16,6 +16,14 @@
             <DxTextBox @bind-Text="_keyword" Style="width: 220px"
                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
         </CommSchItem>
+        <CommSchItem Label="상태">
+            @* 비우면 전체다. *@
+            <DxComboBox Data="@ProjectStatus.Options" @bind-Value="_status"
+                        TextFieldName="@nameof(ProjectStatus.Option.Text)"
+                        ValueFieldName="@nameof(ProjectStatus.Option.Value)"
+                        NullText="전체" Style="width: 120px" ValidationEnabled="false"
+                        ClearButtonDisplayMode="DataEditorClearButtonDisplayMode.Auto" />
+        </CommSchItem>
     </Fields>
 </CommSch>
 
@@ -37,6 +45,7 @@
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjDesc)" Caption="설명" MinWidth="150"
                               TextAlignment="GridTextAlignment.Left" />
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjType)" Caption="구분" Width="90" />
+            <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjStatusText)" Caption="상태" Width="80" />
 
             @* 날짜는 DateOnly 라 시각이 붙지 않는다. *@
             <DxGridDataColumn FieldName="@nameof(ProjectDto.PrjSdt)" Caption="시작일" Width="110"
@@ -79,6 +88,12 @@
 
                 <DxFormLayoutItem Caption="구분" ColSpanMd="6">
                     <DxTextBox @bind-Text="p.PrjType" />
+                </DxFormLayoutItem>
+
+                <DxFormLayoutItem Caption="상태" ColSpanMd="6">
+                    <DxComboBox Data="@ProjectStatus.Options" @bind-Value="p.PrjStatus"
+                                TextFieldName="@nameof(ProjectStatus.Option.Text)"
+                                ValueFieldName="@nameof(ProjectStatus.Option.Value)" />
                 </DxFormLayoutItem>
 
                 <DxFormLayoutItem Caption="순서" ColSpanMd="6">

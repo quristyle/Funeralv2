@@ -30,6 +30,7 @@ public sealed class ProjectService(IConfiguration configuration)
         proj_pay     AS ProjPay,
         prj_use_pay  AS PrjUsePay,
         prj_srt      AS PrjSrt,
+        prj_status   AS PrjStatus,
         mod_dt       AS ModDt,
         cre_dt       AS CreDt
         """;
@@ -218,6 +219,8 @@ public sealed class ProjectService(IConfiguration configuration)
     /// <summary>새 프로젝트. 번호와 등록·수정 일시는 서버가 정한다.</summary>
     public async Task<Project> CreateAsync(Project item)
     {
+        item.PrjStatus = ProjectStatus.Normalize(item.PrjStatus);
+
         using var db = Open();
         db.Open();
         using var tx = db.BeginTransaction();
@@ -227,11 +230,11 @@ public sealed class ProjectService(IConfiguration configuration)
         var created = await db.QuerySingleAsync<Project>($"""
             INSERT INTO projmng.dev_proj
                  ( prj_rid, prj_name, prj_desc, prj_sdt, prj_edt, prj_nick,
-                   prj_type, proj_pay, prj_use_pay, prj_srt, mod_dt, cre_dt )
+                   prj_type, proj_pay, prj_use_pay, prj_srt, prj_status, mod_dt, cre_dt )
             SELECT COALESCE(MAX(prj_rid), 0) + 1,
                    @PrjName, @PrjDesc, @PrjSdt, @PrjEdt, @PrjNick,
                    @PrjType, @ProjPay, @PrjUsePay,
-                   COALESCE(@PrjSrt, 99999), now(), now()
+                   COALESCE(@PrjSrt, 99999), @PrjStatus, now(), now()
               FROM projmng.dev_proj
             RETURNING {Columns}
             """, item, tx);
@@ -269,6 +272,7 @@ public sealed class ProjectService(IConfiguration configuration)
                    proj_pay    = @ProjPay,
                    prj_use_pay = @PrjUsePay,
                    prj_srt     = COALESCE(@PrjSrt, prj_srt),
+                   prj_status  = @PrjStatus,
                    mod_dt      = now()
              WHERE prj_rid = @prjRid
             RETURNING {Columns}
@@ -284,6 +288,7 @@ public sealed class ProjectService(IConfiguration configuration)
             item.ProjPay,
             item.PrjUsePay,
             item.PrjSrt,
+            PrjStatus = ProjectStatus.Normalize(item.PrjStatus),
         }, tx);
 
         // 그 번호가 없었으면 연결도 손대지 않는다 — 프로젝트는 없는데 연결만
