@@ -145,23 +145,33 @@ public partial class EnvironmentSettingPage
         new("top-right", "오른쪽 위"),
     ];
 
-    /// <summary>토스트가 뜰 자리. 가운데 옵션이 더 있다 — 토스트는 가로로 넓어 네 귀퉁이로는 가릴 것을 못 피하는 화면이 있다. 값은 PortalBoot.NormalizeToastPosition 과 같아야 한다.</summary>
-    private static readonly IReadOnlyList<FabPosOption> _toastPositions =
+    /// <summary>토스트가 뜰 자리. 가운데 옵션이 더 있다 — 토스트는 가로로 넓어 네 귀퉁이로는 가릴 것을 못 피하는 화면이 있다. 값은 PortalBoot.NormalizeToastPosition 과 같아야 한다.
+    /// 자리(Edge·Offset·Align)는 MainLayout 이 토스트 판에 거는 값과 같다 — 고르개의 작은 화면이 실제로 뜰 자리를 그대로 그린다.</summary>
+    private static readonly IReadOnlyList<ToastPosOption> _toastPositions =
     [
-        new("top-left", "왼쪽 위"),
-        new("top-center", "가운데 위"),
-        new("top-right", "오른쪽 위"),
-        new("top-center-1-5", "1/5 위치 상단중앙"),
-        new("top-center-1-4", "1/4 위치 상단중앙"),
-        new("top-center-1-3", "1/3 위치 상단중앙"),
-        new("center", "화면 중앙"),
-        new("bottom-center-2-3", "2/3 위치 하단중앙"),
-        new("bottom-center-1-4", "1/4 위치 하단중앙"),
-        new("bottom-center-1-5", "1/5 위치 하단중앙"),
-        new("bottom-left", "왼쪽 아래"),
-        new("bottom-center", "가운데 아래"),
-        new("bottom-right", "오른쪽 아래 (기본)"),
+        new("top-left", "왼쪽 위", "top", "0", "left"),
+        new("top-center", "가운데 위", "top", "0", "center"),
+        new("top-right", "오른쪽 위", "top", "0", "right"),
+        new("top-center-1-5", "1/5 위치 상단중앙", "top", "20", "center"),
+        new("top-center-1-4", "1/4 위치 상단중앙", "top", "25", "center"),
+        new("top-center-1-3", "1/3 위치 상단중앙", "top", "33.3333", "center"),
+        new("center", "화면 중앙", "middle", "50", "center"),
+        new("bottom-center-2-3", "2/3 위치 하단중앙", "bottom", "33.3333", "center"),
+        new("bottom-center-1-4", "1/4 위치 하단중앙", "bottom", "25", "center"),
+        new("bottom-center-1-5", "1/5 위치 하단중앙", "bottom", "20", "center"),
+        new("bottom-left", "왼쪽 아래", "bottom", "0", "left"),
+        new("bottom-center", "가운데 아래", "bottom", "0", "center"),
+        new("bottom-right", "오른쪽 아래 (기본)", "bottom", "0", "right"),
     ];
+
+    /// <summary>작은 화면 위의 토스트 하나. Edge 는 top · bottom · middle, Offset 은 그 가장자리에서 떨어진 비율(%)이다.</summary>
+    private sealed record ToastPosOption(string Value, string Name, string Edge, string Offset, string Align)
+    {
+        public string Style => Edge == "middle" ? "top: 50%" : $"{Edge}: {Offset}%";
+    }
+
+    private string ToastPositionName =>
+        _toastPositions.FirstOrDefault(p => p.Value == _selectedToastPosition)?.Name ?? _selectedToastPosition;
 
     private string _selectedToastPosition = "bottom-right";
 

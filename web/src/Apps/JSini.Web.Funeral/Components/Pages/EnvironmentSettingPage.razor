@@ -47,17 +47,29 @@
 
 <section class="jsini-settings">
     @* 토스트 위치는 테마 서랍에서 옮겨 왔다. 둘 다 두면 같은 조작이 두 자리에 생긴다. *@
-    <div class="jsini-setting">
+    @* 작은 화면 위에 토스트가 뜰 자리를 그려 두고 눌러 고른다. 목록 글자로는 「1/4 위치 하단중앙」이 어디인지 그려지지 않는다. *@
+    <div class="jsini-setting fn-toastpos-row">
         <div>
             <div class="jsini-setting__name">알림(토스트) 위치</div>
+            <div class="jsini-setting__desc">@ToastPositionName</div>
         </div>
 
-        <DxComboBox Data="@_toastPositions"
-                    TextFieldName="@nameof(FabPosOption.Name)"
-                    ValueFieldName="@nameof(FabPosOption.Value)"
-                    Value="@_selectedToastPosition"
-                    ValueChanged="@((string val) => OnToastPositionChangedAsync(val))"
-                    Style="width: 160px;" />
+        <div class="fn-toastpos" role="radiogroup" aria-label="알림(토스트) 위치">
+            <div class="fn-toastpos__screen">
+                @foreach (var p in _toastPositions)
+                {
+                    var on = p.Value == _selectedToastPosition;
+                    <button type="button"
+                            role="radio"
+                            aria-checked="@(on ? "true" : "false")"
+                            aria-label="@p.Name"
+                            title="@p.Name"
+                            class="fn-toastpos__spot fn-toastpos__spot--@p.Align fn-toastpos__spot--@p.Edge @(on ? "is-on" : null)"
+                            style="@p.Style"
+                            @onclick="@(() => OnToastPositionChangedAsync(p.Value))"></button>
+                }
+            </div>
+        </div>
     </div>
 </section>
 
