@@ -27,11 +27,17 @@ public partial class AiChatDrawer
             ? node
             : null;
 
-    /// <summary>
-    /// 고정핀이 꽂혀 있나. <b>판이 아니라 여기가 들고 있다</b> —
-    /// 까닭은 <see cref="RightSideDrawer.IsPinned"/> 머리말에.
-    /// </summary>
-    private bool _pinned;
+    /// <summary>고정핀이 꽂혀 있나. 판이 아니라 오른쪽 판 무리(RightDrawerGroup)가 들고 있다 — 새로고침 뒤에도 되살린다.</summary>
+    private bool Pinned
+    {
+        get => DrawerGroup.IsPinned(DrawerKey);
+        set => DrawerGroup.SetPinned(DrawerKey, value);
+    }
+
+    /// <summary>판의 Id 이자 오른쪽 탭의 열쇠(RightDrawerGroup). 고정핀을 무리가 들고 있어야 새로고침 뒤에도 되살린다.</summary>
+    private const string DrawerKey = "jsini-ai-chat-drawer";
+
+    [Inject] private RightDrawerGroup DrawerGroup { get; set; } = default!;
 
     /// <summary>
     /// <b>휴대폰에서 화면을 옮기면 접는다.</b>

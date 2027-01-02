@@ -73,6 +73,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
     /// <summary>데스크탑에서 끌어 넓힌 오른쪽 서랍 폭(px). 브라우저와 계정에 함께 보존한다.</summary>
     public const string RightDrawerWidthKey = "jsini_right_drawer_width";
 
+    /// <summary>오른쪽 판의 탭 · 보이던 판 · 고정핀(JSON, RightDrawerGroup.Snapshot). 새로고침해도 열어 둔 모습으로 되살린다. 창 크기와 같이 기기에 딸린 값이다.</summary>
+    public const string RightDrawersKey = "jsini-right-drawers";
+
     /// <summary>빠른 지시 서랍의 저장 너비 열쇠.</summary>
     public const string QuickAskDrawerWidthKey = "jsini_drawer_width_jsini-quick-ask-drawer";
 
@@ -130,6 +133,7 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
         SidebarCollapsedKey,
         RightDrawerWidthKey,
         QuickAskDrawerWidthKey,
+        RightDrawersKey,
         PushAskNeverKey,
         PushAskSnoozeKey,
         GeoAskNeverKey,
@@ -467,6 +471,23 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
 
         // 레이아웃이 새로 생기면 읽어 둔 한 벌을 다시 쓰므로 그쪽도 고친다.
         Remember(state => state.WithSidebarCollapsed(collapsed));
+    }
+
+    /// <summary>오른쪽 판의 모습을 저장한다. 비었으면 열쇠를 지운다.</summary>
+    public async Task SetRightDrawersAsync(string? json)
+    {
+        try
+        {
+            if (json is { Length: > 0 }) await js.InvokeVoidAsync("localStorage.setItem", RightDrawersKey, json);
+            else await js.InvokeVoidAsync("localStorage.removeItem", RightDrawersKey);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException
+                                       or TaskCanceledException or JSDisconnectedException)
+        {
+            logger.LogDebug(ex, "오른쪽 판의 모습을 브라우저에 남기지 못했다.");
+        }
+
+        Remember(state => state.WithRightDrawers(json));
     }
 
     /// <summary>AI 대화를 사내 자료로만 할지 저장한다. 기본이 끔이라 켤 때만 적고, 끄면 열쇠를 지운다.</summary>
@@ -867,6 +888,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
         /// <summary>데스크탑에서 조절해 둔 오른쪽 서랍 폭(px). 없거나 못 읽으면 null — 기본 416px.</summary>
         public int? RightDrawerWidthPx { get; private set; }
 
+        /// <summary>오른쪽 판의 모습(날것 JSON). 없으면 null.</summary>
+        public string? RightDrawersJson { get; private set; }
+
         /// <summary>지금 고른 테마. theme.js 가 안 실렸으면 <c>null</c>.</summary>
         public ThemeWire? Theme { get; private init; }
 
@@ -934,6 +958,9 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
 
         internal BrowserState WithSidebarCollapsed(bool value) =>
             Patch(c => c.SidebarCollapsed = value);
+
+        internal BrowserState WithRightDrawers(string? value) =>
+            Patch(c => c.RightDrawersJson = value);
 
         internal BrowserState WithRightDrawerWidth(int value) =>
             Patch(c => c.RightDrawerWidthPx = value);
@@ -1011,6 +1038,7 @@ public sealed class PortalBoot(IJSRuntime js, PortalPrefs prefs, ILogger<PortalB
             SidebarCollapsed = Has(wire.Local, SidebarCollapsedKey),
             RightDrawerWidthPx = Pixels(Get(wire.Local, QuickAskDrawerWidthKey))
                 ?? Pixels(Get(wire.Local, RightDrawerWidthKey)),
+            RightDrawersJson = Get(wire.Local, RightDrawersKey),
             Theme = wire.Theme,
             FabPosition = NormalizeFabPosition(Get(wire.Local, FabPositionKey)),
             FabHidden = Has(wire.Local, FabHiddenKey),

@@ -14,7 +14,16 @@ public partial class PrivateScheduleDrawer
     /// <summary>한 번이라도 열린 적이 있나. 한 번도 안 연 사람의 화면이 알맹이의 조회 값을 치르지 않게 한다.</summary>
     private bool _ever;
 
-    private bool _pinned;
+    private bool Pinned
+    {
+        get => DrawerGroup.IsPinned(DrawerKey);
+        set => DrawerGroup.SetPinned(DrawerKey, value);
+    }
+
+    /// <summary>판의 Id 이자 오른쪽 탭의 열쇠(RightDrawerGroup). 고정핀을 무리가 들고 있어야 새로고침 뒤에도 되살린다.</summary>
+    private const string DrawerKey = "jsini-private-schedule-drawer";
+
+    [Inject] private RightDrawerGroup DrawerGroup { get; set; } = default!;
 
     protected override void OnInitialized()
     {
@@ -37,7 +46,7 @@ public partial class PrivateScheduleDrawer
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
     {
-        if (_pinned && !IsPhone) return;
+        if (Pinned && !IsPhone) return;
 
         Reveal.Close();
     }

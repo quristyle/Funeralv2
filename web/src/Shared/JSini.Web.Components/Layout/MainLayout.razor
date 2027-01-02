@@ -170,12 +170,15 @@
 <FabHoldMenu />
 
 @* 알림함 서랍. 종은 헤더에 있고 판은 여기 있다 — 헤더의 쌓임 맥락 안에서는 아래 띠와 메뉴 단추를 넘지 못한다. 고정핀 때문에 _isPhone 을 내려 준다. *@
-@* 오른쪽 판 넷은 한 자리에 겹쳐 선다 — 쌓임 순서는 적힌 차례뿐이라 한 번에 하나만 편다(RightDrawerGroup). 여는 자리마다 적으면 빠뜨린다. *@
+@* 오른쪽 판들은 한 자리에 겹쳐 선다 — 쌓임 순서는 적힌 차례뿐이라 한 번에 하나만 편다(RightDrawerGroup). 여는 자리마다 적으면 빠뜨린다. *@
 <NotificationInboxDrawer IsPhone="@_isPhone" />
 <ThemeSettingsDrawer IsPhone="@_isPhone" />
 <QuickAskDrawer IsPhone="@_isPhone" />
 <PrivateScheduleDrawer IsPhone="@_isPhone" />
 <AiChatDrawer IsPhone="@_isPhone" />
+
+@* 열어 둔 오른쪽 판들의 세로 탭. 가려진 판이 무엇인지 보이고 눌러 바로 편다. 새로고침 뒤에도 열어 둔 모습을 되살린다. *@
+<RightDrawerTabs IsPhone="@_isPhone" />
 
 @* 잠금 덮개 — 격자 바깥에 둔다(안이면 본문 자리에만 깔린다). *@
 <LockScreen UserName="@_userName" />

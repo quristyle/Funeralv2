@@ -38,7 +38,16 @@ public partial class ThemeSettingsDrawer
     private bool _catalogLoaded;
 
     private bool _open;
-    private bool _pinned;
+    private bool Pinned
+    {
+        get => DrawerGroup.IsPinned(DrawerKey);
+        set => DrawerGroup.SetPinned(DrawerKey, value);
+    }
+
+    /// <summary>판의 Id 이자 오른쪽 탭의 열쇠(RightDrawerGroup). 고정핀을 무리가 들고 있어야 새로고침 뒤에도 되살린다.</summary>
+    private const string DrawerKey = "jsini-theme-drawer";
+
+    [Inject] private RightDrawerGroup DrawerGroup { get; set; } = default!;
     private string _mode = "light";
     private string _color = "blue";
     private string _base = "neutral";

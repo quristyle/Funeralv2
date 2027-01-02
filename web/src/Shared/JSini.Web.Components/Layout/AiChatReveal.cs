@@ -23,7 +23,7 @@ public sealed class AiChatReveal
     public AiChatReveal(RightDrawerGroup group)
     {
         _group = group;
-        _group.Register(this, Close);
+        _group.Register(this, "jsini-ai-chat-drawer", "AI 에게 묻기", "jsini-icon-robot", Open, Close);
     }
 
     /// <summary>지금 펴져 있나.</summary>
@@ -54,6 +54,7 @@ public sealed class AiChatReveal
 
         IsOpen = true;
         Changed?.Invoke();
+        _group.NotifyOpened(this);
     }
 
     /// <summary>닫는다. 이미 닫혀 있으면 아무 일도 하지 않는다.</summary>
@@ -62,5 +63,6 @@ public sealed class AiChatReveal
         if (!IsOpen) return;
         IsOpen = false;
         Changed?.Invoke();
+        _group.NotifyClosed(this);
     }
 }

@@ -7,6 +7,7 @@ public partial class RightSideDrawer
 {
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private PortalBoot Boot { get; set; } = default!;
+    [Inject] private RightDrawerGroup Group { get; set; } = default!;
 
     [Parameter] public string Id { get; set; } = $"drawer-{Guid.NewGuid():N}";
     [Parameter] public bool IsOpen { get; set; }
@@ -49,6 +50,9 @@ public partial class RightSideDrawer
     protected override void OnInitialized()
     {
         Boot.RightDrawerWidthChanged += OnBootWidthChanged;
+
+        // 판이 그려진 사람에게만 오른쪽 탭이 선다 — 권한이 없어 판이 없으면 탭도 없다.
+        Group.Attach(Id);
     }
 
     private void OnBootWidthChanged(int widthPx)
@@ -139,6 +143,7 @@ public partial class RightSideDrawer
     public void Dispose()
     {
         Boot.RightDrawerWidthChanged -= OnBootWidthChanged;
+        Group.Detach(Id);
         _objRef?.Dispose();
         if (_module != null)
         {

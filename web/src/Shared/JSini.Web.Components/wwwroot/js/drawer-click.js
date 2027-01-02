@@ -233,8 +233,12 @@ function isInsideOrFloating(el, e) {
         if (targetEl.closest('.jsini-right-drawer__resizer')) {
             return true;
         }
-        // 서랍 여닫이 단추 자체(헤더 AI 아이콘, 빠른 지시 등)를 누른 경우
-        if (targetEl.closest('.jsini-icon-robot, .jsini-icon-bell, .jsini-icon-bolt')) {
+        // 오른쪽 세로 탭을 누른 경우 — 탭이 판을 갈아 끼우므로 여기서 먼저 닫으면 탭에서도 빠진다.
+        if (targetEl.closest('.jsini-right-tabs')) {
+            return true;
+        }
+        // 서랍 여닫이 단추 자체(헤더 AI 아이콘, 빠른 지시, 개인일정 등)를 누른 경우
+        if (targetEl.closest('.jsini-icon-robot, .jsini-icon-bell, .jsini-icon-bolt, .jsini-icon-calendar-user')) {
             return true;
         }
     }
@@ -340,6 +344,13 @@ function updateBodyClass() {
         document.documentElement.style.setProperty('--jsini-drawer-width', pinnedWidth + 'px');
     }
     document.body.classList.toggle('jsini-has-pinned-drawer', hasPinned);
+
+    // 펴진 판이 있으면 오른쪽 탭이 판의 왼쪽 가장자리로 비켜선다(app.css .jsini-right-tabs).
+    let hasOpen = false;
+    for (const state of drawers.values()) {
+        if (state.isOpen) { hasOpen = true; break; }
+    }
+    document.body.classList.toggle('jsini-has-open-drawer', hasOpen);
 }
 
 export function dispose(id, instanceId = null) {

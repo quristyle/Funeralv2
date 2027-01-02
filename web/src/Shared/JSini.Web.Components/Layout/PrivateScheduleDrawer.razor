@@ -10,7 +10,7 @@
     <RightSideDrawer Id="jsini-private-schedule-drawer"
                      IsOpen="@Reveal.IsOpen" IsOpenChanged="@((v) => { if (!v) Reveal.Close(); })"
                      IsPhone="@IsPhone"
-                     IsPinned="@_pinned" IsPinnedChanged="@(v => _pinned = v)"
+                     IsPinned="@Pinned" IsPinnedChanged="@(v => Pinned = v)"
                      Title="내 개인일정" CssClass="jsini-private-schedule-drawer">
         <ChildContent>
             @if (_ever)

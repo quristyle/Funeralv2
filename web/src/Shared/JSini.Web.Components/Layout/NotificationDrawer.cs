@@ -10,7 +10,7 @@ public sealed class NotificationDrawer
     public NotificationDrawer(RightDrawerGroup group)
     {
         _group = group;
-        _group.Register(this, Close);
+        _group.Register(this, "jsini-note-drawer", "알림", "jsini-icon-bell", Open, Close);
     }
 
     /// <summary>여닫으라는 요청. 서랍이 받는다.</summary>
@@ -27,10 +27,15 @@ public sealed class NotificationDrawer
     {
         _group.CloseOthers(this);
         OpenRequested?.Invoke(true);
+        _group.NotifyOpened(this);
     }
 
     /// <summary>서랍을 접는다.</summary>
-    public void Close() => OpenRequested?.Invoke(false);
+    public void Close()
+    {
+        OpenRequested?.Invoke(false);
+        _group.NotifyClosed(this);
+    }
 
     /// <summary>읽음을 찍었다고 알린다.</summary>
     public Task NotifyReadAsync() => Read?.Invoke() ?? Task.CompletedTask;

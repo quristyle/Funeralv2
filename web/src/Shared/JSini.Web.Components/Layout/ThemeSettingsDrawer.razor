@@ -9,7 +9,7 @@
 
 <RightSideDrawer Id="jsini-theme-drawer" IsOpen="@_open" IsOpenChanged="@((v) => { if (!v) Drawer.Close(); _open = v; })"
                  IsPhone="@IsPhone"
-                 IsPinned="@_pinned" IsPinnedChanged="@(v => _pinned = v)"
+                 IsPinned="@Pinned" IsPinnedChanged="@(v => Pinned = v)"
                  Title="화면 설정" CssClass="jsini-theme-drawer-custom">
     <ChildContent>
         <div class="jsini-theme p-3">

@@ -14,7 +14,7 @@ public sealed class ThemeDrawer
     public ThemeDrawer(RightDrawerGroup group)
     {
         _group = group;
-        _group.Register(this, Close);
+        _group.Register(this, "jsini-theme-drawer", "화면 설정", "jsini-icon-palette", Open, Close);
     }
 
     public event Action<bool>? OpenRequested;
@@ -28,12 +28,14 @@ public sealed class ThemeDrawer
 
         IsOpen = true;
         OpenRequested?.Invoke(true);
+        _group.NotifyOpened(this);
     }
 
     public void Close()
     {
         IsOpen = false;
         OpenRequested?.Invoke(false);
+        _group.NotifyClosed(this);
     }
 
     public void Toggle()

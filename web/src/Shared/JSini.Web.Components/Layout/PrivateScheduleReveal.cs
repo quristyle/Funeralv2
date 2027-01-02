@@ -13,7 +13,7 @@ public sealed class PrivateScheduleReveal : IDisposable
     {
         _services = services;
         _group = group;
-        _group.Register(this, Close);
+        _group.Register(this, "jsini-private-schedule-drawer", "내 개인일정", "jsini-icon-calendar-user", Open, Close);
     }
 
     /// <summary>서랍이 펴져 있는지를 알맹이에게 흘려 주는 이름. 서랍은 닫아도 알맹이를 지우지 않으므로, 알맹이는 거짓 → 참으로 갈리는 순간 목록을 다시 읽는다.</summary>
@@ -116,6 +116,7 @@ public sealed class PrivateScheduleReveal : IDisposable
 
         IsOpen = true;
         Changed?.Invoke();
+        _group.NotifyOpened(this);
     }
 
     public void Close()
@@ -127,6 +128,7 @@ public sealed class PrivateScheduleReveal : IDisposable
 
         IsOpen = false;
         Changed?.Invoke();
+        _group.NotifyClosed(this);
     }
 
     public void Dispose()

@@ -27,8 +27,17 @@ public partial class NotificationInboxDrawer : IDisposable
     /// <summary>펴져 있는가. 펴라는 말은 헤더의 종이 <see cref="Drawer"/> 로 보낸다.</summary>
     private bool _open;
 
-    /// <summary>고정핀이 꽂혀 있나. 판이 아니라 여기가 들고 있다(RightSideDrawer.IsPinned 머리말).</summary>
-    private bool _pinned;
+    /// <summary>고정핀이 꽂혀 있나. 판이 아니라 오른쪽 판 무리(RightDrawerGroup)가 들고 있다 — 화면을 옮길 때 접을지 여기서 가리고, 새로고침 뒤에도 되살린다.</summary>
+    private bool Pinned
+    {
+        get => DrawerGroup.IsPinned(DrawerKey);
+        set => DrawerGroup.SetPinned(DrawerKey, value);
+    }
+
+    /// <summary>판의 Id 이자 오른쪽 탭의 열쇠(RightDrawerGroup). 고정핀을 무리가 들고 있어야 새로고침 뒤에도 되살린다.</summary>
+    private const string DrawerKey = "jsini-note-drawer";
+
+    [Inject] private RightDrawerGroup DrawerGroup { get; set; } = default!;
 
     /// <summary>못 읽어 온 까닭. 있으면 「알림이 없다」 대신 이것을 보여 준다.</summary>
     private string? _error;
@@ -228,7 +237,7 @@ public partial class NotificationInboxDrawer : IDisposable
             return;
         }
 
-        if (_pinned && !IsPhone)
+        if (Pinned && !IsPhone)
         {
             await LoadUnreadAsync();
         }

@@ -15,7 +15,7 @@ public sealed class QuickAskReveal
     {
         _services = services;
         _group = group;
-        _group.Register(this, Close);
+        _group.Register(this, "jsini-quick-ask-drawer", "빠른 지시", "jsini-icon-bolt", Open, Close);
     }
 
     /// <summary>서랍이 지금 펴져 있는지를 알맹이에게 흘려 주는 이름(CascadingValue). 값은 bool? 다 — 서랍 안이 아니면 아예 안 내려간다: 같은 알맹이가 화면으로도 뜨는데 거기서 false 를 받으면 안 보이는 중으로 오해해 목록 따라가기를 멈춘다. 알맹이는 값이 거짓에서 참으로 갈리는 순간 목록을 다시 읽는다 — 서랍은 닫아도 알맹이를 안 지우므로 안 그러면 처음 열었을 때의 카드가 그대로 앉아 있다. 파라미터로 못 넘기는 까닭은 QuickAskContent 와 같다.</summary>
@@ -62,6 +62,7 @@ public sealed class QuickAskReveal
 
         IsOpen = true;
         Changed?.Invoke();
+        _group.NotifyOpened(this);
     }
 
     /// <summary>닫는다. 이미 닫혀 있으면 아무 일도 하지 않는다.</summary>
@@ -74,5 +75,6 @@ public sealed class QuickAskReveal
 
         IsOpen = false;
         Changed?.Invoke();
+        _group.NotifyClosed(this);
     }
 }
